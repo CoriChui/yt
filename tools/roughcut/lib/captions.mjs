@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { capThreads } from '../../core/lib/ffthreads.mjs';
 import { fileURLToPath } from 'node:url';
 
-import { styleOf } from '../../motion/lib/short-style.mjs';
+import { hasWordSlotPieces, styleOf } from '../../motion/lib/short-style.mjs';
 import { motionListFor } from './shot-beats.mjs';
 
 // look: config "captions" { width, height, fps, style }. style is a libass force_style string; libass
@@ -66,11 +66,11 @@ const CAPTION_SCENE = [
  * What the Captions scene draws for a Short: { props, width, height, fps }. The look is the video's shorts.style (no style
  * throws the NO_STYLE sentence), the place the kit's word slot, under the spine when the Short shot has one (opts.spine).
  */
-export function shortCaptionSpec(cues, config, { spine = false } = {}) {
+export function shortCaptionSpec(cues, config, { spine = false, typed = false } = {}) {
   const t = config.timeline;
   const s = config.shorts;
   return {
-    props: { cues, style: styleOf(config), kit: s.kit, safe: s.safeBox, spine: !!spine, format: { width: t.width, height: t.height, fps: t.fps } },
+    props: { cues, style: styleOf(config), kit: s.kit, safe: s.safeBox, spine: !!spine, ...(typed ? { typed: true } : {}), format: { width: t.width, height: t.height, fps: t.fps } },
     width: t.width, height: t.height, fps: t.fps,
   };
 }
@@ -81,17 +81,22 @@ export function shortSpine(cutFile, root) {
   return shots.some((sh) => sh.composition === 'Short' && sh.props?.spine);
 }
 
+/** Whether the Short shot of a Short's motion list has a type column or counter (the captions then sit in the caption slot). */
+export function shortTyped(cutFile, root) {
+  return hasWordSlotPieces((motionListFor(cutFile, root)?.list?.shots ?? []).find((sh) => sh.composition === 'Short'))
+}
+
 /** The cache key of a Short's caption overlay: the cues, the length, the style, the kit, the spine and the scene code. */
 export function shortCaptionKey(jsonText, sec, spec) {
   const code = CAPTION_SCENE.map((f) => fs.readFileSync(f, 'utf8')).join('\n');
   const p = spec.props;
-  return crypto.createHash('sha256').update(JSON.stringify([jsonText, sec.toFixed(3), p.style, p.kit, p.spine, p.format, code])).digest('hex').slice(0, 16);
+  return crypto.createHash('sha256').update(JSON.stringify([jsonText, sec.toFixed(3), p.style, p.kit, p.spine, ...(p.typed ? [true] : []), p.format, code])).digest('hex').slice(0, 16);
 }
 
 /**
  * Renders (or reuses) a Short's caption overlay from its captions.json (yt audio captions) as a transparent ProRes 4444
  * video of `sec` seconds: { file, sec, width, height, fps, fresh }, like captionOverlay. The HyperFrames engine draws it
- * (tools/motion/captions-render.mjs), in the video's own style. opts { spine } as shortCaptionSpec.
+ * (tools/motion/captions-render.mjs), in the video's own style. opts { spine, typed } as shortCaptionSpec.
  */
 export function shortCaptionOverlay(jsonFile, sec, config, out, opts = {}) {
   const text = fs.readFileSync(jsonFile, 'utf8');

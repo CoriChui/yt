@@ -130,3 +130,22 @@ test('a word the Short shot\'s type column shows in that beat is not captioned; 
   assert.deepEqual(r.dropped.filter(w => w.why === 'type column').map(w => w.word), ['Nine', 'tests'])
   assert.equal(r.cues[0].start, 0)
 })
+
+test('a Short with no type column or counter gets exactly the old caption spec and cache key; one with a type column adds the flag', async () => {
+  const { shortCaptionSpec, shortCaptionKey } = await import('../lib/captions.mjs')
+  const { qaForCut } = await import('../lib/qa-config.mjs')
+  const { plainStyle } = await import('../../motion/test/helpers/styles.mjs')
+  const config = loadConfig(null).config
+  const cfg = { ...config, shorts: { ...config.shorts, style: plainStyle() } }
+  const cues = [{ start: 0, end: 1, words: [{ text: 'hi' }] }]
+  const old = shortCaptionSpec(cues, cfg)
+  assert.deepEqual(shortCaptionSpec(cues, cfg, { typed: false }), old)
+  assert.ok(!('typed' in old.props))
+  assert.equal(shortCaptionKey('{}', 3, shortCaptionSpec(cues, cfg, { typed: false })), shortCaptionKey('{}', 3, old))
+  assert.equal(shortCaptionSpec(cues, cfg, { typed: true }).props.typed, true)
+  assert.notEqual(shortCaptionKey('{}', 3, shortCaptionSpec(cues, cfg, { typed: true })), shortCaptionKey('{}', 3, old))
+  // the QA caption zone follows the slot, and is unchanged without a type column
+  const frame = { width: 1080, height: 1920 }
+  assert.deepEqual(qaForCut(cfg, frame, { typed: false }).captionZone, qaForCut(cfg, frame).captionZone)
+  assert.equal(qaForCut(cfg, frame, { typed: true }).captionZone.top, 1070 / 1920)
+})

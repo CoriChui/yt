@@ -46,3 +46,25 @@ test('plate none draws no card padding; plate panel pads the card', () => {
   assert.equal(a.w, ra.w)
   assert.ok(b.w > rb.w && b.h > rb.h)
 })
+
+test('a Short with a type column draws captions in the caption slot, clear of the word slot; without one nothing moves', () => {
+  const style = plainStyle()
+  const { captionSlot, wordSlot } = s.kit
+  for (const text of ['It', 'nine seconds flat', 'supercalifragilisticexpialidocious']) {
+    const [card] = captionBoxes(cue(text), style, s.kit, { ...opts, typed: true })
+    assert.ok(card.y >= captionSlot.y0 && card.y + card.h <= captionSlot.y1, JSON.stringify(card))
+    assert.ok(card.y >= wordSlot.y1, 'clear of the word slot')
+    assert.ok(card.y + card.h <= s.safeBox.y1 && card.x >= s.safeBox.x0 && card.x + card.w <= s.safeBox.x1)
+  }
+  // no type column: byte for byte the same boxes as before the slot existed
+  for (const text of ['It', 'nine seconds flat', 'decompilation']) {
+    for (const o of [opts, { ...opts, spine: true }]) {
+      assert.deepEqual(captionBoxes(cue(text), style, s.kit, { ...o, typed: false }), captionBoxes(cue(text), style, s.kit, o))
+    }
+  }
+  const [still] = captionBoxes(cue('It'), style, s.kit, opts)
+  assert.equal(still.y + still.h / 2, (wordSlot.y0 + wordSlot.y1) / 2)
+  // a kit with no caption slot keeps the word slot, typed or not
+  const { captionSlot: _c, ...bare } = s.kit
+  assert.deepEqual(captionBoxes(cue('It'), style, bare, { ...opts, typed: true }), captionBoxes(cue('It'), style, bare, opts))
+})

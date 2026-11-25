@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { expandHome } from '../../core/lib/project.mjs'
+import { hasWordSlotPieces } from '../../motion/lib/short-style.mjs'
 import { captionBoxes } from '../../motion/lib/captions-layout.mjs'
 import { coverRect, heroBox } from '../../motion/lib/short-hero.mjs'
 import { counterShows, typeLayout, typeShows } from '../../motion/lib/short-type.mjs'
@@ -133,7 +134,7 @@ export function edgeOf(box, safe) {
  * beat), or a follow target never found. The kit's own text, the captions (cues, in the word slot) and the type column of
  * the Short shot, is held to the safe box too. Footage text away from the target is picture, not checked.
  */
-export function checkSafeZone({ items = [], cues = [], short = null, beats = [], config, spine = !!short?.props?.spine }) {
+export function checkSafeZone({ items = [], cues = [], short = null, beats = [], config, spine = !!short?.props?.spine, typed = hasWordSlotPieces(short) }) {
   const safe = config.shorts.safeBox
   const out = []
   const flag = (beat, evidence, t) => out.push({ beat, rule: 'shorts-safe-zone', severity: 'error', ...(t !== undefined ? { t } : {}), evidence })
@@ -156,7 +157,7 @@ export function checkSafeZone({ items = [], cues = [], short = null, beats = [],
   const kit = config.shorts.kit
   if (style && kit) {
     for (const c of cues) {
-      const [card] = captionBoxes(c, style, kit, { spine })
+      const [card] = captionBoxes(c, style, kit, { spine, typed })
       const e = card && edgeOf(card, safe)
       if (e) flag(beatAt(beats, c.start), `the caption "${(c.words ?? []).map((w) => (typeof w === 'string' ? w : w.text)).join(' ')}" box runs to ${e}`, c.start)
     }
@@ -174,13 +175,14 @@ export function checkSafeZone({ items = [], cues = [], short = null, beats = [],
 
 /**
  * shorts-caption-type, error: a caption cue draws over a type line or the counter value of the Short shot while both are on
- * screen. Both sit in the word slot (captions centred in it, the type column and the counter's value stacked up from its
- * bottom), so a cue spoken while one shows lands on it. A type line shows from its beat's start plus its `at`; with exit "cut"
+ * screen. The type column and the counter's value sit in the word slot (stacked up from its bottom); captions sit in the
+ * kit's caption slot when the Short has either (shorts.kit.captionSlot), else in the word slot too, so a cue spoken while
+ * one shows lands on it. A type line shows from its beat's start plus its `at`; with exit "cut"
  * until the next line, with "climb" also dim and stepped up until it leaves the safe box (typeShows). The counter shows from
  * its `at` to the beat's end, punched up after the count lands (counterShows). cues: [{ start, end, words }]; short: the
  * Short shot; beats: [{ n, start, end }] in timeline seconds.
  */
-export function checkCaptionType({ cues = [], short = null, beats = [], config, spine = !!short?.props?.spine }) {
+export function checkCaptionType({ cues = [], short = null, beats = [], config, spine = !!short?.props?.spine, typed = hasWordSlotPieces(short) }) {
   const style = config.shorts.style
   const kit = config.shorts.kit
   const out = []
@@ -189,10 +191,10 @@ export function checkCaptionType({ cues = [], short = null, beats = [], config, 
   const hit = (k, what, from, to, box) => {
     for (const c of cues) {
       if (!(Math.max(c.start, from) < Math.min(c.end, to))) continue
-      const [card] = captionBoxes(c, style, kit, { spine })
+      const [card] = captionBoxes(c, style, kit, { spine, typed })
       if (!card || !lap(card, box)) continue
       const words = (c.words ?? []).map((w) => (typeof w === 'string' ? w : w.text)).join(' ')
-      out.push({ beat: k, rule: 'shorts-caption-type', severity: 'error', t: c.start, evidence: `the caption "${words}" at ${r1(c.start)} s sits over ${what} (the word slot, y ${Math.round(box.y)} to ${Math.round(box.y + box.h)}); both draw there. Move the caption off it, or drop the chunk it already shows` })
+      out.push({ beat: k, rule: 'shorts-caption-type', severity: 'error', t: c.start, evidence: `the caption "${words}" at ${r1(c.start)} s sits over ${what} (y ${Math.round(box.y)} to ${Math.round(box.y + box.h)}), and the caption box is y ${Math.round(card.y)} to ${Math.round(card.y + card.h)}; they share space. Give the kit a caption slot (shorts.kit.captionSlot) clear of the word slot, or drop the chunk the type already shows` })
     }
   }
   for (const [key, spec] of Object.entries(short.props?.beats ?? {})) {

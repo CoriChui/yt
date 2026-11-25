@@ -64,6 +64,7 @@ import { applyWaivers, changedWaivers, checkWaivers, sourceSignature } from './l
 import { measureStill } from './lib/still.mjs';
 import { checkSound, cuesOnPreview, soundRows } from './lib/qa-sound.mjs';
 import { checkCamera, checkCaptionZone, declaresCamera, fitMove, grayOfFile, linesInCaptionZone } from './lib/qa-camera.mjs';
+import { hasWordSlotPieces } from '../motion/lib/short-style.mjs';
 import { checkEdgeRows, checkEmptyEnd, checkEmptyStart, contentShare, edgeInk, rgbFrame } from './lib/qa-designed.mjs';
 import { checkCardRows, checkRealFootage } from './lib/qa-layout.mjs';
 import { checkOverlay, sampleOverlay } from './lib/qa-overlay.mjs';
@@ -262,7 +263,7 @@ export function collect({ root, config, file, raw }, opts = {}) {
   const shortShot = (motion?.shots ?? []).find((s) => s.composition === 'Short') ?? null;
   // previews and renders are read at the cut's aspect (a 16:9 cut reads exactly as configured); a portrait cut's caption
   // zone is the kit's word slot
-  const th = qaForCut(config, frame, { spine: !!shortShot?.props?.spine });
+  const th = qaForCut(config, frame, { spine: !!shortShot?.props?.spine, typed: hasWordSlotPieces(shortShot) });
   const cutBase = path.basename(file, '.json');
   const dir = qaDir(config);
   fs.mkdirSync(dir, { recursive: true });

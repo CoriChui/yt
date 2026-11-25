@@ -19,7 +19,7 @@ import { speechOf } from '../audio/lib/speech.mjs'
 import { writeStepStats } from '../core/lib/timings.mjs'
 import { LUT_NAME, lutFilesOf } from './lib/lut.mjs'
 import { shortCaptionsJson } from '../audio/lib/chunks.mjs'
-import { captionOverlay, shortCaptionOverlay, shortSpine } from './lib/captions.mjs'
+import { captionOverlay, shortCaptionOverlay, shortSpine, shortTyped } from './lib/captions.mjs'
 import { bakeClipSound, clipDuck, clipEnvelope, clipSoundOn, duckedBeats, pointsIn } from './lib/clip-sound.mjs'
 import { overruns, readCut } from './lib/cut.mjs'
 import { buildFcpxml, frames as toFrames } from './lib/fcpxml.mjs'
@@ -308,7 +308,7 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   // a portrait cut (a Short) draws its word chunks from captions.json next to the srt (yt audio captions); else the srt
   const shortJson = cut.height > cut.width ? shortCaptionsJson(srt) : null
   let captions = noCaptions ? null
-    : shortJson ? (fs.existsSync(shortJson) ? shortCaptionOverlay(shortJson, timelineSec, config, path.join(out, 'preview', 'captions-overlay.mov'), { spine: shortSpine(file, root) }) : null)
+    : shortJson ? (fs.existsSync(shortJson) ? shortCaptionOverlay(shortJson, timelineSec, config, path.join(out, 'preview', 'captions-overlay.mov'), { spine: shortSpine(file, root), typed: shortTyped(file, root) }) : null)
     : fs.existsSync(srt) ? captionOverlay(srt, timelineSec, config.captions, path.join(out, 'preview', 'captions-overlay.mov')) : null
   if (captions) captions = { ...captions, file: contentName(captions.file, fs.readFileSync(`${captions.file}.key`, 'utf8')) }
   const { xml, totalSec, problems } = buildFcpxml(cut, probes, captions, voice, { cues, beatGains: memes.gains, music: music.clips, ...(clip ? { clipSound: clip.files } : {}) })

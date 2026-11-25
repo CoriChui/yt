@@ -11,10 +11,10 @@ import { esc } from '../_shared/stage.mjs'
 
 /** The page body of the cues, in pixels of the 1080 x 1920 design box. props { cues, style, kit, spine }. */
 export function captionsBody(props, ctx) {
-  const { cues = [], style, kit, spine = false } = props
+  const { cues = [], style, kit, spine = false, typed = false } = props
   const cap = style.captions
   return cues.map((c, i) => {
-    const [card, ...rows] = captionBoxes(c, style, kit, { spine })
+    const [card, ...rows] = captionBoxes(c, style, kit, { spine, typed })
     const frames = between(Math.round(c.start * ctx.fps), Math.round(c.end * ctx.fps))
     // the words in reading order, each in its row; an accent word in the accent role
     let k = 0
