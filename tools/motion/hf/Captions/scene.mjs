@@ -3,9 +3,13 @@
 // role, the beat's emphasised word in the accent role, and a flat panel behind it only when the style's plate is "panel".
 // Each cue is on from its start frame to its end frame: no fade, no motion, no glow. Rendered as ProRes 4444 with alpha
 // (roughcut lib/captions.mjs shortCaptionOverlay) and laid on the timeline's caption track.
+// With the text block on (shorts.style.text mode block) the cues are not drawn: the page draws the block's spoken chunks
+// and its word bar instead (_shorts/block.mjs), from props.block { beats, words }, under the key phrases the Short draws.
+import { blockFaces, blockMotion, blockPlan, textOf } from '../../lib/short-block.mjs'
 import { captionBoxes } from '../../lib/captions-layout.mjs'
 import { NO_STYLE } from '../../lib/short-style.mjs'
 import { shortPage } from '../_shorts/page.mjs'
+import { blockChunksHtml } from '../_shorts/block.mjs'
 import { between, fr, pos, role } from '../_shorts/html.mjs'
 import { esc } from '../_shared/stage.mjs'
 
@@ -30,7 +34,16 @@ export function captionsBody(props, ctx) {
   }).join('')
 }
 
+/** The page body of the text block's chunks and bar. props { style, safe, block: { beats, words }, motionStyle }. */
+export function blockBody(props, ctx) {
+  const text = textOf(props.style)
+  const plan = blockPlan({ beats: props.block?.beats ?? [], words: props.block?.words ?? [], text, safe: props.safe })
+  return blockChunksHtml(plan, text, blockMotion(text, props.style, props.motionStyle), ctx.fps)
+}
+
 export async function build(props, ctx) {
   if (!props.style) throw new Error(NO_STYLE)
+  const text = textOf(props.style)
+  if (text) return { files: await shortPage(ctx, props.style, { body: blockBody(props, ctx), transparent: true, faces: blockFaces(text) }) }
   return { files: await shortPage(ctx, props.style, { body: captionsBody(props, ctx), transparent: true }) }
 }
