@@ -59,3 +59,24 @@ code, then one commit.
 - `yt replay serve` runs in the foreground until Ctrl-C and takes `--port`.
 - Doctor: build with no `freeze.paths` warns, a missing tracked path warns, static with no `freeze.build` warns, final
   says off.
+
+Second builder's calls (tasks 2 to 4 and 6):
+- The prompt hook logs every non-empty prompt as it arrives (pasted text included), with the session id. An empty
+  prompt is skipped.
+- The hooks' card lock waits 1 s on a prompt and 0.5 s on an edit. A lock that stays busy opens no card: the agent
+  gets one context line and the edit or prompt goes on.
+- Capture lines reach the agent as `additionalContext`, never with a `permissionDecision`, so capture can't allow or
+  deny anything. A raw-folder deny still wins: capture only runs after `decidePreWrite` allows.
+- A freeze is written to `<dest>.part-<pid>` and renamed into place, so a half freeze never looks finished. A second
+  freeze of the same side replaces the first.
+- The signature is a 16-character sha1 of each tracked file's path, size and mtime. A tracked path that is a link is
+  followed; links inside it are copied as links.
+- commit kind: the plain copy (untracked and ignored files come with it), plus per repo HEAD and
+  `git diff HEAD --binary` of the tracked paths as `repos/<n>.patch`.
+- `yt freeze before` with no `--card` opens a card from the waiting prompts and refuses when none wait or a card is
+  open; `--card R3` redoes R3's before. `yt freeze after` always freezes (even with no change) and closes the card.
+  A good manual freeze clears that side's `freezeError`.
+- The capture commands print the off line before any usage error. The recording tools call `exitIfOff()` right after
+  their imports. Its test only uses calls that stop at a usage error without the gate, so a broken gate can't reach OBS.
+- `yt card beat` takes a beat number (from 1) or a label and warns when cut.json has neither. `yt card list` shows the
+  first line of the words cut at 70 characters; `show` and cards.md keep them whole.
