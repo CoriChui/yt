@@ -20,6 +20,7 @@ test('dispatch resolves the capture commands', () => {
   assert.deepEqual(resolveTool('capture'), { entry: 'capture/capture.mjs' })
   assert.deepEqual(resolveTool('freeze'), { entry: 'capture/freeze.mjs' })
   assert.deepEqual(resolveTool('card'), { entry: 'capture/card.mjs' })
+  assert.deepEqual(resolveTool('moment'), { entry: 'capture/moment.mjs' })
 })
 
 test('dispatch resolves meme', () => {

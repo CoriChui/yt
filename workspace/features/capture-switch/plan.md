@@ -87,3 +87,6 @@ Third builder's calls (the honesty fix, tasks 4 to 11):
   hyphen or underscore (plain html never has one, so `<div> is too wide` still counts), or a `[SYSTEM NOTIFICATION`
   line, also after a lead line like "Another ... session sent a message:" (the real shape of a cross-session message).
   Only the start counts. A skipped prompt is not logged and opens or closes no card.
+- A flag is `{ id, at, what, card, storyboard, yesAt }`. `yt moment yes` on a storyboard flag says it needs none and
+  changes nothing. `--card R3` sets `card.flag`; a second flag on the same card replaces the first there (both stay in
+  flags.jsonl) and the command says so.

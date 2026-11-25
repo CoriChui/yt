@@ -27,6 +27,7 @@ export const TOOLS = {
   hook: 'hook/hook.mjs',
   init: 'init/init.mjs',
   meme: 'meme/meme.mjs',
+  moment: 'capture/moment.mjs',
   moments: 'moments/moments.mjs',
   marker: 'marker/marker.mjs',
   measure: 'measure/measure.mjs',

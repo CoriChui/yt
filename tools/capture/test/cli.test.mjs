@@ -93,13 +93,42 @@ test('freeze before --card redoes a card\'s before', () => {
   assert.equal(readFileSync(join(v.out, 'capture', 'freezes', 'R1-before', 'files', 'world', 'index.html'), 'utf8'), 'redo')
 })
 
-test('in a final video capture, freeze and card print the off line, exit 0 and write nothing', () => {
+test('in a final video capture, freeze, card and moment print the off line, exit 0 and write nothing', () => {
   const v = video('final')
-  for (const args of [['capture', 'status'], ['freeze', 'before'], ['freeze', 'after', '--card', 'R1'], ['card', 'list'], ['card', 'note', 'R1', '--changed', 'x']]) {
+  for (const args of [['capture', 'status'], ['freeze', 'before'], ['freeze', 'after', '--card', 'R1'], ['card', 'list'], ['card', 'note', 'R1', '--changed', 'x'], ['moment', 'flag', 'x'], ['moment', 'yes', 'F1'], ['moment', 'list'], ['moment']]) {
     const r = v.yt(...args)
     assert.equal(r.status, 0, args.join(' '))
     assert.equal(r.stdout, 'capture is off for this video (capture: final)\n', args.join(' '))
   }
   assert.equal(existsSync(join(v.dir, 'capture')), false)
   assert.equal(existsSync(join(v.out, 'capture')), false)
+})
+
+test('moment flag, yes and list: a storyboard flag needs no yes, another waits for it, --card ties the card', () => {
+  const v = video()
+  const flags = () => readFileSync(join(v.dir, 'capture', 'flags.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+  assert.match(v.yt('moment', 'list').stdout, /no flags yet/)
+  assert.equal(v.yt('moment', 'flag').status, 2, 'no words')
+  assert.equal(v.yt('moment', 'flag', 'x', '--card', 'nope').status, 2)
+  assert.equal(v.yt('moment', 'flag', 'x', '--card', 'R1').status, 1, 'no such card')
+  v.hook('prompt', { prompt: 'make the road wider' })
+  v.yt('freeze', 'before')
+  const a = v.yt('moment', 'flag', 'the first drive on the wide road', '--card', 'R1')
+  assert.equal(a.status, 0, a.stderr)
+  assert.match(a.stdout, /^F1 flagged: the first drive on the wide road\. Tied to card R1\./)
+  assert.match(a.stdout, /waits for the owner's yes.*yt moment yes F1/)
+  assert.equal(v.cards()[0].flag, 'F1')
+  const b = v.yt('moment', 'flag', 'the bridge test run', '--storyboard')
+  assert.match(b.stdout, /F2 flagged.*\n.*on the storyboard/)
+  assert.deepEqual(flags().map((f) => [f.id, f.card, f.storyboard, f.yesAt]), [['F1', 'R1', false, null], ['F2', null, true, null]])
+  const list = v.yt('moment', 'list').stdout.split('\n')
+  assert.match(list[0], /^F1 {2}\d{4}-\d\d-\d\d \d\d:\d\d {2}waits for the owner's yes +R1 {2}the first drive/)
+  assert.match(list[1], /^F2 .*on the storyboard +the bridge test run/)
+  assert.match(v.yt('moment', 'yes', 'F1').stdout, /F1: the owner's yes is recorded/)
+  assert.match(flags()[0].yesAt, /^\d{4}-/)
+  assert.match(v.yt('moment', 'yes', 'F1').stdout, /already has the owner's yes/)
+  assert.match(v.yt('moment', 'yes', 'F2').stdout, /needs no yes/)
+  assert.equal(v.yt('moment', 'yes', 'F9').status, 1)
+  assert.match(v.yt('moment', 'list').stdout, /F1 .*owner said yes/)
+  assert.equal(existsSync(join(v.out, 'capture', '.lock')), false)
 })
