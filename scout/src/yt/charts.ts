@@ -233,3 +233,10 @@ export function chartStatus(): ChartStatus | null {
     return null;
   }
 }
+
+/** One chart video by id, from the last 3 days of chart readings (best chart position kept), so a `v:<id>` ref to it resolves. */
+export function chartVideo(id: string): { videoId: string; channelTitle: string; title: string; views: number; ratio: number | null } | null {
+  const r = getDb().prepare(`SELECT video_id, channel_title, title, views, ratio FROM chart_videos WHERE video_id = ? ORDER BY seen_at DESC LIMIT 1`).get(id) as
+    | { video_id: string; channel_title: string; title: string; views: number; ratio: number | null } | undefined;
+  return r ? { videoId: r.video_id, channelTitle: r.channel_title, title: r.title, views: r.views, ratio: r.ratio } : null;
+}

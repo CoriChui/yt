@@ -26,7 +26,7 @@ import { localDateTime } from '../../src/time.js';
 import type { Pitch } from '../../src/pitch/types.js';
 
 const NOW = new Date('2026-11-06T12:00:00Z');
-const HEADINGS = ['Breakouts on channels under 50k', 'Breakout videos', 'Packaging outliers', 'Rising signals', 'New search suggestions', 'Viewer requests', 'Your videos', 'Recent pitches', 'Channels worth adding'];
+const HEADINGS = ['Themes this week', 'Breakouts on channels under 50k', 'Breakout videos', "On YouTube's charts", 'Channel network', 'Searches added from signals', 'Packaging outliers', 'Rising signals', 'New search suggestions', 'Viewer requests', 'Your videos', 'Recent pitches', 'Channels worth adding'];
 let db: Db;
 
 const outlier = (i: number) => ({
@@ -133,6 +133,95 @@ describe('buildPack', () => {
   });
 });
 
+describe('trends sections', () => {
+  const ago = (d: number) => new Date(NOW.getTime() - d * 86400_000).toISOString();
+  const chart = (id: string, ch: string, title: string, views: number, ratio: number | null, rank = 1, cat = '0', seen = NOW.toISOString()) =>
+    db.prepare(`INSERT INTO chart_videos VALUES (?, 'US', ?, ?, ?, ?, ?, ?, ?, 600, 0, ?, ?)`).run(id, cat, rank, ch, `Chan ${ch}`, title, ago(2), views, ratio, seen);
+
+  it('puts the themes first, before the flat lists', () => {
+    chart('c1', 'UCa', 'Dragonquest speedrun record', 60000, 9);
+    chart('c2', 'UCb', 'Dragonquest hidden ending', 40000, 6);
+    const pack = buildPack(NOW);
+    expect(pack.indexOf('## Themes this week')).toBeLessThan(pack.indexOf('## Breakouts on channels under 50k'));
+    const [line] = items(pack, 'Themes this week');
+    expect(line).toContain('dragonquest');
+    expect(line).toContain('2 channels');
+    expect(line).toContain('best v:c1');
+    expect(line).toContain('30,000/day');
+    expect(line).toContain('50,000/day together');
+  });
+
+  it('says what a theme needs when there is none', () => {
+    expect(section(buildPack(NOW), 'Themes this week')).toContain('a theme needs 2 separate channels');
+  });
+
+  it('shows the chart outliers first, then the rest, with the chart each came from and views per day', () => {
+    db.prepare(`INSERT INTO health_state VALUES ('charts_status', ?)`).run(JSON.stringify({ at: NOW.toISOString(), answered: ['US/0', 'US/20'], notes: ['chart US/1 not available (400)'], videos: 3, outliers: 1, baselines: 2, units: 14 }));
+    chart('big', 'UCbig', 'Ordinary big upload', 900000, 1.2, 1);
+    chart('hit', 'UChit', 'Small channel hit', 200000, 8.4, 5);
+    chart('hit', 'UChit', 'Small channel hit', 200000, 8.4, 2, '20');
+    chart('nobase', 'UCnew', 'No baseline yet', 50000, null, 9);
+    const text = section(buildPack(NOW), "On YouTube's charts");
+    expect(text).toContain('charts read 2026-11-06: US/0, US/20 answered, 3 videos, 1 outliers, 14 units. Notes: chart US/1 not available (400)');
+    const lines = text.split('\n').filter((l) => l.startsWith('- '));
+    expect(lines[0]).toBe('- v:hit · Chan UChit: Small channel hit · 200,000 views · 100,000/day · 8.4x usual · US/20 #2, US/all #5');
+    expect(lines[1]).toContain('v:big');
+    expect(lines[1]).toContain('1.2x usual');
+    expect(lines[2]).toContain('no baseline yet');
+    expect(text.indexOf('Outliers')).toBeLessThan(text.indexOf('On the charts, not outliers'));
+  });
+
+  it('says when there is no chart reading', () => {
+    expect(section(buildPack(NOW), "On YouTube's charts")).toContain('no chart reading yet');
+  });
+
+  it('lists network flags with views per day and the video that brought the channel in, and counts the channels', () => {
+    db.prepare(`INSERT INTO network_meta VALUES ('UC1', 'old', 'The first hit', ?, NULL, ?)`).run(ago(5), ago(0.1));
+    db.prepare(`INSERT INTO network_meta VALUES ('UC2', 'old2', 'Another', ?, NULL, ?)`).run(ago(5), ago(3));
+    vi.mocked(currentOutliers).mockReturnValue([{ ...outlier(1), channelId: 'UC1', views: 90000, ratio: 12, speed: 420, publishedAt: ago(3) }]);
+    const text = section(buildPack(NOW), 'Channel network');
+    expect(text).toContain('2 channels tracked, 1 checked in the last day');
+    const [line] = text.split('\n').filter((l) => l.startsWith('- '));
+    expect(line).toContain('v:vid1');
+    expect(line).toContain('30,000/day · now +420/h');
+    expect(line).toContain('12.0x usual');
+    expect(line).toContain('joined via "The first hit"');
+  });
+
+  it('lists the searches added from signals with their end date', () => {
+    db.prepare(`INSERT INTO signal_searches VALUES ('gta 6', 'theme:gta 6', ?, ?, NULL)`).run(ago(1), new Date(NOW.getTime() + 6 * 86400_000).toISOString());
+    db.prepare(`INSERT INTO signal_searches VALUES ('old', 'signal:hn:1', ?, ?, NULL)`).run(ago(9), ago(2));
+    expect(items(buildPack(NOW), 'Searches added from signals')).toEqual(['- gta 6 · from theme:gta 6 · until 2026-11-12 · discovery not yet']);
+  });
+
+  it('breakout videos rank by views per day, so a 3 day climber sits above a 30 day hit with the same ratio', () => {
+    vi.mocked(currentOutliers).mockReturnValue([
+      { ...outlier(1), videoId: 'slow', views: 90000, ratio: 20, publishedAt: ago(30) },
+      { ...outlier(2), videoId: 'fast', views: 90000, ratio: 20, publishedAt: ago(3) },
+    ]);
+    expect(items(buildPack(NOW), 'Breakout videos').map((l) => l.split(' ')[1])).toEqual(['v:fast', 'v:slow']);
+  });
+
+  it('sweep breakouts sort within a search by views per day and show it', () => {
+    const id = Number(db.prepare(`INSERT INTO sweeps (started_at, finished_at, status, reason, units, searches, kept) VALUES (?, ?, 'ok', '', 0, 2, 2)`).run(ago(1), ago(1)).lastInsertRowid);
+    const ins = db.prepare(`INSERT INTO sweep_breakouts VALUES (?, ?, 't', 'C', 100, ?, ?, ?, '["same search"]', 'UCx')`);
+    ins.run(id, 'old', 90000, 9, '2026-10-12');
+    ins.run(id, 'young', 90000, 8, '2026-11-03');
+    const lines = items(buildPack(NOW), 'Breakouts on channels under 50k');
+    expect(lines.map((l) => l.split(' ')[1])).toEqual(['o:young', 'o:old']);
+    expect(lines[0]).toContain('25,714/day');
+  });
+
+  it('stays under 200 lines with the new sections full', () => {
+    fillEverything();
+    for (let i = 0; i < 40; i++) chart(`c${i}`, `UC${i}`, `Chart video ${i}`, 50000 + i, i % 2 ? 6 : 1.1, i + 1);
+    for (let i = 0; i < 12; i++) db.prepare(`INSERT INTO signal_searches VALUES (?, 's', ?, ?, NULL)`).run(`s${i}`, ago(1), new Date(NOW.getTime() + 86400_000).toISOString());
+    const pack = buildPack(NOW);
+    expect(items(pack, "On YouTube's charts").length).toBeLessThanOrEqual(20);
+    expect(pack.split('\n').length).toBeLessThan(200);
+  });
+});
+
 describe('packaging', () => {
   const pkg = { title: 'I Made AI Rebuild an NES Game', thumbnail: 'Split screen', outliers: [] };
 
@@ -235,23 +324,23 @@ describe('the sweep section', () => {
     Number(db.prepare(`INSERT INTO sweeps (started_at, finished_at, status, reason, units, searches, kept) VALUES (?, ?, ?, ?, 300, 60, 2)`)
       .run(startedAt.toISOString(), startedAt.toISOString(), status, reason, ).lastInsertRowid);
   const breakout = (id: number, vid: string, score: number, queries: string[]) =>
-    db.prepare(`INSERT INTO sweep_breakouts VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    db.prepare(`INSERT INTO sweep_breakouts (sweep_id, video_id, title, channel, subs, views, score, upload_date, queries) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(id, vid, `Title ${vid}`, `Chan ${vid}`, 12000, 80000, score, '2026-11-01', JSON.stringify(queries));
 
-  it('the pack opens with breakouts on channels under 50k', () => {
+  it('the sweep breakouts come right after the themes', () => {
     const old = sweep('ok', '', new Date(NOW.getTime() - 20 * 86400_000));
     breakout(old, 'gone', 50, ['i tried']);
     const id = sweep('ok', '', new Date(NOW.getTime() - 86400_000));
     breakout(id, 'b1', 8, ['in 7 days', 'i tried']);
     breakout(id, 'b2', 12.5, ['i tried']);
     const pack = buildPack(NOW);
-    expect(pack.split('\n').find((l) => l.startsWith('## '))).toBe('## Breakouts on channels under 50k');
+    expect(pack.split('\n').filter((l) => l.startsWith('## ')).slice(0, 2)).toEqual(['## Themes this week', '## Breakouts on channels under 50k']);
     const s = section(pack, 'Breakouts on channels under 50k');
     expect(s).toContain('sweep 2026-11-05, ok, 2 breakouts');
     expect(s).not.toContain('gone');
     expect(s.indexOf('### i tried')).toBeLessThan(s.indexOf('### in 7 days'));
-    expect(s.split('### in 7 days')[1]).toContain('- o:b1 · Chan b1 (12,000 subs): Title b1 · 80,000 views · 8.0x usual · 2026-11-01');
-    expect(s.split('### i tried')[1].split('###')[0]).toContain('- o:b2 · Chan b2 (12,000 subs): Title b2 · 80,000 views · 12.5x usual · 2026-11-01');
+    expect(s.split('### in 7 days')[1]).toContain('- o:b1 · Chan b1 (12,000 subs): Title b1 · 80,000 views · 14,545/day · 8.0x usual · 2026-11-01');
+    expect(s.split('### i tried')[1].split('###')[0]).toContain('- o:b2 · Chan b2 (12,000 subs): Title b2 · 80,000 views · 14,545/day · 12.5x usual · 2026-11-01');
     expect(s.split('### i tried')[1].split('###')[0]).not.toContain('o:b1');
   });
 
