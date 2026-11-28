@@ -1,5 +1,5 @@
 import { loadSources, TRENDS_DEFAULTS, type Sources } from '../config.js';
-import { getDb } from '../db.js';
+import { getDb, getState, setState } from '../db.js';
 import { YtHttpError, ytGet } from './api.js';
 import { headroom, isStop } from './headroom.js';
 import { members, pruneNetwork } from './network-store.js';
@@ -88,7 +88,21 @@ export async function collectNetwork(now = new Date(), sources: Sources = loadSo
   const mark = db.prepare(`UPDATE network_meta SET last_flag_at = ? WHERE channel_id = ?`);
   for (const id of new Set(flags.map((f) => f.channelId))) mark.run(now.toISOString(), id);
   const units = (db.prepare(`SELECT COALESCE(SUM(units), 0) AS u FROM quota_log WHERE source = 'network' AND at >= ?`).get(started) as { u: number }).u;
-  return { members: all.length, checked: done, newVideos: fresh.length, flagged: flags.length, units };
+  const run = { members: all.length, checked: done, newVideos: fresh.length, flagged: flags.length, units };
+  if (done) setState(NETWORK_STATE, JSON.stringify({ at: now.toISOString(), ...run }));
+  return run;
+}
+
+export const NETWORK_STATE = 'network_status';
+
+/** The last run that checked any channel: when, how many it checked and the units it spent. Null before the first. */
+export function networkStatus(): (NetworkRun & { at: string }) | null {
+  const raw = getState(NETWORK_STATE);
+  try {
+    return raw ? (JSON.parse(raw) as NetworkRun & { at: string }) : null;
+  } catch {
+    return null;
+  }
 }
 
 export interface NetworkFlag extends Outlier {

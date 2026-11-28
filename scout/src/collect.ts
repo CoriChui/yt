@@ -68,8 +68,14 @@ export async function collectAll(now: Date, sources: Sources = loadSources()): P
     ['wikipedia', () => collectWikipedia(undefined, now)],
     ['own', () => syncOwnUploads()],
     ['suggest', () => collectSuggestions(now)],
-    ['charts', (note) => collectCharts(now, sources, note)],
-    ['network', (note) => collectNetwork(now, sources, note)],
+    ['charts', async (note) => {
+      const c = await collectCharts(now, sources, note);
+      if (c) console.error(`[charts] ${c.answered.length} charts, ${c.videos} videos, ${c.outliers} outliers, ${c.units} units`);
+    }],
+    ['network', async (note) => {
+      const r = await collectNetwork(now, sources, note);
+      if (r?.checked) console.error(`[network] ${r.checked} of ${r.members} channels checked, ${r.newVideos} new videos, ${r.flagged} flagged, ${r.units} units`);
+    }],
   ];
   const off = new Set(sources.collectorsOff ?? []);
   const collectors = all.filter(([name]) => !off.has(name));

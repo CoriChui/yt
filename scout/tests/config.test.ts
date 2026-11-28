@@ -60,6 +60,10 @@ describe('yaml config', () => {
     expect(t.signalSearches.max).toBe(0);
   });
 
+  it('agent-devlog spells out the defaults, so the file and the code agree', () => {
+    expect(loadSources('../channels/agent-devlog/scout/sources.yaml').trends).toEqual(loadSources('tests/fixtures/sources.yaml').trends);
+  });
+
   it('charts and network can be turned off per channel', () => {
     expect(OPTIONAL_COLLECTORS).toEqual(expect.arrayContaining(['charts', 'network']));
   });

@@ -6,7 +6,7 @@ import { config, TRENDS_DEFAULTS, type Sources } from '../../src/config.js';
 vi.mock('../../src/yt/api.js', async (orig) => ({ ...(await orig<typeof import('../../src/yt/api.js')>()), ytGet: vi.fn() }));
 import { ytGet, BudgetExceededError } from '../../src/yt/api.js';
 import { joinNetwork, members, pruneNetwork } from '../../src/yt/network-store.js';
-import { collectNetwork, networkFlags } from '../../src/yt/network.js';
+import { collectNetwork, networkFlags, networkStatus } from '../../src/yt/network.js';
 
 const NOW = new Date('2026-11-20T12:00:00Z');
 const daysAgo = (d: number) => new Date(NOW.getTime() - d * 86400_000).toISOString();
@@ -110,6 +110,7 @@ describe('collectNetwork', () => {
     expect(db.prepare(`SELECT origin FROM channels WHERE id = 'UC1'`).get()).toEqual({ origin: 'network' });
     expect(members()[0].lastFlagAt).toBe(NOW.toISOString());
     expect(members()[0].lastCheckedAt).toBe(NOW.toISOString());
+    expect(networkStatus()).toMatchObject({ at: NOW.toISOString(), checked: 1, newVideos: 5 });
   });
 
   it('does not flag the video that brought the channel in', async () => {

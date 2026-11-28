@@ -19,7 +19,7 @@ import { loadIdeaConfig } from '../idea/config.js';
 import { viewsPerDay } from '../yt/outliers.js';
 import { chartRows, chartStatus } from '../yt/charts.js';
 import { members } from '../yt/network-store.js';
-import { networkFlags } from '../yt/network.js';
+import { networkFlags, networkStatus } from '../yt/network.js';
 import { activeSignalSearches } from '../yt/signal-searches-store.js';
 import { TRENDS_DEFAULTS } from '../config.js';
 import { buildThemes, genericWords, themeItems, THEME_DAYS } from './themes.js';
@@ -171,8 +171,10 @@ function networkLines(now: Date): string[] {
   const day = now.getTime() - DAY;
   const checked = all.filter((m) => m.lastCheckedAt && Date.parse(m.lastCheckedAt) >= day).length;
   const flags = networkFlags(now, TRENDS_DEFAULTS.network.minRatio).slice(0, MAX_NETWORK);
+  const last = networkStatus();
+  const lastRun = last ? `; last run ${localDate(new Date(last.at), config.tz)} checked ${last.checked}, ${n(last.units)} units` : '';
   return [
-    `${all.length} channels tracked, ${checked} checked in the last day`,
+    `${all.length} channels tracked, ${checked} checked in the last day${lastRun}`,
     ...(flags.length ? ['', ...flags.map((f) =>
       `- v:${f.videoId} · ${oneLine(f.channelTitle, 40)}: ${oneLine(f.title, 90)} · ${n(f.views)} views · ${rate(f.views, f.publishedAt, now)}${speedText(f.speed)} · ${f.ratio.toFixed(1)}x usual · ${days(f.publishedAt, now)} · joined via "${oneLine(f.joinedVia, 50)}"`)] : ['', 'no new upload beat its channel\'s usual']),
   ];

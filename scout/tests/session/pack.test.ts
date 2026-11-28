@@ -181,6 +181,8 @@ describe('trends sections', () => {
     vi.mocked(currentOutliers).mockReturnValue([{ ...outlier(1), channelId: 'UC1', views: 90000, ratio: 12, speed: 420, publishedAt: ago(3) }]);
     const text = section(buildPack(NOW), 'Channel network');
     expect(text).toContain('2 channels tracked, 1 checked in the last day');
+    db.prepare(`INSERT INTO health_state VALUES ('network_status', ?)`).run(JSON.stringify({ at: NOW.toISOString(), members: 2, checked: 1, newVideos: 3, flagged: 1, units: 5 }));
+    expect(section(buildPack(NOW), 'Channel network')).toContain('last run 2026-11-06 checked 1, 5 units');
     const [line] = text.split('\n').filter((l) => l.startsWith('- '));
     expect(line).toContain('v:vid1');
     expect(line).toContain('30,000/day · now +420/h');
