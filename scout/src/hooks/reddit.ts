@@ -37,6 +37,9 @@ export async function collectReddit(
   }
   if (res.status === 429) throw new Error('Reddit rate limited (429), one request per minute per IP');
   if (res.status === 403) throw new Error('Reddit blocked the request (403), login needed');
+  if (res.status === 404) {
+    throw new Error('Reddit answered HTTP 404: Reddit shut its RSS feeds on 2026-11-13; add reddit to collectorsOff in sources.yaml');
+  }
   if (!res.ok) throw new Error(`Reddit answered HTTP ${res.status}`);
 
   let items: Array<{ id: string; link: string; title: string; category?: Cat[]; guid?: string }>;

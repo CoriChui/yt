@@ -125,3 +125,7 @@ wikipedia:
     - Roguelike
     - Video_game_modding
     - Speedrun
+
+# Reddit shut its RSS feeds on 2026-11-13 (every feed answers 404), so the collector is off.
+collectorsOff:
+  - reddit
