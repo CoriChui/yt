@@ -1,5 +1,6 @@
 import { getDb } from '../db.js';
 import { TRENDS_DEFAULTS } from '../config.js';
+import { loadIdeaConfig } from '../idea/config.js';
 import { foldedWords, STOP, stem } from '../idea/signals.js';
 import { viewsPerDay } from '../yt/outliers.js';
 import { networkFlags } from '../yt/network.js';
@@ -128,4 +129,13 @@ export function themeItems(now: Date, minRatio = TRENDS_DEFAULTS.charts.minRatio
     add({ ref: `v:${f.videoId}`, channelKey: f.channelId, channel: f.channelTitle, title: f.title, views: f.views, perDay: viewsPerDay(f.views, f.publishedAt, now), publishedAt: f.publishedAt, from: 'network' });
   }
   return [...out.values()];
+}
+
+/** The idea score's generic words, so themes ignore the same filler; none when idea.yaml cannot be read. */
+export function genericWords(): string[] {
+  try {
+    return loadIdeaConfig().genericWords.words;
+  } catch {
+    return [];
+  }
 }

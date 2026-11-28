@@ -14,6 +14,7 @@ import { members } from '../../src/yt/network-store.js';
 
 const NOW = new Date('2026-11-20T12:00:00Z');
 let dir: string;
+const db_ = () => getDb();
 let cfg: IdeaConfig;
 const F = () => cfg.sweep;
 
@@ -73,6 +74,19 @@ describe('pickBreakouts', () => {
     const r = pickBreakouts([row('v', { queries: ['i tried'] }), row('v', { queries: ['in 7 days', 'i tried'] })], F(), NOW);
     expect(r.kept.length).toBe(1);
     expect(r.kept[0].queries).toEqual(['i tried', 'in 7 days']);
+  });
+});
+
+describe('runSweep with searches from signals', () => {
+  it('runs the live signal searches with the file searches and does not repeat one the file has', async () => {
+    const ins = db_().prepare(`INSERT INTO signal_searches VALUES (?, 'theme:x', ?, ?, NULL)`);
+    ins.run('gta 6', NOW.toISOString(), '2026-11-27T00:00:00Z');
+    ins.run('for 24 hours', NOW.toISOString(), '2026-11-27T00:00:00Z');
+    ins.run('old one', '2026-11-01T00:00:00Z', '2026-11-08T00:00:00Z');
+    const s = await runSweep(NOW, { run: fakeRun({ week: [row('w1')], month: [] }), sources: sources(['i made a game in', 'for 24 hours']), cfg, log: () => {} });
+    const c = JSON.parse(readFileSync(join(dir, '.sweep', 'week', 'config.json'), 'utf8'));
+    expect(c.queries).toEqual(['i made a game in', 'for 24 hours', 'gta 6']);
+    expect(s.searches).toBe(6);
   });
 });
 

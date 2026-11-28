@@ -3,6 +3,10 @@ import { getState, setState } from './db.js';
 import { localHourMinute } from './time.js';
 import { collectWatchlist } from './yt/watchlist.js';
 import { collectDiscovery } from './yt/discovery.js';
+import { collectCharts } from './yt/charts.js';
+import { collectNetwork } from './yt/network.js';
+import { refreshSignalSearches } from './yt/signal-searches.js';
+import { genericWords } from './session/themes.js';
 import { syncOwnUploads } from './yt/own.js';
 import { syncOwnAnalytics } from './yt/analytics.js';
 import { collectCommentRequests } from './yt/comments.js';
@@ -48,7 +52,7 @@ async function settle(name: string, fn: (note: (n: string) => void) => Promise<u
 }
 
 /**
- * Every collector, shared by the scheduled pass and the session scout, minus the ones the channel turns off (collectorsOff). Comments run after the others so they
+ * Every collector (the YouTube charts and channel network included), shared by the scheduled pass and the session scout, minus the ones the channel turns off (collectorsOff). Comments run after the others so they
  * read the outliers this pass just refreshed; analytics last, after own uploads are synced. Never throws; each result is recorded in `runs`.
  */
 export async function collectAll(now: Date, sources: Sources = loadSources()): Promise<CollectResult[]> {
@@ -64,6 +68,8 @@ export async function collectAll(now: Date, sources: Sources = loadSources()): P
     ['wikipedia', () => collectWikipedia(undefined, now)],
     ['own', () => syncOwnUploads()],
     ['suggest', () => collectSuggestions(now)],
+    ['charts', (note) => collectCharts(now, sources, note)],
+    ['network', (note) => collectNetwork(now, sources, note)],
   ];
   const off = new Set(sources.collectorsOff ?? []);
   const collectors = all.filter(([name]) => !off.has(name));
@@ -72,6 +78,8 @@ export async function collectAll(now: Date, sources: Sources = loadSources()): P
     setState('last_discovery', now.toISOString());
   }
   const results = await Promise.all(collectors.map(([name, fn]) => settle(name, fn, now)));
+  // after the others, so the rising signals and themes it reads are this pass's; it only reads the scout's own data
+  results.push(await settle('signal-searches', async () => refreshSignalSearches(now, sources, genericWords()), now));
   results.push(await settle('comments', () => collectCommentRequests(now), now));
   // After `own`, so new uploads are known; quietly a no-op until the channel is signed in.
   results.push(await settle('analytics', () => syncOwnAnalytics(now), now));

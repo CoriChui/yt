@@ -10,6 +10,7 @@ import type { ApiStats } from '../yt/broker.js';
 import { WINDOWS } from '../../../tools/outliers/lib/windows.mjs';
 import { importOutliers } from './outliers.js';
 import { joinNetwork } from '../yt/network-store.js';
+import { activeSignalSearches } from '../yt/signal-searches-store.js';
 
 /**
  * `yt scout sweep`: the channel's broad sweep searches, each run for this month's and then this week's uploads, keep the
@@ -262,15 +263,18 @@ export async function runSweep(
   }
   const sourcesFile = o.sourcesFile ?? configFile('sources');
   const sources = o.sources ?? loadSources(sourcesFile);
-  const queries = sources.sweepQueries;
-  if (!queries.length) throw new Error(`no sweepQueries in ${sourcesFile}`);
+  if (!sources.sweepQueries.length) throw new Error(`no sweepQueries in ${sourcesFile}`);
+  // the searches built from rising signals run with the file's own (src/yt/signal-searches.ts); the file is not edited
+  const fixed = new Set(sources.sweepQueries.map((q) => q.toLowerCase().trim()));
+  const queries = [...sources.sweepQueries, ...activeSignalSearches(now).map((s) => s.query).filter((q) => !fixed.has(q))];
 
   const searches = queries.length * WINDOW_NAMES.length;
   const lastUnits = last && last.status !== 'running' && last.units > 0 ? last.units : 0;
   const units = lastUnits || searches * UNITS_PER_SEARCH;
   const minutes = Math.ceil((searches * SECONDS_PER_SEARCH) / 60);
   const reserve = sweepReserve(new Date());
-  log(`${queries.length} searches x ${WINDOW_NAMES.length} windows, about ${minutes} min and up to ${units} API units; ${reserve} units kept back for idea-gather`);
+  const extra = queries.length - sources.sweepQueries.length;
+  log(`${queries.length} searches${extra ? ` (${extra} from signals)` : ''} x ${WINDOW_NAMES.length} windows, about ${minutes} min and up to ${units} API units; ${reserve} units kept back for idea-gather`);
 
   // checked again under a write lock, so two sweeps started at the same moment cannot both get a row
   const id = getDb().transaction(() => {
