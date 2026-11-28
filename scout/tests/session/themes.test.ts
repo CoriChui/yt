@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { freshDb } from '../helpers.js';
 import type { Db } from '../../src/db.js';
-import { buildThemes, themeItems, themeTerms, type ThemeItem } from '../../src/session/themes.js';
+import { buildThemes, genericWords, themeItems, themeTerms, type ThemeItem } from '../../src/session/themes.js';
+import type { Sources } from '../../src/config.js';
 
 const NOW = new Date('2026-11-20T12:00:00Z');
 let n = 0;
@@ -68,8 +69,35 @@ describe('buildThemes', () => {
   });
 
   it('leaves out the idea score generic words', () => {
-    const items = [item('Amazing video today', 'A'), item('Amazing video again', 'B')];
-    expect(buildThemes(items, { generic: ['amazing'] }).map((t) => t.label)).toEqual(['video']);
+    const items = [item('Amazing robot today', 'A'), item('Amazing robot again', 'B')];
+    expect(buildThemes(items, { generic: ['amazing'] }).map((t) => t.label)).toEqual(['robot']);
+  });
+
+  // 2026-11-29 live pack: the top themes were "day", "built", "actually", "every", "full", the sweep's own format words.
+  it('a format word the sweep searched for is not a theme', () => {
+    const sources = { sweepQueries: ['for 100 days', 'i built', 'can you actually'], discoveryQueries: [] } as unknown as Sources;
+    const items = [
+      item('I Survived 100 Days as Godzilla in Minecraft', 'A'),
+      item('100 Days of Deception', 'B'),
+      item('I Built a Windmill in the Forest', 'C'),
+      item('I Built a Castle in Minecraft', 'D'),
+      item('Can You Actually Fish in GTA 6?', 'E'),
+    ];
+    expect(buildThemes(items, { generic: genericWords(sources) }).map((t) => t.label)).toEqual(['minecraft']);
+  });
+});
+
+describe('genericWords', () => {
+  it('takes the sweep search words but leaves the discovery topics', () => {
+    const w = genericWords({ sweepQueries: ['for 100 days'], discoveryQueries: ['nes enemy ai explained'] } as unknown as Sources);
+    expect(w).toContain('day');
+    expect(w).not.toContain('nes');
+  });
+});
+
+describe('title framing words', () => {
+  it('are dropped: full, every, only, top, best, actually, worth', () => {
+    expect(themeTerms('【FULL】 Every Windmill Only the Top Best, Actually Worth It?')).toEqual(['windmill']);
   });
 
   it('caps the list', () => {

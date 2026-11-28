@@ -85,7 +85,7 @@ export async function collectAll(now: Date, sources: Sources = loadSources()): P
   }
   const results = await Promise.all(collectors.map(([name, fn]) => settle(name, fn, now)));
   // after the others, so the rising signals and themes it reads are this pass's; it only reads the scout's own data
-  results.push(await settle('signal-searches', async () => refreshSignalSearches(now, sources, genericWords()), now));
+  results.push(await settle('signal-searches', async () => refreshSignalSearches(now, sources, genericWords(sources)), now));
   results.push(await settle('comments', () => collectCommentRequests(now), now));
   // After `own`, so new uploads are known; quietly a no-op until the channel is signed in.
   results.push(await settle('analytics', () => syncOwnAnalytics(now), now));
