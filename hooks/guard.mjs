@@ -5,12 +5,15 @@
 // error still denies a command that looks dangerous (see RISKY); a harmless one
 // goes through with a warning, so a parse bug in the guard never blocks plain work.
 // prompt (the UserPromptSubmit event) and the capture half of pre-write never block: see hooks/lib/capture.mjs.
+// Capture also follows a session that cds out of its video folder (hooks/lib/session-video.mjs).
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { findProjectRoot } from '../tools/core/lib/project.mjs'
 import { capturePreWrite, capturePrompt } from './lib/capture.mjs'
 import { buildContext, videoRoot } from './lib/context.mjs'
-import { decidePreBash, decidePreWrite, sessionStartSummary, spinLoopDecision, youtubeWriteDecision } from './lib/decide.mjs'
+import { tiedRoot, tieSession } from './lib/session-video.mjs'
+import { decidePreBash, decidePreWrite, sessionStartSummary, spinLoopDecision, visibleBrowserDecision, visibleBrowserWriteDecision, youtubeWriteDecision } from './lib/decide.mjs'
 
 const event = process.argv[2]
 const MAX = 512 * 1024 * 1024
@@ -55,26 +58,47 @@ const RISKY = /\bgit\s+(?:-\S+\s+)*(?:push|commit|reset|rebase|clean|filter-bran
 let input = null
 try {
   input = JSON.parse(readFileSync(0, 'utf8') || '{}')
-  const ctx = buildContext({ cwd: input.cwd ?? process.cwd(), env: process.env })
+  // TEMP-DEBUG-PROMPT: remove before commit
+  if (event === 'prompt') try { (await import('node:fs')).appendFileSync('/private/tmp/claude-501/-Users-konstantintsoy-Desktop-web-youtube-nes-rebuild/76fb1696-c0a0-4c82-9440-81c71859cde5/scratchpad/prompt-hook-debug.jsonl', JSON.stringify({ at: new Date().toISOString(), cwd: input.cwd, sid: input.session_id, keys: Object.keys(input), head: String(input.prompt ?? '').slice(0, 60), env: { YT_PROJECT: process.env.YT_PROJECT, YT_SESSIONS: process.env.YT_SESSIONS } }) + '\n') } catch {}
+  const cwd = input.cwd ?? process.cwd()
+  const file = input.tool_input?.file_path
+  const ctx = buildContext({ cwd, env: process.env })
+  // capture follows the session, not only the cwd: see hooks/lib/session-video.mjs
+  const fileRoot = event === 'pre-write' && typeof file === 'string' && file ? findProjectRoot(dirname(resolve(cwd, file))) : null
+  for (const root of [ctx?.kind === 'video' ? ctx.root : null, fileRoot]) {
+    if (root) try { tieSession(input.session_id, root, process.env) } catch {}
+  }
+  const captureCtx = () => {
+    if (ctx?.kind === 'video') return ctx
+    const root = fileRoot ?? tiedRoot(input.session_id, process.env)
+    const c = root ? buildContext({ cwd: root, env: process.env }) : null
+    return c?.kind === 'video' ? { ...c, cwd: resolve(cwd) } : null
+  }
   if (ctx) {
     if (event === 'pre-bash' && process.env.YT_GUARD_FAIL_FOR_TEST) throw new Error('forced failure for the tests')
     if (event === 'pre-bash') emit(decidePreBash(input.tool_input?.command ?? '', ctx, commitDiff))
     else if (event === 'pre-write') {
-      const verdict = decidePreWrite(input.tool_input?.file_path, ctx)
-      if (verdict.decision === 'allow') note('PreToolUse', capturePreWrite(input.tool_input?.file_path, ctx))
+      const verdict = decidePreWrite(file, ctx, input.tool_input)
+      if (verdict.decision === 'allow') note('PreToolUse', capturePreWrite(file, captureCtx()))
       else emit(verdict)
-    } else if (event === 'prompt') note('UserPromptSubmit', capturePrompt(input, ctx))
+    } else if (event === 'prompt') note('UserPromptSubmit', capturePrompt(input, captureCtx()))
     else if (event === 'session-start' && ctx.kind === 'video') {
       const pad = join(ctx.root, 'scratchpad.md')
       process.stdout.write(sessionStartSummary(ctx, existsSync(pad) ? readFileSync(pad, 'utf8') : ''))
     }
   }
-  // outside any yt folder only the channel writes (they reach the live channel from anywhere) and loops that
-  // only spin (they load the whole machine, and every render on it) are held
+  // outside any yt folder only the channel writes (they reach the live channel from anywhere), loops that
+  // only spin (they load the whole machine, and every render on it) and visible browser windows (they take the
+  // owner's focus, and the scripts that open them often sit in a scratchpad) are held
   else if (event === 'pre-bash') {
     const command = input.tool_input?.command ?? ''
-    const held = youtubeWriteDecision(command, input.cwd ?? process.cwd()) ?? spinLoopDecision(command)
+    const held = youtubeWriteDecision(command, cwd) ?? spinLoopDecision(command) ?? visibleBrowserDecision(command)
     if (held) emit(held)
+  } else if (event === 'prompt') note('UserPromptSubmit', capturePrompt(input, captureCtx()))
+  else if (event === 'pre-write') {
+    const held = visibleBrowserWriteDecision(input.tool_input)
+    if (held) emit(held)
+    else note('PreToolUse', capturePreWrite(file, captureCtx()))
   }
 } catch (e) {
   // a prompt is never blocked

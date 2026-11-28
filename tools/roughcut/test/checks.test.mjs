@@ -104,6 +104,16 @@ test('line vs picture: a spoken number must be on screen', () => {
   assert.equal(linePicture(cut([{ ...said, voice: 'It took forty-seven seconds.' }]), { config }).length, 1)
 })
 
+test('line vs picture: a name shown only as a logo counts through namesShown', () => {
+  const said = beat({ label: 'Icons', voice: 'Today I am building a city with Three.js.' })
+  // "Three" reads as both a name and the number 3; the listed name clears both
+  const r = linePicture(cut([said]), { config })
+  assert.ok(r.some(l => /named but not on screen: Three/.test(l)))
+  assert.deepEqual(linePicture(cut([{ ...said, namesShown: ['Three.js'] }]), { config }), [])
+  // a name it does not list still fails
+  assert.equal(linePicture(cut([{ ...said, voice: 'A city with Three.js and Vite.', namesShown: ['Three.js'] }]), { config }).length, 1)
+})
+
 test('line vs picture: a plain rate in the config allow list needs no picture, any other number still does', () => {
   const rate = beat({ label: 'Rate', voice: 'It redraws sixty times a second.' })
   assert.deepEqual(linePicture(cut([rate]), { config }), [])

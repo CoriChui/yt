@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { compare } from './align.mjs';
+import { recordingPauses, snapToPauses } from './pauses.mjs';
 import { isRecording, sha256File } from './source.mjs';
 import { readCut } from '../../roughcut/lib/cut.mjs';
 import { beatAt, beatFrames, fmtTimeline, parseTime, rawSpan, shiftForGrowth, timelineStarts } from '../../roughcut/lib/timeline.mjs';
@@ -40,6 +41,24 @@ export function voiceSpans(words, scriptParagraphs, beats) {
   return voiced.map((v, k) => {
     const p = r.paragraphs[k];
     return { beat: v.i + 1, voice: v.voice, from: p?.start ?? null, to: p?.end ?? null };
+  });
+}
+
+/**
+ * A reading the clone made from text (yt voice clone read) knows where each line starts and ends in the file: the
+ * sidecar's lines. Those replace the transcript's guess, which put line edges up to a second early, so a piece lost its
+ * last word and the next one began with it (gta6-style-city, 2026-11-23: the owner trimmed 19 clips by hand in Resolve).
+ * A line whose text changed since the read keeps its transcript span. Nothing changes without a read sidecar, or when
+ * the recording is not as long as the reading the sidecar describes (a tempo-shaped copy: its times no longer hold).
+ */
+export function cloneReadSpans(spans, sidecar, { recordingSec, tolSec = 0.05 } = {}) {
+  if (sidecar?.mode !== 'read' || !Array.isArray(sidecar.lines)) return spans;
+  if (!(Math.abs(recordingSec - sidecar.sec) <= tolSec)) return spans;
+  const byBeat = new Map(sidecar.lines.map((l) => [l.beat, l]));
+  return spans.map((s) => {
+    const l = byBeat.get(s.beat);
+    if (!l || oneLine(l.line) !== oneLine(s.voice) || !Number.isFinite(l.start) || !Number.isFinite(l.end)) return s;
+    return { ...s, from: l.start, to: l.end };
   });
 }
 
@@ -353,7 +372,8 @@ const CHANGED = 'the voice changed since retime: run yt audio retime again';
 /**
  * The saved timing, or null before the first yt audio retime. Throws on a file that can't be read, and when
  * the voice is not the one that was timed: the words file was written again after the retime, or voiceFile
- * (config voice.file, when given) is not the recording the words were heard from.
+ * (config voice.file, when given) is not the recording the words were heard from. The spans come back with each
+ * join between two lines moved onto the real pause in the recording (lib/pauses.mjs; audio.snapToPauses false turns it off).
  */
 export function loadTiming(config, { voiceFile = null } = {}) {
   const file = timingFile(config);
@@ -369,5 +389,28 @@ export function loadTiming(config, { voiceFile = null } = {}) {
   if (!t.words || !fs.existsSync(t.words)) throw new Error(`the words file ${t.words} is gone; run yt audio retime again`);
   if (sha256File(t.words) !== t.wordsHash) throw new Error(`${CHANGED} (${t.words} was written again after it)`);
   if (voiceFile && !isRecording(t.recording, voiceFile)) throw new Error(`${CHANGED} (voice.file ${voiceFile} is not the recording it timed, ${t.recording.path})`);
-  return { ...t, file };
+  const pauses = config.audio?.snapToPauses === false ? null : pausesOf(t.recording.path);
+  return { ...t, spans: pauses ? snapToPauses(t.spans, pauses) : t.spans, file };
+}
+
+const pauseCache = new Map();
+/** The recording's pauses (lib/pauses.mjs), once per file and version; null when it can't be read (no snapping then). */
+export function pausesOf(file) {
+  let key;
+  try {
+    const st = fs.statSync(file);
+    key = `${file}:${st.size}:${st.mtimeMs}`;
+  } catch {
+    return null;
+  }
+  if (!pauseCache.has(key)) {
+    let p = null;
+    try {
+      p = recordingPauses(file);
+    } catch {
+      p = null;
+    }
+    pauseCache.set(key, p);
+  }
+  return pauseCache.get(key);
 }

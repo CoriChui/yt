@@ -184,6 +184,14 @@ local ok, err = pcall(function()
     log("lut", lut)
     log("lut_graded", graded .. " of " .. listed)
   end
+  -- Video tracks named from the spec (the beat overlays' "Kinetic type" lane); a name Resolve refuses is counted, never fatal.
+  local named, toName = 0, 0
+  for ti, name in pairs(spec.videoTrackNames or {}) do
+    toName = toName + 1
+    local okn, res = pcall(function() return tl:SetTrackName("video", ti, name) end)
+    if okn and res then named = named + 1 end
+  end
+  if toName > 0 then log("video_track_names", named .. " of " .. toName) end
   local tracks = tl:GetTrackCount("audio") or 0
   log("audio_tracks", tracks)
 

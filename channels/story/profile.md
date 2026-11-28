@@ -8,7 +8,7 @@ An animated channel about the near future: what AI will do to work and daily lif
 
 - Format: animated scenes with a stylized cartoon host or character, read in the owner's own voice (owner leaning, 2026-11-18). Commentary carried by a story, not a talking head.
 - No face, like every channel here (shared rules in AGENTS.md). A cartoon character is fine; a photo-real avatar made from the owner's face is a face.
-- No brand and no public name yet. The owner picks them.
+- Name: Happy Nothingness (owner pick, 2026-11-25), handle @HappyNothingness, with @HappyNothingless claimed as the misspelling. Host: Dot (channels/story/dot/CHARACTER.md).
 
 ## Audience
 
@@ -36,5 +36,5 @@ Starting points from the 2026-11-24 research (one month of outliers, `yt outlier
 ## Not decided
 
 - One continuing character across episodes, or a new character each video.
-- The name, the look of the host, and the art style.
+- (Name and host settled 2026-11-25: Happy Nothingness, hosted by Dot.)
 - Long videos, Shorts or both.

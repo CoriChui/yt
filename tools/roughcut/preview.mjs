@@ -140,16 +140,28 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
     const samples = Math.round(len * 48000);
     const label = previewLabel(cut, i, starts);
     const memeGain = memes.gains[i] ?? 0;
-    const key = segmentKey([src, fs.statSync(src).mtimeMs, inSec, readSec, speed, label, height, 'pad2', 'frames', frames, ...(short ? ['short', overlayKey, starts[i].start] : []), b.mute || picture ? 'mute' : '', ...(still ? ['loop'] : []), ...(memeGain ? ['meme', memeGain] : []), ...(portrait ? ['portrait', width, h] : [])]);
+    // the beat's overlay (kinetic type), drawn over the picture from atSec into the beat, as on its own track in the timeline
+    const over = b.overlay ? { file: cut.media[b.overlay.src], at: b.overlay.atSec } : null;
+    if (over && !fs.existsSync(over.file)) throw new Error(`${beatWhere(cut, i, starts)}: its overlay file is missing: ${over.file}`);
+    const key = segmentKey([src, fs.statSync(src).mtimeMs, inSec, readSec, speed, label, height, 'pad2', 'frames', frames, ...(short ? ['short', overlayKey, starts[i].start] : []), b.mute || picture ? 'mute' : '', ...(still ? ['loop'] : []), ...(memeGain ? ['meme', memeGain] : []), ...(portrait ? ['portrait', width, h] : []), ...(over ? ['overlay', over.file, fs.statSync(over.file).mtimeMs, over.at] : [])]);
     const part = path.join(parts, `${key}.mov`);
     if (!fs.existsSync(part)) {
-      const v = `setpts=(PTS-STARTPTS)/${speed},scale=${width}:${h}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${width}:${h}:(ow-iw)/2:(oh-ih)/2:color=${pad},fps=${PREVIEW_FPS},tpad=stop_mode=clone:stop_duration=${len},trim=end_frame=${frames},format=yuv420p${short ? '' : `,drawtext=text='${drawtextEscape(label)}':x=24:y=h-th-18:fontsize=${Math.round(height / 54)}:fontcolor=0x7c7c8c:box=1:boxcolor=${pad}@0.7:boxborderw=8`}`;
+      const v = `setpts=(PTS-STARTPTS)/${speed},scale=${width}:${h}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${width}:${h}:(ow-iw)/2:(oh-ih)/2:color=${pad},fps=${PREVIEW_FPS},tpad=stop_mode=clone:stop_duration=${len},trim=end_frame=${frames},format=yuv420p`;
+      const labelF = `${short ? '' : `,drawtext=text='${drawtextEscape(label)}':x=24:y=h-th-18:fontsize=${Math.round(height / 54)}:fontcolor=0x7c7c8c:box=1:boxcolor=${pad}@0.7:boxborderw=8`}`;
       // a draft's picture is silent: a render's own sound would play under the draft voice
       const audio = !picture && hasAudio(src) && !b.mute;
       const args = ['-v', 'error', ...(still ? ['-loop', '1', '-framerate', String(PREVIEW_FPS)] : []), '-ss', String(inSec), '-t', String(readSec), '-i', src];
       if (!audio) args.push('-f', 'lavfi', '-t', String(len), '-i', 'anullsrc=r=48000:cl=stereo');
-      const ov = short && overlay ? (args.push('-ss', String(starts[i].start), '-t', String(readSec), '-i', overlay.file), audio ? 1 : 2) : null;
-      const vgraph = ov === null ? `[0:v]${v}[v]` : `[0:v]${v}[b];[${ov}:v]scale=${width}:${h},fps=${PREVIEW_FPS},setpts=PTS-STARTPTS,format=yuva444p[o];[b][o]overlay=eof_action=pass:format=auto,format=yuv420p[v]`;
+      let inputs = audio ? 1 : 2;
+      const ov = short && overlay ? (args.push('-ss', String(starts[i].start), '-t', String(readSec), '-i', overlay.file), inputs++) : null;
+      const bo = over ? (args.push('-i', over.file), inputs++) : null;
+      // each overlay's clock starts at 0 (a file's own start time would shift it), the beat overlay then moved to its at
+      const layers = [
+        ...(ov === null ? [] : [`[${ov}:v]scale=${width}:${h},fps=${PREVIEW_FPS},setpts=PTS-STARTPTS,format=yuva444p`]),
+        ...(bo === null ? [] : [`[${bo}:v]setpts=PTS-STARTPTS,scale=${width}:${h}:flags=lanczos,fps=${PREVIEW_FPS},setpts=PTS+${over.at}/TB,format=yuva444p`]),
+      ];
+      const vgraph = !layers.length ? `[0:v]${v}${labelF}[v]`
+        : [`[0:v]${v}[b0]`, ...layers.map((l, k) => `${l}[o${k}];[b${k}][o${k}]overlay=eof_action=pass:format=auto${k === layers.length - 1 ? `,format=yuv420p${labelF}[v]` : `[b${k + 1}]`}`)].join(';');
       args.push('-filter_complex', `${vgraph};${audio ? `[0:a]${atempo(speed)},${memeGain ? `volume=${Number(memeGain.toFixed(2))}dB,` : ''}aresample=48000,aformat=channel_layouts=stereo,apad,atrim=end_sample=${samples}[a]` : `[1:a]apad,atrim=end_sample=${samples}[a]`}`, '-map', '[v]', '-map', '[a]');
       args.push('-c:v', 'libx264', '-crf', '20', '-preset', 'veryfast', '-c:a', 'pcm_s16le', '-y', part);
       run(capThreads(args));

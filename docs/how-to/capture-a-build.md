@@ -36,6 +36,10 @@ The hooks do the work, in a video folder in build mode only (`hooks/lib/capture.
 2. The first Write or Edit inside a tracked path after that opens a card (`R1`, `R2`, ...) with the owner's words as typed and freezes the before state. A request that leads to no edit makes no card.
 3. The owner's next request closes the card. If anything changed, the after state is frozen first.
 
+The session doesn't have to stay in the video folder. Any hook that runs there, or an edit to a file inside it, ties the session id to that video (one small file per session in `~/.local/share/yt/sessions`, or `YT_SESSIONS`; ties older than 30 days are dropped, see `hooks/lib/session-video.mjs`). After that, prompts and edits from any folder, say the game folder tracked as `../../build`, still log and open cards for that video. A session that never touched a video folder logs nothing. Only capture follows the tie: the guard's checks still go by the current folder.
+
+Two limits. A message typed while the agent is mid-turn doesn't fire the prompt hook, so it isn't logged. There's no command to add one yet: append the row to `capture/prompts.jsonl`, put it in `state.json`'s `pending`, then run `yt freeze before`. And an edit made through the shell is never seen (`yt capture status` warns).
+
 A freeze never blocks an edit. If one fails, the agent gets a line, the edit goes on and the scratchpad's Log gets a row. Each hook answer is one line in the agent's context.
 
 Cards live in `capture/cards.jsonl` with a readable `capture/cards.md`, both tracked like the scratchpad. Freezes live in the output folder, `<output>/capture/freezes/<card>-before/` and `-after/`, each with a `freeze.json`. Copies clone on APFS, so they are fast.

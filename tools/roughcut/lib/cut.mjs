@@ -114,6 +114,13 @@ export function readCut(cut, { config = null, root = configRoot(config) } = {}) 
       if (!(sb && typeof sb === 'object' && ['tighten', 'retime'].includes(sb.by) && typeof sb.speed === 'number' && sb.speed > 0 && sb.speed <= 30)) problems.push(`${where}: speedBy must be { "by": "tighten" or "retime", "speed": a number }`);
       else base.speedBy = { by: sb.by, speed: sb.speed };
     }
+    // overlay: a transparent clip (kinetic type) drawn over the beat on its own video track, `at` seconds into the beat's timeline time
+    if (b?.overlay !== undefined) {
+      const o = b.overlay;
+      if (!(o && typeof o === 'object' && typeof o.src === 'string' && typeof o.at === 'number' && o.at >= 0)) problems.push(`${where}: overlay must be { "src": a media key, "at": seconds into the beat (0 or more) }`);
+      else if (!(o.src in media)) problems.push(`${where}: overlay src "${o.src}" is not in media`);
+      else base.overlay = { src: o.src, atSec: o.at };
+    }
     if (b?.search !== undefined) {
       try {
         base.searchSec = parseTime(b.search, 'search');

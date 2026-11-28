@@ -38,6 +38,9 @@ What the page does:
 - Per line: its takes show as buttons (click one to hear it and use it), A approves the line (or takes the approval back),
   Reset line forgets its takes, Reset all starts a fresh list. Nothing deletes a recording; the old list is kept as
   `<output>/audio/booth.<time>.json`. With "skip approved lines" on, recording jumps over approved lines.
+- The one exception: `voice.booth.keepOldTakes: false` in `video.json` (default `true`). Then a new take of a line becomes its
+  take (its pick and approval go) and the line's older takes are deleted for good, lock and all. A take that is still another
+  line's take stays. The rule is `dropOldTakes` in `tools/voice/lib/booth-state.mjs`.
 - No guide or preview sound reaches a take: while recording, the page mutes the cut (and the beeps) unless "headphones on" is
   ticked. Without headphones the cut is silent during a take.
 

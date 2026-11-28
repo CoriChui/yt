@@ -73,7 +73,10 @@
   .takes button { padding:2px 9px; font-size:12.5px; border-radius:12px; }
   .takes button.on { border-color:var(--acc); color:var(--acc); }
   .takes button.ok { border-color:var(--ok); color:var(--ok); }
-  .takes button.guide { border-color:#4b5f8f; color:#a9bdf0; }
+  .tp.gtog.on { color:#a9bdf0; background:#1f2740; }
+  /* the guide reading's wave under each line's words (bright on the current line, with the playhead) */
+  .ln canvas.gw { height:26px; margin-top:6px; cursor:pointer; opacity:.35; transition:opacity .5s ease; }
+  .ln.cur canvas.gw { opacity:1; }
 </style>
 </head>
 <body>
@@ -92,6 +95,8 @@
     <button class="tp" id="bPlay" title="Play / pause (space)" aria-label="Play"><svg viewBox="0 0 24 24"><path d="M7.5 5v14L18 12z"/></svg></button>
     <button class="tp" id="bNext" title="Next line (→)" aria-label="Next line"><svg viewBox="0 0 24 24"><path d="M15.8 5H18v14h-2.2zM4.5 5v14L15 12z"/></svg></button>
     <button class="tp" id="bLoop" title="Loop the current line (O)" aria-label="Loop the current line"><svg viewBox="0 0 24 24" class="st"><path d="M16.5 3.5l3 3-3 3M4.5 11.5v-1a4 4 0 0 1 4-4h11M7.5 20.5l-3-3 3-3M19.5 12.5v1a4 4 0 0 1-4 4h-11"/></svg></button>
+    <button class="tp gtog" id="bCutSnd" title="The cut's own sound (music and effects) on or off (M). Off: you hear only your takes and the guide. Recording without headphones keeps it off either way." aria-label="Cut sound" aria-pressed="true"><svg viewBox="0 0 24 24" class="st"><path d="M9 17.5V6l10-2v11.5"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/></svg></button>
+    <button class="tp gtog" id="bGuideOn" title="Guide voice on or off for the whole cut (G or ⌘G). Playing: it plays on every line that has no take yet; your take plays where there is one. Recording: it plays only with headphones on." aria-label="Guide voice" aria-pressed="false"><svg viewBox="0 0 24 24" class="st"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>
   </div>
   <span class="sp"></span>
   <button id="bOk" class="go" title="Approve the current line (A)">✓ Approve line</button>
@@ -119,7 +124,7 @@ let lines = [], st = { segments: [], approved: {}, assigned: {} }, total = 0;
 let ctx, stream, src, analyser, node;
 let mode = 'idle';        // idle | rec | play
 let segId = null, upQ = [], upChain = Promise.resolve();   // the take on disk while it records
-let chunks = [], segStart = 0, jumping = false, cur = -1, raf = 0, playing = [], playGen = 0, guideLine = null;
+let chunks = [], segStart = 0, jumping = false, cur = -1, raf = 0, playing = [], playGen = 0;
 const bufs = {};          // segment file -> AudioBuffer
 const spans = {};         // line n -> speech span verdict cache
 let F, R, tok, wordTok = [], live = null, liveQ = [], sendChain = Promise.resolve(), liveOn = false;
@@ -152,8 +157,9 @@ async function load() {
   setState(await getJSON('state.json'));
   $('verdict').textContent = '';
   loadGuides();
-  $('col').innerHTML = lines.map((l, i) => `<div class="ln${l.joinsNext ? ' joins' : ''}${l.continues ? ' cont' : ''}" data-i="${i}"><div class="rl"><u></u></div><span class="tm">${l.n} · ${fmt(l.slotStart)}</span><span class="words">${l.words.map((w) => `<span>${w}</span>`).join(' ')}</span></div>`).join('');
-  addEventListener('resize', () => { anchors = null; });
+  $('col').innerHTML = lines.map((l, i) => `<div class="ln${l.joinsNext ? ' joins' : ''}${l.continues ? ' cont' : ''}" data-i="${i}"><div class="rl"><u></u></div><span class="tm">${l.n} · ${fmt(l.slotStart)}</span><span class="words">${l.words.map((w) => `<span>${w}</span>`).join(' ')}</span><canvas class="gw"></canvas></div>`).join('');
+  addEventListener('resize', () => { anchors = null; lines.forEach((_, i) => drawLineWave(i, -1)); });
+  guideWaves();
   document.fonts?.ready.then(() => { anchors = null; });
   for (const el of document.querySelectorAll('.ln')) el.onclick = () => seekLine(+el.dataset.i);
   seek(Math.max(0, lines[0].slotStart - PRE));
@@ -268,7 +274,8 @@ function beep() {
 // the recognizer hears from the mic; while playing a take, what was said in it by now. Nothing moves on a timer.
 function paintWords(i, t) {
   const ws = document.querySelectorAll('.ln')[i].querySelectorAll('.words > span');
-  const times = mode !== 'play' ? null : guideLine ? (guideLine === lines[i].n ? guideTimes(i) : null) : wordTimes(i);
+  const n = lines[i].n, byGuide = guideOn && guides[n] && !st.assigned[n];   // the guide is what plays on this line
+  const times = mode !== 'play' ? null : byGuide ? guideTimes(i) : wordTimes(i);
   ws.forEach((s, j) => {
     let said = false;
     if (times) said = times[j] !== null && times[j] <= t;
@@ -364,6 +371,9 @@ function loop() {
       if (mode === 'rec') recTick(t);
       if (mode !== 'idle' && (v.ended || t >= total - 0.05)) mode === 'rec' ? stopRec() : stopPlay();
       drawSeq(t);
+      const ci = lineAt(t);
+      if (gwCur !== ci && gwCur >= 0) drawLineWave(gwCur, -1);   // the line we left: no playhead
+      gwCur = ci; drawLineWave(ci, t);
       teleScroll(t);
     } catch (e) {
       console.error(e);
@@ -434,13 +444,16 @@ async function startRec() {
   if (Math.abs(t - lines[lineAt(t)].slotStart) < 0.05) t = Math.max(0, t - PRE);
   seek(Math.max(0, t));
   await seeked();
-  v.muted = !R.playbackAllowed({ recording: true, headphones: $('snd').checked });   // nothing from the speakers may reach the take
+  v.muted = !R.cutSoundOn({ recording: true, headphones: $('snd').checked, cutSound });   // nothing from the speakers may reach the take
   chunks = [];
+  const gls = await recGuideLoad(v.currentTime);
   await listenStart(v.currentTime);
   await v.play();
+  recGuidePlay(gls);
   segStart = rollFrom = v.currentTime;
   await segOpen();
   mode = 'rec';
+  if (guideOn && !$('snd').checked) $('verdict').innerHTML = '<span class="w">The guide voice stays quiet while you record: tick headphones on to hear it.</span>';
   $('bRec').textContent = '■ Stop recording';
 }
 
@@ -457,12 +470,15 @@ async function recTick(t) {
   if (target - t < 1) return;
   jumping = true;
   v.pause();
+  recGuideStop();
   await saveSegment();
   seek(target);
   await seeked();
   chunks = [];
+  const gls = await recGuideLoad(target);
   await listenStart(target);
   await v.play();
+  recGuidePlay(gls);
   segStart = rollFrom = v.currentTime;
   await segOpen();
   jumping = false;
@@ -472,6 +488,7 @@ async function stopRec() {
   if (mode !== 'rec') return;
   mode = 'idle';
   v.pause();
+  recGuideStop();
   $('bRec').textContent = '● Record';
   await saveSegment();
 }
@@ -531,9 +548,12 @@ async function play(from, until = total, only = null) {
   if (gen !== playGen) return;
   seek(from); await seeked();
   if (gen !== playGen) return;
-  v.muted = !R.playbackAllowed({ recording: false, headphones: $('snd').checked });
+  v.muted = !R.cutSoundOn({ recording: false, headphones: $('snd').checked, cutSound });
   const want = Object.entries(st.assigned).filter(([n, a]) => (!only || +n === only) && a.region[1] > from && a.region[0] < until);
-  await Promise.all(want.map(([, a]) => getBuf(a.file)));
+  // the guide switch: the guide reading plays on every line in range that has no take yet, from the line's slot start
+  const gwant = !guideOn ? [] : lines.filter((l) => guides[l.n] && !st.assigned[l.n] && (!only || l.n === only)
+    && l.slotStart < until && l.slotStart + (guides[l.n].dur ?? l.slotEnd - l.slotStart) > from);
+  await Promise.all([...want.map(([, a]) => getBuf(a.file)), ...gwant.map((l) => guideBuf(l.n).catch(() => null))]);
   if (gen !== playGen) return;
   if (!stream) await startMic().catch(() => {});
   await listenStart(from);   // rehearsing: the words you say light up on lines that have no take yet
@@ -550,6 +570,15 @@ async function play(from, until = total, only = null) {
     node.start(c0 + (a0 - t0), a0 - s.offset, a1 - a0);
     playing.push(node);
   }
+  for (const l of gwant) {
+    const b = gbufs[l.n]?.buf;
+    if (!(b instanceof AudioBuffer)) continue;
+    const a0 = Math.max(l.slotStart, t0), a1 = Math.min(l.slotStart + b.duration, until);
+    if (a1 <= a0) continue;
+    const node = ctx.createBufferSource(); node.buffer = b; node.connect(ctx.destination);
+    node.start(c0 + (a0 - t0), a0 - l.slotStart, a1 - a0);
+    playing.push(node);
+  }
   mode = 'play';
   $('bPlay').innerHTML = PLAY_ICON.pause; $('bPlay').setAttribute('aria-label', 'Pause');
   const token = ++playToken;
@@ -560,7 +589,6 @@ async function play(from, until = total, only = null) {
 }
 function stopPlay() {
   playGen++;
-  guideLine = null;
   for (const n of playing) { try { n.stop(); } catch {} }
   playing = [];
   if (mode === 'play') { listenStop(); live = null; $('hear').textContent = ''; }
@@ -580,30 +608,107 @@ async function loadGuides() {
   $('bGuides').disabled = !g.on || g.making;
   if (!g.on) $('bGuides').title = 'The guide voice is not installed on this Mac (see the how-to)';
   takeChips();
+  guideWaves();
 }
-async function playGuide() {
-  if (mode === 'rec') return;
-  const l = lines[cur], g = guides[l.n];
-  if (!g) { $('verdict').innerHTML = '<span class="w">No guide reading for this line yet.</span>'; return; }
-  stopPlay();
-  const gen = playGen;   // a click or a stop while this is still loading cancels it
+
+// the guide reading as a wave: in the sequence lane at the line's slot (behind the take), and under the line's words
+const GW_RATE = 200;   // peaks a second
+const gpeaks = {};     // line n -> { key, dur, p: Float32Array of peaks }
+let gwCur = -1;
+async function guideWaves() {
+  if (!lines.length || !document.querySelector('.ln')) return;
+  const dec = new OfflineAudioContext(1, 1, 48000);
+  for (const l of lines) {
+    const g = guides[l.n];
+    if (!g) { delete gpeaks[l.n]; continue; }
+    if (gpeaks[l.n]?.key === g.key) continue;
+    try {
+      const b = await dec.decodeAudioData(await (await fetch(`guide/${g.file}?v=${g.key}`)).arrayBuffer());
+      const x = b.getChannelData(0), per = b.sampleRate / GW_RATE, p = new Float32Array(Math.ceil(x.length / per));
+      for (let k = 0; k < p.length; k++) { let pk = 0; for (let j = Math.floor(k * per), e = Math.min(x.length, Math.floor((k + 1) * per)); j < e; j++) pk = Math.max(pk, Math.abs(x[j])); p[k] = pk; }
+      let mx = 0; for (const q of p) mx = Math.max(mx, q);
+      if (mx > 0) for (let k = 0; k < p.length; k++) p[k] /= mx;   // the guide is only a shape to follow: scale it to the lane
+      gpeaks[l.n] = { key: g.key, dur: b.duration, p };
+    } catch (e) { console.error('guide wave', l.n, e); continue; }
+    drawLineWave(lines.indexOf(l), -1);
+  }
+}
+function drawLineWave(i, t) {
+  const el = document.querySelectorAll('.ln')[i]?.querySelector('canvas.gw');
+  if (!el) return;
+  const d = fit(el), g = el.getContext('2d'), W = el.width, H = el.height, l = lines[i], gp = gpeaks[l.n];
+  g.clearRect(0, 0, W, H);
+  if (!gp) return;
+  const span = Math.max(l.slotEnd - l.slotStart, gp.dur), per = (span / W) * GW_RATE;
+  const played = t >= l.slotStart ? (t - l.slotStart) / span : -1;
+  for (let px = 0; px < W; px++) {
+    const k0 = Math.floor(px * per);
+    if (k0 >= gp.p.length) break;
+    let pk = 0; for (let k = k0; k < Math.min(gp.p.length, k0 + Math.max(1, per)); k++) pk = Math.max(pk, gp.p[k]);
+    const h = Math.max(d, pk * (H - 2 * d));
+    g.fillStyle = px / W < played ? '#ef8a3c' : '#a9bdf0';
+    g.fillRect(px, (H - h) / 2, 1, h);
+  }
+  // the end of the slot, when the guide runs past it
+  if (gp.dur > l.slotEnd - l.slotStart) { g.fillStyle = 'rgba(232,88,74,.8)'; g.fillRect(((l.slotEnd - l.slotStart) / span) * W, 0, d, H); }
+  if (played >= 0 && played <= 1) { g.fillStyle = mode === 'rec' ? '#e8584a' : '#f1eee8'; g.fillRect(played * W - d, 0, 2 * d, H); }
+}
+// the decoded guide reading of line n, for playback (decoded once per reading)
+async function guideBuf(n) {
+  const g = guides[n];
+  if (gbufs[n]?.key === g.key) return gbufs[n].buf;
   ctx ??= new AudioContext({ sampleRate: 48000 });
-  if (ctx.state === 'suspended') await ctx.resume();
-  const buf = gbufs[l.n] ?? await ctx.decodeAudioData(await (await fetch(`guide/${g.file}?v=${g.key}`)).arrayBuffer());
-  gbufs[l.n] = buf;
-  if (gen !== playGen) return;
-  seek(l.slotStart); await seeked();
-  if (gen !== playGen) return;
-  v.muted = !R.playbackAllowed({ recording: false, headphones: $('snd').checked });
-  await v.play();
-  if (gen !== playGen) { v.pause(); return; }
-  const node = ctx.createBufferSource(); node.buffer = gbufs[l.n]; node.connect(ctx.destination); node.start();
-  guideLine = l.n;   // the words light up with the guide's timing
-  playing.push(node);
-  mode = 'play';
-  $('bPlay').innerHTML = PLAY_ICON.pause;
-  const token = ++playToken, end = Math.max(l.slotEnd - l.slotStart, gbufs[l.n].duration) + 0.4;
-  setTimeout(() => { if (mode === 'play' && token === playToken) { if (looping) playGuide(); else stopPlay(); } }, end * 1000);
+  const buf = await ctx.decodeAudioData(await (await fetch(`guide/${g.file}?v=${g.key}`)).arrayBuffer());
+  gbufs[n] = { key: g.key, buf };
+  return buf;
+}
+// the guide switch, for the whole cut; remembered on this browser only
+// the cut's own sound (music and effects): the owner's switch (M), remembered in this browser; on by default
+let cutSound = true;
+try { cutSound = localStorage.getItem('booth.cutSound') !== '0'; } catch {}
+function setCutSound(on) {
+  cutSound = on;
+  try { localStorage.setItem('booth.cutSound', on ? '1' : '0'); } catch {}
+  $('bCutSnd').classList.toggle('on', on); $('bCutSnd').setAttribute('aria-pressed', String(on));
+  if (mode === 'play' || mode === 'rec') v.muted = !R.cutSoundOn({ recording: mode === 'rec', headphones: $('snd').checked, cutSound });
+}
+let guideOn = false;
+try { guideOn = localStorage.getItem('booth.guideOn') === '1'; } catch {}
+// while recording, the guide plays on every line from the playhead on (a re-take included), and only with headphones on:
+// from the speakers it would reach the microphone and the take
+let recGuide = [];
+const recGuideOk = () => guideOn && R.playbackAllowed({ recording: true, headphones: $('snd').checked });
+async function recGuideLoad(t0) {
+  if (!recGuideOk()) return [];
+  const ls = lines.filter((l) => guides[l.n] && l.slotStart + (guides[l.n].dur ?? l.slotEnd - l.slotStart) > t0);
+  await Promise.all(ls.map((l) => guideBuf(l.n).catch(() => null)));
+  return ls;
+}
+function recGuidePlay(ls) {
+  if (!recGuideOk()) return;
+  const t0 = v.currentTime, c0 = ctx.currentTime + 0.03;
+  for (const l of ls) {
+    const b = gbufs[l.n]?.buf;
+    if (!(b instanceof AudioBuffer)) continue;
+    const a0 = Math.max(l.slotStart, t0), a1 = l.slotStart + b.duration;
+    if (a1 <= a0) continue;
+    const node = ctx.createBufferSource(); node.buffer = b; node.connect(ctx.destination);
+    node.start(c0 + (a0 - t0), a0 - l.slotStart, a1 - a0);
+    recGuide.push(node);
+  }
+}
+function recGuideStop() { for (const n of recGuide) { try { n.stop(); } catch {} } recGuide = []; }
+function setGuideOn(on, init = false) {
+  guideOn = on;
+  try { localStorage.setItem('booth.guideOn', on ? '1' : '0'); } catch {}
+  $('bGuideOn').classList.toggle('on', on); $('bGuideOn').setAttribute('aria-pressed', String(on));
+  if (mode === 'rec') {   // recording: Liam stops now, or starts from here (headphones only)
+    recGuideStop();
+    if (on) recGuideLoad(v.currentTime).then((ls) => { if (mode === 'rec' && guideOn) recGuidePlay(ls); });
+    return;
+  }
+  if (!init) $('verdict').innerHTML = on ? '<span class="g">Guide voice on: it plays on every line that has no take yet.</span>' : 'Guide voice off.';
+  if (mode === 'play') play(v.currentTime);   // playing: carry on from here with the switch's new state
 }
 function playLine() {
   const l = lines[cur], a = st.assigned[l.n];
@@ -649,11 +754,9 @@ function lineSpan(l) {
 
 function takeChips() {
   const l = lines[cur], a = l && st.assigned[l.n];
-  const g = l && guides[l.n] ? `<button class="guide" id="bGuide" title="Hear one way to say this line, at the pace of its block (G)">🔈 Guide</button>` : '';
-  if (!a) { $('takes').innerHTML = g; if (g) $('bGuide').onclick = playGuide; return; }
-  $('takes').innerHTML = g + a.takes.map((f, k) => `<button data-f="${f}" class="${f === a.file ? (a.approved ? 'ok' : 'on') : ''}" title="${f}">take ${k + 1}${f === a.file ? (a.approved ? ' ✓' : ' ▶') : ''}</button>`).join('');
-  if (g) $('bGuide').onclick = playGuide;
-  for (const b of $('takes').querySelectorAll('button:not(.guide)')) b.onclick = async () => {
+  if (!a) { $('takes').innerHTML = ''; return; }
+  $('takes').innerHTML = a.takes.map((f, k) => `<button data-f="${f}" class="${f === a.file ? (a.approved ? 'ok' : 'on') : ''}" title="${f}">take ${k + 1}${f === a.file ? (a.approved ? ' ✓' : ' ▶') : ''}</button>`).join('');
+  for (const b of $('takes').querySelectorAll('button')) b.onclick = async () => {
     if (mode === 'rec') return;
     if (a.approved && b.dataset.f !== a.file) { $('verdict').innerHTML = '<span class="w">This line is approved: press A to take the approval back, then pick another take.</span>'; return; }
     setState(await (await fetch(`pick?n=${l.n}&file=${encodeURIComponent(b.dataset.f)}`, { method: 'POST' })).json());
@@ -731,6 +834,20 @@ function drawSeq(t) {
     g.fillRect(X(l.slotStart), top, Math.max(2, X(l.slotEnd) - X(l.slotStart)), 3 * d);
     g.fillStyle = i === cur ? '#f1eee8' : `rgba(${col},.95)`;
     g.fillText(`${ok ? '✓ ' : ''}${l.n}`, X(l.slotStart) + 2 * d, top - 6 * d);
+    // the guide reading, faint, where it plays (from the line's slot start); a take draws over it
+    const gp = gpeaks[l.n];
+    if (gp) {
+      g.fillStyle = a || !guideOn ? 'rgba(169,189,240,.25)' : 'rgba(169,189,240,.55)';
+      const q0 = Math.max(0, Math.floor(X(Math.max(l.slotStart, t0)))), q1 = Math.min(W, Math.ceil(X(Math.min(l.slotStart + gp.dur, t1))));
+      const per = Math.max(1, (WINDOW / W) * GW_RATE);
+      for (let px = q0; px < q1; px++) {
+        const k0 = Math.floor((t0 + (px / W) * WINDOW - l.slotStart) * GW_RATE);
+        if (k0 < 0 || k0 >= gp.p.length) continue;
+        let pk = 0; for (let k = k0; k < Math.min(gp.p.length, k0 + per); k++) pk = Math.max(pk, gp.p[k]);
+        const h = Math.max(1, pk * wh * 0.9);
+        g.fillRect(px, wy - h / 2, 1, h);
+      }
+    }
     if (!a) return;
     const s = seg(a.file), b = bufs[a.file];
     if (!(b instanceof AudioBuffer)) return;
@@ -837,6 +954,10 @@ $('bGuides').onclick = async () => {
 };
 $('bStop').onclick = () => (mode === 'rec' ? stopRec() : stopPlay());
 $('bBack').onclick = () => { if (mode === 'rec') return; const was = mode === 'play'; stopPlay(); const to = Math.max(0, v.currentTime - 5); seek(to); if (was) play(to); };
+$('bGuideOn').onclick = () => setGuideOn(!guideOn);
+$('bCutSnd').onclick = () => setCutSound(!cutSound);
+setCutSound(cutSound);
+setGuideOn(guideOn, true);
 $('bLoop').onclick = () => { looping = !looping; $('bLoop').classList.toggle('on', looping); if (looping && mode === 'play') playLine(); };
 $('bOk').onclick = approve;
 $('snd').onchange = () => { v.muted = !R.playbackAllowed({ recording: mode === 'rec', headphones: $('snd').checked }); };
@@ -859,13 +980,16 @@ $('bResetAll').onclick = async () => {
 $('bPrev').onclick = () => seekLine(cur - 1);
 $('bNext').onclick = () => seekLine(cur + 1);
 document.addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'SELECT' || e.metaKey || e.ctrlKey) return;
+  if (e.target.tagName === 'SELECT') return;
+  if ((e.metaKey || e.ctrlKey) && e.code === 'KeyG') { e.preventDefault(); setGuideOn(!guideOn); return; }   // ⌘G: the guide switch
+  if (e.metaKey || e.ctrlKey) return;
   // space plays and stops (and stops a recording); R records
   if (e.code === 'Space') { e.preventDefault(); if (mode === 'rec') stopRec(); else $('bPlay').click(); }
   else if (e.code === 'KeyR') $('bRec').click();
   else if (e.code === 'KeyJ') $('bBack').click();
   else if (e.code === 'KeyO') $('bLoop').click();
-  else if (e.code === 'KeyG') playGuide();
+  else if (e.code === 'KeyG') setGuideOn(!guideOn);
+  else if (e.code === 'KeyM') setCutSound(!cutSound);
   else if (e.code === 'KeyP') $('bPlay').click();
   else if (e.code === 'KeyL') playLine();
   else if (e.code === 'KeyA') approve();

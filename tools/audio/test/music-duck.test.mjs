@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { dbAt, envelopeExpr, mergeSpeech, musicEnvelope } from '../lib/music-duck.mjs';
+import { spawnSync } from 'node:child_process';
+
+import { dbAt, envelopeExpr, envelopeVolume, mergeSpeech, musicEnvelope } from '../lib/music-duck.mjs';
 import { speechIntervals } from '../lib/speech.mjs';
 
 const duck = { depthDb: -10, attackSec: 0.15, releaseSec: 0.6, minPauseSec: 1, floorDb: -60 };
@@ -157,4 +159,37 @@ test('speechIntervals: each heard word inside a piece moves with the piece; word
   near(got[0].start, 11.1); near(got[0].end, 11.6);
   near(got[1].start, 12); near(got[1].end, 12.9);
   near(got[2].start, 25.1); near(got[2].end, 25.5);
+});
+
+// owner 2026-11-23: the gta6 cut's music curve had 119 segments in one expression and ffmpeg 8.1 refused it
+// ("Cannot allocate memory"); it reads about 90. A long curve is split into several volume filters in a chain.
+const manyPts = () => {
+  const talk = [];
+  for (let s = 2; s < 290; s += 2.4) talk.push({ start: s, end: s + 1.1 });
+  return musicEnvelope({ startSec: 0, durSec: 300, gain: -8, fadeIn: 1, fadeOut: 2, underVoice: true }, talk, { ...duck, minPauseSec: 0.5 });
+};
+const volumes = (chain) => [...chain.matchAll(/volume=eval=frame:volume='([^']*)'/g)].map((m) => m[1]);
+
+test('envelopeVolume: a short curve is one volume filter with envelopeExpr', () => {
+  const pts = musicEnvelope(cue, speech, duck);
+  assert.equal(envelopeVolume(pts, 100), `volume=eval=frame:volume='${envelopeExpr(pts, 100)}'`);
+});
+
+test('envelopeVolume: a long curve is a chain of filters, each at most 60 segments, whose product is the envelope', () => {
+  const pts = manyPts();
+  assert.ok(pts.length > 200, `${pts.length} points`);
+  const exprs = volumes(envelopeVolume(pts, 0));
+  assert.ok(exprs.length > 1);
+  for (const e of exprs) assert.ok((e.match(/\*pow\(10/g) ?? []).length <= 60, 'at most 60 segments');
+  for (let k = 0; k < 400; k++) {
+    const t = 0.0137 + k * 0.7493;
+    if (t > 300) break;
+    near(exprs.reduce((g, e) => g * evalExpr(e, t), 1), 10 ** (dbAt(pts, t) / 20), 1e-4);
+  }
+  for (const p of pts) near(exprs.reduce((g, e) => g * evalExpr(e, p.t), 1), 10 ** (dbAt(pts, p.t) / 20), 1e-4);
+});
+
+test('envelopeVolume: ffmpeg runs the long chain', () => {
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'anullsrc=d=1', '-af', envelopeVolume(manyPts(), 0), '-f', 'null', '-'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
 });

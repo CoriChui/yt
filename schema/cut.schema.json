@@ -438,6 +438,22 @@
               "type": "string"
             }
           },
+          "namesShown": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "overlay": {
+            "description": "A transparent clip (kinetic type) on its own video track over this beat, at seconds into the beat's timeline time.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["src", "at"],
+            "properties": {
+              "src": { "type": "string" },
+              "at": { "type": "number", "minimum": 0 }
+            }
+          },
           "voice": {
             "type": "string"
           },

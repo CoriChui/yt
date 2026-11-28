@@ -39,6 +39,9 @@ function markerText(b) {
  * (default: as far as its cues reach).
  * extras.clipSound (optional): [{ file, startFrame, durFrames, name }], a beat's own sound baked with the duck under the voice
  * (lib/clip-sound.mjs), connected on lane -5 to its beat, from 0. One asset per file, after the music assets.
+ * A beat's overlay ({ src, atSec }, the kinetic type) is connected to that beat on its own lane above the picture (lane 1, or 2 over
+ * the captions), named "Kinetic type", atSec into the beat, and cut at the beat's end. One asset per media key, after the clip sound
+ * assets, so a cut without overlays keeps its ids; probes must hold each overlay's key.
  * Returns { xml, totalSec, problems }; a voice piece, cue, clip sound or music clip that starts after the last beat is named in problems.
  */
 export function buildFcpxml(cut, probes, overlay = null, voice = null, { cues = [], beatGains = {}, music = [], clipSound = [] } = {}) {
@@ -107,6 +110,18 @@ export function buildFcpxml(cut, probes, overlay = null, voice = null, { cues = 
     res.push(`      <media-rep kind="original-media" src="${esc(pathToFileURL(c.file).href)}"/>`);
     res.push('    </asset>');
   }
+  // the beat overlays (kinetic type): one asset per media key, after every other resource, so a cut without them keeps its ids
+  const overlayId = {};
+  for (const key of [...new Set(cut.beats.filter((b) => b.overlay).map((b) => b.overlay.src))]) {
+    const p = probes[key];
+    if (!p) throw new Error(`no media info for overlay ${key}`);
+    const fmtId = `r${next++}`;
+    overlayId[key] = `r${next++}`;
+    res.push(`    <format id="${fmtId}" frameDuration="1/${Math.round(p.fps || fps)}s" width="${p.width}" height="${p.height}"/>`);
+    res.push(`    <asset id="${overlayId[key]}" name="${esc(path.basename(cut.media[key]))}" start="0s" duration="${rt(frames(p.durationSec, fps), fps)}" hasVideo="1" format="${fmtId}">`);
+    res.push(`      <media-rep kind="original-media" src="${esc(pathToFileURL(cut.media[key]).href)}"/>`);
+    res.push('    </asset>');
+  }
   // the voice pieces that start inside the element at [at, at + dur), connected in its own time
   const placed = new Set();
   const voiceLines = (at, dur, parentStart) =>
@@ -151,6 +166,13 @@ export function buildFcpxml(cut, probes, overlay = null, voice = null, { cues = 
   // the captions overlay hangs off the first element; a connected clip's offset is in its parent's own time
   const overlayLine = (parentStart) =>
     overId ? [`            <asset-clip ref="${overId}" lane="1" name="Captions (temporary)" offset="${rt(parentStart, fps)}" start="0s" duration="${rt(frames(overlay.sec, fps), fps)}"/>`] : [];
+  // a beat's overlay: on the lane above the captions, atSec into the beat, no longer than the file or what is left of the beat
+  const beatOverlayLine = (b, dur, parentStart) => {
+    if (!b.overlay) return [];
+    const at = Math.min(frames(b.overlay.atSec, fps), dur - 1);
+    const len = Math.max(1, Math.min(frames(probes[b.overlay.src].durationSec, fps), dur - at));
+    return [`            <asset-clip ref="${overlayId[b.overlay.src]}" lane="${overId ? 2 : 1}" name="Kinetic type" offset="${rt(parentStart + at, fps)}" start="0s" duration="${rt(len, fps)}"/>`];
+  };
   for (const [i, b] of cut.beats.entries()) {
     const dur = Math.max(1, frames(b.durSec, fps));
     const text = esc(markerText(b));
@@ -158,6 +180,7 @@ export function buildFcpxml(cut, probes, overlay = null, voice = null, { cues = 
       spine.push(`          <gap name="${esc(`PLACEHOLDER ${b.label}`)}" offset="${rt(offset, fps)}" start="0s" duration="${rt(dur, fps)}">`);
       // connected clips before markers: the order the FCPXML DTD requires
       if (offset === 0) spine.push(...overlayLine(0));
+      spine.push(...beatOverlayLine(b, dur, 0));
       spine.push(...voiceLines(offset, dur, 0));
       spine.push(...musicLines(offset, dur, 0));
       spine.push(...cueLines(offset, dur, 0));
@@ -171,6 +194,7 @@ export function buildFcpxml(cut, probes, overlay = null, voice = null, { cues = 
       if (b.mute) spine.push('            <adjust-volume amount="-96dB"/>');
       else if (beatGains[i]) spine.push(`            <adjust-volume amount="${Number(beatGains[i].toFixed(2))}dB"/>`);
       if (offset === 0) spine.push(...overlayLine(start));
+      spine.push(...beatOverlayLine(b, dur, start));
       spine.push(...voiceLines(offset, dur, start));
       spine.push(...musicLines(offset, dur, start));
       spine.push(...cueLines(offset, dur, start));

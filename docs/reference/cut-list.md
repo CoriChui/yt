@@ -32,6 +32,7 @@ Timecodes (`in`, `out`, `dur`, `pad`, `search`) are `h:mm:ss`, `m:ss` or seconds
 - `speed`: above 0, up to 30. A beat that has a speed and no `fx` becomes its own retimed clip, so no speed is set by hand in Resolve. Its timeline length is `dur / speed`.
 - `mute`: the clip's own sound is not wanted.
 - `meme`: a vault id. The beat is a meme clip: its `src` is a media key that points into `<output>/memes/`. `lint` fails an id that is not in the meme vault or a file that is missing. `honesty` and `footage-dates` skip it, `verify` does not apply, and the story checks count it as a reaction, never as the artifact. Its own sound is held at least `memes.maxBelowVoiceDb` (6) dB under the voice peak in the preview and in Resolve. `/yt:memes --apply` writes these beats; see [add-memes.md](../how-to/add-memes.md).
+- `overlay`: a transparent clip drawn over the beat, such as a kinetic type card: `{ "src": "<media key>", "at": 1.2 }`. `at` is seconds into the beat's timeline time (after `speed`), so the card moves with the beat when the cut is retimed. `yt build --resolve` puts every beat's overlay on one video track named "Kinetic type" above the picture (V2, or V3 over the temporary captions) and cuts it at the beat's end. `yt cut preview` draws it over the beat. `lint` fails a key that is not in `media` and a clip that runs past its beat. Use a file with alpha, such as ProRes 4444 `.mov`.
 
 ## Fields the checks read
 
@@ -39,6 +40,7 @@ Timecodes (`in`, `out`, `dur`, `pad`, `search`) are `h:mm:ss`, `m:ss` or seconds
 - `voice`: the spoken line. `voiceAt`: where it starts, in timeline seconds from the beat start (0 to 600). `yt audio retime --write` sets it.
 - `verify` (a text or a list) and `search` (seconds around the clip to look in): text that must be on screen during the clip.
 - `numbersShown`: numbers the picture shows that are not in `verify` or in the graphic's own text.
+- `namesShown`: names from the voice line that the picture really shows but OCR can't read, such as a logo with no label: `["Three.js"]`. The line-vs-picture check and the timed picture check (`yt audio picture`) count them the way they count `numbersShown`. Use it for that one beat instead of a global `picture.ignoreWords` entry.
 - `about`: what a highlight is about, when its words cannot match the voice literally.
 - `fx`: the focus moves, described in [add-focus-moves.md](../how-to/add-focus-moves.md). `fx.chips` is refused by the schema: there are no on-screen label chips.
 - `shows`: `artifact`, `process`, `explain`, `card` or `person`.

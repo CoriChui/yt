@@ -42,7 +42,7 @@ The settings are in `audio.music.duck`: `depthDb` -12 (how far a cue with `under
 A cue follows the story by default (`audio.music.dynamic.enabled`). It reads the tags of the beats it plays under:
 
 - a beat with `ownSound: true`: the music is off for that beat, because the beat's own sound is the point;
-- a beat with a `peak` (a reveal, a result, a joke): the music drops out `dropBeforeSec` (0.5 s) before the beat starts and comes back `returnAfterSec` (0.8 s) after it starts, so the moment lands in silence;
+- a beat with a `peak` (a reveal, a result, a joke): the music drops out `dropBeforeSec` (0.5 s) before the beat starts and comes back `returnAfterSec` (0.8 s) after it starts, so the moment lands in silence. `dropOn` (a list of peak kinds, unset by default) limits this to those kinds: a montage of `difference` beats every 10 s otherwise drops the music every 10 s. The beats stay peaks for `yt cut story`;
 - a beat that `shows: "explain"`: `explainExtraDb` (-4 dB) deeper under speech, so the words stay clear;
 - every other beat: the usual duck. The intro and the end play at the cue's full level.
 

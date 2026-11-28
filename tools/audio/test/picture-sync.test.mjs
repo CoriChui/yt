@@ -127,6 +127,16 @@ test('footage beat: numbersShown and held text count for the whole beat', async 
   assert.deepEqual(r.problems, []);
 });
 
+test('footage beat: namesShown counts for a logo OCR cannot read, heard as a number or a name', async () => {
+  const footage = beat({ kind: 'clip', label: 'Icons' });
+  const run = (raw) => checkVoicePicture({
+    beats: [footage], raws: [{ voice: 'A city with Three.js.', ...raw }], words: [say('a city with 3.js')], toTimeline: [identity], config,
+    shotsOf: () => [], footageText: async () => [],
+  });
+  assert.ok((await run({})).problems.length >= 1);
+  assert.deepEqual((await run({ namesShown: ['Three.js'] })).problems, []);
+});
+
 test('a beat with no voice, or a line not heard, is skipped', async () => {
   const r = await checkVoicePicture({ beats: [beat()], raws: [{}], words: [null], toTimeline: [null], config, shotsOf: () => [] });
   assert.deepEqual(r, { problems: [], checked: 0 });

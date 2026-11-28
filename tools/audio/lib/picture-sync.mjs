@@ -119,7 +119,7 @@ const matches = (target, text) => (target.kind === 'number' ? numbersIn(text, { 
 const quoted = (list) => [...new Set(list)].slice(0, 4).map((t) => `"${String(t).replace(/\s+/g, ' ').trim().slice(0, 40)}"`).join(', ');
 
 /**
- * beats: [{ n, label, start, end, kind }] on the timeline (seconds). raws: the cut's beats as written (voice, numbersShown,
+ * beats: [{ n, label, start, end, kind }] on the timeline (seconds). raws: the cut's beats as written (voice, numbersShown, namesShown,
  * held). words: per beat, the heard words of its line (recording seconds), or null; toTimeline: per beat, a function from
  * recording seconds to timeline seconds. shotsOf(beat): its motion shots (props with the scene defaults merged); none means
  * footage. footageText(beat, from, to): OCR of the frames of a footage beat in [from, to] timeline seconds, as [{ t, text }].
@@ -159,7 +159,7 @@ export async function checkVoicePicture({ beats, raws, words, toTimeline, config
           }
           continue;
         }
-        const claimed = [...strings(raws[j]?.numbersShown), ...strings(raws[j]?.held)];
+        const claimed = [...strings(raws[j]?.numbersShown), ...strings(raws[j]?.namesShown), ...strings(raws[j]?.held)];
         if (claimed.some((x) => matches(t, x))) seen = true;
         if (footageText) {
           for (const s of await footageText(o, Math.max(from, o.start), Math.min(to, o.end))) {

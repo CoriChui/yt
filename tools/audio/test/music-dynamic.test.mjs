@@ -61,6 +61,18 @@ test('dynamic: beats with other tags, and the intro and the end, are the usual l
   assert.deepEqual(quiet, musicEnvelope({ ...base, dynamic: false }, [], duck, dyn));
 });
 
+test('dynamic: dropOn limits the drop to the peak kinds it lists, and without it every peak drops', () => {
+  const two = [{ start: 120, end: 125, peak: 'reveal' }, { start: 130, end: 135, peak: 'difference' }];
+  const only = musicEnvelope({ ...base, dynamic: true, beats: two }, [], duck, { ...dyn, dropOn: ['reveal', 'fail'] });
+  near(dbAt(only, 120), -60);
+  near(dbAt(only, 129.5), -8);
+  near(dbAt(only, 130), -8);
+  near(dbAt(only, 130.8), -8);
+  const all = musicEnvelope({ ...base, dynamic: true, beats: two }, [], duck, dyn);
+  near(dbAt(all, 120), -60);
+  near(dbAt(all, 130), -60);
+});
+
 test('dynamic: the cue switch and a missing setting both leave the usual envelope', () => {
   const plain = musicEnvelope(base, [{ start: 130, end: 134 }], duck);
   assert.deepEqual(musicEnvelope({ ...base, dynamic: false, beats }, [{ start: 130, end: 134 }], duck, dyn), plain);

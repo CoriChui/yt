@@ -39,7 +39,7 @@ test('keychainHas asks security for the item without -w, so the secret is never 
 test('channelState for story: not signed in, no data, no own channel id', () => {
   const { config } = loadChannelConfig('story', { home })
   const s = channelState('story', { config, env: {}, ...none })
-  assert.deepEqual(s, { id: 'story', name: 'Story (working name)', signedIn: false, ownChannelIdSet: false, data: false, legacy: [] })
+  assert.deepEqual(s, { id: 'story', name: 'Happy Nothingness', signedIn: false, ownChannelIdSet: false, data: false, legacy: [] })
 })
 
 test('channelState looks up the token under the channel account and reports signed in', () => {
@@ -74,7 +74,7 @@ test('list shows story as not signed in and exits 0', () => {
   const r = capture(['list'], { exists: () => false })
   assert.equal(r.code, 0, r.err)
   const lines = r.out.trim().split('\n')
-  assert.match(lines.find((l) => l.startsWith('story')), /^story {2}Story \(working name\) {2}not signed in {2}no data$/)
+  assert.match(lines.find((l) => l.startsWith('story')), /^story {2}Happy Nothingness {2}not signed in {2}no data$/)
   assert.match(lines.find((l) => l.startsWith('agent-devlog')), /^agent-devlog {2}Agent Devlog {2}not signed in {2}(no )?data$/)
 })
 
@@ -92,7 +92,7 @@ test('no subcommand outside a video folder prints the default channel', () => {
 
 test('no subcommand in a story video folder prints story', () => {
   const r = capture([], { cwd: videoFolder('story') })
-  assert.equal(r.out.trim(), 'story  Story (working name)')
+  assert.equal(r.out.trim(), 'story  Happy Nothingness')
 })
 
 test('path profile in a story video folder prints the story profile', () => {

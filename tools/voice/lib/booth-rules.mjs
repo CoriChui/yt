@@ -36,5 +36,13 @@ export function playbackAllowed({ recording, headphones }) {
   return !recording || headphones === true
 }
 
+/**
+ * Whether the preview video's own sound (the cut's music and effects) plays. The owner's switch in the booth turns it off
+ * for quiet listening to takes or the guide; it never lets the cut through while recording without headphones.
+ */
+export function cutSoundOn({ recording, headphones, cutSound = true }) {
+  return cutSound && playbackAllowed({ recording, headphones })
+}
+
 /** The seconds of run-up before a take that starts in the middle of the cut (config voice.booth.runUpSec). */
 export const runUp = (config) => config.voice?.booth?.runUpSec ?? 2

@@ -18,6 +18,18 @@ test('outside any video folder guard prints nothing and exits 0', () => {
   assert.equal(r.stdout, '')
 })
 
+test('outside any video folder a visible browser launch is still denied, for a command and for a script', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-plain-'))
+  const HL = 'head' + 'less'
+  const bash = run('pre-bash', { cwd: dir, tool_input: { command: 'npx playwright test --' + 'headed' } })
+  assert.match(bash.stdout, /"deny"/)
+  const write = run('pre-write', { cwd: dir, tool_input: { file_path: join(dir, 'rec.mjs'), content: `chromium.launch({ ${HL}: false })` } })
+  assert.match(write.stdout, /"deny"/)
+  assert.match(write.stdout, /focus/)
+  const fine = run('pre-write', { cwd: dir, tool_input: { file_path: join(dir, 'rec.mjs'), content: `chromium.launch({ ${HL}: true })` } })
+  assert.doesNotMatch(fine.stdout, /"deny"/)
+})
+
 test('guard answers in under 150 ms outside video folders', () => {
   const dir = mkdtempSync(join(tmpdir(), 'yt-plain-'))
   run('pre-bash', { cwd: dir, tool_input: { command: 'ls' } }) // warm the file cache

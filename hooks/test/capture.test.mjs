@@ -1,13 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const guard = join(dirname(fileURLToPath(import.meta.url)), '..', 'guard.mjs')
-const run = (event, input) => spawnSync(process.execPath, [guard, event], { input: JSON.stringify(input), encoding: 'utf8', env: { ...process.env, YT_PROJECT: '' } })
+const SESSIONS = mkdtempSync(join(tmpdir(), 'yt-capture-sessions-'))
+const run = (event, input, env = {}) => spawnSync(process.execPath, [guard, event], { input: JSON.stringify(input), encoding: 'utf8', env: { ...process.env, YT_PROJECT: '', YT_SESSIONS: SESSIONS, ...env } })
 const context = (r) => (r.stdout ? JSON.parse(r.stdout).hookSpecificOutput : null)
 
 const PAD = '# Scratchpad: V\n\n## Log\n\n| time | rec offset | what | fix | edit note |\n|---|---|---|---|---|\n\n## Changes\n'
@@ -160,4 +161,92 @@ test('a prompt that is a wrapped message from another session or agent is not th
   for (const words of ['why did <teammate-message> show up?', '<div> is too wide, make it narrower']) prompt(v, words)
   assert.equal(v.cards()[0].state, 'closed')
   assert.deepEqual(v.state().pending.map((x) => x.words), ['why did <teammate-message> show up?', '<div> is too wide, make it narrower'])
+})
+
+// The real case: video.json in <repo>/video/ep2, the game it builds in <repo>/build (tracked as ../../build), and a
+// session that cds into the game to work on it. The hooks get the session's cwd, which is then outside the video folder.
+function split() {
+  const repo = mkdtempSync(join(tmpdir(), 'yt-capture-split-'))
+  const dir = join(repo, 'video', 'ep2')
+  const out = join(repo, 'out')
+  const game = join(repo, 'build')
+  mkdirSync(dir, { recursive: true })
+  mkdirSync(game)
+  writeFileSync(join(dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, paths: { output: out }, capture: { freeze: { paths: ['../../build'] } } }))
+  writeFileSync(join(dir, 'scratchpad.md'), PAD)
+  writeFileSync(join(game, 'game.ts'), 'v1')
+  return { repo, dir, out, game, cards: () => readFileSync(join(dir, 'capture', 'cards.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)), state: () => JSON.parse(readFileSync(join(out, 'capture', 'state.json'), 'utf8')) }
+}
+const say = (cwd, session, words) => run('prompt', { cwd, session_id: session, hook_event_name: 'UserPromptSubmit', prompt: words })
+const touch = (cwd, session, file) => run('pre-write', { cwd, session_id: session, tool_name: 'Edit', tool_input: { file_path: file } })
+
+test('a session that started in the video folder keeps its cards after it cds into the tracked game folder', () => {
+  const v = split()
+  assert.equal(run('session-start', { cwd: v.dir, session_id: 'cd-1', hook_event_name: 'SessionStart' }).status, 0)
+  assert.equal(say(v.game, 'cd-1', 'make the turret solid').status, 0)
+  assert.deepEqual(v.state().pending.map((x) => x.words), ['make the turret solid'])
+  const r = touch(v.game, 'cd-1', join(v.game, 'game.ts'))
+  assert.match(context(r).additionalContext, /card R1 opened/)
+  assert.equal(context(r).permissionDecision, undefined)
+  assert.equal(readFileSync(join(v.out, 'capture', 'freezes', 'R1-before', 'files', 'build', 'game.ts'), 'utf8'), 'v1')
+  writeFileSync(join(v.game, 'game.ts'), 'v2')
+  // the next prompt comes from the repo root: it still closes R1 with its after state
+  say(v.repo, 'cd-1', 'now the mummy')
+  assert.equal(v.cards()[0].state, 'closed')
+  assert.equal(v.cards()[0].after, 'freezes/R1-after')
+  assert.equal(readFileSync(join(v.out, 'capture', 'freezes', 'R1-after', 'files', 'build', 'game.ts'), 'utf8'), 'v2')
+})
+
+test('any hook in the video folder ties the session to it: a prompt or a bash call there is enough', () => {
+  const v = split()
+  say(v.dir, 'cd-2', 'first')
+  touch(v.game, 'cd-2', join(v.game, 'game.ts'))
+  assert.equal(v.cards()[0].words, 'first')
+  const w = split()
+  run('pre-bash', { cwd: w.dir, session_id: 'cd-3', tool_name: 'Bash', tool_input: { command: 'ls' } })
+  say(w.game, 'cd-3', 'second')
+  assert.deepEqual(w.state().pending.map((x) => x.words), ['second'])
+})
+
+test('an edit to a file inside a video folder ties the session to that video, from any cwd', () => {
+  const v = split()
+  const elsewhere = mkdtempSync(join(tmpdir(), 'yt-plain-'))
+  assert.equal(touch(elsewhere, 'cd-4', join(v.dir, 'scratchpad.md')).stdout, '')
+  say(v.game, 'cd-4', 'make it louder')
+  assert.deepEqual(v.state().pending.map((x) => x.words), ['make it louder'])
+})
+
+test('a session never seen in a video folder logs nothing from outside one, and another session keeps its own video', () => {
+  const v = split()
+  run('session-start', { cwd: v.dir, session_id: 'cd-5', hook_event_name: 'SessionStart' })
+  assert.equal(say(v.game, 'cd-6', 'not mine').stdout, '')
+  assert.equal(touch(v.game, 'cd-6', join(v.game, 'game.ts')).stdout, '')
+  assert.equal(existsSync(join(v.dir, 'capture', 'prompts.jsonl')), false)
+  assert.equal(say(v.game, '', 'no id').stdout, '')
+  assert.equal(existsSync(join(v.dir, 'capture', 'prompts.jsonl')), false)
+})
+
+test('a tie to a video folder that is gone, or a session id that is not a plain name, captures nothing', () => {
+  const v = split()
+  run('session-start', { cwd: v.dir, session_id: 'cd-7', hook_event_name: 'SessionStart' })
+  rmSync(join(v.dir, 'video.json'))
+  const r = say(v.game, 'cd-7', 'hello')
+  assert.equal(r.status, 0)
+  assert.equal(r.stdout, '')
+  const w = split()
+  run('session-start', { cwd: w.dir, session_id: '../../etc', hook_event_name: 'SessionStart' })
+  assert.deepEqual(readdirSync(SESSIONS).filter((n) => n.includes('etc')), [])
+  say(w.game, '../../etc', 'x')
+  assert.equal(existsSync(join(w.dir, 'capture', 'prompts.jsonl')), false)
+})
+
+test('the tie only feeds capture: from outside the video folder the guard decides nothing for a bound session', () => {
+  const v = split()
+  run('session-start', { cwd: v.dir, session_id: 'cd-8', hook_event_name: 'SessionStart' })
+  // in the video folder this would be held (a raw path); from the game folder the video's guard does not apply
+  mkdirSync(join(v.dir, 'raw'))
+  const outside = run('pre-bash', { cwd: v.game, session_id: 'cd-8', tool_name: 'Bash', tool_input: { command: 'ls' } })
+  assert.equal(outside.stdout, '')
+  const w = touch(v.game, 'cd-8', join(v.game, 'notes.txt'))
+  assert.equal(w.status, 0)
 })

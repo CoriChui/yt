@@ -100,6 +100,20 @@ test('revoice: a multipart form with the audio, the model and the settings as a 
   assert.equal(Buffer.from(await form.get('audio').arrayBuffer()).toString(), 'in')
 })
 
+test('revoice: a seed goes in the form; without one there is no seed field', async () => {
+  const { fetch, calls } = stubFetch(() => ({ status: 200, body: Buffer.from('out') }))
+  const client = vendorClient({ keychain: { service: 's', account: null }, fetch, secret: () => FAKE })
+  await client.revoice('v', Buffer.from('in'), { model: 'm', settings: {}, seed: 7 }, 'wav_48000')
+  await client.revoice('v', Buffer.from('in'), { model: 'm', settings: {} }, 'wav_48000')
+  assert.equal(calls[0].init.body.get('seed'), '7')
+  assert.equal(calls[1].init.body.get('seed'), null)
+})
+
+test('cloneConfig: revoice.seeds (line number to seed) defaults to none', () => {
+  assert.deepEqual(cloneConfig({ voice: { clone: {} } }).revoice.seeds, {})
+  assert.deepEqual(cloneConfig({ voice: { clone: { revoice: { seeds: { 12: 3 } } } } }).revoice.seeds, { 12: 3 })
+})
+
 test('a vendor error is one line with the status and the start of the body, never the key', async () => {
   const { fetch } = stubFetch(() => ({ status: 422, body: `{"detail":"bad text ${'x'.repeat(400)}"}` }))
   const client = vendorClient({ keychain: { service: 's', account: null }, fetch, secret: () => FAKE })

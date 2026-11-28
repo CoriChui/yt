@@ -344,6 +344,44 @@ export function spinLoopDecision(command) {
   return SPIN_LOOP.test(String(command)) ? { decision: 'deny', reason: SPIN_REASON } : null
 }
 
+// A browser window an agent opens takes the owner's focus and blocks their work (owner, 2026-11-28: "every time the
+// browser is launched it gets focused really annoys me, blocking me"). Headless Chrome (Playwright channel 'chrome')
+// still renders on the GPU, the same look, so no agent needs a visible window. Holds everywhere: the scripts often
+// live in a scratchpad outside any yt folder. Read on the raw text, so a heredoc that writes a script counts too.
+const VISIBLE_BROWSER_CODE = [
+  /\bheadless["']?\s*:\s*false\b/i, // Playwright / Puppeteer launch options
+  /\bheadless\s*=\s*False\b/, // Python Playwright / Selenium
+  /\bdevtools["']?\s*:\s*true\b/, // Puppeteer opens a visible window with devtools
+]
+const VISIBLE_BROWSER_SHELL = [
+  /(?:^|\s)--headed\b/, // playwright test, agent-browser
+  /\b(?:PWDEBUG|HEADED)=1\b/, // the Playwright inspector, headed runs by env
+  /(?:^|[;&|(]\s*)open\s+(?:-[a-zA-Z]+\s+)*(?:-a\s+(?:"[^"]*"|'[^']*'|\S+)\s+)?["']?https?:\/\//, // open <url>
+  /(?:^|[;&|(]\s*)open\s+(?:-[a-zA-Z]+\s+)*-a\s+["']?(?:Google Chrome|Chromium|Comet|Safari|Firefox|Arc|Brave Browser|Microsoft Edge)\b/i,
+]
+const CHROME_BINARY = /(?:Google Chrome|Chromium|Comet)\.app\/Contents\/MacOS\//
+const SEARCH_ONLY = /^\s*(?:rg|grep|egrep|git\s+(?:grep|log|diff|show))\b/
+const BROWSER_CODE_FILE = /\.(?:[cm]?[jt]sx?|py|sh|zsh|bash|json|lua)$/i
+const VISIBLE_BROWSER_REASON = 'this opens a visible browser window, and a window takes the owner\'s focus and blocks their work (owner rule, 2026-11-28). Run the browser headless: Playwright headless: true (channel \'chrome\' headless renders on the GPU, the same look), Python headless=True, no --headed, no PWDEBUG, no open <url>. If the owner needs to see a page, give them the URL or a screenshot.'
+
+/** The deny for a shell command that would open a visible browser window, or null. */
+export function visibleBrowserDecision(command) {
+  const c = String(command)
+  if (SEARCH_ONLY.test(c)) return null
+  const hit = VISIBLE_BROWSER_CODE.some(r => r.test(c)) || VISIBLE_BROWSER_SHELL.some(r => r.test(c))
+    || (CHROME_BINARY.test(c) && !/--headless\b/.test(c))
+  return hit ? { decision: 'deny', reason: VISIBLE_BROWSER_REASON } : null
+}
+
+/** The deny for a Write/Edit/MultiEdit that puts a visible browser launch into a script, or null. Docs are not read. */
+export function visibleBrowserWriteDecision(toolInput) {
+  const file = String(toolInput?.file_path ?? '')
+  if (!BROWSER_CODE_FILE.test(file)) return null
+  const texts = [toolInput?.content, toolInput?.new_string, ...(Array.isArray(toolInput?.edits) ? toolInput.edits.map(e => e?.new_string) : [])]
+  const hit = texts.some(t => typeof t === 'string' && VISIBLE_BROWSER_CODE.some(r => r.test(t)))
+  return hit ? { decision: 'deny', reason: VISIBLE_BROWSER_REASON } : null
+}
+
 // staged: { diff, names } for every commit, or a function spec => { diff, names }
 // that may throw when git can't say what the commit records.
 export function decidePreBash(command, ctx, staged) {
@@ -367,6 +405,8 @@ export function decidePreBash(command, ctx, staged) {
   if (yt) return withWarning(yt, ctx)
   const spin = spinLoopDecision(command)
   if (spin) return withWarning(spin, ctx)
+  const browser = visibleBrowserDecision(command)
+  if (browser) return withWarning(browser, ctx)
   if (ctx.kind !== 'video') return ALLOW
   const g = ctx.config.guard ?? {}
   if (matchesAny(withoutPaths(command), g.denyCommands)) return withWarning({ decision: 'deny', reason: 'uploads and publishing are the owner\'s job' }, ctx)
@@ -484,7 +524,9 @@ function xargsHit(upstream, here, dirs, vars, inRaw) {
   return null
 }
 
-export function decidePreWrite(filePath, ctx) {
+export function decidePreWrite(filePath, ctx, toolInput) {
+  const browser = visibleBrowserWriteDecision(toolInput)
+  if (browser) return withWarning(browser, ctx)
   if (ctx.kind !== 'video' || !filePath) return ALLOW
   const target = realish(resolve(ctx.cwd ?? ctx.root, expandPath(filePath)))
   if (rawDirs(ctx).some(d => isInside(target, d))) return withWarning({ decision: 'deny', reason: `${target} is in a raw footage folder; agents never write there` }, ctx)

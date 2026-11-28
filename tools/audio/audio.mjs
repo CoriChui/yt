@@ -54,7 +54,9 @@ import { finalCaptions } from './lib/final-captions.mjs';
 import { shortBlockWords, shortCaptionsJson, shortCues } from './lib/chunks.mjs';
 import { isBlock } from '../motion/lib/short-block.mjs';
 import { tightenPlan, measureMovement } from './lib/tighten.mjs';
-import { loadTiming, matchSpans, retimePlan, timingFile, voicePieces, voiceSpans } from './lib/retime.mjs';
+import { cloneReadSpans, loadTiming, matchSpans, pausesOf, retimePlan, timingFile, voicePieces, voiceSpans } from './lib/retime.mjs';
+import { driftWarnings, joinDrift } from './lib/pauses.mjs';
+import { sidecarFor } from '../voice/lib/clone.mjs';
 import { readSource, sha256File, sourceFile, writeSource } from './lib/source.mjs';
 import { protect } from '../rec/lib/protect.mjs';
 import { voiceFile } from '../roughcut/lib/voice-mix.mjs';
@@ -430,6 +432,23 @@ function jsonArgs(ctx, pos) {
 }
 
 /** Seconds of each recording, or nothing for one ffprobe can't read (then a beat may grow as far as it needs). */
+/** A media file's length in seconds, or NaN when ffprobe can't read it. */
+function mediaSeconds(file) {
+  const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', expandHome(String(file ?? ''))], { encoding: 'utf8' });
+  const sec = Number(String(r.stdout ?? '').trim());
+  return !r.error && r.status === 0 && sec > 0 ? sec : NaN;
+}
+
+/** The clone sidecar next to a voice file (yt voice clone read or revoice wrote it), or null. */
+function cloneSidecar(voiceFile) {
+  if (!voiceFile) return null;
+  try {
+    return JSON.parse(fs.readFileSync(sidecarFor(expandHome(String(voiceFile))), 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
 function sourceLengths(raw) {
   const out = {};
   for (const [key, file] of Object.entries(raw.media ?? {})) {
@@ -455,6 +474,11 @@ function retime(ctx, argv) {
   let plan, spans;
   try {
     spans = voiceSpans(words, (raw.beats ?? []).map((b) => b.voice ?? ''), raw.beats ?? []);
+    // a reading the clone made from text knows each line's edges exactly (its sidecar); the transcript only guesses them
+    const exact = cloneReadSpans(spans, cloneSidecar(heardFrom.path), { recordingSec: mediaSeconds(heardFrom.path) });
+    const moved = exact.filter((s, k) => s.from !== spans[k].from || s.to !== spans[k].to).length;
+    if (moved) console.log(`line edges from the clone reading's sidecar (${path.basename(sidecarFor(heardFrom.path))}): ${moved} of ${spans.length} lines`);
+    spans = exact;
     plan = retimePlan(raw, spans, { lead: a.lead, tail: a.tail, config: ctx.config, sourceLen: sourceLengths(raw) });
   } catch (e) {
     fail(`${e.message}\nrun yt cut lint first`);
@@ -462,6 +486,10 @@ function retime(ctx, argv) {
   const saved = output(ctx, path.basename(timingFile(ctx.config)));
   fs.writeFileSync(saved, `${JSON.stringify({ words: got.wordsFile, wordsHash: sha256File(got.wordsFile), recording: heardFrom, cut: file, lead: a.lead, tail: a.tail, spans, proposal: plan.beats.filter((b) => Object.keys(b.set).length), cues: plan.cues, written: Boolean(opt.write && plan.changed) }, null, 1)}\n`);
   console.log(plan.report);
+  // Whisper's word times can sit up to a second off the sound; the cut moves onto the real pauses (lib/pauses.mjs),
+  // and a join with no pause, or far off one, is said here before anything is placed (gta6, 2026-11-24)
+  const pauses = ctx.config.audio?.snapToPauses === false ? null : pausesOf(heardFrom.path);
+  if (pauses) for (const w of driftWarnings(joinDrift(spans, pauses), { driftSec: a.driftSec ?? 0.3 })) console.log(w);
   console.log(`wrote ${saved}`);
   if (!plan.changed) console.log('cut.json already follows the voice');
   else if (!opt.write) console.log('cut.json not changed; run again with --write to apply');

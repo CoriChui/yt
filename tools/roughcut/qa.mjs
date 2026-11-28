@@ -81,7 +81,8 @@ import { pieceOf, readStrip, stripFile } from './lib/ref-strip.mjs';
 import { checkApprovedVoice, draftFlags, highlightVoice, readCaptions } from './lib/qa-voice.mjs';
 import { standinProblems } from './lib/qa-standin.mjs';
 import { checkDesignWords, checkIllustrations, checkQuoteSources, checkVoiceWords } from './lib/qa-words.mjs';
-import { voiceInputs } from './lib/voice-mix.mjs';
+import { voiceInputs, voicePlan } from './lib/voice-mix.mjs';
+import { cutsInSpeech, levelReader } from '../audio/lib/pauses.mjs';
 import { leakWords } from './verify.mjs';
 import { FF_THREADS, HEAVY_QOS } from '../core/lib/ffthreads.mjs';
 
@@ -229,7 +230,7 @@ export function bandOnScreen(samples, t, { th, frame } = {}) {
 }
 
 /** Rules whose flags belong to the cut as a whole; a --changed run works them out again instead of carrying them over. */
-const GLOBAL_RULES = new Set(['stale-preview', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'one-stagger', 'illustration-label', 'replayed-footage', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
+const GLOBAL_RULES = new Set(['stale-preview', 'voice-cut', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'one-stagger', 'illustration-label', 'replayed-footage', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
 
 /**
  * The key of what a beat shows: the render's key, or for raw footage the clip, its cut and the recording
@@ -582,6 +583,35 @@ function brightShare(rgb, luma) {
 }
 
 /** The cut list itself: gaps, offline media, missing renders, waivers, sequences, jumps, guards. */
+/**
+ * Every voice piece starts and ends in silence. A cut inside a word is heard as a clipped syllable, a gap, then the rest
+ * of the word (gta6, 2026-11-24: 33 of 57 joins, never caught because no rule listened to the cuts). An error, so the
+ * build stops on it. Runs on the whole cut every time: it reads the voice recording, not the preview.
+ */
+function voiceCutChecks(I, flag, byN) {
+  let plan;
+  try {
+    plan = voicePlan({ root: I.root, config: I.config, raw: I.raw }, I.cut, { allowChanged: true });
+  } catch {
+    return; // no voice timed yet: the voice rules elsewhere say so
+  }
+  if (!plan?.pieces?.length) return;
+  const fps = I.cut.fps;
+  const pieces = plan.pieces.map((p) => ({ beat: p.beat, srcSec: p.srcFrame / fps, endSec: (p.srcFrame + p.durFrames) / fps, t: p.startFrame / fps }));
+  let level;
+  try {
+    level = levelReader(plan.file);
+  } catch (e) {
+    flag(I.beats[0], 'voice-cut', 'warn', `${e.message}, so the voice cuts were not checked`, 0);
+    return;
+  }
+  const speechDb = I.config.audio?.cutSpeechDb ?? -40;
+  for (const c of cutsInSpeech(pieces, level, { speechDb, recordingSec: plan.sec })) {
+    const b = byN.get(c.beat) ?? I.beats[0];
+    flag(b, 'voice-cut', 'error', `the voice is cut ${c.side === 'start' ? 'at the start of' : 'at the end of'} this beat's piece while the recording is at ${c.db} dB (speech is above ${speechDb} dB), at ${c.at.toFixed(2)} s of the recording: a clipped word. Retime the voice (yt audio retime), or move the line edge onto a pause`, c.t);
+  }
+}
+
 function cutChecks(I, flag, byN) {
   const { beats, cut, motion } = I;
   for (const b of beats) {
@@ -1184,6 +1214,7 @@ export async function check(I) {
   const byN = new Map(beats.map((b) => [b.n, b]));
   const meta = { cut: path.basename(I.file), beats: beats.length, timelineSec: Number(I.tlTotal.toFixed(3)), fps: I.th.pixels.qaFps, mode: opts.changed ? (I.last ? `changed: ${I.changed.length} of ${beats.length} beats${I.rulesChanged ? ' (QA rules changed)' : ''}` : 'changed: no earlier run, all beats') : I.only ? `beats ${[...I.only].join(',')}` : 'full' };
   cutChecks(I, flag, byN);
+  voiceCutChecks(I, flag, byN);
   staggerChecks(I, flag);
   const { plans, fxTargets } = planChecks(I, flag, byN);
   await shortsChecks(I, flag, plans);
