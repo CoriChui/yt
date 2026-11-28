@@ -31,6 +31,7 @@ export interface Sweep {
 
 export interface Breakout {
   videoId: string;
+  channelId: string;
   title: string;
   channel: string;
   subs: number;
@@ -98,7 +99,7 @@ export function pickBreakouts(rows: unknown[], f: Filters, now: Date): { kept: B
     const score = num(r.score) ?? 0;
     const age = (now.getTime() - Date.parse(`${uploadDate}T00:00:00Z`)) / DAY_MS;
     if (age > f.maxAgeDays || subs < f.minSubs || subs > f.maxSubs || score < f.minScore || views < f.minViews) continue;
-    kept.push({ videoId: str(r.id), title: str(r.title), channel: str(r.channel), subs, views, score, uploadDate, queries: r.queries as string[] });
+    kept.push({ videoId: str(r.id), channelId: str(r.channel_id), title: str(r.title), channel: str(r.channel), subs, views, score, uploadDate, queries: r.queries as string[] });
   }
   return { kept: kept.sort((a, b) => b.score - a.score || b.views - a.views), dropped };
 }
@@ -164,10 +165,10 @@ export function recentBreakouts(now: Date, maxAgeDays: number): Breakout[] {
 /** One sweep's breakouts, best score first. */
 export function sweepBreakouts(id: number): Breakout[] {
   const rows = getDb().prepare('SELECT * FROM sweep_breakouts WHERE sweep_id = ? ORDER BY score DESC, views DESC').all(id) as Array<{
-    video_id: string; title: string; channel: string; subs: number; views: number; score: number; upload_date: string; queries: string;
+    video_id: string; title: string; channel: string; subs: number; views: number; score: number; upload_date: string; queries: string; channel_id: string | null;
   }>;
   return rows.map((r) => ({
-    videoId: r.video_id, title: r.title, channel: r.channel, subs: r.subs, views: r.views, score: r.score,
+    videoId: r.video_id, channelId: r.channel_id ?? '', title: r.title, channel: r.channel, subs: r.subs, views: r.views, score: r.score,
     uploadDate: r.upload_date, queries: JSON.parse(r.queries) as string[],
   }));
 }
@@ -292,11 +293,11 @@ export async function runSweep(
     const { kept, dropped } = pickBreakouts(rows, f, now);
 
     const ins = getDb().prepare(
-      `INSERT INTO sweep_breakouts (sweep_id, video_id, title, channel, subs, views, score, upload_date, queries)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO sweep_breakouts (sweep_id, video_id, title, channel, subs, views, score, upload_date, queries, channel_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     getDb().transaction(() => {
-      for (const b of kept) ins.run(id, b.videoId, b.title, b.channel, b.subs, b.views, b.score, b.uploadDate, JSON.stringify(b.queries));
+      for (const b of kept) ins.run(id, b.videoId, b.title, b.channel, b.subs, b.views, b.score, b.uploadDate, JSON.stringify(b.queries), b.channelId || null);
     })();
     // the kept rows only, each with every query that found it, so a pitch's own sweep search backs its o: ref
     const byId = new Map(kept.map((b) => [b.videoId, b]));

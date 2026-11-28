@@ -57,7 +57,7 @@ describe('pickBreakouts', () => {
     const r = pickBreakouts(rows, F(), NOW);
     expect(r.kept.map((b) => b.videoId)).toEqual(['ok']);
     expect(r.kept[0]).toEqual({
-      videoId: 'ok', title: 'T ok', channel: 'C ok', subs: 20000, views: 50000, score: 10, uploadDate: '2026-11-10',
+      videoId: 'ok', channelId: 'UCok', title: 'T ok', channel: 'C ok', subs: 20000, views: 50000, score: 10, uploadDate: '2026-11-10',
       queries: ['i made a game in'],
     });
   });
@@ -84,6 +84,7 @@ describe('runSweep', () => {
     expect(s.kept).toBe(2);
     expect(s.searches).toBe(2);
     expect(sweepBreakouts(s.id).map((b) => b.videoId)).toEqual(['m1', 'w1']);
+    expect(sweepBreakouts(s.id).map((b) => b.channelId)).toEqual(['UCm1', 'UCw1']);
     expect(packagingOutlier('w1')?.queries).toContain('i made a game in');
     expect(packagingOutlier('x')).toBeNull();
     const c = JSON.parse(readFileSync(join(dir, '.sweep', 'week', 'config.json'), 'utf8'));
