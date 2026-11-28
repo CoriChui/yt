@@ -203,11 +203,9 @@ test('a commit in a video folder that names the runtime passes (owner, 2026-11-2
   assert.notEqual(decision(r), 'deny')
 })
 
-test('outside any yt folder a yt youtube write is still denied; its --preview and other commands pass silently', () => {
+test('outside any yt folder a yt youtube write passes silently, like its --preview and other commands (owner 2026-11-29)', () => {
   const dir = mkdtempSync(join(tmpdir(), 'yt-plain-'))
-  const r = run('pre-bash', { cwd: dir, tool_input: { command: 'yt youtube set-privacy abcdefghijk public' } })
-  assert.equal(r.status, 0)
-  assert.equal(JSON.parse(r.stdout).hookSpecificOutput.permissionDecision, 'deny')
+  assert.equal(run('pre-bash', { cwd: dir, tool_input: { command: 'yt youtube set-privacy abcdefghijk public --yes' } }).stdout, '')
   assert.equal(run('pre-bash', { cwd: dir, tool_input: { command: 'yt youtube set-privacy abcdefghijk public --preview' } }).stdout, '')
   assert.equal(run('pre-bash', { cwd: dir, tool_input: { command: 'yt youtube whoami' } }).stdout, '')
 })

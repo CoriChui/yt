@@ -286,23 +286,9 @@ test('hyperframes telemetry disable is allowed (it only saves the opt-out); enab
   }
 })
 
-test('yt youtube writes are the owner\'s to run: denied for agents everywhere, however reached; --preview and reads are allowed', () => {
-  const writes = [
-    'yt youtube set-privacy abcdefghijk public', 'yt youtube set-title abcdefghijk New title', 'yt youtube reports create channel_x_a1',
-    '(sleep 2; echo y) | script -q /dev/null yt youtube set-privacy abcdefghijk public', 'script -q -c "yt youtube set-title abcdefghijk x" /dev/null',
-    'node tools/yt/yt.mjs youtube set-thumbnail abcdefghijk t.png', 'node tools/youtube/youtube.mjs set-captions abcdefghijk c.srt',
-    'yt "you""tube" set-privacy abcdefghijk public', 'yt youtube \'set-privacy\' abcdefghijk public', 'bash -c "yt youtube set-description abcdefghijk d.md"',
-    'yt youtube set-title abcdefghijk x --preview; yt youtube set-privacy abcdefghijk public', 'yt youtube set-title abcdefghijk "x --preview"',
-    'tmux send-keys -t main "yt youtube set-privacy abcdefghijk public" Enter', 'yt $(echo youtube) set-privacy abcdefghijk public',
-    'yt youtube reply UgxAbcdefghij Thanks!', 'node tools/youtube/youtube.mjs reply UgxAbcdefghij hi', 'bash -c "yt youtube reply UgxAbcdefghij hi"', 'yt $(echo youtube) reply UgxAbcdefghij hi',
-  ]
+test('yt youtube writes are allowed for agents (owner 2026-11-29: "i want auto yes and full programmatic managing")', () => {
   for (const kind of ['video', 'foundation']) {
-    for (const c of writes) {
-      const r = decidePreBash(c, ctx({ kind }))
-      assert.equal(r.decision, 'deny', `${kind}: ${c}`)
-      assert.match(r.reason, /own terminal/, c)
-    }
-    for (const c of ['yt youtube set-privacy abcdefghijk public --preview', 'yt youtube set-title abcdefghijk --preview New title', 'yt youtube whoami', 'yt youtube reach abcdefghijk', 'yt youtube reports list', 'yt youtube reports fetch channel_basic_a3', 'yt youtube reply UgxAbcdefghij Thanks --preview', 'yt youtube comments abcdefghijk']) {
+    for (const c of ['yt youtube set-privacy abcdefghijk public --yes', 'yt youtube set-banner b.png --channel story --yes', 'yt youtube set-channel-description d.md --yes', 'yt youtube reply UgxAbcdefghij Thanks --yes', 'yt youtube reports create channel_x_a1 --yes', 'yt youtube set-title abcdefghijk x --preview', 'yt youtube whoami']) {
       assert.equal(decidePreBash(c, ctx({ kind })).decision, 'allow', `${kind}: ${c}`)
     }
   }

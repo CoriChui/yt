@@ -16,7 +16,7 @@ test('yt youtube is registered', () => {
 test('--help lists the reads and the writes', () => {
   const r = run('--help')
   assert.equal(r.status, 0)
-  for (const w of ['login', 'whoami', 'retention', 'reach', 'comments', 'reports', 'set-title', 'set-privacy', 'reply']) assert.match(r.stdout, new RegExp(w))
+  for (const w of ['login', 'whoami', 'retention', 'reach', 'comments', 'reports', 'set-title', 'set-privacy', 'reply', 'set-channel-description', 'set-banner']) assert.match(r.stdout, new RegExp(w))
 })
 
 test('a bad video id is refused before anything else', () => {
@@ -26,16 +26,18 @@ test('a bad video id is refused before anything else', () => {
 })
 
 test('every write refuses without a terminal and says nothing was changed', () => {
-  for (const args of [['set-title', 'abcdefghijk', 'New'], ['set-privacy', 'abcdefghijk', 'public'], ['set-thumbnail', 'abcdefghijk', 'x.png'], ['set-description', 'abcdefghijk', 'd.md'], ['set-captions', 'abcdefghijk', 'c.srt'], ['reports', 'create', 'channel_x_a1'], ['reply', 'UgxAbcdefghij', 'Thanks']]) {
+  for (const args of [['set-title', 'abcdefghijk', 'New'], ['set-privacy', 'abcdefghijk', 'public'], ['set-thumbnail', 'abcdefghijk', 'x.png'], ['set-description', 'abcdefghijk', 'd.md'], ['set-captions', 'abcdefghijk', 'c.srt'], ['reports', 'create', 'channel_x_a1'], ['reply', 'UgxAbcdefghij', 'Thanks'], ['set-channel-description', 'd.md'], ['set-banner', 'b.png']]) {
     const r = run(...args)
     assert.equal(r.status, 1, args.join(' '))
     assert.match(r.stderr, /typed yes on a terminal/, args.join(' '))
   }
 })
 
-test('there is no upload command and no --yes', () => {
+test('there is no upload command; --yes skips the terminal check (it fails later on the missing login, not on the terminal)', () => {
   assert.match(run('upload', 'x.mp4').stderr, /never uploads/)
-  assert.match(run('set-title', 'abcdefghijk', '--yes').stderr, /terminal/)
+  const r = run('set-privacy', 'abcdefghijk', 'public', '--yes', '--channel', 'no-such-channel')
+  assert.doesNotMatch(r.stderr, /typed yes on a terminal/)
+  assert.match(run('set-title', 'abcdefghijk', 'x --yes').stderr, /--yes must be a word of its own/)
 })
 
 test('a --preview hidden inside another argument is refused', () => {
@@ -66,4 +68,10 @@ test('reply checks its comment id before anything else', () => {
   assert.equal(r.status, 1)
   assert.match(r.stderr, /is not a comment id/)
   assert.match(run('reply', 'UgxAbcdefghij', '--preview').stderr, /needs a comment id and the reply text/)
+})
+
+test('the channel writes take one file and no video id', () => {
+  assert.match(run('set-channel-description', '--preview').stderr, /set-channel-description needs a description file/)
+  assert.match(run('set-banner', 'a.png', 'b.png', '--preview').stderr, /set-banner needs one image file/)
+  assert.match(run('set-channel-description', '/no/such/file.md', '--preview').stderr, /no description file \/no\/such\/file\.md/)
 })

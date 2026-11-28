@@ -13,7 +13,7 @@ import { findProjectRoot } from '../tools/core/lib/project.mjs'
 import { capturePreWrite, capturePrompt } from './lib/capture.mjs'
 import { buildContext, videoRoot } from './lib/context.mjs'
 import { tiedRoot, tieSession } from './lib/session-video.mjs'
-import { decidePreBash, decidePreWrite, sessionStartSummary, spinLoopDecision, visibleBrowserDecision, visibleBrowserWriteDecision, youtubeWriteDecision } from './lib/decide.mjs'
+import { decidePreBash, decidePreWrite, sessionStartSummary, spinLoopDecision, visibleBrowserDecision, visibleBrowserWriteDecision } from './lib/decide.mjs'
 
 const event = process.argv[2]
 const MAX = 512 * 1024 * 1024
@@ -87,12 +87,11 @@ try {
       process.stdout.write(sessionStartSummary(ctx, existsSync(pad) ? readFileSync(pad, 'utf8') : ''))
     }
   }
-  // outside any yt folder only the channel writes (they reach the live channel from anywhere), loops that
-  // only spin (they load the whole machine, and every render on it) and visible browser windows (they take the
+  // outside any yt folder only loops that only spin (they load the whole machine, and every render on it) and visible browser windows (they take the
   // owner's focus, and the scripts that open them often sit in a scratchpad) are held
   else if (event === 'pre-bash') {
     const command = input.tool_input?.command ?? ''
-    const held = youtubeWriteDecision(command, cwd) ?? spinLoopDecision(command) ?? visibleBrowserDecision(command)
+    const held = spinLoopDecision(command) ?? visibleBrowserDecision(command)
     if (held) emit(held)
   } else if (event === 'prompt') note('UserPromptSubmit', capturePrompt(input, captureCtx()))
   else if (event === 'pre-write') {

@@ -1,6 +1,6 @@
 # Use the YouTube API
 
-`yt youtube` reads the channel's numbers and, with the owner's typed yes, edits a video after the upload. It never uploads or publishes on its own. The owner uploads in YouTube Studio; uploads from an unverified API project would be locked to private anyway.
+`yt youtube` reads the channel's numbers and, with a yes (typed, or `--yes`), edits a video after the upload and the channel's own settings. It never uploads or publishes on its own. The owner uploads in YouTube Studio; uploads from an unverified API project would be locked to private anyway.
 
 Code: `tools/youtube/` (`youtube.mjs` is the command, `lib/` holds the client, the login, the reads and the writes).
 
@@ -84,9 +84,9 @@ Reads run freely. Inside a video folder each one also writes a small JSON to `<o
 
 ## Writes
 
-Each write reads the video first, prints the exact change, then asks `Make this change on YouTube? [y/N]` on the terminal. Only `y` or `yes` goes ahead, and no flag or setting answers for you. Add `--preview` to see the exact change and stop there: it sends nothing and asks nothing. In a video folder every change made is logged in `<output>/build/youtube/writes.jsonl`.
+Each write reads the video first, prints the exact change, then asks `Make this change on YouTube? [y/N]` on the terminal. Only `y` or `yes` goes ahead. `--yes` answers for you, with or without a terminal, so agents and scripts can run the writes (owner 2026-11-29: "i want auto yes and full programmatic managing"). Add `--preview` to see the exact change and stop there: it sends nothing and asks nothing, and it wins over `--yes`. Both must be words of their own, so neither can hide inside a title or a reply.
 
-The prompt alone does not keep agents out: a program like `script`, `tmux` or `expect` can fake a terminal and type the yes. What stops agents is the yt guard (`hooks/lib/decide.mjs`): it denies `yt youtube set-*`, `yt youtube reply` and `yt youtube reports create` in an agent's shell, in any folder, however the command is spelled or wrapped. Only `--preview` gets through. So the owner runs the writes in their own terminal. A `!` line in an agent session doesn't work: it has no terminal, so the y/N refuses it and nothing changes. Quote text with a `!` in it (`'Thanks!'`), or zsh may read it as a history shortcut. An agent that wants a change shows the `--preview` output and the command for the owner to run.
+Every change made is logged, with the channel, the command, the change and whether `--yes` or a typed yes sent it, in `~/Library/Caches/yt/youtube/writes.jsonl`, and in a video folder also in `<output>/build/youtube/writes.jsonl`. The yt guard no longer holds these commands for agents.
 
 After the yes, the tool reads the video again. If anything changed since the preview (an edit in YouTube Studio, say), it sends nothing and says so, rather than writing the old fields back over the new ones. Titles, descriptions and caption files with control characters (anything but newline and tab; Windows line ends are fine) are refused, so nothing can redraw the change on the screen. The files `upload.json` names must be inside the video folder.
 
@@ -95,6 +95,13 @@ After the yes, the tool reads the video again. If anything changed since the pre
 - `yt youtube set-thumbnail <videoId> [file]`: the file, its type, size and (for a png) its picture size. png or jpeg, 2 MB at most. Custom thumbnails need a phone-verified channel.
 - `yt youtube set-captions <videoId> <file> [--language en] [--name <track>]`: an srt, vtt or sbv file. It replaces the track with the same language and name, or adds a new one.
 - `yt youtube set-privacy <videoId> private|unlisted|public`: only for a video that is private or unlisted now and not scheduled. Going public says plainly that it publishes the video. A public or scheduled video is changed in YouTube Studio.
+
+The channel's own settings take a file and no video id. Both check that the login is for the channel's `OWN_CHANNEL_ID`, and both send all of `brandingSettings` back with one field changed, because `channels.update` deletes any field left out (keywords, country, the banner). Code: `tools/youtube/lib/channel-writes.mjs`.
+
+- `yt youtube set-channel-description <file> [--channel <id>]`: the About text, 1000 characters at most, as a diff of removed and added lines. 51 units.
+- `yt youtube set-banner <file> [--channel <id>]`: png or jpeg, 16:9, at least 2048x1152 (2560x1440 is best), 6 MB at most. After the yes it uploads the image (`channelBanners.insert`) and sets the returned url as `brandingSettings.image.bannerExternalUrl`. Google marks that field deprecated but still documents the flow, so if YouTube refuses it, set the banner in YouTube Studio. 101 units.
+
+The profile picture and the made-for-kids setting have no working API: change those in YouTube Studio.
 
 - `yt youtube reply <commentId> <text>`: a public reply under a top-level comment. It shows the video, who wrote the comment and its first 200 characters, then the reply. It refuses a reply id (it has a dot; answer under the thread instead), a comment on another channel's video (it checks against `OWN_CHANNEL_ID`), an empty reply, one over 10,000 characters and control characters. The reply is public as soon as it's sent. It needs the `youtube.force-ssl` scope, which logins from 2026-11-21 on ask for: run `yt youtube login` again if YouTube answers 403.
 

@@ -17,11 +17,14 @@
 // yt youtube set-captions <videoId> <file> [--language en] [--name <track name>]
 // yt youtube set-privacy <videoId> private|unlisted|public
 // yt youtube reply <commentId> <text>       a public reply under a top-level comment on the channel's own video
+// yt youtube set-channel-description <file> the channel's About text (1000 characters at most)
+// yt youtube set-banner <file>              the channel banner (png or jpeg, 16:9, 2048x1152 at least, 6 MB at most)
+//                                           The profile picture and the made-for-kids setting have no working API: YouTube Studio.
 //
 // Reads run freely; in a video folder each also writes <output>/build/youtube/<read>.json. A set-* command (and
-// reports create, and reply) shows the exact change, then asks y/N on a terminal; no flag or env var answers for the owner. With
-// --preview it shows the change and stops, sending nothing. The yt guard denies the writes to agents (only --preview
-// passes): the owner runs them in their own terminal (a `!` line in an agent session has no terminal, so it is refused).
+// reports create, and reply) shows the exact change, then asks y/N on a terminal. --yes answers for the owner, with or
+// without a terminal, so agents can manage the channel (owner 2026-11-29). With --preview it shows the change and stops,
+// sending nothing. Every change made is logged in ~/Library/Caches/yt/youtube/writes.jsonl (and in the video folder).
 // Privacy changes only a private or unlisted video. Nothing here uploads; the owner uploads in YouTube Studio.
 // Secrets stay in the Keychain (the channel's account from its config.json; agentdevlog for Agent Devlog) and go out only as headers. Data API units are counted in
 // ~/Library/Caches/yt/youtube/quota/<project>/ (one folder per Google Cloud project, shared with the scout), with a warning above 80% of the channel's quota and a refusal at the limit.
@@ -38,9 +41,10 @@ import { NO_TTY, runChange } from './lib/confirm.mjs'
 import { runLogin } from './lib/login.mjs'
 import { DAILY, ledgerDir, projectId } from './lib/quota.mjs'
 import { comments, reach, reportsCreatePlan, reportsFetch, reportsList, retention, stats, whoami } from './lib/reads.mjs'
+import { planBanner, planChannelDescription } from './lib/channel-writes.mjs'
 import { planCaptions, planDescription, planPrivacy, planReply, planThumbnail, planTitle } from './lib/writes.mjs'
 
-const USAGE = 'usage: yt youtube login | whoami | stats [<videoId>] | retention <videoId> | reach <videoId> | comments <videoId> | reports list|fetch|create ... | set-title|set-description|set-thumbnail|set-captions|set-privacy <videoId> ... | reply <commentId> <text>; yt youtube --help for more'
+const USAGE = 'usage: yt youtube login | whoami | stats [<videoId>] | retention <videoId> | reach <videoId> | comments <videoId> | reports list|fetch|create ... | set-title|set-description|set-thumbnail|set-captions|set-privacy <videoId> ... | reply <commentId> <text> | set-channel-description <file> | set-banner <file>; yt youtube --help for more'
 
 const fail = (msg) => {
   console.error(`yt youtube: ${String(msg).replace(/\s*\n\s*/g, ' ')}`)
@@ -178,13 +182,13 @@ async function reports([sub, which, ...rest], p, preview) {
   fail('reports takes list, fetch <reportType|jobId> or create <reportType>')
 }
 
-/** Shows the change; then stops (--preview), or asks, applies on a yes, and logs it in the video folder. */
+/** Shows the change; then stops (--preview), or applies on --yes or a typed yes, and logs it. */
 async function change(plan, p, what, preview) {
-  if ((await runChange(plan, { preview })) !== 'done') return
-  if (p) {
-    const file = path.join(buildDir(p), 'writes.jsonl')
+  if ((await runChange(plan, { preview, yes })) !== 'done') return
+  const line = JSON.stringify({ at: new Date().toISOString(), channel: channelConfig.channel.id, by: yes ? '--yes' : 'typed yes', ...what, change: plan.lines }) + '\n'
+  for (const file of [path.join(os.homedir(), 'Library/Caches/yt/youtube/writes.jsonl'), p && path.join(buildDir(p), 'writes.jsonl')].filter(Boolean)) {
     fs.mkdirSync(path.dirname(file), { recursive: true })
-    fs.appendFileSync(file, JSON.stringify({ at: new Date().toISOString(), ...what, change: plan.lines }) + '\n')
+    fs.appendFileSync(file, line)
   }
 }
 
@@ -223,6 +227,19 @@ const WRITES = {
   },
 }
 
+// the channel's own settings: one file, no video id
+const CHANNEL_WRITES = {
+  'set-channel-description'(args) {
+    if (args.length !== 1) fail('set-channel-description needs a description file')
+    if (!fs.existsSync(args[0])) fail(`no description file ${path.resolve(args[0])}`)
+    return [planChannelDescription, fs.readFileSync(args[0], 'utf8')]
+  },
+  'set-banner'(args) {
+    if (args.length !== 1) fail('set-banner needs one image file')
+    return [planBanner, args[0]]
+  },
+}
+
 /** Takes `--channel <id>` out of argv. The last one wins. */
 function takeChannel(argv) {
   const rest = []
@@ -235,6 +252,8 @@ function takeChannel(argv) {
   }
   return { id, rest }
 }
+
+let yes = false
 
 async function main() {
   const taken = takeChannel(process.argv.slice(2))
@@ -255,13 +274,14 @@ async function main() {
     return runLogin({ config: channelConfig, ownChannelId: ownChannelIdFor(id), ledger: projectLedger() })
   }
   if (Object.hasOwn(READS, cmd)) return READS[cmd](args, p)
-  // --preview is one whole word; the guard lets it through to agents, so it can't hide inside another argument
-  if (args.some((a) => a !== '--preview' && a.includes('--preview'))) fail('--preview must be a word of its own')
+  // --preview and --yes are whole words, so neither can hide inside a title or a reply
+  for (const f of ['--preview', '--yes']) if (args.some((a) => a !== f && a.includes(f))) fail(`${f} must be a word of its own`)
   const preview = args.includes('--preview')
-  const rest = args.filter((a) => a !== '--preview')
+  yes = args.includes('--yes') && !preview
+  const rest = args.filter((a) => a !== '--preview' && a !== '--yes')
   // without --preview the owner's yes is typed on a terminal; with none, stop before reading anything
-  const isWrite = Object.hasOwn(WRITES, cmd) || cmd === 'reply' || (cmd === 'reports' && rest[0] === 'create')
-  if (isWrite && !preview && !process.stdin.isTTY) fail(`${NO_TTY}. Nothing was changed.`)
+  const isWrite = Object.hasOwn(WRITES, cmd) || Object.hasOwn(CHANNEL_WRITES, cmd) || cmd === 'reply' || (cmd === 'reports' && rest[0] === 'create')
+  if (isWrite && !preview && !yes && !process.stdin.isTTY) fail(`${NO_TTY}. Nothing was changed.`)
   if (cmd === 'reports') return reports(rest, p, preview)
   if (cmd === 'reply') {
     const [id, ...words] = rest
@@ -269,6 +289,10 @@ async function main() {
     if (!COMMENT_ID.test(id)) fail(`"${id}" is not a comment id; yt youtube comments <videoId> lists them`)
     const plan = await planReply(client(), id, words.join(' '), { ownChannelId: ownChannelIdFor(channelConfig.channel.id) })
     return change(plan, p, { command: 'reply', comment: id }, preview)
+  }
+  if (Object.hasOwn(CHANNEL_WRITES, cmd)) {
+    const [plan, value] = CHANNEL_WRITES[cmd](rest)
+    return change(await plan(client(), ownChannelIdFor(channelConfig.channel.id), value), p, { command: cmd, video: null }, preview)
   }
   if (Object.hasOwn(WRITES, cmd)) {
     const id = videoId(rest[0])
