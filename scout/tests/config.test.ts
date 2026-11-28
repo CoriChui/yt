@@ -68,10 +68,10 @@ describe('yaml config', () => {
     expect(OPTIONAL_COLLECTORS).toEqual(expect.arrayContaining(['charts', 'network']));
   });
 
-  it('the story channel turns off the tech and game collectors', () => {
+  it('the story channel turns off the tech and game collectors, and both turn off reddit', () => {
     const off = loadSources('../channels/story/scout/sources.yaml').collectorsOff;
     expect(off).toEqual(expect.arrayContaining(['hn', 'github', 'releases', 'huggingface', 'games']));
-    expect(loadSources('../channels/agent-devlog/scout/sources.yaml').collectorsOff).toEqual([]);
+    expect(loadSources('../channels/agent-devlog/scout/sources.yaml').collectorsOff).toEqual(['reddit']);
   });
 
   it('agent-devlog sweep searches are broad', () => {
