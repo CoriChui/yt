@@ -7,7 +7,7 @@ import { activeSignalSearches, type SignalSearch } from './signal-searches-store
 
 /**
  * Searches built from what is rising, so a trend no fixed search names still gets looked at. Each scout run adds up to
- * `max` new ones from the top themes and the top rising signals ("gta 6", "claude hacked"). They live `days` days, at
+ * `max` new ones from the top themes and the top rising signals ("gta 6", "rust rewrite"). They live `days` days, at
  * most `live` at a time, and never edit sources.yaml. The sweep runs them with its own searches; discovery runs each once.
  */
 

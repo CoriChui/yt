@@ -9,7 +9,7 @@ import { sweepBreakouts } from './sweep.js';
 /**
  * Themes: what several separate channels hit in the last 14 days, found by the words their titles share. The pack reads
  * these first, so the lead sees about 10 lines before 150. Words use the idea score's rule (plural folding, the generic
- * word list), plus named things kept whole: a game or model with a number ("GTA 6", "Opus 4.5").
+ * word list), plus named things kept whole: a game or model with a number ("GTA 6", "Gemini 3").
  */
 
 const DAY = 86400_000;
@@ -51,7 +51,7 @@ const NAMED_CAP = /^\p{Lu}[\p{L}\p{N}]{2,}$/u;
 
 /**
  * The terms of one title: its words (3 letters or more, no filler, no generic words, plurals folded) and the named
- * things kept whole. A named thing is a capitalised or ALL-CAPS word right before a small number: "GTA 6", "Claude 4".
+ * things kept whole. A named thing is a capitalised or ALL-CAPS word right before a small number: "GTA 6", "Gemini 3".
  */
 export function themeTerms(title: string, generic: Iterable<string> = []): string[] {
   const skip = new Set([...generic].map((w) => stem(w.toLowerCase())));

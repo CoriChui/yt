@@ -18,7 +18,7 @@ describe('themeTerms', () => {
     const t = themeTerms('GTA 6 trailer breakdown');
     expect(t).toContain('gta 6');
     expect(t).toContain('gta');
-    expect(themeTerms('Claude Opus 4.5 hacked my PC')).toContain('opus 4.5');
+    expect(themeTerms('Gemini Ultra 4.5 hacked my PC')).toContain('ultra 4.5');
   });
 
   it('does not make a name out of a count of time', () => {

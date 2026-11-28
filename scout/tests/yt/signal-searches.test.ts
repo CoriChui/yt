@@ -19,7 +19,7 @@ beforeEach(() => { db = freshDb(); });
 
 describe('signalQuery', () => {
   it('makes a short lowercase search from a title and drops the Show HN prefix, links and filler', () => {
-    expect(signalQuery('Show HN: Claude got hacked via the browser https://x.io/a')).toBe('claude got hacked browser');
+    expect(signalQuery('Show HN: Gemini got hacked via the browser https://x.io/a')).toBe('gemini got hacked browser');
   });
   it('gives nothing for a title that would be one vague word', () => {
     expect(signalQuery('Update')).toBe('');
