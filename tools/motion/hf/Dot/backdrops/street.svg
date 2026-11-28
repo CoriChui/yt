@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080">
+  <!-- A street: the pavement edge at Dot's feet (y 900), a kerb, two buildings, a lamp post, a bench.
+       Ink and grey only (the look's --c-ink and --c-dim); Dot is the only orange thing. A fixed rough filter (no boil)
+       keeps the lines hand-drawn without moving. -->
+  <defs>
+    <filter id="bd-street-rough" x="-2%" y="-2%" width="104%" height="104%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="17" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+  <g filter="url(#bd-street-rough)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <!-- pavement, kerb, road -->
+    <path d="M-20 902 L1940 899" stroke="var(--c-ink)" stroke-width="5"/>
+    <path d="M-20 968 L1940 964" stroke="var(--c-ink)" stroke-width="4"/>
+    <path d="M300 902 L296 966 M760 901 L757 966 M1220 900 L1218 965 M1680 899 L1677 964" stroke="var(--c-dim)" stroke-width="3"/>
+    <path d="M80 1030 L260 1028 M560 1032 L740 1030 M1040 1030 L1220 1028 M1520 1032 L1700 1030" stroke="var(--c-dim)" stroke-width="4"/>
+    <!-- building, left -->
+    <path d="M60 900 L64 250 L640 246 L636 900" stroke="var(--c-ink)" stroke-width="5"/>
+    <path d="M130 330 L250 328 L252 450 L132 452 Z M330 328 L450 326 L452 448 L332 450 Z M130 540 L250 538 L252 660 L132 662 Z M330 538 L450 536 L452 658 L332 660 Z" stroke="var(--c-dim)" stroke-width="4"/>
+    <path d="M500 900 L502 720 L596 718 L598 900" stroke="var(--c-ink)" stroke-width="4"/>
+    <!-- building, right -->
+    <path d="M1300 900 L1304 380 L1880 376 L1876 900" stroke="var(--c-ink)" stroke-width="5"/>
+    <path d="M1290 380 L1890 374" stroke="var(--c-ink)" stroke-width="6"/>
+    <path d="M1370 460 L1490 458 L1492 580 L1372 582 Z M1570 458 L1690 456 L1692 578 L1572 580 Z M1370 660 L1690 656 L1692 800 L1372 804 Z" stroke="var(--c-dim)" stroke-width="4"/>
+    <path d="M1440 700 L1446 692 M1500 690 l12 -8" stroke="var(--c-dim)" stroke-width="3"/>
+    <!-- lamp post -->
+    <path d="M980 900 L984 300 Q986 262 1030 262 L1080 264" stroke="var(--c-ink)" stroke-width="5"/>
+    <path d="M1056 264 L1046 300 L1112 302 L1102 266" stroke="var(--c-ink)" stroke-width="4"/>
+    <path d="M1060 320 l-8 18 M1080 322 l0 20 M1100 320 l8 18" stroke="var(--c-dim)" stroke-width="3"/>
+    <!-- bench, between the lamp and the right building -->
+    <path d="M1070 820 L1260 818 M1070 790 L1260 788 M1082 822 L1086 900 M1248 820 L1244 900" stroke="var(--c-ink)" stroke-width="4"/>
+  </g>
+</svg>
