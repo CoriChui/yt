@@ -47,3 +47,27 @@ describe('migrate', () => {
     for (const t of ['suggestions', 'comment_requests', 'comment_fetches', 'verdicts']) expect(names).toContain(t);
   });
 });
+
+describe('network origin', () => {
+  it('rebuilds an old channels table, keeps its rows, and then accepts the network origin', async () => {
+    const Database = (await import('better-sqlite3')).default;
+    const db = new Database(':memory:');
+    db.exec(`CREATE TABLE channels (
+      id TEXT PRIMARY KEY, title TEXT, subs INTEGER, uploads_playlist TEXT, avg_views INTEGER,
+      origin TEXT CHECK(origin IN ('watchlist','discovered')), added_at TEXT);
+      INSERT INTO channels VALUES ('UC1', 'One', 5, 'UU1', 100, 'watchlist', '2026-11-01');`);
+    expect(() => db.prepare(`INSERT INTO channels (id, origin) VALUES ('UC2', 'network')`).run()).toThrow();
+    applySchema(db);
+    expect(db.prepare('SELECT id, title, origin FROM channels').all()).toEqual([{ id: 'UC1', title: 'One', origin: 'watchlist' }]);
+    expect(() => db.prepare(`INSERT INTO channels (id, origin) VALUES ('UC2', 'network')`).run()).not.toThrow();
+    expect(() => applySchema(db)).not.toThrow();
+  });
+
+  it('creates the trends tables and the breakout channel column', () => {
+    const db = openDb(':memory:');
+    const names = (db.prepare(`SELECT name FROM sqlite_master WHERE type='table'`).all() as Array<{ name: string }>).map((r) => r.name);
+    for (const t of ['chart_videos', 'channel_baselines', 'network_meta', 'signal_searches']) expect(names).toContain(t);
+    const cols = (db.prepare(`PRAGMA table_info(sweep_breakouts)`).all() as Array<{ name: string }>).map((c) => c.name);
+    expect(cols).toContain('channel_id');
+  });
+});

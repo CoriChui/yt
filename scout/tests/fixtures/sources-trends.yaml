@@ -1,0 +1,10 @@
+discoveryQueries: []
+trends:
+  charts:
+    regions: [de, fr]
+    categories: [0, 10]
+    minRatio: 4
+  network:
+    cap: 50
+  signalSearches:
+    max: 0
