@@ -95,6 +95,17 @@ describe('genericWords', () => {
   });
 });
 
+describe('function words', () => {
+  // 2026-11-29 live pack, after the format words went: "his", "her", "she", "they", "now", "all" led the themes.
+  it('pronouns and helpers are not themes', () => {
+    expect(themeTerms('She Paid Him and Now They All Were Here With Her')).toEqual(['paid']);
+  });
+
+  it('christmas keeps its s', () => {
+    expect(themeTerms('Top Christmas Songs')).toEqual(['christmas', 'song']);
+  });
+});
+
 describe('title framing words', () => {
   it('are dropped: full, every, only, top, best, actually, worth', () => {
     expect(themeTerms('【FULL】 Every Windmill Only the Top Best, Actually Worth It?')).toEqual(['windmill']);
