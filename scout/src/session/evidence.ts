@@ -4,6 +4,7 @@ import { risingSignals, type RisingSignal } from '../hooks/rising.js';
 import { signalEvidence, videoEvidence } from '../pitch/evidence.js';
 import type { Evidence } from '../pitch/types.js';
 import { packagingOutlier } from './outliers.js';
+import { chartVideo } from '../yt/charts.js';
 
 /** Current outliers and rising signals, computed once and shared by every ref of one import. */
 export interface EvidenceContext {
@@ -38,7 +39,11 @@ export function resolveRef(ref: string, now: Date, ctx: EvidenceContext = eviden
          FROM videos v LEFT JOIN channels c ON c.id = v.channel_id WHERE v.id = ?`,
       )
       .get(id) as { title: string; ctitle: string; views: number | null } | undefined;
-    if (!v) return null;
+    if (!v) {
+      // a video seen only on YouTube's charts (src/yt/charts.ts)
+      const c = chartVideo(id);
+      return c ? { kind: 'video', ref: id, url: watchUrl(id), label: `${c.channelTitle}: ${c.title} (${c.views.toLocaleString('en-US')} views, on the charts)`, ...(c.ratio !== null ? { ratio: Math.round(c.ratio * 10) / 10 } : {}) } : null;
+    }
     const views = v.views === null ? '' : ` (${v.views.toLocaleString('en-US')} views)`;
     return { kind: 'video', ref: id, url: watchUrl(id), label: `${v.ctitle}: ${v.title}${views}` };
   }
@@ -88,5 +93,8 @@ export function resolveOutlierRef(ref: string, _now: Date, ctx: EvidenceContext)
   }
   if (!ref.startsWith('v:')) return null;
   const o = ctx.outliers.get(ref.slice(2));
-  return o && o.ratio >= BREAKOUT_RATIO ? videoEvidence(o) : null;
+  if (o) return o.ratio >= BREAKOUT_RATIO ? videoEvidence(o) : null;
+  const c = chartVideo(ref.slice(2));
+  if (!c || c.ratio === null || c.ratio < BREAKOUT_RATIO) return null;
+  return { kind: 'video', ref: c.videoId, url: watchUrl(c.videoId), label: `${c.channelTitle}: ${c.title} (${c.views.toLocaleString('en-US')} views, on the charts)`, ratio: Math.round(c.ratio * 10) / 10 };
 }

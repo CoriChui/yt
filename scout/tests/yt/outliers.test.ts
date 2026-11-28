@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { median, outlierRatio, viewSpeed, isShort, parseIsoDuration } from '../../src/yt/outliers.js';
+import { median, outlierRatio, viewSpeed, isShort, parseIsoDuration, viewsPerDay } from '../../src/yt/outliers.js';
 
 describe('outlier math', () => {
   it('median of odd, even and empty lists', () => {
@@ -29,5 +29,22 @@ describe('outlier math', () => {
   it('Shorts are 180 s or less', () => {
     expect(isShort(180)).toBe(true);
     expect(isShort(181)).toBe(false);
+  });
+});
+
+describe('viewsPerDay', () => {
+  const now = new Date('2026-11-10T12:00:00Z');
+  it('divides by the days since upload', () => {
+    expect(viewsPerDay(30000, '2026-11-07T12:00:00Z', now)).toBe(10000);
+  });
+  it('counts a video under a day old as one day', () => {
+    expect(viewsPerDay(5000, '2026-11-10T06:00:00Z', now)).toBe(5000);
+  });
+  it('a 3 day climber ranks above a 30 day hit with the same total', () => {
+    expect(viewsPerDay(90000, '2026-11-07T12:00:00Z', now)).toBeGreaterThan(viewsPerDay(90000, '2026-10-11T12:00:00Z', now));
+  });
+  it('returns the views when the date is missing or bad', () => {
+    expect(viewsPerDay(700, null, now)).toBe(700);
+    expect(viewsPerDay(700, 'nope', now)).toBe(700);
   });
 });

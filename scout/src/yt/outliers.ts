@@ -29,3 +29,10 @@ export function parseIsoDuration(iso: string): number {
   const [, d, h, min, s] = m.map((x) => Number(x ?? 0));
   return d * 86400 + h * 3600 + min * 60 + s;
 }
+
+/** Views per day since upload, counting a video younger than a day as one day old. A missing or bad date gives the views as they are. */
+export function viewsPerDay(views: number, publishedAt: string | null | undefined, now: Date): number {
+  const t = publishedAt ? Date.parse(publishedAt) : NaN;
+  if (!Number.isFinite(t)) return views;
+  return views / Math.max(1, (now.getTime() - t) / 86400_000);
+}

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { vi } from 'vitest';
-import { readConfig, loadSources, loadChannels, loadOAuthClient, needOAuthClient, type Config } from '../src/config.js';
+import { readConfig, loadSources, loadChannels, OPTIONAL_COLLECTORS, loadOAuthClient, needOAuthClient, type Config } from '../src/config.js';
 import { resetEnvWarnings } from '../src/secrets.js';
 
 describe('readConfig', () => {
@@ -48,10 +48,30 @@ describe('yaml config', () => {
     expect(() => loadSources('tests/fixtures/sources-off-bad.yaml')).toThrow(/collectorsOff: "hackernews" is not a collector that can be turned off/);
   });
 
-  it('the story channel turns off the tech and game collectors', () => {
+  it('loadSources fills the trends defaults and reads overrides', () => {
+    const d = loadSources('tests/fixtures/sources.yaml').trends!;
+    expect(d.charts).toEqual({ regions: ['US', 'GB'], categories: [0, 20, 28, 24, 1], minRatio: 3, maxBaselines: 60, everyHours: 12 });
+    expect(d.network).toEqual({ cap: 300, quietDays: 60, checkEveryHours: 24, minRatio: 3 });
+    expect(d.signalSearches).toEqual({ max: 5, live: 10, days: 7 });
+    const t = loadSources('tests/fixtures/sources-trends.yaml').trends!;
+    expect(t.charts).toMatchObject({ regions: ['DE', 'FR'], categories: [0, 10], minRatio: 4, maxBaselines: 60 });
+    expect(t.network.cap).toBe(50);
+    expect(t.network.quietDays).toBe(60);
+    expect(t.signalSearches.max).toBe(0);
+  });
+
+  it('agent-devlog spells out the defaults, so the file and the code agree', () => {
+    expect(loadSources('../channels/agent-devlog/scout/sources.yaml').trends).toEqual(loadSources('tests/fixtures/sources.yaml').trends);
+  });
+
+  it('charts and network can be turned off per channel', () => {
+    expect(OPTIONAL_COLLECTORS).toEqual(expect.arrayContaining(['charts', 'network']));
+  });
+
+  it('the story channel turns off the tech and game collectors, and both turn off reddit', () => {
     const off = loadSources('../channels/story/scout/sources.yaml').collectorsOff;
     expect(off).toEqual(expect.arrayContaining(['hn', 'github', 'releases', 'huggingface', 'games']));
-    expect(loadSources('../channels/agent-devlog/scout/sources.yaml').collectorsOff).toEqual([]);
+    expect(loadSources('../channels/agent-devlog/scout/sources.yaml').collectorsOff).toEqual(['reddit']);
   });
 
   it('agent-devlog sweep searches are broad', () => {

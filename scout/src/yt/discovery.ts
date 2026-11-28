@@ -6,13 +6,16 @@ import { loadChannels, loadSources, type Sources } from '../config.js';
 import { risingSignals } from '../hooks/rising.js';
 import { BudgetExceededError, QuotaExceededError } from './api.js';
 import { searchVideos, WEEK } from './search.js';
+import { activeSignalSearches, markDiscoveryRan } from './signal-searches-store.js';
 import { insertVideo, upsertChannels, currentOutliers } from './watchlist.js';
 
 const ROTATING = 4;
 
 export function discoveryQueriesFor(now: Date, sources: Sources = loadSources()): string[] {
   const rotating = risingSignals(now, ROTATING).map((s) => s.title.slice(0, 60));
-  return [...sources.discoveryQueries, ...rotating];
+  // searches built from rising signals (src/yt/signal-searches.ts): each runs here once
+  const fromSignals = activeSignalSearches(now).filter((s) => !s.discoveryAt).map((s) => s.query);
+  return [...sources.discoveryQueries, ...rotating, ...fromSignals];
 }
 
 const isStop = (e: unknown) => e instanceof BudgetExceededError || e instanceof QuotaExceededError;
@@ -31,6 +34,7 @@ export async function collectDiscovery(now = new Date(), sources: Sources = load
       if (isStop(e)) break;
       throw e;
     }
+    markDiscoveryRan(q, now);
     for (const h of hits) {
       if (!h.channelId || !h.publishedAt) continue; // a hit with no channel or date (no units left to fill it) cannot be stored
       if (!known.has(h.channelId)) newChannels.add(h.channelId);

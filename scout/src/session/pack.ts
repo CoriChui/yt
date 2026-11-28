@@ -16,6 +16,13 @@ import { packagingOutliers } from './outliers.js';
 import { latestSweep, sweepBreakouts, type Breakout } from './sweep.js';
 import { activeChannel } from '../channel.js';
 import { loadIdeaConfig } from '../idea/config.js';
+import { viewsPerDay } from '../yt/outliers.js';
+import { chartRows, chartStatus } from '../yt/charts.js';
+import { members } from '../yt/network-store.js';
+import { networkFlags, networkStatus } from '../yt/network.js';
+import { activeSignalSearches } from '../yt/signal-searches-store.js';
+import { TRENDS_DEFAULTS } from '../config.js';
+import { buildThemes, genericWords, themeItems, THEME_DAYS } from './themes.js';
 
 const DAY = 86400_000;
 /** Lab release feeds post often (hiring, partnerships); cap them so community signals still show. */
@@ -23,6 +30,10 @@ const MAX_RELEASES = 6;
 const n = (x: number) => x.toLocaleString('en-US');
 /** The pack's breakouts section holds this many rows at most. */
 const MAX_BREAKOUTS = 40;
+const MAX_THEMES = 12;
+const MAX_CHART_OUTLIERS = 12;
+const MAX_CHART_OTHER = 8;
+const MAX_NETWORK = 10;
 /** The pack's packaging outliers leave out videos older than a year (the outlook ignores them too). */
 const OUTLIER_MAX_AGE_DAYS = 365;
 
@@ -31,6 +42,11 @@ export function oneLine(s: string, max: number): string {
   const t = s.replace(/\s+/g, ' ').replace(/\|/g, '/').trim();
   return t.length > max ? `${t.slice(0, max - 1)}…` : t;
 }
+
+/** Views per day as pack text, e.g. `12,300/day`. */
+const rate = (views: number, publishedAt: string | null, now: Date) => `${n(Math.round(viewsPerDay(views, publishedAt, now)))}/day`;
+/** Where a watched video is right now, when the scout holds two readings of it (`viewSpeed`): ` · now +420/h`. */
+const speedText = (speed: number | undefined) => (speed && speed > 0 ? ` · now +${n(Math.round(speed))}/h` : '');
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
@@ -116,6 +132,60 @@ function sweepReuseDays(): number {
   }
 }
 
+/** The themes of the last 14 days: what several separate channels hit, most channels first. */
+function themeLines(now: Date): string[] {
+  const themes = buildThemes(themeItems(now), { generic: genericWords(), limit: MAX_THEMES });
+  if (!themes.length) return [];
+  const out = [`${THEME_DAYS} days of breakouts, chart outliers and network flags, grouped by the words their titles share. A theme needs 2 separate channels.`, ''];
+  for (const t of themes) {
+    const also = t.aliases.length ? ` (also ${t.aliases.join(', ')})` : '';
+    out.push(`- ${t.label}${also} · ${t.channels} channels · best ${t.best.ref} ${oneLine(t.best.channel, 30)}: ${oneLine(t.best.title, 70)} · ${n(Math.round(t.best.perDay))}/day · ${n(Math.round(t.perDaySum))}/day together`);
+  }
+  return out;
+}
+
+/** What the charts collector read, and the videos on them: outliers first, then the rest by views per day. */
+function chartLines(now: Date): string[] {
+  const status = chartStatus();
+  if (!status) return ['no chart reading yet (the charts collector has not run, or this channel turned it off)'];
+  const cfg = TRENDS_DEFAULTS.charts;
+  const ago = `${localDate(new Date(status.at), config.tz)}`;
+  const head = `charts read ${ago}: ${status.answered.length ? status.answered.join(', ') : 'none'} answered, ${status.videos} videos, ${status.outliers} outliers, ${n(status.units)} units${status.notes.length ? `. Notes: ${oneLine(status.notes.join('; '), 240)}` : ''}`;
+  const rows = chartRows(now, cfg.minRatio);
+  const line = (r: (typeof rows)[number]) => {
+    const usual = r.ratio === null ? 'no baseline yet' : `${r.ratio.toFixed(1)}x usual`;
+    return `- v:${r.videoId} · ${oneLine(r.channelTitle, 40)}: ${oneLine(r.title, 90)} · ${n(r.views)} views · ${rate(r.views, r.publishedAt, now)} · ${usual} · ${r.charts.slice(0, 3).join(', ')}`;
+  };
+  const outliers = rows.filter((r) => r.isOutlier).slice(0, MAX_CHART_OUTLIERS);
+  const rest = rows.filter((r) => !r.isOutlier).slice(0, MAX_CHART_OTHER);
+  const out = [head];
+  if (outliers.length) out.push('', '### Outliers: well above the channel\'s usual', '', ...outliers.map(line));
+  if (rest.length) out.push('', '### On the charts, not outliers', '', ...rest.map(line));
+  return out;
+}
+
+/** The channel network: how many channels are tracked, and their uploads that beat the channel's usual. */
+function networkLines(now: Date): string[] {
+  const all = members();
+  if (!all.length) return ['no channels in the network yet (they join from sweep breakouts and chart outliers)'];
+  const day = now.getTime() - DAY;
+  const checked = all.filter((m) => m.lastCheckedAt && Date.parse(m.lastCheckedAt) >= day).length;
+  const flags = networkFlags(now, TRENDS_DEFAULTS.network.minRatio).slice(0, MAX_NETWORK);
+  const last = networkStatus();
+  const lastRun = last ? `; last run ${localDate(new Date(last.at), config.tz)} checked ${last.checked}, ${n(last.units)} units` : '';
+  return [
+    `${all.length} channels tracked, ${checked} checked in the last day${lastRun}`,
+    ...(flags.length ? ['', ...flags.map((f) =>
+      `- v:${f.videoId} · ${oneLine(f.channelTitle, 40)}: ${oneLine(f.title, 90)} · ${n(f.views)} views · ${rate(f.views, f.publishedAt, now)}${speedText(f.speed)} · ${f.ratio.toFixed(1)}x usual · ${days(f.publishedAt, now)} · joined via "${oneLine(f.joinedVia, 50)}"`)] : ['', 'no new upload beat its channel\'s usual']),
+  ];
+}
+
+/** Searches the scout added from what is rising; they live 7 days and never touch sources.yaml. */
+function signalSearchLines(now: Date): string[] {
+  return activeSignalSearches(now).map((s) =>
+    `- ${s.query} · from ${oneLine(s.source.replace(/^signal:/, 'signal '), 60)} · until ${localDate(new Date(s.expiresAt), config.tz)} · discovery ${s.discoveryAt ? 'ran it' : 'not yet'}`);
+}
+
 /** The newest sweep's breakouts, best first, under the first search that found each one. */
 function breakoutLines(now: Date): string[] {
   const days = sweepReuseDays();
@@ -136,8 +206,9 @@ function breakoutLines(now: Date): string[] {
   const out = [status];
   for (const [q, list] of groups) {
     out.push('', `### ${oneLine(q, 80)}`, '');
-    for (const b of list) {
-      out.push(`- o:${b.videoId} · ${oneLine(b.channel, 40)} (${n(b.subs)} subs): ${oneLine(b.title, 90)} · ${n(b.views)} views · ${b.score.toFixed(1)}x usual · ${b.uploadDate}`);
+    const perDay = (b: Breakout) => viewsPerDay(b.views, `${b.uploadDate}T00:00:00Z`, now);
+    for (const b of [...list].sort((a, c) => perDay(c) - perDay(a))) {
+      out.push(`- o:${b.videoId} · ${oneLine(b.channel, 40)} (${n(b.subs)} subs): ${oneLine(b.title, 90)} · ${n(b.views)} views · ${n(Math.round(perDay(b)))}/day · ${b.score.toFixed(1)}x usual · ${b.uploadDate}`);
     }
   }
   return out;
@@ -148,10 +219,20 @@ export function buildPack(now: Date): string {
   const db = getDb();
   const out = header(now);
 
+  out.push(...section('Themes this week', themeLines(now), 'none yet: a theme needs 2 separate channels with a breakout, chart outlier or network flag in the last 14 days'));
+
   out.push(...section('Breakouts on channels under 50k', breakoutLines(now)));
 
-  out.push(...section('Breakout videos', currentOutliers(3, now).slice(0, 15).map((o) =>
-    `- v:${o.videoId} · ${oneLine(o.channelTitle, 40)}: ${oneLine(o.title, 90)} · ${n(o.views)} views · ${o.ratio.toFixed(1)}x usual · ${days(o.publishedAt, now)}${o.isShort ? ' · Short' : ''}`)));
+  const perDayOf = (o: { views: number; publishedAt: string }) => viewsPerDay(o.views, o.publishedAt, now);
+  const breakouts = [...currentOutliers(3, now)].sort((a, b) => Number(a.isShort) - Number(b.isShort) || perDayOf(b) - perDayOf(a));
+  out.push(...section('Breakout videos', breakouts.slice(0, 15).map((o) =>
+    `- v:${o.videoId} · ${oneLine(o.channelTitle, 40)}: ${oneLine(o.title, 90)} · ${n(o.views)} views · ${rate(o.views, o.publishedAt, now)}${speedText(o.speed)} · ${o.ratio.toFixed(1)}x usual · ${days(o.publishedAt, now)}${o.isShort ? ' · Short' : ''}`)));
+
+  out.push(...section("On YouTube's charts", chartLines(now)));
+
+  out.push(...section('Channel network', networkLines(now)));
+
+  out.push(...section('Searches added from signals', signalSearchLines(now), 'none right now'));
 
   out.push(...section('Packaging outliers', packagingOutliers(15, { now, maxAgeDays: OUTLIER_MAX_AGE_DAYS }).map((o) => {
     const from = o.queries.length ? ` · from "${oneLine(o.queries.join('; '), 50)}"` : '';

@@ -154,6 +154,55 @@ export interface WikipediaConfig {
   reason: string;
 }
 
+/** `trends:` in sources.yaml. Every field has a default, so a channel without the block still gets all three parts. */
+export interface TrendsConfig {
+  charts: {
+    regions: string[];
+    /** videoCategoryId values; 0 is the chart with no category. */
+    categories: number[];
+    /** A chart video counts as an outlier from this many times its channel's usual views. */
+    minRatio: number;
+    /** New channel baselines fetched in one run; about 3 units each. */
+    maxBaselines: number;
+    everyHours: number;
+  };
+  network: { cap: number; quietDays: number; checkEveryHours: number; minRatio: number };
+  signalSearches: { max: number; live: number; days: number };
+}
+
+export const TRENDS_DEFAULTS: TrendsConfig = {
+  charts: { regions: ['US', 'GB'], categories: [0, 20, 28, 24, 1], minRatio: 3, maxBaselines: 60, everyHours: 12 },
+  network: { cap: 300, quietDays: 60, checkEveryHours: 24, minRatio: 3 },
+  signalSearches: { max: 5, live: 10, days: 7 },
+};
+
+function loadTrends(raw: unknown): TrendsConfig {
+  const t = (raw && typeof raw === 'object' ? raw : {}) as Record<string, Record<string, unknown> | undefined>;
+  const d = TRENDS_DEFAULTS;
+  const pos = (v: unknown, dflt: number) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : dflt);
+  const list = <T>(v: unknown, dflt: T[], f: (x: unknown) => T): T[] => (Array.isArray(v) ? v.map(f) : dflt);
+  return {
+    charts: {
+      regions: list(t.charts?.regions, d.charts.regions, (x) => String(x).toUpperCase()),
+      categories: list(t.charts?.categories, d.charts.categories, (x) => Number(x)).filter((c) => Number.isInteger(c) && c >= 0),
+      minRatio: pos(t.charts?.minRatio, d.charts.minRatio),
+      maxBaselines: pos(t.charts?.maxBaselines, d.charts.maxBaselines),
+      everyHours: pos(t.charts?.everyHours, d.charts.everyHours),
+    },
+    network: {
+      cap: pos(t.network?.cap, d.network.cap),
+      quietDays: pos(t.network?.quietDays, d.network.quietDays),
+      checkEveryHours: pos(t.network?.checkEveryHours, d.network.checkEveryHours),
+      minRatio: pos(t.network?.minRatio, d.network.minRatio),
+    },
+    signalSearches: {
+      max: pos(t.signalSearches?.max, d.signalSearches.max),
+      live: pos(t.signalSearches?.live, d.signalSearches.live),
+      days: pos(t.signalSearches?.days, d.signalSearches.days),
+    },
+  };
+}
+
 export interface Sources {
   discoveryQueries: string[];
   /** The YouTube sweep's broad searches (`yt scout sweep`), each run for this week and this month. */
@@ -165,6 +214,8 @@ export interface Sources {
   hnMinPoints: number;
   huggingface?: HfConfig;
   wikipedia?: WikipediaConfig;
+  /** The charts, channel network and signal searches (see TrendsConfig); defaults when the file has no `trends:`. */
+  trends?: TrendsConfig;
 }
 
 function readYaml(path: string): Record<string, unknown> {
@@ -194,8 +245,8 @@ function loadWikipedia(raw: unknown): WikipediaConfig | undefined {
   };
 }
 
-/** The collectors a channel may turn off. The YouTube ones (watchlist, discovery, own, comments, analytics) always run. */
-export const OPTIONAL_COLLECTORS = ['hn', 'reddit', 'github', 'releases', 'huggingface', 'games', 'events', 'wikipedia', 'suggest'];
+/** The collectors a channel may turn off. The YouTube charts and channel network can be turned off too; the other YouTube ones (watchlist, discovery, own, comments, analytics) always run. */
+export const OPTIONAL_COLLECTORS = ['hn', 'reddit', 'github', 'releases', 'huggingface', 'games', 'events', 'wikipedia', 'suggest', 'charts', 'network'];
 
 function loadCollectorsOff(raw: unknown, path: string): string[] {
   const names = ((raw as unknown[]) ?? []).map(String);
@@ -218,6 +269,7 @@ export function loadSources(path = configFile('sources')): Sources {
     hnMinPoints: Number(y.hnMinPoints ?? 100),
     huggingface: { ...HF_DEFAULTS, ...((y.huggingface as Partial<HfConfig>) ?? {}) },
     wikipedia: loadWikipedia(y.wikipedia),
+    trends: loadTrends(y.trends),
   };
 }
 
