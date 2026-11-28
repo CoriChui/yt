@@ -9,6 +9,7 @@ import { localDateTime, pacificDay } from '../time.js';
 import type { ApiStats } from '../yt/broker.js';
 import { WINDOWS } from '../../../tools/outliers/lib/windows.mjs';
 import { importOutliers } from './outliers.js';
+import { joinNetwork } from '../yt/network-store.js';
 
 /**
  * `yt scout sweep`: the channel's broad sweep searches, each run for this month's and then this week's uploads, keep the
@@ -260,7 +261,8 @@ export async function runSweep(
     }
   }
   const sourcesFile = o.sourcesFile ?? configFile('sources');
-  const queries = (o.sources ?? loadSources(sourcesFile)).sweepQueries;
+  const sources = o.sources ?? loadSources(sourcesFile);
+  const queries = sources.sweepQueries;
   if (!queries.length) throw new Error(`no sweepQueries in ${sourcesFile}`);
 
   const searches = queries.length * WINDOW_NAMES.length;
@@ -308,6 +310,8 @@ export async function runSweep(
       if (b && !forImport.has(b.videoId)) forImport.set(b.videoId, { ...r, queries: b.queries });
     }
     importOutliers([...forImport.values()], 'sweep', now);
+    // each breakout's channel joins the channel network, which then watches its uploads (no API calls here)
+    joinNetwork(kept.map((b) => ({ channelId: b.channelId, videoId: b.videoId, title: b.title })), now, sources.trends?.network);
 
     const causes: string[] = [];
     for (const r of results) if (r.error) causes.push(`${r.window} search failed: ${r.error}`);

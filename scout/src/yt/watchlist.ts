@@ -31,7 +31,7 @@ export function chunk<T>(xs: T[], n: number): T[][] {
 }
 
 /** channels.list for up to 50 ids per call; stores subs, uploads playlist and lifetime avg views. */
-export async function upsertChannels(ids: string[], origin: 'watchlist' | 'discovered', now: Date): Promise<void> {
+export async function upsertChannels(ids: string[], origin: 'watchlist' | 'discovered' | 'network', now: Date): Promise<void> {
   const db = getDb();
   const upsert = db.prepare(`
     INSERT INTO channels (id, title, subs, uploads_playlist, avg_views, origin, added_at)
@@ -71,16 +71,20 @@ export function insertVideo(v: { id: string; channelId: string; title: string; p
 
 /** Snapshot every video still in its tracking window, plus new ones never snapshotted (baseline). */
 export async function snapshotTracked(now: Date): Promise<void> {
-  const db = getDb();
   const ids = (
-    db
+    getDb()
       .prepare(
         `SELECT id FROM videos WHERE gone = 0 AND (track_until > ?
            OR NOT EXISTS (SELECT 1 FROM snapshots s WHERE s.video_id = videos.id))`,
       )
       .all(now.toISOString()) as Array<{ id: string }>
   ).map((r) => r.id);
+  await snapshotVideos(ids, now);
+}
 
+/** One reading of these videos' views, likes and comments (videos.list, 1 unit per 50). A video YouTube no longer returns is marked gone. */
+export async function snapshotVideos(ids: string[], now: Date, opts: { source?: string } = {}): Promise<void> {
+  const db = getDb();
   const insertSnap = db.prepare(
     `INSERT OR REPLACE INTO snapshots (video_id, at, views, likes, comments) VALUES (?, ?, ?, ?, ?)`,
   );
@@ -92,7 +96,7 @@ export async function snapshotTracked(now: Date): Promise<void> {
       part: 'snippet,statistics,contentDetails',
       id: batch.join(','),
       maxResults: 50,
-    });
+    }, opts);
     const seen = new Set<string>();
     for (const v of data.items ?? []) {
       seen.add(v.id);

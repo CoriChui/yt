@@ -3,6 +3,7 @@ import { getDb, getState, setState } from '../db.js';
 import { YtHttpError, ytGet } from './api.js';
 import { headroom, isStop } from './headroom.js';
 import { isShort, outlierRatio, parseIsoDuration, viewsPerDay } from './outliers.js';
+import { joinNetwork } from './network-store.js';
 import { chunk } from './watchlist.js';
 
 /**
@@ -173,17 +174,24 @@ export async function collectCharts(now = new Date(), sources: Sources = loadSou
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   let outliers = 0;
+  const joining: Array<{ channelId: string; videoId: string; title: string }> = [];
   db.transaction(() => {
     for (const h of hits.values()) {
       const short = isShort(h.durationS);
       const ratio = short ? null : chartRatio(h.views, h.id, base.get(h.channelId));
-      if (ratio !== null && ratio >= cfg.minRatio) outliers++;
+      if (ratio !== null && ratio >= cfg.minRatio) {
+        outliers++;
+        joining.push({ channelId: h.channelId, videoId: h.id, title: h.title });
+      }
       for (const c of h.charts) {
         insert.run(h.id, c.region, c.category, c.rank, h.channelId, h.channelTitle, h.title, h.publishedAt, h.views, h.durationS, short ? 1 : 0, ratio, now.toISOString());
       }
     }
     db.prepare(`DELETE FROM chart_videos WHERE seen_at < ?`).run(new Date(now.getTime() - KEEP_DAYS * DAY).toISOString());
   })();
+
+  // a chart outlier's channel joins the network, which then watches its uploads
+  joinNetwork(joining, now, sources.trends?.network);
 
   const units = (db.prepare(`SELECT COALESCE(SUM(units), 0) AS u FROM quota_log WHERE source = 'charts' AND at >= ?`).get(started) as { u: number }).u;
   const status: ChartStatus = { at: now.toISOString(), answered, notes, videos: hits.size, outliers, baselines, units };

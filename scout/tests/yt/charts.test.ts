@@ -6,6 +6,7 @@ import type { Sources } from '../../src/config.js';
 
 vi.mock('../../src/yt/api.js', async (orig) => ({ ...(await orig<typeof import('../../src/yt/api.js')>()), ytGet: vi.fn() }));
 import { YtHttpError, ytGet, BudgetExceededError } from '../../src/yt/api.js';
+import { members } from '../../src/yt/network-store.js';
 import { chartRatio, chartRows, chartStatus, collectCharts } from '../../src/yt/charts.js';
 
 const NOW = new Date('2026-11-20T12:00:00Z');
@@ -100,6 +101,11 @@ describe('collectCharts', () => {
     expect(rows[0].ratio).toBeCloseTo(20);
     expect(rows[1]).toMatchObject({ isOutlier: false });
     expect(rows[1].ratio).toBeCloseTo(1.2);
+  });
+
+  it('the channel of a chart outlier joins the network, the big channel at 1.2x does not', async () => {
+    await collectCharts(NOW, sources());
+    expect(members().map((m) => [m.channelId, m.videoId])).toEqual([['UCsmall', 'smallHit']]);
   });
 
   it('drops Shorts from the rows and gives them no baseline fetch of their own', async () => {

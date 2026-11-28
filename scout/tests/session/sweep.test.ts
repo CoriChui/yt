@@ -10,6 +10,7 @@ import type { FinderRun } from '../../src/idea/sample.js';
 import { importOutliers, packagingOutlier } from '../../src/session/outliers.js';
 import { latestSweep, pickBreakouts, runSweep, sweepBreakouts, sweepReserve } from '../../src/session/sweep.js';
 import { pacificDay } from '../../src/time.js';
+import { members } from '../../src/yt/network-store.js';
 
 const NOW = new Date('2026-11-20T12:00:00Z');
 let dir: string;
@@ -85,6 +86,8 @@ describe('runSweep', () => {
     expect(s.searches).toBe(2);
     expect(sweepBreakouts(s.id).map((b) => b.videoId)).toEqual(['m1', 'w1']);
     expect(sweepBreakouts(s.id).map((b) => b.channelId)).toEqual(['UCm1', 'UCw1']);
+    // the breakouts' channels join the channel network, with the video that brought each in
+    expect(members().map((m) => [m.channelId, m.videoId]).sort()).toEqual([['UCm1', 'm1'], ['UCw1', 'w1']]);
     expect(packagingOutlier('w1')?.queries).toContain('i made a game in');
     expect(packagingOutlier('x')).toBeNull();
     const c = JSON.parse(readFileSync(join(dir, '.sweep', 'week', 'config.json'), 'utf8'));
