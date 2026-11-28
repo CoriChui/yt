@@ -1,5 +1,5 @@
 import { getDb } from '../db.js';
-import { TRENDS_DEFAULTS } from '../config.js';
+import { loadSources, TRENDS_DEFAULTS, type Sources } from '../config.js';
 import { loadIdeaConfig } from '../idea/config.js';
 import { foldedWords, STOP, stem } from '../idea/signals.js';
 import { viewsPerDay } from '../yt/outliers.js';
@@ -45,6 +45,18 @@ export interface Theme {
   items: ThemeItem[];
 }
 
+/**
+ * Title words that say how a video is framed, not what it is about ("[FULL]", "every", "only", "top", "best").
+ * Without them the top themes were the format words themselves (2026-11-29 pack: "day", "built", "actually", "full").
+ */
+const TITLE_FILLER = new Set([
+  'full', 'time', 'top', 'only', 'every', 'best', 'new', 'own', 'worth', 'ever', 'really', 'actually', 'part', 'official',
+  'video', 'episode', 'live', 'real', 'first', 'last', 'day', 'week', 'month', 'year', 'hour', 'minute', 'made', 'built',
+  'make', 'build', 'tried', 'tested', 'test', 'let', 'survived', 'survive', 'happen', 'happens', 'happened', 'after',
+  'went', 'got', 'get', 'ate', 'insane', 'crazy', 'shorts', 'short', 'trailer', 'teaser', 'clip', 'clips', 'highlight',
+  'highlights', 'reaction', 'react', 'lyric', 'lyrics', 'visualizer', 'audio', 'version', 'remix', 'feat',
+]);
+
 const ALL_CAPS = /^[A-Z][A-Z0-9]{1,5}$/;
 const SMALL_NUMBER = /^\d{1,2}(\.\d{1,2})?$/;
 const NAMED_CAP = /^\p{Lu}[\p{L}\p{N}]{2,}$/u;
@@ -59,7 +71,7 @@ export function themeTerms(title: string, generic: Iterable<string> = []): strin
   for (const w of foldedWords(title)) {
     if (/^\d+$/.test(w)) continue;
     if (w.length < 3 && !(/\d/.test(w) && /\p{L}/u.test(w))) continue;
-    if (STOP.has(w) || skip.has(w)) continue;
+    if (STOP.has(w) || skip.has(w) || TITLE_FILLER.has(w)) continue;
     terms.add(w);
   }
   const tokens = title.split(/[^\p{L}\p{N}.]+/u).map((t) => t.replace(/^\.+|\.+$/g, '')).filter(Boolean);
@@ -131,11 +143,23 @@ export function themeItems(now: Date, minRatio = TRENDS_DEFAULTS.charts.minRatio
   return [...out.values()];
 }
 
-/** The idea score's generic words, so themes ignore the same filler; none when idea.yaml cannot be read. */
-export function genericWords(): string[] {
+/**
+ * The words themes skip: the idea score's generic words and every word of the channel's own sweep searches (the
+ * title formats). A breakout found by "for 100 days" always says "days", so those words count the searches, not a
+ * trend. Discovery searches name topics, so their words stay.
+ */
+export function genericWords(sources?: Sources): string[] {
+  const out: string[] = [];
   try {
-    return loadIdeaConfig().genericWords.words;
+    out.push(...loadIdeaConfig().genericWords.words);
   } catch {
-    return [];
+    // no idea.yaml: the search words still apply
   }
+  try {
+    const s = sources ?? loadSources();
+    for (const q of s.sweepQueries) out.push(...foldedWords(q));
+  } catch {
+    // no sources.yaml: generic words only
+  }
+  return [...new Set(out)];
 }
