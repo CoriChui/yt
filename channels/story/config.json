@@ -70,7 +70,8 @@
         "dim": "#A6A6A6",
         "match": "#252525",
         "fail": "#252525",
-        "accent": "#F45B32"
+        "accent": "#F45B32",
+        "mud": "#6d5e4e"
       },
       "highlight": {
         "fail": "#252525",
@@ -106,7 +107,8 @@
           "fail": "#252525",
           "accent": "#F45B32",
           "panelHi": "#E8E4DA",
-          "muted": "#A6A6A6"
+          "muted": "#A6A6A6",
+          "mud": "#6d5e4e"
         },
         "highlight": {
           "fail": "#252525",

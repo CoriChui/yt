@@ -6,6 +6,7 @@ import { faceOf, missingGlyphs } from '../hf/_shared/fonts.mjs'
 import { ratioOf } from '../hf/_shared/look.mjs'
 import { HEADING, headingFit, headingTooLong } from './heading.mjs'
 import { deckFitProblems } from '../hf/Deck/scene.mjs'
+import { dotPropProblems } from '../hf/Dot/scene.mjs'
 import { starterDepthProblems } from '../hf/StarterDepth/scene.mjs'
 import { starterLightProblems } from '../hf/StarterLight/scene.mjs'
 import { starterShaderProblems } from '../hf/StarterShader/scene.mjs'
@@ -157,6 +158,8 @@ function quotePaced(p) {
 const FOCUS_KINDS = ['fail', 'point', 'pass', 'quote', 'number']
 
 const HF_CHECKS = {
+  // the story channel's host (hf/Dot/scene.mjs): dots, their actions and moves; the shot's length is checked at build
+  Dot(p, bad) { for (const m of dotPropProblems(p)) bad(m) },
   // the starter scenes (hf/Starter*/scene.mjs): optional props only
   StarterDepth(p, bad) { for (const m of starterDepthProblems(p)) bad(m) },
   StarterLight(p, bad) { for (const m of starterLightProblems(p)) bad(m) },

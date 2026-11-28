@@ -12,8 +12,8 @@ const HIGHLIGHTS = ['fail', 'point', 'pass', 'quote', 'number']
 const SINGLES = ['light', 'glow', 'shadow']
 // each optional, a colour written #rrggbb: the 06 stage's words straight on the stage, numbers, the owner's mark, a card's bottom
 const OPTIONAL = ['onStage', 'number', 'owner', 'panelFade']
-// optional keys of colors: labels and units, and the second surface layer
-const OPTIONAL_COLORS = ['muted', 'panelHi']
+// optional keys of colors: labels and units, the second surface layer, and the river mud on Dot (--c-mud, only when given)
+const OPTIONAL_COLORS = ['muted', 'panelHi', 'mud']
 const PAPER = ['sheet', 'ink', 'graphite', 'rule']
 
 /**
