@@ -48,7 +48,11 @@ export function refreshSignalSearches(now: Date, sources: Sources = loadSources(
 
   const have = [...live.map((s) => s.query), ...sources.sweepQueries, ...sources.discoveryQueries].map(norm);
   const candidates: Array<{ query: string; source: string }> = [];
-  for (const t of buildThemes(themeItems(now), { generic, limit: 10 })) candidates.push({ query: t.label, source: `theme:${t.label}` });
+  for (const t of buildThemes(themeItems(now), { generic, limit: 10 })) {
+    // a named alias ("gta 6") searches better than its bare word ("gta")
+    const query = [t.label, ...t.aliases].find((x) => x.includes(' ')) ?? t.label;
+    candidates.push({ query, source: `theme:${t.label}` });
+  }
   for (const s of risingSignals(now, 20)) candidates.push({ query: signalQuery(s.title), source: `signal:${s.id}` });
 
   const insert = db.prepare(`INSERT OR REPLACE INTO signal_searches (query, source, added_at, expires_at, discovery_at) VALUES (?, ?, ?, ?, NULL)`);

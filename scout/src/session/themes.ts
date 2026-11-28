@@ -57,6 +57,21 @@ const TITLE_FILLER = new Set([
   'highlights', 'reaction', 'react', 'lyric', 'lyrics', 'visualizer', 'audio', 'version', 'remix', 'feat',
 ]);
 
+/** Plain English function words (pronouns, helpers, small adverbs). The idea score's STOP list is short on purpose. */
+const FUNCTION_WORDS = new Set([
+  'his', 'her', 'hers', 'she', 'him', 'they', 'them', 'their', 'theirs', 'there', 'here', 'now', 'all', 'were', 'been',
+  'being', 'had', 'its', 'mine', 'yours', 'who', 'whom', 'which', 'these', 'those', 'than', 'then', 'onto', 'without',
+  'about', 'over', 'under', 'out', 'off', 'again', 'very', 'could', 'would', 'should', 'will', 'shall', 'may', 'might',
+  'must', 'did', 'does', 'doe', 'done', 'not', 'don', 'won', 'can', 'cant', 'isn', 'wasn', 'when', 'where', 'while',
+  'because', 'some', 'any', 'more', 'most', 'much', 'many', 'too', 'also', 'even', 'still', 'yet', 'ever', 'never',
+  'into', 'through', 'like', 'way', 'thing', 'everything', 'everyone', 'someone', 'nobody', 'nothing', 'something',
+  'myself', 'yourself', 'himself', 'herself', 'themselves', 'two', 'three', 'four', 'five', 'ten', 'hundred', 'thousand',
+  'million', 'billion', 'but', 'yes', 'why', 'say', 'said', 'see', 'saw', 'look', 'know', 'want', 'need', 'gets',
+]);
+
+/** Words the plural rule would cut wrong ("christmas" to "christma"). */
+const NO_FOLD = new Set(['christmas', 'gas', 'texas', 'vegas', 'atlas', 'canvas', 'pancreas', 'xmas', 'bonus', 'news', 'chaos', 'cosmos']);
+
 const ALL_CAPS = /^[A-Z][A-Z0-9]{1,5}$/;
 const SMALL_NUMBER = /^\d{1,2}(\.\d{1,2})?$/;
 const NAMED_CAP = /^\p{Lu}[\p{L}\p{N}]{2,}$/u;
@@ -68,10 +83,11 @@ const NAMED_CAP = /^\p{Lu}[\p{L}\p{N}]{2,}$/u;
 export function themeTerms(title: string, generic: Iterable<string> = []): string[] {
   const skip = new Set([...generic].map((w) => stem(w.toLowerCase())));
   const terms = new Set<string>();
-  for (const w of foldedWords(title)) {
+  const raw = title.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  for (const w of raw.map((r) => (NO_FOLD.has(r) ? r : stem(r)))) {
     if (/^\d+$/.test(w)) continue;
     if (w.length < 3 && !(/\d/.test(w) && /\p{L}/u.test(w))) continue;
-    if (STOP.has(w) || skip.has(w) || TITLE_FILLER.has(w)) continue;
+    if (STOP.has(w) || skip.has(w) || TITLE_FILLER.has(w) || FUNCTION_WORDS.has(w)) continue;
     terms.add(w);
   }
   const tokens = title.split(/[^\p{L}\p{N}.]+/u).map((t) => t.replace(/^\.+|\.+$/g, '')).filter(Boolean);

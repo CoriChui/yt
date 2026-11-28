@@ -69,6 +69,13 @@ describe('refreshSignalSearches', () => {
     const [first] = refreshSignalSearches(NOW, sources());
     expect(first).toMatchObject({ query: 'dragonquest', source: 'theme:dragonquest' });
   });
+
+  it('a theme with a named alias searches the name: "gta 6", not "gta"', () => {
+    db.prepare(`INSERT INTO chart_videos VALUES ('c1', 'US', '0', 1, 'UCa', 'A', 'GTA 6 fishing', '2026-11-18T00:00:00Z', 50000, 600, 0, 9, '2026-11-20T10:00:00Z')`).run();
+    db.prepare(`INSERT INTO chart_videos VALUES ('c2', 'US', '0', 2, 'UCb', 'B', 'GTA 6 planes', '2026-11-18T00:00:00Z', 50000, 600, 0, 9, '2026-11-20T10:00:00Z')`).run();
+    const [first] = refreshSignalSearches(NOW, sources());
+    expect(first?.query).toBe('gta 6');
+  });
 });
 
 describe('discovery run', () => {
