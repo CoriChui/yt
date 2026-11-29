@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { loadSources, TRENDS_DEFAULTS, type Sources } from '../config.js';
 import { getDb } from '../db.js';
 import { risingSignals } from '../hooks/rising.js';
@@ -37,8 +38,27 @@ const overlaps = (a: string, b: string) => ` ${a} `.includes(` ${b} `) || ` ${b}
 /** The words of a search without filler, so "ai builds a game" and "ai builds game" compare equal. */
 const norm = (q: string) => cleanWords(q).join(' ');
 
+const WORDS_FILE = '/usr/share/dict/words';
+let everydayWords: Set<string> | null = null;
+/**
+ * Whether a word is everyday English ("car", "secret", "world"): a lowercase entry of the system word list. A one-word
+ * search for one finds anything at all, so a theme like that is no search. Names ("gta", "gilla") are not in the list.
+ * Without the list nothing counts as everyday.
+ */
+export function everydayWord(w: string): boolean {
+  if (!everydayWords) {
+    everydayWords = new Set(existsSync(WORDS_FILE) ? readFileSync(WORDS_FILE, 'utf8').split('\n').filter((x) => x && x === x.toLowerCase()) : []);
+  }
+  return everydayWords.has(w);
+}
+
 /** Adds up to `max` new searches from the top themes, then the top rising signals. Returns the ones added. */
-export function refreshSignalSearches(now: Date, sources: Sources = loadSources(), generic: string[] = []): SignalSearch[] {
+export function refreshSignalSearches(
+  now: Date,
+  sources: Sources = loadSources(),
+  generic: string[] = [],
+  everyday: (w: string) => boolean = everydayWord,
+): SignalSearch[] {
   const cfg = sources.trends?.signalSearches ?? TRENDS_DEFAULTS.signalSearches;
   const db = getDb();
   db.prepare(`DELETE FROM signal_searches WHERE expires_at <= ?`).run(new Date(now.getTime() - 30 * DAY).toISOString());
@@ -51,6 +71,7 @@ export function refreshSignalSearches(now: Date, sources: Sources = loadSources(
   for (const t of buildThemes(themeItems(now), { generic, limit: 10 })) {
     // a named alias ("gta 6") searches better than its bare word ("gta")
     const query = [t.label, ...t.aliases].find((x) => x.includes(' ')) ?? t.label;
+    if (!query.includes(' ') && everyday(query)) continue;
     candidates.push({ query, source: `theme:${t.label}` });
   }
   for (const s of risingSignals(now, 20)) candidates.push({ query: signalQuery(s.title), source: `signal:${s.id}` });
