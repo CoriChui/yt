@@ -151,3 +151,73 @@ test('usage, and yt export check counts as a heavy command while recording', () 
   assert.ok(heavy('yt export check'));
   assert.ok(heavy('yt export check ~/Movies/yt/v/export/a.mov --json'));
 });
+
+// ---- a Short: its own timeline record, export folder and check record; the long video's are never read or written
+
+import { listConfig } from '../../core/lib/short.mjs';
+
+/** A video folder with a long timeline of 10 s and a Short "s1" whose timeline is 4 s (60+60 frames at 30 fps). */
+function withShort({ shortTimeline = true } = {}) {
+  const v = folder();
+  writeRecord(lastTimelineFile(v.config), timelineRecord({ timelineName: 'Long 2026-11-15', fps: 30, beatFrames: [150, 150], labels: ['A', 'B'], cutHash: 'long-1', list: path.join(v.root, 'cut.json') }));
+  const shortDir = path.join(v.root, 'shorts', 's1');
+  fs.mkdirSync(shortDir, { recursive: true });
+  fs.writeFileSync(path.join(shortDir, 'cut.json'), '{}');
+  const sc = listConfig(v.config, { root: v.root, file: path.join(shortDir, 'cut.json') });
+  if (shortTimeline) writeRecord(lastTimelineFile(sc), timelineRecord({ timelineName: 'Short s1 2026-11-29', fps: 30, beatFrames: [60, 60], labels: ['Hook', 'Run'], cutHash: 'short-1', list: path.join(shortDir, 'cut.json') }));
+  const exp = path.join(v.out, 'shorts', 's1', 'export');
+  const make = (name, o) => {
+    const f = v.make(name, o);
+    fs.mkdirSync(exp, { recursive: true });
+    const to = path.join(exp, name);
+    fs.renameSync(f, to);
+    return to;
+  };
+  const shortRecord = () => readRecord(exportCheckFile(sc));
+  const runIn = (cwd, ...args) => spawnSync(process.execPath, [yt, 'export', ...args], { cwd, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '' } });
+  return { ...v, sc, shortDir, exp, make, shortRecord, runIn };
+}
+
+test('a Short named by its cut list is checked against its own timeline and writes its own record, leaving the long one alone', { skip, timeout: 60000 }, () => {
+  const v = withShort();
+  const longRec = { pass: true, file: '/x/long.mp4', cutHash: 'long-1' };
+  writeRecord(exportCheckFile(v.config), longRec);
+  const f = v.make('s1.mov'); // 4 s: the Short's length, not the long video's 10 s
+  const r = v.run('check', 'shorts/s1/cut.json', f);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /^ok {4}length {6}4\.00 s \(120 frames\), the same as the timeline "Short s1 2026-11-29"/m);
+  assert.match(r.stdout, /timeline "Short s1 2026-11-29"$/m);
+  const rec = v.shortRecord();
+  assert.equal(rec.pass, true);
+  assert.equal(rec.file, f);
+  assert.equal(rec.cutHash, 'short-1');
+  assert.deepEqual(v.record(), longRec, 'the long export record is untouched');
+});
+
+test('a Short is found from the export file path alone, and from the Short folder with no file', { skip, timeout: 60000 }, () => {
+  const v = withShort();
+  const f = v.make('s1.mov');
+  const byPath = v.run('check', f);
+  assert.equal(byPath.status, 0, byPath.stdout + byPath.stderr);
+  assert.match(byPath.stdout, /timeline "Short s1 2026-11-29"/);
+  fs.rmSync(exportCheckFile(v.sc));
+  const inFolder = v.runIn(v.shortDir, 'check');
+  assert.equal(inFolder.status, 0, inFolder.stdout + inFolder.stderr);
+  assert.match(inFolder.stdout, /timeline "Short s1 2026-11-29"/);
+  assert.equal(v.shortRecord().pass, true);
+});
+
+test('a Short that was never built says so and does not fall back to the long timeline', { skip, timeout: 60000 }, () => {
+  const v = withShort({ shortTimeline: false });
+  const r = v.run('check', 'shorts/s1/cut.json', v.make('s1.mov'));
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /no built timeline on record .*shorts\/s1\/build\/last-timeline\.json/);
+  assert.equal(v.record(), null);
+});
+
+test('a Short export of the wrong length still fails on length', { skip, timeout: 60000 }, () => {
+  const v = withShort();
+  const r = v.run('check', 'shorts/s1/cut.json', v.make('s1.mov', { sec: 4 - 3 / 30 }));
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /^fail {2}length .*\(117 frames\).*\(120 frames\)/m);
+});

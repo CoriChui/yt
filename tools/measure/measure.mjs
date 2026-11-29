@@ -5,7 +5,10 @@
 //                                  kept as publishedAt in shipped.json; if it cannot be read, nothing is written.
 // yt shipped <id> --no-pitch "<why>"  for a video that never had a scout pitch: no scout call, shipped.json records pitch null and the reason
 // yt shipped <id> --trimmed-end <sec>  (or just yt shipped --trimmed-end <sec> once linked) records where a trimmed upload stops, in timeline seconds (trimmedEndAt)
+// yt shipped shorts/<name>/cut.json <id>  the same for a Short, in shorts/<name>/measure/shipped.json (no scout link; the long record is never touched).
+//                                  Inside shorts/<name>/ the Short is the default. --trimmed-end and --clear take the same path.
 // yt shipped --clear              undoes it here (the scout keeps its link until the next yt shipped)
+// yt measure [shorts/<name>/cut.json] [--label 48h|7d]  (a Short reads and writes shorts/<name>/measure/, is not ranked, adds no findings)
 // yt measure [--label 48h|7d]     reads the upload through the scout's video-detail and keeps the reading in
 //                                  measure/<label>.json (views are the live public count from the Data API; analytics numbers keep the day they cover) (a shipped.json with no publishedAt gets it filled in here): numbers, the curve on the timeline, dips and replays by beat,
 //                                  and adds its findings (each row tagged with the channel) to <outputBase>/measure-notes.jsonl, shared by all channels. It also adds one row to the channel's
@@ -29,6 +32,7 @@ import { analyticsThroughFromApi, liveCountsFromApi } from './lib/live.mjs';
 import { publishedAtFromApi } from './lib/published.mjs';
 
 import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
+import { defaultList, shortOf } from '../core/lib/short.mjs';
 import { fmtTimeline } from '../roughcut/lib/timeline.mjs';
 import { scoutArgsError } from '../yt/lib/dispatch.mjs';
 import { findingsOf, formatProposals, mergeNotes, proposalsFrom, readNotes } from './lib/proposals.mjs';
@@ -134,19 +138,44 @@ function detailOf(config, id, tool) {
   }
 }
 
-const shippedFile = (root) => path.join(root, 'measure', 'shipped.json');
+/**
+ * Where a list's measure records live. The long video's: <root>/measure. A Short's (shorts/<name>/cut.json): its own
+ * shorts/<name>/measure, so a Short run can never write the long video's shipped.json or readings.
+ */
+function measureScope(root, listFile) {
+  let short = null;
+  try {
+    short = shortOf(listFile, root);
+  } catch (e) {
+    fail('shipped', e.message);
+  }
+  const dir = short ? path.join(short.dir, 'measure') : path.join(root, 'measure');
+  const rel = short ? `shorts/${short.name}/measure` : 'measure';
+  return { short, dir, rel, flag: short ? ` shorts/${short.name}/cut.json` : '' };
+}
+
+/** Takes a cut.json path out of the args, when one is named; else the list the folder defaults to (a Short inside shorts/<name>/). */
+function takeList(root, args) {
+  const i = args.findIndex((a) => !a.startsWith('--') && /(^|\/)cut\.json$/.test(a));
+  if (i < 0) return defaultList(root, process.cwd());
+  return path.resolve(args.splice(i, 1)[0]);
+}
+
+const shippedFile = (scope) => path.join(scope.dir, 'shipped.json');
 const when = (ms) => new Date(ms).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
 async function shipped({ root, config }, argv) {
-  const file = shippedFile(root);
-  if (argv.length === 1 && argv[0] === '--clear') {
-    if (!fs.existsSync(file)) fail('shipped', 'nothing to clear: no measure/shipped.json');
+  const args = [...argv];
+  const scope = measureScope(root, takeList(root, args));
+  const file = shippedFile(scope);
+  const shown = `${scope.rel}/shipped.json`;
+  if (args.length === 1 && args[0] === '--clear') {
+    if (!fs.existsSync(file)) fail('shipped', `nothing to clear: no ${shown}`);
     fs.rmSync(file);
-    console.log('cleared measure/shipped.json; the scout keeps its link until the next yt shipped');
+    console.log(`cleared ${shown}${scope.short ? '' : '; the scout keeps its link until the next yt shipped'}`);
     return;
   }
-  const USAGE = 'usage: yt shipped <video id or link> [--no-pitch "<why>"] [--trimmed-end <sec>] | yt shipped --trimmed-end <sec> | --clear';
-  const args = [...argv];
+  const USAGE = 'usage: yt shipped [shorts/<name>/cut.json] <video id or link> [--no-pitch "<why>"] [--trimmed-end <sec>] | yt shipped [shorts/<name>/cut.json] --trimmed-end <sec> | --clear';
   let trimmedEnd = null;
   const t = args.indexOf('--trimmed-end');
   if (t >= 0) {
@@ -163,9 +192,9 @@ async function shipped({ root, config }, argv) {
     args.splice(k, 2);
   }
   if (args.length === 0 && trimmedEnd !== null) {
-    if (!fs.existsSync(file)) fail('shipped', 'no measure/shipped.json to set trimmedEndAt in: run yt shipped <video id> first');
+    if (!fs.existsSync(file)) fail('shipped', `no ${shown} to set trimmedEndAt in: run yt shipped${scope.flag} <video id> first`);
     fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), trimmedEndAt: trimmedEnd }, null, 2) + '\n');
-    console.log(`set trimmedEndAt ${trimmedEnd} (${fmtTimeline(trimmedEnd)}) in measure/shipped.json; yt measure reads the beats before it`);
+    console.log(`set trimmedEndAt ${trimmedEnd} (${fmtTimeline(trimmedEnd)}) in ${shown}; yt measure reads the beats before it`);
     return;
   }
   if (args.length !== 1) fail('shipped', USAGE);
@@ -174,6 +203,8 @@ async function shipped({ root, config }, argv) {
   // the publish time first: if it cannot be read, nothing is linked and nothing is written
   const publishedAt = await publishedAtOf(config, id, 'shipped');
   const NO_PITCH_HINT = '\nIf this video never had a scout pitch, link it without one: yt shipped <video id> --no-pitch "<why>"';
+  // a Short has no scout pitch of its own, and the scout keeps one link per pitch: linking would overwrite the long video's
+  if (scope.short && noPitch === null) noPitch = 'a Short: the scout pitch belongs to the long video';
   if (noPitch === null) {
     const pitch = config.pitch?.id;
     if (!pitch) fail('shipped', `video.json has no pitch.id to link.${NO_PITCH_HINT}`);
@@ -191,15 +222,15 @@ async function shipped({ root, config }, argv) {
   } catch {}
   const keepTrim = trimmedEnd ?? (before.videoId === id ? before.trimmedEndAt : undefined);
   fs.writeFileSync(file, JSON.stringify({ videoId: id, at: at.toISOString(), publishedAt, ...(keepTrim === undefined ? {} : { trimmedEndAt: keepTrim }), ...(noPitch === null ? {} : { pitch: null, noPitchReason: noPitch }) }, null, 2) + '\n');
-  console.log(`wrote measure/shipped.json (${id})`);
+  console.log(`wrote ${shown} (${id})`);
   console.log(`published ${when(pub)}; the readings count from then, not from now`);
   for (const [label, name] of [['48h', '48 h'], ['7d', '7 d']]) {
     const due = pub + WINDOW_HOURS[label] * 36e5;
     const lateAt = due + LATE_AFTER_HOURS * 36e5;
-    if (at.getTime() > lateAt) console.log(`${name} window passed (it was due ${when(due)}); a reading now is late: kept with its real age, never ranked: yt measure --label ${label}`);
-    else console.log(`${name} reading due ${when(due)}: yt measure --label ${label} (on time until ${when(lateAt)})`);
+    if (at.getTime() > lateAt) console.log(`${name} window passed (it was due ${when(due)}); a reading now is late: kept with its real age, never ranked: yt measure${scope.flag} --label ${label}`);
+    else console.log(`${name} reading due ${when(due)}: yt measure${scope.flag} --label ${label} (on time until ${when(lateAt)})`);
   }
-  console.log('undo: yt shipped --clear');
+  console.log(`undo: yt shipped${scope.flag} --clear`);
 }
 
 const notesFile = (config) => path.join(config.paths.outputBase, 'measure-notes.jsonl');
@@ -303,10 +334,11 @@ async function measure(ctx, argv) {
     else pos.push(argv[i]);
   }
   if (label !== null && !LABELS.includes(label)) fail('measure', `--label is ${LABELS.join(' or ')}`);
-  const sf = shippedFile(root);
-  if (!fs.existsSync(sf)) fail('measure', 'no measure/shipped.json: run yt shipped <video id> after the owner uploads');
+  const cutFile = pos[0] ? path.resolve(pos[0]) : defaultList(root, process.cwd());
+  const scope = measureScope(root, cutFile);
+  const sf = shippedFile(scope);
+  if (!fs.existsSync(sf)) fail('measure', `no ${scope.rel}/shipped.json: run yt shipped${scope.flag} <video id> after the owner uploads`);
   const ship = JSON.parse(fs.readFileSync(sf, 'utf8'));
-  const cutFile = path.resolve(pos[0] ?? path.join(root, 'cut.json'));
   let raw;
   try {
     raw = JSON.parse(fs.readFileSync(cutFile, 'utf8'));
@@ -319,7 +351,7 @@ async function measure(ctx, argv) {
   if (ship.publishedAt !== detail.publishedAt) {
     // shipped.json written before publishedAt was kept (or with a wrong one): corrected in place, the link time stays
     fs.writeFileSync(sf, JSON.stringify({ ...ship, publishedAt: detail.publishedAt }, null, 2) + '\n');
-    console.log(ship.publishedAt ? `  publish time changed from ${ship.publishedAt} to ${detail.publishedAt} in measure/shipped.json` : `  publish time ${detail.publishedAt} added to measure/shipped.json (it was linked without one; the readings count from it)`);
+    console.log(ship.publishedAt ? `  publish time changed from ${ship.publishedAt} to ${detail.publishedAt} in ${scope.rel}/shipped.json` : `  publish time ${detail.publishedAt} added to ${scope.rel}/shipped.json (it was linked without one; the readings count from it)`);
   }
   const { live, liveError, analyticsThrough } = await liveOf(config, ship.videoId, detail.publishedAt);
   const age = (Date.parse(detail.fetchedAt) - Date.parse(detail.publishedAt)) / 36e5;
@@ -332,31 +364,31 @@ async function measure(ctx, argv) {
   if (reading.trim?.source === 'auto') {
     // remembered, so the next reading and the owner see the same assumption; yt shipped --trimmed-end <sec> replaces it
     fs.writeFileSync(sf, JSON.stringify({ ...JSON.parse(fs.readFileSync(sf, 'utf8')), trimmedEndAt: reading.trim.trimmedEndAt }, null, 2) + '\n');
-    console.log(`  assumed: the upload (${fmtTimeline(reading.durationSec)}) is the cut (${fmtTimeline(reading.cutSec)}) with its end trimmed at ${fmtTimeline(reading.trim.trimmedEndAt)}; recorded as trimmedEndAt ${reading.trim.trimmedEndAt} in measure/shipped.json. Wrong? yt shipped --trimmed-end <sec>`);
+    console.log(`  assumed: the upload (${fmtTimeline(reading.durationSec)}) is the cut (${fmtTimeline(reading.cutSec)}) with its end trimmed at ${fmtTimeline(reading.trim.trimmedEndAt)}; recorded as trimmedEndAt ${reading.trim.trimmedEndAt} in ${scope.rel}/shipped.json. Wrong? yt shipped${scope.flag} --trimmed-end <sec>`);
   } else if (ship.trimmedEndAt !== undefined && !reading.trim) {
-    console.log(`  note: shipped.json has trimmedEndAt ${ship.trimmedEndAt} but it does not apply to this upload (${fmtTimeline(reading.durationSec)}, cut ${fmtTimeline(reading.cutSec)})`);
+    console.log(`  note: ${scope.rel}/shipped.json has trimmedEndAt ${ship.trimmedEndAt} but it does not apply to this upload (${fmtTimeline(reading.durationSec)}, cut ${fmtTimeline(reading.cutSec)})`);
   }
-  const out = path.join(root, 'measure', `${reading.label}.json`);
+  const out = path.join(scope.dir, `${reading.label}.json`);
   const replaced = fs.existsSync(out);
   if (replaced && reading.timing !== 'on-time') {
     let before = null;
     try {
       before = JSON.parse(fs.readFileSync(out, 'utf8'));
     } catch {}
-    if (before && before.timing !== 'late' && before.timing !== 'early') fail('measure', `measure/${reading.label}.json is an on-time reading (taken at ${before.ageHours ?? '?'} h) and this one is ${reading.timing} (${reading.ageHours} h): not replacing it. Nothing was written.`);
+    if (before && before.timing !== 'late' && before.timing !== 'early') fail('measure', `${scope.rel}/${reading.label}.json is an on-time reading (taken at ${before.ageHours ?? '?'} h) and this one is ${reading.timing} (${reading.ageHours} h): not replacing it. Nothing was written.`);
   }
   if (replaced && !reading.live) {
     let before = null;
     try {
       before = JSON.parse(fs.readFileSync(out, 'utf8'));
     } catch {}
-    if (before?.live) fail('measure', `measure/${reading.label}.json has a live view count (${before.live.views}, read ${before.live.readAt}) and this reading has none (${liveError}): not replacing it. Nothing was written.`);
+    if (before?.live) fail('measure', `${scope.rel}/${reading.label}.json has a live view count (${before.live.views}, read ${before.live.readAt}) and this reading has none (${liveError}): not replacing it. Nothing was written.`);
   }
   fs.writeFileSync(out, JSON.stringify(reading, null, 2) + '\n');
   const pct = (x) => (x == null ? '-' : `${(x * 100).toFixed(1)}%`);
   console.log(`yt measure ${reading.label}: "${reading.title}" at ${reading.ageHours} h`);
   if (reading.live) console.log(`  views ${reading.live.views} public, likes ${reading.live.likes ?? '-'}, comments ${reading.live.comments ?? '-'} (live from the Data API, read ${reading.live.readAt})`);
-  else console.log(`  live views: not read (${liveError}). This reading has no view count to rank on; the analytics count below is days behind and is not used. Run yt measure --label ${reading.label} again.`);
+  else console.log(`  live views: not read (${liveError}). This reading has no view count to rank on; the analytics count below is days behind and is not used. Run yt measure${scope.flag} --label ${reading.label} again.`);
   console.log(`  analytics through ${reading.analytics.through ?? 'an unknown day'} (fully processed days only; the live count is ahead of these): views ${reading.analytics.views}, average viewed ${reading.averageViewPercentage}% (${fmtTimeline(reading.averageViewDuration)})`);
   console.log(`  impressions ${reading.impressions.value} (${reading.impressions.partial ? 'partial: ' + reading.impressions.note : `${reading.impressions.days} days`}${reading.impressions.lastDay ? `, reach through ${reading.impressions.lastDay}` : ''}), click rate ${pct(reading.impressions.ctr)}`);
   if (reading.timing !== 'on-time') {
@@ -370,7 +402,12 @@ async function measure(ctx, argv) {
   for (const d of reading.endDrops) console.log(`  end drop at ${d.at}, beat ${d.beat} "${d.label}": ${d.points} points (the end screen; not a finding)`);
   if (!reading.dips.length && !reading.replays.length) console.log(`  no dip over ${config.measure.dipPoints} points and no replay rise`);
   for (const w of reading.warnings) console.log(`  warning: ${w}`);
-  console.log(`${replaced ? 'replaced' : 'wrote'} measure/${reading.label}.json`);
+  console.log(`${replaced ? 'replaced' : 'wrote'} ${scope.rel}/${reading.label}.json`);
+  if (scope.short) {
+    // a Short is not ranked against the long videos and adds no findings to the shared notes
+    console.log('  a Short: not ranked against the channel\'s long videos, and no findings are added to the shared notes');
+    return { reading, out };
+  }
   // where this video ranks among the channel's own earlier long videos at this label; the ledger is shared by every video
   const ledger = mergeRow(readLedger(config), ledgerRow(reading, { folder: path.basename(root), format: config.format ?? null, channel: channelOf(config) }));
   fs.mkdirSync(path.dirname(ranksFile(config)), { recursive: true });
