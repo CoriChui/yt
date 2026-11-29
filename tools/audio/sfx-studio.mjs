@@ -26,6 +26,7 @@ import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
 import { expandHome } from '../core/lib/project.mjs';
+import { withList } from '../core/lib/short.mjs';
 import { isRecording } from '../../hooks/lib/context.mjs';
 import { preview } from '../roughcut/preview.mjs';
 import { findPreview, serveFile } from '../roughcut/review.mjs';
@@ -393,6 +394,8 @@ export async function startStudio(ctx, opts = {}) {
   if (!index) throw new Error('no index yet: run yt audio sfx index first');
 
   const cutAbs = path.resolve(cutFile);
+  // a Short's music picks live in its own output folder (yt audio music apply reads them there), never the long video's
+  const musicConfig = withList(ctx, cutAbs).config;
   const raw = JSON.parse(fs.readFileSync(cutAbs, 'utf8'));
   // the cue list and the music are not checked here (a file may be missing; the studio is where it gets replaced); the beats are
   const cut = readCut({ ...raw, sfx: undefined, music: undefined }, { config });
@@ -567,7 +570,7 @@ export async function startStudio(ctx, opts = {}) {
     log(`yt audio sfx studio: ${e.message}; the music does not duck in the studio until then`);
   }
   const spots = readProposal(config, beats.length, mentries, log);
-  let musicPicks = openMusicPicks({ config, cutAbs, stamp, raw, readyOf, log });
+  let musicPicks = openMusicPicks({ config: musicConfig, cutAbs, stamp, raw, readyOf, log });
   // the cut's own cues read with their "continue" places resolved (the cut above is read without its music, which may be broken)
   const baseRead = (() => {
     try {
@@ -683,7 +686,7 @@ export async function startStudio(ctx, opts = {}) {
       return readBody(req).then((body) => {
         const proposed = cleanMusic(body?.proposed);
         musicPicks = { ...musicPicks, version: MUSIC_PICKS_VERSION, proposed, updated: new Date().toISOString() };
-        writeMusicPicks(config, musicPicks);
+        writeMusicPicks(musicConfig, musicPicks);
         return json(res, 200, { ok: true, changes: musicChanges() });
       });
     }
@@ -783,7 +786,7 @@ export async function startStudio(ctx, opts = {}) {
     idleMinutes,
     handle: async (req, res, segs, query) => ((await musicHandle(req, res, segs, query)) === NOT_MUSIC ? handle(req, res, segs, query) : undefined),
   });
-  return { ...server, idleMinutes, picksFile: picksPath(config), musicPicksFile: musicPicksPath(config) };
+  return { ...server, idleMinutes, picksFile: picksPath(config), musicPicksFile: musicPicksPath(musicConfig) };
 }
 
 /** The command: starts the studio, prints the link, and runs until Ctrl-C or the idle stop. Throws a plain message on a refusal. */

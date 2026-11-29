@@ -230,7 +230,7 @@ async function shipped({ root, config }, argv) {
     if (at.getTime() > lateAt) console.log(`${name} window passed (it was due ${when(due)}); a reading now is late: kept with its real age, never ranked: yt measure${scope.flag} --label ${label}`);
     else console.log(`${name} reading due ${when(due)}: yt measure${scope.flag} --label ${label} (on time until ${when(lateAt)})`);
   }
-  console.log(`undo: yt shipped${scope.flag} --clear`);
+  console.log(scope.short ? `undo: yt shipped${scope.flag} --clear` : 'undo: yt shipped --clear');
 }
 
 const notesFile = (config) => path.join(config.paths.outputBase, 'measure-notes.jsonl');
