@@ -6,8 +6,10 @@
 //   overlay-timing        the card starts after its beat ends or runs past it, its type shows late or leaves early (warning)
 //   overlay-size          the card's picture size is not the frame's size, so the timeline scales it (warning)
 // sampleOverlay reads a few frames a second with ffmpeg's bbox filter on the alpha plane: one bounding box of the visible
-// pixels per sample, at the card's own resolution, so a 4K card costs one decode pass and no pictures. checkOverlay is a pure
-// function of those boxes. Settings: qa.overlay in config/defaults.json (provisional).
+// pixels per sample, at the card's own resolution, so a 4K card costs one decode pass and no pictures. A second box per sample
+// (typeBox) holds only the sharp edges of the alpha plane (the pixels that differ from their own blur by typeContrast), so a
+// soft scrim behind the type, which reaches the frame edge by design, is not read as type touching the edge. checkOverlay is
+// a pure function of those boxes. Settings: qa.overlay in config/defaults.json (provisional).
 
 import { spawnSync } from 'node:child_process';
 
@@ -16,23 +18,47 @@ import { fmtTimeline } from './timeline.mjs';
 
 const f1 = (n) => n.toFixed(1);
 
-/** The boxes in an ffmpeg log of the bbox filter: [{ t, box: { x1, x2, y1, y2 } | null }], null where no pixel was visible. */
+/**
+ * The boxes in an ffmpeg log of the bbox filter: [{ t, box: { x1, x2, y1, y2 } | null }], null where no pixel was visible.
+ * With two bbox filters in the log (the whole-card box, then the type box) each sample also has typeBox, null where the
+ * second filter found no sharp edge. The first filter in the graph is the one with the lower index.
+ */
 export function boxesFromLog(text) {
-  const out = [];
+  const rows = [];
   for (const line of String(text).split('\n')) {
-    if (!line.includes('Parsed_bbox')) continue;
-    const m = /pts_time:([\d.]+)(?:\s+x1:(\d+)\s+x2:(\d+)\s+y1:(\d+)\s+y2:(\d+))?/.exec(line);
+    const m = /Parsed_bbox_(\d+).*?pts_time:([\d.]+)(?:\s+x1:(\d+)\s+x2:(\d+)\s+y1:(\d+)\s+y2:(\d+))?/.exec(line);
     if (!m) continue;
-    out.push({ t: Number(m[1]), box: m[2] === undefined ? null : { x1: Number(m[2]), x2: Number(m[3]), y1: Number(m[4]), y2: Number(m[5]) } });
+    rows.push({ filter: Number(m[1]), t: Number(m[2]), box: m[3] === undefined ? null : { x1: Number(m[3]), x2: Number(m[4]), y1: Number(m[5]), y2: Number(m[6]) } });
   }
-  return out;
+  const filters = [...new Set(rows.map((r) => r.filter))].sort((a, b) => a - b);
+  const first = rows.filter((r) => r.filter === filters[0]);
+  if (filters.length < 2) return first.map(({ t, box }) => ({ t, box }));
+  const second = rows.filter((r) => r.filter === filters[1]);
+  return first.map(({ t, box }, i) => ({ t, box, typeBox: second[i]?.box ?? null }));
+}
+
+/**
+ * A box read from the plane cropped by band on every side, in frame coordinates. A side on the crop's edge may be a real
+ * edge hit or only the blur of something inside the band, so it reaches the frame edge only where the whole-card box does too
+ * (otherwise it takes the whole box's side).
+ */
+export function typeBoxInFrame(b, width, height, band, whole) {
+  const lastX = width - 2 * band - 1;
+  const lastY = height - 2 * band - 1;
+  const w = whole || { x1: 0, x2: width - 1, y1: 0, y2: height - 1 };
+  return {
+    x1: b.x1 <= 0 ? w.x1 : b.x1 + band,
+    x2: b.x2 >= lastX ? w.x2 : b.x2 + band,
+    y1: b.y1 <= 0 ? w.y1 : b.y1 + band,
+    y2: b.y2 >= lastY ? w.y2 : b.y2 + band,
+  };
 }
 
 /**
  * Samples a card's alpha plane: { width, height, sec, samples } (samples as boxesFromLog). Throws a plain message when
  * ffmpeg cannot read the card or the card has no alpha channel.
  */
-export function sampleOverlay(file, { fps = 4, alpha = 16, threads = FF_THREADS } = {}) {
+export function sampleOverlay(file, { fps = 4, alpha = 16, typeContrast = 32, typeBlurShare = 0.01, typeBandShare = 0.02, threads = FF_THREADS } = {}) {
   const pr = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height,duration:format=duration', '-of', 'json', file], { encoding: 'utf8' });
   let info;
   try {
@@ -43,13 +69,21 @@ export function sampleOverlay(file, { fps = 4, alpha = 16, threads = FF_THREADS 
   const st = info.streams?.[0];
   if (!st) throw new Error(`${file} has no video stream`);
   const sec = Number(st.duration ?? info.format?.duration ?? 0);
-  const [cmd, args] = heavyCmd('ffmpeg', ['-v', 'info', '-nostats', '-threads', String(threads), '-i', file, '-vf', `fps=${fps},alphaextract,bbox=min_val=${alpha}`, '-f', 'null', '-']);
+  // box: everything visible. typeBox: the pixels whose alpha differs from the alpha around them (a box blur as wide as
+  // typeBlurShare of the frame), which keeps glyph and underline edges and drops a smooth gradient scrim. A scrim that
+  // scales in is a few pixels short of the frame edge for a moment, a sharp edge of its own, so the outer typeBandShare
+  // of the frame is left out of the type box and a box that reaches the band's inner edge counts as touching the frame edge.
+  const band = Math.max(1, Math.round(st.width * typeBandShare));
+  const radius = Math.max(1, Math.min(Math.round(st.width * typeBlurShare), Math.floor(Math.min(st.width, st.height) / 2) - 1));
+  const graph = `[0:v]fps=${fps},alphaextract,split=2[a][s];[a]bbox=min_val=${alpha}[o1];[s]format=gray,split=2[c][d];[d]boxblur=${radius}:1[bb];[c][bb]blend=all_mode=difference,crop=iw-${2 * band}:ih-${2 * band}:${band}:${band},bbox=min_val=${typeContrast}[o2]`;
+  const [cmd, args] = heavyCmd('ffmpeg', ['-v', 'info', '-nostats', '-threads', String(threads), '-i', file, '-filter_complex', graph, '-map', '[o1]', '-f', 'null', '-', '-map', '[o2]', '-f', 'null', '-']);
   const r = spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   if (r.status !== 0) {
     const why = /alphaextract|no alpha|Invalid argument/i.test(r.stderr ?? '') ? 'has no alpha channel' : 'could not be read by ffmpeg';
     throw new Error(`${file} ${why}`);
   }
-  return { width: st.width, height: st.height, sec, samples: boxesFromLog(r.stderr) };
+  const samples = boxesFromLog(r.stderr).map((x) => (x.typeBox ? { ...x, typeBox: typeBoxInFrame(x.typeBox, st.width, st.height, band, x.box) } : x));
+  return { width: st.width, height: st.height, sec, samples };
 }
 
 /** The runs of consecutive indexes where pred holds: [{ from, to }] (inclusive). */
@@ -114,12 +148,14 @@ export function checkOverlay({ samples, width, height, frameWidth = null, frameH
   const edgeSides = (b) => [b.x1 <= th.edgePx - 1 && 'left', b.x2 >= width - th.edgePx && 'right', b.y1 <= th.edgePx - 1 && 'top', b.y2 >= height - th.edgePx && 'bottom'].filter(Boolean);
   const safeSides = (b) => [b.x1 < mx && 'left', b.x2 > width - 1 - mx && 'right', b.y1 < my && 'top', b.y2 > height - 1 - my && 'bottom'].filter(Boolean);
   const visible = samples.filter((s) => s.box);
-  const clipped = visible.map((s) => ({ s, sides: edgeSides(s.box) })).filter((x) => x.sides.length);
+  // the type's own box where the sampler found one (null: only a soft scrim is there, so nothing to clip), else the whole box
+  const typeOf = (s) => ('typeBox' in s ? s.typeBox : s.box);
+  const clipped = visible.map((s) => ({ s, sides: typeOf(s) ? edgeSides(typeOf(s)) : [] })).filter((x) => x.sides.length);
   if (clipped.length / visible.length >= th.edgeShare) {
     const sides = [...new Set(clipped.flatMap((x) => x.sides))].join(', ');
     add('overlay-clipped', 'error', `the type touches the frame edge (${sides}) on ${clipped.length} of ${visible.length} samples, first ${where(clipped[0].s.t)}: it is cut off`, at + clipped[0].s.t);
   }
-  const outside = visible.map((s) => ({ s, sides: edgeSides(s.box).length ? [] : safeSides(s.box) })).filter((x) => x.sides.length);
+  const outside = visible.map((s) => ({ s, sides: !typeOf(s) || edgeSides(typeOf(s)).length ? [] : safeSides(typeOf(s)) })).filter((x) => x.sides.length);
   if (outside.length / visible.length >= th.safeShare) {
     const sides = [...new Set(outside.flatMap((x) => x.sides))].join(', ');
     add('overlay-outside-safe', 'warn', `the type is outside the title-safe margin (${Math.round(th.safeMargin * 100)}%, ${sides}) on ${outside.length} of ${visible.length} samples, first ${where(outside[0].s.t)}`, at + outside[0].s.t);

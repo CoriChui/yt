@@ -336,7 +336,7 @@ function overlayChecks(I, flag) {
     }
     let card;
     try {
-      card = sampleOverlay(file, { fps: I.th.overlay.fps, alpha: I.th.overlay.alpha });
+      card = sampleOverlay(file, { fps: I.th.overlay.fps, alpha: I.th.overlay.alpha, typeContrast: I.th.overlay.typeContrast, typeBlurShare: I.th.overlay.typeBlurShare, typeBandShare: I.th.overlay.typeBandShare });
     } catch (e) {
       flag(b, 'overlay-blank', 'error', `the overlay card could not be read: ${e.message}`);
       continue;
