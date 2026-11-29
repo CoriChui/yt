@@ -73,6 +73,7 @@ import { checkOverlay, sampleOverlay } from './lib/qa-overlay.mjs';
 import { checkHeadingOverlap } from './lib/qa-heading.mjs';
 import { checkReplay } from './lib/qa-replay.mjs';
 import { checkSpeedNotes } from './lib/qa-speed.mjs';
+import { checkChapterAhead } from './lib/qa-chapter-ahead.mjs';
 import { checkUnderlineRows, hexRgb, phraseLine, underlineBelow } from './lib/qa-underline.mjs';
 import { heightFlags } from './lib/qa-height.mjs';
 import { backdropFlags } from './lib/qa-backdrop.mjs';
@@ -631,6 +632,10 @@ function cutChecks(I, flag, byN) {
   for (const f of checkReplay(clips, I.th.replay)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   // a speed that tighten or retime set, past the limits: a note
   for (const f of checkSpeedNotes(beats, I.th.speedNote)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+  // the picture shows a later chapter of its film than the voice names
+  for (const f of checkChapterAhead(beats.map((b) => ({ n: b.n, src: b.src, inSec: b.b?.inSec, durSec: b.b?.durSec, speed: b.speed, voice: b.voice })), I.th.chapterAhead)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+  // the picture shows a later chapter of its film than the voice names
+  for (const f of checkChapterAhead(beats.map((b) => ({ n: b.n, src: b.src, inSec: b.b?.inSec, durSec: b.b?.durSec, speed: b.speed, voice: b.voice })), I.th.chapterAhead)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   // layout from the data (off until config names a scene or a source)
   const shotItems = (motion?.shots ?? []).flatMap((shot) => {
     const n = [...shotsByBeat([shot], beats, I.raw?.media).keys()][0];
