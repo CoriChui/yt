@@ -72,6 +72,7 @@ import { checkCardRows, checkRealFootage } from './lib/qa-layout.mjs';
 import { checkOverlay, sampleOverlay } from './lib/qa-overlay.mjs';
 import { checkHeadingOverlap } from './lib/qa-heading.mjs';
 import { checkReplay } from './lib/qa-replay.mjs';
+import { checkSameMoment } from './lib/qa-same-moment.mjs';
 import { checkSpeedNotes } from './lib/qa-speed.mjs';
 import { checkUnderlineRows, hexRgb, phraseLine, underlineBelow } from './lib/qa-underline.mjs';
 import { heightFlags } from './lib/qa-height.mjs';
@@ -230,7 +231,7 @@ export function bandOnScreen(samples, t, { th, frame } = {}) {
 }
 
 /** Rules whose flags belong to the cut as a whole; a --changed run works them out again instead of carrying them over. */
-const GLOBAL_RULES = new Set(['stale-preview', 'voice-cut', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'one-stagger', 'illustration-label', 'replayed-footage', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
+const GLOBAL_RULES = new Set(['stale-preview', 'voice-cut', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'one-stagger', 'illustration-label', 'replayed-footage', 'same-moment-zoom', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
 
 /**
  * The key of what a beat shows: the render's key, or for raw footage the clip, its cut and the recording
@@ -629,6 +630,9 @@ function cutChecks(I, flag, byN) {
   // the same source frames in two beats (worked out for the whole cut every run, like the word rules)
   const clips = beats.filter((b) => b.kind === 'clip').map((b) => ({ n: b.n, src: b.src, inSec: b.b?.inSec, durSec: b.b?.durSec, speed: b.speed, refrain: b.refrain }));
   for (const f of checkReplay(clips, I.th.replay)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+  // neighbours that show the same moment through nearly the same window (a zoom is not a new shot)
+  const framed = beats.filter((b) => b.kind === 'clip').map((b) => ({ n: b.n, src: b.src, inSec: b.b?.inSec, durSec: b.b?.durSec, speed: b.speed, refrain: b.refrain, frame: b.b?.frame }));
+  for (const f of checkSameMoment(framed, I.th.sameMoment)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   // a speed that tighten or retime set, past the limits: a note
   for (const f of checkSpeedNotes(beats, I.th.speedNote)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   // layout from the data (off until config names a scene or a source)

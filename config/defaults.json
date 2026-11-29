@@ -150,6 +150,7 @@
   "qa": {
     "severity": {},
     "replay": { "minSec": 0.3 },
+    "sameMoment": { "gapSec": 0.5, "minShare": 0.6, "maxSizeRatio": 0.9 },
     "speedNote": { "below": 0.9, "above": 1.1 },
     "camera": { "maxMove": 0.015, "fromAt": 0.3, "toAt": 0.95, "minBeatSec": 2, "minDiff": 0.6, "maxGain": 0.75 },
     "cardRow": { "safeMargin": 0.05, "centreTol": 0.008, "minShare": 0.8, "minCards": 3, "scenes": {} },
