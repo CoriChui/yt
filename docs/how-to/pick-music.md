@@ -10,8 +10,10 @@ Music comes from Epidemic Sound, through the channel's subscription. An agent ca
 2. `yt build`. The studio plays the preview without the music, and the build makes it.
 3. `yt audio sfx studio`. The page has a music lane under the sound lane (below).
 4. `yt audio music apply` shows your music picks by timeline time and beat, with the licence lines it would add. It writes nothing.
-5. `yt audio music apply --write` writes them: the new `SOURCES.md` lines first, then the `music` list and any new `media` keys in `cut.json`. Nothing else in the cut changes.
+5. `yt audio music apply --write` writes them: the new `SOURCES.md` lines first, then the `music` list and any new `media` keys in `cut.json`. Nothing else in the cut changes. A music cue that was not in the studio's picks (added to `cut.json` after the studio opened, for example a city sound) is kept as written, after the others, and the output says so. Apply appends, it does not replace the list. A cue you take out in the studio is still removed. A cue the studio did show, changed by hand since, still stops it: open the studio again.
 6. `yt build` again, to hear the music in the preview and get it into Resolve.
+
+For a Short, give its list: `yt audio music apply shorts/<name>/cut.json`. The studio (`yt audio sfx studio shorts/<name>/cut.json`) then keeps the music picks in the Short's own output folder, and apply reads them there.
 
 `yt audio music spots` prints the places music fits by default: the intro (before the first voice line), the breaks (4 s or more with no voice, `audio.music.breakSec`, or a silent stretch of 1 s or more at a scene change) and the end (after the last voice line). Each comes with its beats, timeline time and length. `--json` prints the same as data.
 
