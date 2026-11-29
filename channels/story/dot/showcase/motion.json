@@ -1,0 +1,412 @@
+{
+  "note": "Dot showcase (plan task 7): the rig only, no episode. yt motion render needs a video folder (it reads video.json), and the story channel has none yet; until it does, render these shots with the scene directly (see docs/how-to/animate-dot.md). Order: appear, idle and blinks, talk, walk, coffee, sceptical and eye roll, shock, the six expressions, melt, camera push, cut to the street.",
+  "out": "",
+  "defaults": {},
+  "shots": [
+    {
+      "name": "dot-enter",
+      "engine": "hyperframes",
+      "composition": "Dot",
+      "props": {
+        "seconds": 7,
+        "dots": [
+          {
+            "id": "dot",
+            "x": -300,
+            "y": 900,
+            "size": 320,
+            "actions": [
+              {
+                "at": 0.3,
+                "do": "walkTo",
+                "x": 760,
+                "seconds": 3
+              },
+              {
+                "at": 3.6,
+                "do": "lookAt",
+                "x": 960,
+                "y": 420
+              },
+              {
+                "at": 4.6,
+                "do": "blink"
+              },
+              {
+                "at": 6.2,
+                "do": "blink"
+              }
+            ]
+          }
+        ],
+        "backdrop": "room"
+      }
+    },
+    {
+      "name": "dot-idle",
+      "engine": "hyperframes",
+      "composition": "Dot",
+      "props": {
+        "seconds": 6,
+        "dots": [
+          {
+            "id": "dot",
+            "x": 760,
+            "y": 900,
+            "size": 320,
+            "actions": [
+              {
+                "at": 0.8,
+                "do": "blink"
+              },
+              {
+                "at": 1.6,
+                "do": "lookAt",
+                "x": 1600,
+                "y": 500
+              },
+              {
+                "at": 2.9,
+                "do": "blink"
+              },
+              {
+                "at": 3.4,
+                "do": "lookAt",
+                "x": 200,
+                "y": 500
+              },
+              {
+                "at": 4.6,
+                "do": "setExpression",
+                "name": "neutral",
+                "faceOnly": true
+              },
+              {
+                "at": 5.2,
+                "do": "blink"
+              }
+            ]
+          }
+        ],
+        "backdrop": "room"
+      }
+    },
+    {
+      "name": "dot-talk",
+      "engine": "hyperframes",
+      "composition": "Dot",
+      "props": {
+        "seconds": 8,
+        "dots": [
+          {
+            "id": "dot",
+            "x": 760,
+            "y": 900,
+            "size": 320,
+            "actions": [
+              {
+                "at": 0.4,
+                "do": "talk",
+                "seconds": 6.8
+              },
+              {
+                "at": 2.2,
+                "do": "point",
+                "x": 300,
+                "y": 400
+              },
+              {
+                "at": 4,
+                "do": "blink"
+              },
+              {
+                "at": 5.2,
+                "do": "shrug"
+              }
+            ]
+          }
+        ],
+        "backdrop": "room"
+      }
+    },
+    {
+      "name": "dot-walk",
+      "engine": "hyperframes",
+      "composition": "Dot",
+      "props": {
+        "seconds": 7,
+        "dots": [
+          {
+            "id": "dot",
+            "x": 760,
+            "y": 900,
+            "size": 320,
+            "actions": [
+              {
+                "at": 0.6,
+                "do": "walkTo",
+                "x": 1150,
+                "seconds": 3.6
+              },
+              {
+                "at": 4.6,
+                "do": "lookAt",
+                "x": 1600,
+                "y": 600
+              },
+              {
+                "at": 5.6,
+                "do": "blink"
+              }
+            ]
+          }
+        ],
+        "backdrop": "room"
+      }
+    },
+    {
+      "name": "dot-coffee",
+      "engine": "hyperframes",
+      "composition": "Dot",
+      "props": {
+        "seconds": 6,
+        "dots": [
+          {
+            "id": "dot",
+            "x": 1150,
+            "y": 900,
+            "size": 320,
+            "actions": [
+              {
+                "at": 0.8,
+                "do": "drinkCoffee"
+              },
+              {
+                "at": 3.2,
+                "do": "blink"
+              },
+              {
+                "at": 4,
+                "do": "drinkCoffee"
+              }
+            ]
+          }
+        ],
+        "backdrop": "room"
+      }
+    },
+    {
+      "name": "dot-sceptical",
+      "engine": "hyperframes",
+      "composition": "Dot",
+      "props": {
+        "seconds": 7,
+        "dots": [
+          {
+            "id": "dot",
+            "x": 960,
+            "y": 900,
+            "size": 320,
+            "actions": [
+              {
+                "at": 0.6,
+                "do": "setExpression",
+                "name": "sceptical"
+              },
+              {
+                "at": 3,
+                "do": "eyeRoll"
+              },
+              {
+                "at": 4.6,
+                "do": "blink"
+              },
+              {
+                "at": 6,
+                "do": "setExpression",
+                "name": "neutral"
+              }
+            ]
+          }
+        ],
+        "backdrop": "room"
+      }
+    },
+    {
+      "name": "dot-shock",
+      "engine": "hyperframes",
+      "composition": "Dot",
+      "props": {
+        "seconds": 5,
+        "dots": [
+          {
+            "id": "dot",
+            "x": 960,
+            "y": 900,
+            "size": 320,
+            "actions": [
+              {
+                "at": 0.6,
+                "do": "blink"
+              },
+              {
+                "at": 1.4,
+                "do": "setExpression",
+                "name": "shocked"
+              }
+            ]
+          }
+        ],
+        "backdrop": "room"
+      }
+    },
+    {
+      "name": "dot-expressions",
+      "engine": "hyperframes",
+      "composition": "Dot",
+      "props": {
+        "seconds": 12,
+        "dots": [
+          {
+            "id": "dot",
+            "x": 960,
+            "y": 900,
+            "size": 320,
+            "actions": [
+              {
+                "at": 2,
+                "do": "setExpression",
+                "name": "sceptical"
+              },
+              {
+                "at": 4,
+                "do": "setExpression",
+                "name": "shocked"
+              },
+              {
+                "at": 6,
+                "do": "setExpression",
+                "name": "eyeRoll"
+              },
+              {
+                "at": 8,
+                "do": "setExpression",
+                "name": "exhausted"
+              },
+              {
+                "at": 10,
+                "do": "setExpression",
+                "name": "awkward"
+              }
+            ]
+          }
+        ],
+        "backdrop": "room"
+      }
+    },
+    {
+      "name": "dot-melt",
+      "engine": "hyperframes",
+      "composition": "Dot",
+      "props": {
+        "seconds": 6,
+        "dots": [
+          {
+            "id": "dot",
+            "x": 960,
+            "y": 900,
+            "size": 320,
+            "actions": [
+              {
+                "at": 0.4,
+                "do": "setExpression",
+                "name": "exhausted"
+              },
+              {
+                "at": 1.8,
+                "do": "melt",
+                "seconds": 3
+              }
+            ]
+          }
+        ],
+        "backdrop": "room"
+      }
+    },
+    {
+      "name": "dot-push",
+      "engine": "hyperframes",
+      "composition": "Dot",
+      "props": {
+        "seconds": 6,
+        "dots": [
+          {
+            "id": "dot",
+            "x": 960,
+            "y": 900,
+            "size": 320,
+            "actions": [
+              {
+                "at": 1,
+                "do": "talk",
+                "seconds": 4
+              },
+              {
+                "at": 3.8,
+                "do": "blink"
+              }
+            ]
+          }
+        ],
+        "backdrop": "room",
+        "camera": {
+          "at": 0.5,
+          "seconds": 3,
+          "scale": 1.7,
+          "x": 955,
+          "y": 480
+        }
+      }
+    },
+    {
+      "name": "dot-street",
+      "engine": "hyperframes",
+      "composition": "Dot",
+      "props": {
+        "seconds": 8,
+        "dots": [
+          {
+            "id": "dot",
+            "x": -300,
+            "y": 900,
+            "size": 320,
+            "actions": [
+              {
+                "at": 0.3,
+                "do": "walkTo",
+                "x": 760,
+                "seconds": 3
+              },
+              {
+                "at": 3.8,
+                "do": "lookAt",
+                "x": 1050,
+                "y": 300
+              },
+              {
+                "at": 4.8,
+                "do": "shrug"
+              },
+              {
+                "at": 5.8,
+                "do": "talk",
+                "seconds": 1.8
+              }
+            ]
+          }
+        ],
+        "backdrop": "street"
+      }
+    }
+  ]
+}

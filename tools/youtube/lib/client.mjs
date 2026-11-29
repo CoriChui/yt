@@ -25,6 +25,8 @@ export const UNITS = {
   'captions.list': 50,
   'comments.insert': 50,
   'videos.update': 50,
+  'channels.update': 50,
+  'channelBanners.insert': 50,
   'thumbnails.set': 50,
   'captions.insert': 400,
   'captions.update': 450,

@@ -136,6 +136,24 @@ test('runRevoice: a piece under 0.3 s or silent is skipped and stays silent', as
   assert.equal(s.calls.length, 0)
 })
 
+test('runRevoice: a seed for a line re-rolls only the piece that holds it; no seed keeps the old cache', async () => {
+  const dir = tmp()
+  const samples = track()
+  const out = path.join(dir, 'audio')
+  await runRevoice({ samples, pieces, booth, cfg: cfg(dir), voiceId: 'v1', outDir: out, client: stubClient().client, decode })
+  const seeded = { ...cfg(dir), revoice: { ...cfg(dir).revoice, seeds: { 3: 5 } } }
+  const dry = await runRevoice({ samples, pieces, booth, cfg: seeded, voiceId: 'v1', outDir: out, client: stubClient().client, decode, dryRun: true })
+  assert.deepEqual([dry.toMake, dry.cached, dry.seconds], [1, 1, 0.9])
+  const s = stubClient()
+  const r = await runRevoice({ samples, pieces, booth, cfg: seeded, voiceId: 'v1', outDir: out, client: s.client, decode })
+  assert.equal(r.made, 1)
+  const sent = s.calls.filter((c) => c.what === 'revoice')
+  assert.equal(sent.length, 1)
+  assert.equal(sent[0].opts.seed, 5)
+  const again = await runRevoice({ samples, pieces, booth, cfg: cfg(dir), voiceId: 'v1', outDir: out, client: stubClient().client, decode, dryRun: true })
+  assert.equal(again.toMake, 0)
+})
+
 /** The 24-bit mono WAV writeWav makes, to float samples. */
 function decode16le24(b) {
   const n = (b.length - 44) / 3

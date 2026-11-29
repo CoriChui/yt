@@ -10,9 +10,11 @@ import type { FinderRun } from '../../src/idea/sample.js';
 import { importOutliers, packagingOutlier } from '../../src/session/outliers.js';
 import { latestSweep, pickBreakouts, runSweep, sweepBreakouts, sweepReserve } from '../../src/session/sweep.js';
 import { pacificDay } from '../../src/time.js';
+import { members } from '../../src/yt/network-store.js';
 
 const NOW = new Date('2026-11-20T12:00:00Z');
 let dir: string;
+const db_ = () => getDb();
 let cfg: IdeaConfig;
 const F = () => cfg.sweep;
 
@@ -57,7 +59,7 @@ describe('pickBreakouts', () => {
     const r = pickBreakouts(rows, F(), NOW);
     expect(r.kept.map((b) => b.videoId)).toEqual(['ok']);
     expect(r.kept[0]).toEqual({
-      videoId: 'ok', title: 'T ok', channel: 'C ok', subs: 20000, views: 50000, score: 10, uploadDate: '2026-11-10',
+      videoId: 'ok', channelId: 'UCok', title: 'T ok', channel: 'C ok', subs: 20000, views: 50000, score: 10, uploadDate: '2026-11-10',
       queries: ['i made a game in'],
     });
   });
@@ -75,6 +77,19 @@ describe('pickBreakouts', () => {
   });
 });
 
+describe('runSweep with searches from signals', () => {
+  it('runs the live signal searches with the file searches and does not repeat one the file has', async () => {
+    const ins = db_().prepare(`INSERT INTO signal_searches VALUES (?, 'theme:x', ?, ?, NULL)`);
+    ins.run('gta 6', NOW.toISOString(), '2026-11-27T00:00:00Z');
+    ins.run('for 24 hours', NOW.toISOString(), '2026-11-27T00:00:00Z');
+    ins.run('old one', '2026-11-01T00:00:00Z', '2026-11-08T00:00:00Z');
+    const s = await runSweep(NOW, { run: fakeRun({ week: [row('w1')], month: [] }), sources: sources(['i made a game in', 'for 24 hours']), cfg, log: () => {} });
+    const c = JSON.parse(readFileSync(join(dir, '.sweep', 'week', 'config.json'), 'utf8'));
+    expect(c.queries).toEqual(['i made a game in', 'for 24 hours', 'gta 6']);
+    expect(s.searches).toBe(6);
+  });
+});
+
 describe('runSweep', () => {
   it('stores breakouts that resolve as o: refs', async () => {
     const calls: string[] = [];
@@ -84,6 +99,9 @@ describe('runSweep', () => {
     expect(s.kept).toBe(2);
     expect(s.searches).toBe(2);
     expect(sweepBreakouts(s.id).map((b) => b.videoId)).toEqual(['m1', 'w1']);
+    expect(sweepBreakouts(s.id).map((b) => b.channelId)).toEqual(['UCm1', 'UCw1']);
+    // the breakouts' channels join the channel network, with the video that brought each in
+    expect(members().map((m) => [m.channelId, m.videoId]).sort()).toEqual([['UCm1', 'm1'], ['UCw1', 'w1']]);
     expect(packagingOutlier('w1')?.queries).toContain('i made a game in');
     expect(packagingOutlier('x')).toBeNull();
     const c = JSON.parse(readFileSync(join(dir, '.sweep', 'week', 'config.json'), 'utf8'));

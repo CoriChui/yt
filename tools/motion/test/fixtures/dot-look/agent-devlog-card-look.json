@@ -1,0 +1,52 @@
+{
+ "colors": {
+  "bg": "#101010",
+  "panel": "#1a1a1a",
+  "line": "#2a2a2a",
+  "ink": "#f2f2f2",
+  "dim": "#4a4a4a",
+  "match": "#00cc66",
+  "fail": "#ff3b30",
+  "accent": "#3ad6ff",
+  "panelHi": "#222222",
+  "muted": "#8c8c8c"
+ },
+ "highlight": {
+  "fail": "#ff3b30",
+  "point": "#3ad6ff",
+  "pass": "#00cc66",
+  "quote": "#3ad6ff",
+  "number": "#ffd60a"
+ },
+ "stage": "#151618",
+ "light": null,
+ "glow": null,
+ "shadow": null,
+ "backdrop": {
+  "centre": "#101010",
+  "edge": "#101010",
+  "vignette": 1.6,
+  "cy": 0.45,
+  "shotHeight": 0.92,
+  "radius": 8,
+  "shadow": {
+   "blur": 30,
+   "alpha": 0.55,
+   "dy": 14
+  },
+  "grid": false
+ },
+ "font": "'Martian Mono', Menlo, monospace",
+ "mono": "'Martian Mono', Menlo, monospace",
+ "hand": "\"Bradley Hand\", \"Comic Sans MS\", cursive",
+ "paper": {
+  "sheet": "#f4f0e6",
+  "ink": "#1d1c1a",
+  "graphite": "#8a857a",
+  "rule": "#ddd6c6"
+ },
+ "onStage": "#f2f2f2",
+ "number": "#ffd60a",
+ "owner": "#ffffff",
+ "dimRest": false
+}

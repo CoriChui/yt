@@ -1,7 +1,7 @@
 // A fingerprint of what the viewer sees and hears in a cut. Per beat, in order, the values as the cut list
 // reads them (so "in": 4 and "in": "0:04" are the same): the recording's path and the span taken from it
 // (a pad that moves the start counts), speed, mute, push-in, graphic or footage, the voice line and where it starts (voiceAt),
-// ownSound, a beat with fx its Focus engine (always hyperframes), and a run-on line's voiceSpan and voiceContinues (these four only once set; the last two on a placeholder too). A
+// ownSound, a beat with fx its Focus engine (always hyperframes), a beat's overlay (file and at), and a run-on line's voiceSpan and voiceContinues (these five only once set; the last two on a placeholder too). A
 // placeholder counts with its length and the text its slate draws (scene, label, note, see slate.mjs). A
 // beat with a motion shot counts that shot's composition and props, defaults included, and its engine. A shot with no engine, and
 // one that says "remotion", is a HyperFrames shot (motion/lib/engine.mjs), so a list written when Remotion was an engine reads as
@@ -70,6 +70,8 @@ function seen(cut, b, motionShot) {
     // only once set, so cuts made before yt audio retime keep their fingerprint
     ...(b?.voiceAt !== undefined ? { voiceAt: b.voiceAt } : {}),
     ...(b?.ownSound === true ? { ownSound: true } : {}),
+    // the beat's overlay (kinetic type): its file and where it starts; only once set, so older cuts keep their fingerprint
+    ...(b?.overlay ? { overlay: { src: mediaPath(cut, b.overlay.src) ?? `unknown ${b.overlay.src}`, at: b.overlay.at } } : {}),
     ...runOn(b),
     shot,
   }

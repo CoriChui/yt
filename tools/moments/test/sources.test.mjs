@@ -148,3 +148,25 @@ test('yt moments prints how many sessions it skipped as not interactive', () => 
   assert.equal(r.status, 0, r.stderr)
   assert.match(r.stdout, /1 session skipped as not interactive/)
 })
+
+test('collectMoments reads the capture cards and flags as moments, with their card and flag ids, and the ids stay when a card gets its note', () => {
+  const root = videoFolder()
+  mkdirSync(join(root, 'capture'))
+  const card = { id: 'R1', promptAt: '2026-11-09T15:00:30+05:00', words: 'make the road\nwider', changed: null, state: 'closed' }
+  writeFileSync(join(root, 'capture', 'cards.jsonl'), JSON.stringify(card) + '\n' + JSON.stringify({ id: 'R2', promptAt: '2026-11-09T20:00:00+05:00', words: 'outside the window' }) + '\n')
+  writeFileSync(join(root, 'capture', 'flags.jsonl'), JSON.stringify({ id: 'F1', at: '2026-11-09T10:01:30.000Z', what: 'the first drive', card: 'R1', storyboard: true, yesAt: null }) + '\n')
+  const { config } = loadConfig(root)
+  const collect = () => collectMoments({ config, root, since: Date.parse('2026-11-09T09:00:00Z'), until: Date.parse('2026-11-09T12:00:00Z'), run: () => ({ status: 1, stdout: '' })}).moments
+  const first = collect()
+  const c = first.find(m => m.kind === 'card')
+  assert.equal(c.card, 'R1')
+  assert.equal(c.side, 'owner')
+  assert.equal(c.at, '2026-11-09T10:00:30.000Z')
+  assert.equal(c.text, 'R1: make the road wider')
+  assert.deepEqual(c.where, ['cast 2026-11-09-100000-agent.cast @ 0:00:30'])
+  const f = first.find(m => m.kind === 'flag')
+  assert.deepEqual([f.flag, f.card, f.text], ['F1', 'R1', 'F1: the first drive (on the storyboard)'])
+  assert.ok(!first.some(m => m.card === 'R2'), 'outside the window')
+  writeFileSync(join(root, 'capture', 'cards.jsonl'), JSON.stringify({ ...card, changed: 'wider road', after: 'freezes/R1-after' }) + '\n')
+  assert.equal(collect().find(m => m.kind === 'card').id, c.id)
+})

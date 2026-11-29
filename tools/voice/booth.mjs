@@ -9,7 +9,7 @@
 //
 // Listens on 127.0.0.1 only, under a random token path, port 0 (a free one) unless --port. The booth does not refuse while OBS
 // records (recording the voice is the owner's own session); making guides does. How-to: docs/how-to/record-the-voice.md.
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -21,7 +21,7 @@ import { json, notFound, send, startTokenServer } from '../audio/lib/sfx-server.
 import { boothLines, cutSeconds } from './lib/booth-lines.mjs'
 import { boothPage } from './lib/booth-page.mjs'
 import { voicelessPreview } from './lib/booth-preview.mjs'
-import { boothFile, readBooth, refreshLines, segmentOf, takesDir, writeBooth } from './lib/booth-state.mjs'
+import { boothFile, dropOldTakes, readBooth, refreshLines, segmentOf, takesDir, writeBooth } from './lib/booth-state.mjs'
 import { ensureListener } from './lib/listener.mjs'
 import { assignTakes, voicedSpans, words as wordsOf } from './lib/lines.mjs'
 import { createTakeRecorder, decode } from './lib/take-recorder.mjs'
@@ -175,6 +175,18 @@ export async function startBooth(ctx, opts = {}) {
     onSaved({ file, offset, dur, samples }) {
       const st = readState()
       if (!st.segments.some((s) => s.file === file)) st.segments.push(segmentOf({ file, offset, dur, voiced: voicedSpans(samples, RATE, offset) }))
+      if (b.keepOldTakes === false) {
+        // the new take replaces the older takes of its lines, pick and approval too, and they are deleted for good (a take
+        // still used by another line stays). The list is written first, so it never names a deleted file.
+        const { state: kept, drop } = dropOldTakes(st, file)
+        writeBooth(stateFile, kept)
+        for (const f of drop) {
+          const p = path.join(takes, f)
+          spawnSync('chflags', ['nouchg', p])
+          try { fs.rmSync(p, { force: true }); log(`voice booth: ${f}: deleted, ${file} replaces it`) } catch (e) { log(`voice booth: could not delete ${f}: ${e.message}`) }
+        }
+        return
+      }
       // a new take of a line means you want it: the line drops an older pick (an approved line keeps its take)
       const took = assignTakes(st.lines, st.segments, st.approved, st.cleared, {})
       for (const l of st.lines) if (took[l.n]?.file === file) delete st.picked[l.slug]

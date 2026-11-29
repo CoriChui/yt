@@ -25,5 +25,6 @@ describe('the channel banner', () => {
     } finally {
       rmSync(data, { recursive: true, force: true });
     }
-  });
+    // a whole pack in a child process: past 5 s once the pack read charts, themes and the network
+  }, 30_000);
 });

@@ -15,7 +15,7 @@ export function cloneConfig(config) {
     voiceId: c.voiceId ?? null,
     keychain: { service: c.keychain?.service ?? 'elevenlabs-api-key', account: c.keychain?.account ?? null },
     read: { model: c.read?.model, settings: c.read?.settings ?? {} },
-    revoice: { model: c.revoice?.model, settings: c.revoice?.settings ?? {}, maxGainDb: c.revoice?.maxGainDb ?? 12 },
+    revoice: { model: c.revoice?.model, settings: c.revoice?.settings ?? {}, maxGainDb: c.revoice?.maxGainDb ?? 12, seeds: c.revoice?.seeds ?? {} },
     cache: expandHome(c.cache ?? '~/Library/Caches/yt/voice/clone'),
     format: c.format ?? 'wav_48000',
   }
@@ -75,13 +75,14 @@ export function vendorClient({ keychain, fetch = globalThis.fetch, secret = keyc
       })
       return Buffer.from(await r.arrayBuffer())
     },
-    /** Speech to speech on one piece of the owner's reading (a WAV file's bytes). */
-    async revoice(id, wav, { model, settings }, format) {
+    /** Speech to speech on one piece of the owner's reading (a WAV file's bytes). A seed asks for another take of it. */
+    async revoice(id, wav, { model, settings, seed }, format) {
       const form = new FormData()
       form.append('audio', new Blob([wav], { type: 'audio/wav' }), 'piece.wav')
       form.append('model_id', model)
       form.append('voice_settings', JSON.stringify(settings))
       form.append('remove_background_noise', 'false')
+      if (Number.isInteger(seed)) form.append('seed', String(seed))
       const r = await call(`/voice-changer/${encodeURIComponent(id)}?output_format=${format}`, { method: 'POST', body: form })
       return Buffer.from(await r.arrayBuffer())
     },

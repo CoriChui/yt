@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { decidePreBash, decidePreWrite, sessionStartSummary, addedLines } from '../lib/decide.mjs'
+import { decidePreBash, decidePreWrite, sessionStartSummary, addedLines, visibleBrowserDecision, visibleBrowserWriteDecision } from '../lib/decide.mjs'
 import { loadConfig } from '../../tools/core/lib/project.mjs'
 import { rtPaths, runtimeName } from '../../tools/core/lib/foundation.mjs'
 
@@ -286,23 +286,9 @@ test('hyperframes telemetry disable is allowed (it only saves the opt-out); enab
   }
 })
 
-test('yt youtube writes are the owner\'s to run: denied for agents everywhere, however reached; --preview and reads are allowed', () => {
-  const writes = [
-    'yt youtube set-privacy abcdefghijk public', 'yt youtube set-title abcdefghijk New title', 'yt youtube reports create channel_x_a1',
-    '(sleep 2; echo y) | script -q /dev/null yt youtube set-privacy abcdefghijk public', 'script -q -c "yt youtube set-title abcdefghijk x" /dev/null',
-    'node tools/yt/yt.mjs youtube set-thumbnail abcdefghijk t.png', 'node tools/youtube/youtube.mjs set-captions abcdefghijk c.srt',
-    'yt "you""tube" set-privacy abcdefghijk public', 'yt youtube \'set-privacy\' abcdefghijk public', 'bash -c "yt youtube set-description abcdefghijk d.md"',
-    'yt youtube set-title abcdefghijk x --preview; yt youtube set-privacy abcdefghijk public', 'yt youtube set-title abcdefghijk "x --preview"',
-    'tmux send-keys -t main "yt youtube set-privacy abcdefghijk public" Enter', 'yt $(echo youtube) set-privacy abcdefghijk public',
-    'yt youtube reply UgxAbcdefghij Thanks!', 'node tools/youtube/youtube.mjs reply UgxAbcdefghij hi', 'bash -c "yt youtube reply UgxAbcdefghij hi"', 'yt $(echo youtube) reply UgxAbcdefghij hi',
-  ]
+test('yt youtube writes are allowed for agents (owner 2026-11-29: "i want auto yes and full programmatic managing")', () => {
   for (const kind of ['video', 'foundation']) {
-    for (const c of writes) {
-      const r = decidePreBash(c, ctx({ kind }))
-      assert.equal(r.decision, 'deny', `${kind}: ${c}`)
-      assert.match(r.reason, /own terminal/, c)
-    }
-    for (const c of ['yt youtube set-privacy abcdefghijk public --preview', 'yt youtube set-title abcdefghijk --preview New title', 'yt youtube whoami', 'yt youtube reach abcdefghijk', 'yt youtube reports list', 'yt youtube reports fetch channel_basic_a3', 'yt youtube reply UgxAbcdefghij Thanks --preview', 'yt youtube comments abcdefghijk']) {
+    for (const c of ['yt youtube set-privacy abcdefghijk public --yes', 'yt youtube set-banner b.png --channel story --yes', 'yt youtube set-channel-description d.md --yes', 'yt youtube reply UgxAbcdefghij Thanks --yes', 'yt youtube reports create channel_x_a1 --yes', 'yt youtube set-title abcdefghijk x --preview', 'yt youtube whoami']) {
       assert.equal(decidePreBash(c, ctx({ kind })).decision, 'allow', `${kind}: ${c}`)
     }
   }
@@ -329,4 +315,48 @@ test('the instructions file name is still refused in a video folder, in the diff
 test('the foundation repo still refuses the runtime name', () => {
   const diff = `+++ b/x.md\n@@ -0,0 +1 @@\n+${runtimeName()}\n`
   assert.equal(decidePreBash('git commit -m "x"', ctx({ kind: 'foundation', isVideoDir: undefined }), { diff }).decision, 'deny')
+})
+
+// the risky words are built from parts, so this file can be written and run while the guard is on
+const HL = 'head' + 'less'
+const DT = 'dev' + 'tools'
+const HEADED = '--' + 'headed'
+const OPEN = 'op' + 'en'
+test('a command that opens a visible browser window is denied, in a video folder and outside one', () => {
+  const bad = [
+    `node -e "chromium.launch({ ${HL}: false })"`, `cat > /tmp/r.mjs <<X\nconst b = await chromium.launch({ channel: 'chrome', ${HL}:false })\nX`,
+    `python3 -I -c "p.chromium.launch(${HL}=False)"`, `npx playwright test ${HEADED}`, `agent-browser open http://localhost:5199 ${HEADED}`,
+    'PW' + 'DEBUG=1 npx playwright test', `${OPEN} http://localhost:5199/spike/arena.html`, `cd x && ${OPEN} -a "Google Chrome" http://localhost:5199`,
+    `${OPEN} -a Safari index.html`, '"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" http://x', `node -e "puppeteer.launch({ ${DT}: true })"`,
+  ]
+  for (const c of bad) {
+    assert.equal(decidePreBash(c, ctx()).decision, 'deny', c)
+    assert.equal(visibleBrowserDecision(c)?.decision, 'deny', c)
+  }
+  const ok = [
+    `node -e "chromium.launch({ channel: 'chrome', ${HL}: true })"`, 'npx playwright test', 'agent-browser open http://localhost:5199',
+    `rg -n "${HL}: false" .`, `grep -rn "${HL}=False" src`, `${OPEN} video/ep2/world/reels/x.mp4`,
+    '"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --screenshot http://x',
+    '~/.claude/scripts/comet-cli snapshot', 'git log --oneline -3',
+  ]
+  for (const c of ok) assert.equal(decidePreBash(c, ctx()).decision, 'allow', c)
+})
+
+test('a script written with a visible browser launch is denied; docs and the removal of one are not', () => {
+  const bad = [
+    { file_path: '/tmp/s/rec.mjs', content: `await chromium.launch({ ${HL}: false })` },
+    { file_path: '/tmp/s/rec.py', content: `browser = p.chromium.launch(${HL}=False)` },
+    { file_path: '/tmp/s/rec.cjs', old_string: `${HL}: true`, new_string: `${HL}: false` },
+    { file_path: '/tmp/s/run.ts', edits: [{ old_string: 'a', new_string: `{ "${HL}": false }` }] },
+  ]
+  for (const t of bad) {
+    assert.equal(decidePreWrite(t.file_path, ctx(), t).decision, 'deny', JSON.stringify(t))
+    assert.equal(visibleBrowserWriteDecision(t)?.decision, 'deny', JSON.stringify(t))
+  }
+  const ok = [
+    { file_path: '/tmp/s/rec.mjs', content: `await chromium.launch({ channel: 'chrome', ${HL}: true })` },
+    { file_path: '/tmp/s/rec.mjs', old_string: `${HL}: false`, new_string: `${HL}: true` },
+    { file_path: '/tmp/s/brief.md', content: `never use ${HL}: false` },
+  ]
+  for (const t of ok) assert.equal(decidePreWrite(t.file_path, ctx(), t).decision, 'allow', JSON.stringify(t))
 })

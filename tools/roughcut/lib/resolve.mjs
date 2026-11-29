@@ -57,8 +57,9 @@ export const ONCE_IMPORT = 'next-import-once.lua';
  * lut: the terminal-neutral LUT's name in Resolve's LUT folder (resolve.lut.terminals), or '' for none; lutFiles: the file
  * names of the clips it goes on (lib/lut.mjs lutFilesOf).
  * width, height: the timeline's size; the import sets it on a timeline that took the project's size instead.
+ * videoTrackNames: { [track number]: name }, video tracks the import names (2: "Kinetic type" for the beat overlays); {} for none.
  */
-export function importFile({ fcpxml, timelineName, project, createProject = false, markers, report, hookAudioCheck = false, hookEndFrame = 0, musicFiles = [], clipSoundFiles = [], cutHash = '', masterPreset = null, lut = '', lutFiles = [], width = null, height = null }) {
+export function importFile({ fcpxml, timelineName, project, createProject = false, markers, report, hookAudioCheck = false, hookEndFrame = 0, musicFiles = [], clipSoundFiles = [], cutHash = '', masterPreset = null, lut = '', lutFiles = [], width = null, height = null, videoTrackNames = {} }) {
   const rows = markers.map((m) => `    { frame = ${m.frame}, color = ${luaString(m.color)}, name = ${luaString(m.name)}, note = ${luaString(m.note)} },`);
   return [
     '-- Written by yt cut timeline. Read by the yt_import script in DaVinci Resolve.',
@@ -83,6 +84,8 @@ export function importFile({ fcpxml, timelineName, project, createProject = fals
     // the size the timeline must have (the cut's); nil leaves whatever Resolve made
     `  width = ${Number.isInteger(width) ? width : 'nil'},`,
     `  height = ${Number.isInteger(height) ? height : 'nil'},`,
+    // video tracks to name, by track number (the beat overlays' "Kinetic type")
+    `  videoTrackNames = { ${Object.entries(videoTrackNames).map(([i, n]) => `[${Number(i)}] = ${luaString(n)}`).join(', ')}${Object.keys(videoTrackNames).length ? ' ' : ''}},`,
     '  markers = {',
     ...rows,
     '  },',

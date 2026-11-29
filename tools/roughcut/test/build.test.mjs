@@ -46,6 +46,14 @@ test('by default the captions step is yt audio captions, run on the cut list', (
   assert.ok(!names(none).includes('captions'))
 })
 
+// owner 2026-11-23 (gta6): "remove them from the timeline"; the srt is still made, for the YouTube upload
+test('captions.overlay false keeps the captions step but builds the timeline with no caption track', () => {
+  const off = buildSteps('/v/cut.json', { config: { ...config, captions: { ...config.captions, overlay: false } }, root: '/v' })
+  assert.ok(names(off).includes('captions'))
+  assert.ok(args(off, 'timeline').includes('--no-captions'))
+  assert.ok(!args(buildSteps('/v/cut.json', { config, root: '/v' }), 'timeline').includes('--no-captions'))
+})
+
 test('the voice-to-picture check runs after the captions and before the timeline, whatever the voice (it decides itself)', () => {
   const steps = buildSteps('/v/cut.json', { config, root: '/v' })
   assert.deepEqual(names(steps).slice(5, 10), ['focus', 'captions', 'picture', 'times', 'timeline'])

@@ -117,6 +117,22 @@ function shortTrackWarnings(read, fileSec) {
   return out
 }
 
+// A beat overlay (kinetic type) that runs past its beat's end: the timeline cuts it there, so its exit is lost. fileSec(path):
+// the file's length, or null when it can't be read (a missing file is skipped; the build says so). A media key not in media is
+// readCut's problem.
+function overlayFitProblems(read, fileSec, where) {
+  if (!read) return []
+  const beats = timelineStarts(read)
+  return read.beats.flatMap((b, i) => {
+    if (!b.overlay) return []
+    const len = fileSec(read.media[b.overlay.src])
+    const room = beats[i].end - beats[i].start
+    if (b.overlay.atSec >= room) return [`${where(i)}: overlay "${b.overlay.src}" starts at ${b.overlay.atSec} s, after the beat ends (${room.toFixed(2)} s long)`]
+    if (!Number.isFinite(len) || b.overlay.atSec + len <= room + 0.5 / read.fps) return []
+    return [`${where(i)}: overlay "${b.overlay.src}" runs ${(b.overlay.atSec + len - room).toFixed(2)} s past the beat's end (at ${b.overlay.atSec} s + ${len.toFixed(2)} s, the beat is ${room.toFixed(2)} s on the timeline); start it earlier or trim the file`]
+  })
+}
+
 // A beat marked ownSound plays its own sound (a game's tune): a voice line over it talks over the thing the beat is for.
 function ownSoundWarnings(raw, where) {
   const beats = Array.isArray(raw?.beats) ? raw.beats : []
@@ -147,6 +163,7 @@ const defaultFileSec = file => {
   }
 }
 
+// musicFileSec(path): a file's length in seconds (the music tracks and the beat overlays), or null.
 // root: the video folder (voice.file is relative to it). cloned: the lines in the owner's cloned voice; left out, they are
 // read from the sidecar of voice.file. A cloned beat with no synthetic mark is a problem with no waiver.
 // file: the list's own path; with root it tells a Short (shorts/<name>/cut.json), which gets the Short rules (short-lint.mjs).
@@ -172,6 +189,7 @@ export function lint(raw, { config, vault = null, motion = [], speech = null, mu
   }
   const sound = soundCueChecks(raw, config, fps)
   problems.push(...sound.problems)
+  problems.push(...overlayFitProblems(read, musicFileSec, rawPlacer(raw, config)))
   const warnings = [...musicOverlapWarnings(raw, read, speech, config), ...shortTrackWarnings(read, musicFileSec), ...ownSoundWarnings(raw, rawPlacer(raw, config)), ...sound.warnings]
   const notes = []
   if (root) {

@@ -71,7 +71,8 @@ export function buildSteps(cutFile, { config, root, final = false, draft = false
   const shortShot = config.short ? motionListFor(cutFile, root)?.list?.shots?.find(s => s.composition === 'Short') : null
   if (shortShot) steps.push({ name: 'short-render', argv: [YT, 'motion', 'render', motionListFor(cutFile, root).file, '--only', shortShot.name, ...(final ? ['--final'] : [])] })
   steps.push(
-    { name: 'timeline', argv: y('timeline', cutFile, '--focus', ...d) },
+    // captions.overlay false: no caption track on the timeline (the srt is still made, for the upload)
+    { name: 'timeline', argv: y('timeline', cutFile, '--focus', ...(config.captions?.overlay === false ? ['--no-captions'] : []), ...d) },
     { name: 'preview', argv: y('preview', cutFile, '--focus') },
     { name: 'qa', argv: y('qa', cutFile, ...(all ? [] : ['--changed']), '--gate', ...(final ? ['--final'] : []), ...d) },
   )

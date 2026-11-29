@@ -293,47 +293,9 @@ export function hyperframesProblem(command, cwd) {
   return hyperframesCheck(command, cwd)?.problem ?? null
 }
 
-// yt youtube writes change the live channel (title, description, thumbnail, captions, privacy, report jobs, comment
-// replies). The owner
-// runs them; an agent may only run them with --preview, which sends nothing. A terminal prompt is not enough on its own,
-// since script, tmux or expect can type the yes, so this holds everywhere, not only in a video folder. Each invocation is
-// read with its quotes taken off, through the wrappers the HyperFrames rule sees through; any invocation that is not a
-// plain reader and has `youtube` followed by set-*, reply or reports create in its words, with no --preview word, is denied.
-const YT_WRITE_REASON = 'yt youtube writes change the live channel, so the owner runs them in their own terminal (`yt youtube ...`; a `!` line in the session has no terminal for the y/N). Agents may add --preview to see the exact change without sending it.'
-const YT_READERS = new Set(['grep', 'egrep', 'fgrep', 'rg', 'ag', 'cat', 'head', 'tail', 'less', 'more', 'wc', 'git', 'diff', 'ls', 'stat', 'file'])
-const ytPlain = w => String(w).replace(/['"\\]/g, '')
-const YT_WRITE_TEXT = /\byoutube\b[^;&|\n]*?(?:\bset-[a-z]|\breply\b|\breports\s+create\b)/
-function ytWriteWords(words) {
-  const ws = words.map(ytPlain)
-  const preview = ws.includes('--preview')
-  for (let i = 0; i < ws.length; i++) {
-    if (!/^youtube(?:\.mjs)?$/.test(ws[i].split('/').pop())) continue
-    const sub = ws[i + 1] ?? ''
-    if (/^set-/.test(sub) || sub === 'reply' || (sub === 'reports' && ws[i + 2] === 'create')) return !preview
-  }
-  // a write spelled in a way the words don't show (a substitution, text typed into another program)
-  return !preview && !YT_READERS.has(ws[0]?.split('/').pop()) && YT_WRITE_TEXT.test(ws.join(' '))
-}
-function youtubeWriteCheck(command, cwd, depth = 0) {
-  let found = false
-  walk(command, cwd, (inv, words, here, vars, info) => {
-    if (found) return
-    if (info?.opaque && YT_WRITE_TEXT.test(ytPlain(command))) { found = true; return }
-    if (!inv) return
-    for (const r of peelHfWrappers(words)) {
-      if (found) return
-      if (r.text !== undefined) { if (depth < 4 && youtubeWriteCheck(r.text, here, depth + 1)) found = true; continue }
-      if (ytWriteWords([r.inv.cmd, ...r.inv.args])) found = true
-    }
-  })
-  return found
-}
-
-/** The deny for a yt youtube write an agent runs, or null. Cheap when the command does not say youtube. */
-export function youtubeWriteDecision(command, cwd) {
-  if (!/youtube/i.test(ytPlain(command))) return null
-  return youtubeWriteCheck(command, cwd) ? { decision: 'deny', reason: YT_WRITE_REASON } : null
-}
+// yt youtube writes are not held: the owner wants agents to manage the channel (2026-11-29: "i want auto yes and full
+// programmatic managing"), so they run with --yes like any command. tools/youtube still prints each change before it
+// sends it and logs it.
 
 // A shell loop that never ends and only runs no-ops (`:` or `true`) burns a core. Started in the background it
 // outlives the session when the kill after it misses (a subshell's `jobs -p` is empty), and four of them once
@@ -342,6 +304,44 @@ const SPIN_LOOP = /\b(?:(?:while|until)\s+(?::|true|false|\[\s*1\s*\]|\(\(\s*1\s
 const SPIN_REASON = 'this loop only spins: it never ends and does nothing, so it burns a core, and in the background it outlives the session if the kill misses. For a load test use one that ends itself, e.g. node -e "const end = Date.now() + 20e3; while (Date.now() < end);" &'
 export function spinLoopDecision(command) {
   return SPIN_LOOP.test(String(command)) ? { decision: 'deny', reason: SPIN_REASON } : null
+}
+
+// A browser window an agent opens takes the owner's focus and blocks their work (owner, 2026-11-28: "every time the
+// browser is launched it gets focused really annoys me, blocking me"). Headless Chrome (Playwright channel 'chrome')
+// still renders on the GPU, the same look, so no agent needs a visible window. Holds everywhere: the scripts often
+// live in a scratchpad outside any yt folder. Read on the raw text, so a heredoc that writes a script counts too.
+const VISIBLE_BROWSER_CODE = [
+  /\bheadless["']?\s*:\s*false\b/i, // Playwright / Puppeteer launch options
+  /\bheadless\s*=\s*False\b/, // Python Playwright / Selenium
+  /\bdevtools["']?\s*:\s*true\b/, // Puppeteer opens a visible window with devtools
+]
+const VISIBLE_BROWSER_SHELL = [
+  /(?:^|\s)--headed\b/, // playwright test, agent-browser
+  /\b(?:PWDEBUG|HEADED)=1\b/, // the Playwright inspector, headed runs by env
+  /(?:^|[;&|(]\s*)open\s+(?:-[a-zA-Z]+\s+)*(?:-a\s+(?:"[^"]*"|'[^']*'|\S+)\s+)?["']?https?:\/\//, // open <url>
+  /(?:^|[;&|(]\s*)open\s+(?:-[a-zA-Z]+\s+)*-a\s+["']?(?:Google Chrome|Chromium|Comet|Safari|Firefox|Arc|Brave Browser|Microsoft Edge)\b/i,
+]
+const CHROME_BINARY = /(?:Google Chrome|Chromium|Comet)\.app\/Contents\/MacOS\//
+const SEARCH_ONLY = /^\s*(?:rg|grep|egrep|git\s+(?:grep|log|diff|show))\b/
+const BROWSER_CODE_FILE = /\.(?:[cm]?[jt]sx?|py|sh|zsh|bash|json|lua)$/i
+const VISIBLE_BROWSER_REASON = 'this opens a visible browser window, and a window takes the owner\'s focus and blocks their work (owner rule, 2026-11-28). Run the browser headless: Playwright headless: true (channel \'chrome\' headless renders on the GPU, the same look), Python headless=True, no --headed, no PWDEBUG, no open <url>. If the owner needs to see a page, give them the URL or a screenshot.'
+
+/** The deny for a shell command that would open a visible browser window, or null. */
+export function visibleBrowserDecision(command) {
+  const c = String(command)
+  if (SEARCH_ONLY.test(c)) return null
+  const hit = VISIBLE_BROWSER_CODE.some(r => r.test(c)) || VISIBLE_BROWSER_SHELL.some(r => r.test(c))
+    || (CHROME_BINARY.test(c) && !/--headless\b/.test(c))
+  return hit ? { decision: 'deny', reason: VISIBLE_BROWSER_REASON } : null
+}
+
+/** The deny for a Write/Edit/MultiEdit that puts a visible browser launch into a script, or null. Docs are not read. */
+export function visibleBrowserWriteDecision(toolInput) {
+  const file = String(toolInput?.file_path ?? '')
+  if (!BROWSER_CODE_FILE.test(file)) return null
+  const texts = [toolInput?.content, toolInput?.new_string, ...(Array.isArray(toolInput?.edits) ? toolInput.edits.map(e => e?.new_string) : [])]
+  const hit = texts.some(t => typeof t === 'string' && VISIBLE_BROWSER_CODE.some(r => r.test(t)))
+  return hit ? { decision: 'deny', reason: VISIBLE_BROWSER_REASON } : null
 }
 
 // staged: { diff, names } for every commit, or a function spec => { diff, names }
@@ -363,10 +363,10 @@ export function decidePreBash(command, ctx, staged) {
   // the HyperFrames rule holds everywhere: the foundation repo is where tools/motion has the CLI installed
   const hf = hyperframesCheck(command, cwd)
   if (hf) return withWarning({ decision: 'deny', reason: hf.reason ?? `${hf.problem}: only hyperframes render, snapshot and telemetry disable are allowed (the rest talks to the network or an account)` }, ctx)
-  const yt = youtubeWriteDecision(command, cwd)
-  if (yt) return withWarning(yt, ctx)
   const spin = spinLoopDecision(command)
   if (spin) return withWarning(spin, ctx)
+  const browser = visibleBrowserDecision(command)
+  if (browser) return withWarning(browser, ctx)
   if (ctx.kind !== 'video') return ALLOW
   const g = ctx.config.guard ?? {}
   if (matchesAny(withoutPaths(command), g.denyCommands)) return withWarning({ decision: 'deny', reason: 'uploads and publishing are the owner\'s job' }, ctx)
@@ -484,7 +484,9 @@ function xargsHit(upstream, here, dirs, vars, inRaw) {
   return null
 }
 
-export function decidePreWrite(filePath, ctx) {
+export function decidePreWrite(filePath, ctx, toolInput) {
+  const browser = visibleBrowserWriteDecision(toolInput)
+  if (browser) return withWarning(browser, ctx)
   if (ctx.kind !== 'video' || !filePath) return ALLOW
   const target = realish(resolve(ctx.cwd ?? ctx.root, expandPath(filePath)))
   if (rawDirs(ctx).some(d => isInside(target, d))) return withWarning({ decision: 'deny', reason: `${target} is in a raw footage folder; agents never write there` }, ctx)

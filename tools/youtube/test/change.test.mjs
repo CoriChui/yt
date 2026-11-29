@@ -1,5 +1,5 @@
 // One change from preview to yes: --preview prints and sends nothing, with no terminal and no prompt; without it the
-// typed yes is needed, and a no sends nothing.
+// typed yes is needed, and a no sends nothing; --yes (owner 2026-11-29) answers for them, with or without a terminal.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
@@ -27,4 +27,13 @@ test('without --preview: no terminal refuses, a no sends nothing, a yes applies'
   assert.equal(p.applied, 0)
   assert.equal(await runChange(p, { preview: false, isTTY: true, ask: async () => true, log: () => {} }), 'done')
   assert.equal(p.applied, 1)
+})
+
+test('--yes applies without a terminal and without asking, and still prints the change first', async () => {
+  const p = plan()
+  const out = []
+  const r = await runChange(p, { preview: false, yes: true, isTTY: false, ask: () => assert.fail('asked'), log: (m) => out.push(m) })
+  assert.equal(r, 'done')
+  assert.equal(p.applied, 1)
+  assert.deepEqual(out, ['title:', '- a', '+ b', 'done'])
 })

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { lineAt, playSpan, playbackAllowed } from '../lib/booth-rules.mjs'
+import { cutSoundOn, lineAt, playSpan, playbackAllowed } from '../lib/booth-rules.mjs'
 
 const lines = [{ slotStart: 1, slotEnd: 3 }, { slotStart: 3.1, slotEnd: 5 }, { slotStart: 8, slotEnd: 9 }]
 
@@ -31,4 +31,13 @@ test('playback is muted while recording unless headphones are on', () => {
   assert.equal(playbackAllowed({ recording: true }), false)
   assert.equal(playbackAllowed({ recording: true, headphones: true }), true)
   assert.equal(playbackAllowed({ recording: false, headphones: false }), true)
+})
+
+test("the cut's own sound switch mutes the video, and never unmutes it while recording without headphones", () => {
+  assert.equal(cutSoundOn({ recording: false, headphones: false, cutSound: true }), true)
+  assert.equal(cutSoundOn({ recording: false, headphones: false, cutSound: false }), false)
+  assert.equal(cutSoundOn({ recording: true, headphones: true, cutSound: false }), false)
+  assert.equal(cutSoundOn({ recording: true, headphones: false, cutSound: true }), false)
+  assert.equal(cutSoundOn({ recording: true, headphones: true, cutSound: true }), true)
+  assert.equal(cutSoundOn({ recording: false }), true) // the switch defaults to on
 })

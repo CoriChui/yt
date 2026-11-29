@@ -76,6 +76,25 @@ feeds:
 
 hnMinPoints: 100
 
+# YouTube trends with no searches (docs/how-to/find-an-idea.md, YouTube trends without searches). These are the defaults;
+# change a number here to override it. Category 0 is the chart with no category.
+trends:
+  charts:
+    regions: [US, GB]
+    categories: [0, 20, 28, 24, 1]
+    minRatio: 3
+    maxBaselines: 60
+    everyHours: 12
+  network:
+    cap: 300
+    quietDays: 60
+    checkEveryHours: 24
+    minRatio: 3
+  signalSearches:
+    max: 5
+    live: 10
+    days: 7
+
 # Hugging Face trending models and Spaces (public Hub API, no token, sorted by the Hub's trendingScore).
 # Skips repos under minLikes, gated or flagged ones, repos not modified within windowDays, and third-party
 # derivatives (a model whose base-model relation is listed and whose base is from another org).
@@ -125,3 +144,7 @@ wikipedia:
     - Roguelike
     - Video_game_modding
     - Speedrun
+
+# Reddit shut its RSS feeds on 2026-11-13 (every feed answers 404), so the collector is off.
+collectorsOff:
+  - reddit

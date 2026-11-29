@@ -45,10 +45,12 @@ subreddits:
 feeds: []
 
 # Collectors turned off for this channel: Hacker News, GitHub trending, lab releases, Hugging Face and the game
-# charts are tech and game signals, off this channel's lane. They also fed the rotating discovery searches.
+# charts are tech and game signals, off this channel's lane. They also fed the rotating discovery searches. Reddit shut its
+# RSS feeds on 2026-11-13, so reddit is off too.
 collectorsOff:
   - hn
   - github
   - releases
   - huggingface
   - games
+  - reddit

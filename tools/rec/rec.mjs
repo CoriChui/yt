@@ -37,6 +37,10 @@ import { checkCapture, createWatchdog, runWatch } from './lib/watchdog.mjs'
 import { settingsHash, wallCheck, wallSettingsFiles } from '../wall/lib/wall.mjs'
 import { resolve as resolvePath } from 'node:path'
 import { classifyRate } from './lib/watch.mjs'
+import { exitIfOff } from '../capture/lib/settings.mjs'
+
+// a final video records nothing: the off line before any argument or OBS call
+exitIfOff()
 
 const USAGE = 'usage: yt rec start [--force] | stop [--force] | status | check | preflight [--allow-floating <n>] [--ignore-floating <prefix>] | test <scene> [--seconds <n>] [--force]'
 const [step, ...rest] = process.argv.slice(2)

@@ -9,7 +9,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { dbAt, envelopeExpr, musicEnvelope } from '../../audio/lib/music-duck.mjs';
+import { dbAt, envelopeVolume, musicEnvelope } from '../../audio/lib/music-duck.mjs';
 import { musicSettings } from '../../audio/lib/music-library.mjs';
 import { capThreads } from '../../core/lib/ffthreads.mjs';
 
@@ -77,7 +77,7 @@ export function bakeClipSound({ file, inSec, durSec, points, outDir, where }) {
   const part = `${out}.part.wav`;
   const samples = Math.round(durSec * 48000);
   // the curve's clock starts at the beat's first sample, whatever time stamps the source carries
-  const chain = `asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,volume=eval=frame:volume='${envelopeExpr(points, 0)}',apad,atrim=end_sample=${samples}`;
+  const chain = `asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,${envelopeVolume(points, 0)},apad,atrim=end_sample=${samples}`;
   const r = spawnSync('ffmpeg', capThreads(['-v', 'error', '-y', '-ss', String(inSec), '-t', String(durSec), '-i', file, '-vn', '-af', chain, '-c:a', 'pcm_s24le', '-ar', '48000', '-ac', '2', part]), { encoding: 'utf8' });
   if (r.error || r.status !== 0) {
     fs.rmSync(part, { force: true });

@@ -12,11 +12,11 @@ import { startBooth } from '../booth.mjs'
 
 const skip = spawnSync('ffmpeg', ['-version']).status !== 0 && 'no ffmpeg'
 
-function folder() {
+function folder(voice) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-booth-')))
   const root = path.join(dir, 'video')
   fs.mkdirSync(path.join(root, 'voice'), { recursive: true })
-  fs.writeFileSync(path.join(root, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p1' }, paths: { outputBase: path.join(dir, 'Movies') } }))
+  fs.writeFileSync(path.join(root, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p1' }, paths: { outputBase: path.join(dir, 'Movies') }, ...(voice ? { voice } : {}) }))
   const raw = {
     name: 't', fps: 30, width: 320, height: 180,
     beats: [{ label: 'HOOK 1: open', placeholder: 4, voice: 'First line here.' }, { label: 'QUIET', placeholder: 2 }, { label: 'HOOK 2: next', placeholder: 4, voice: 'Second line.', voiceAt: 1 }],
@@ -108,6 +108,27 @@ test('a take streams to disk, lands in voice/takes as a new locked file, and not
     assert.equal(s3.segments[0].file, 'seg-0003.wav')
   } finally {
     await booth.close()
+    fs.rmSync(f.dir, { recursive: true })
+  }
+})
+
+test('with keepOldTakes false a retake deletes the older take of its line, even a locked one', { skip, timeout: 60000 }, async () => {
+  const f = folder({ booth: { keepOldTakes: false } })
+  const takes = path.join(f.root, 'voice', 'takes')
+  const booth = await startBooth(f.ctx, { previewFile: f.preview, listenBin: null, guidePython: null, log: () => {}, protect: (file) => { spawnSync('chflags', ['uchg', file]); return { ok: true, line: 'locked' } } })
+  try {
+    await take(booth.url, 0, sine(4, 0.5))
+    await post(`${booth.url}approve?n=1`)
+    const s2 = await take(booth.url, 0, sine(4, 0.5))
+    assert.deepEqual(s2.segments.map((g) => g.file), ['seg-0002.wav'])
+    assert.equal(s2.assigned[1].file, 'seg-0002.wav')
+    assert.equal(s2.approved['hook-1'], undefined) // the retake replaced the approved take
+    assert.deepEqual(fs.readdirSync(takes), ['seg-0002.wav'])
+    const s3 = await take(booth.url, 0, sine(4, 0.5))
+    assert.equal(s3.segments[0].file, 'seg-0003.wav') // never a reused name
+  } finally {
+    await booth.close()
+    for (const n of fs.readdirSync(takes)) spawnSync('chflags', ['nouchg', path.join(takes, n)])
     fs.rmSync(f.dir, { recursive: true })
   }
 })

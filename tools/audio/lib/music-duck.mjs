@@ -43,7 +43,8 @@ export function dbAt(points, t) {
  * a ramp and a fade meet, the lower level wins at every point.
  * Dynamic music: when cue.dynamic is true and dyn is given, three more curves follow the beats the cue plays under
  * (cue.beats: [{ start, end, ownSound, peak, shows }], timeline seconds): the music is at floorDb under a beat with
- * ownSound; at floorDb from dyn.dropBeforeSec before a beat with a peak starts until dyn.returnAfterSec after it starts;
+ * ownSound; at floorDb from dyn.dropBeforeSec before a beat with a peak starts until dyn.returnAfterSec after it starts
+ * (only the peak kinds in dyn.dropOn when it is set, every kind without it);
  * and dyn.explainExtraDb deeper under the speech of a beat that shows "explain". Elsewhere nothing changes.
  */
 export function musicEnvelope(cue, speech, duck, dyn) {
@@ -91,7 +92,7 @@ export function musicEnvelope(cue, speech, duck, dyn) {
     var bs = bt.start - cue.startSec;
     var be = bt.end - cue.startSec;
     if (bt.ownSound) dip(bs, be, floor);
-    if (bt.peak) dip(bs - dyn.dropBeforeSec, bs + dyn.returnAfterSec, floor);
+    if (bt.peak && (!dyn.dropOn || dyn.dropOn.includes(bt.peak))) dip(bs - dyn.dropBeforeSec, bs + dyn.returnAfterSec, floor);
     if (bt.shows === 'explain') {
       var deep = Math.max(floor, under + dyn.explainExtraDb);
       for (var ti = 0; ti < talk.length; ti++) {
@@ -149,7 +150,42 @@ export function musicEnvelope(cue, speech, duck, dyn) {
  * in dB. Segments touch but never overlap; use it with volume=...:eval=frame.
  */
 export function envelopeExpr(points, t0) {
-  var num = function (x) { return String(Math.round(x * 1e6) / 1e6); };
+  var parts = envelopeParts(points, t0, true);
+  return parts.length ? parts.join('+') : '1';
+}
+
+var num = function (x) { return String(Math.round(x * 1e6) / 1e6); };
+
+// ffmpeg 8.1 refuses a volume expression of more than about 90 segments ("Cannot allocate memory"; the gta6 cut's
+// music had 119 on 2026-11-23), so a longer curve is cut into pieces of this many
+export var MAX_SEGMENTS = 60;
+
+/**
+ * The volume filter (or filters, chained with commas) that applies the envelope: envelopeExpr's one filter when the
+ * curve is short, else one filter per piece of MAX_SEGMENTS segments. A piece is its own segments inside its range
+ * and 1 elsewhere in the curve, so the chain multiplies out to the envelope; outside the curve it is 0, as one
+ * filter would be.
+ */
+export function envelopeVolume(points, t0) {
+  var vol = function (e) { return "volume=eval=frame:volume='" + e + "'"; };
+  if (points.length - 1 <= MAX_SEGMENTS) return vol(envelopeExpr(points, t0));
+  var first = num(points[0].t - t0);
+  var last = num(points[points.length - 1].t - t0);
+  var out = [];
+  for (var a = 0; a < points.length - 1; a += MAX_SEGMENTS) {
+    var b = Math.min(a + MAX_SEGMENTS, points.length - 1);
+    var closed = b === points.length - 1;
+    var piece = points.slice(a, b + 1);
+    var parts = envelopeParts(piece, t0, closed);
+    var inPiece = 'gte(t,' + num(piece[0].t - t0) + ')*' + (closed ? 'lte' : 'lt') + '(t,' + num(piece[piece.length - 1].t - t0) + ')';
+    parts.push('gte(t,' + first + ')*lte(t,' + last + ')*(1-' + inPiece + ')');
+    out.push(vol(parts.join('+')));
+  }
+  return out.join(',');
+}
+
+// the gte()*lt() segments of envelopeExpr; closed: the last segment keeps its end (lte), else it stops short of it
+function envelopeParts(points, t0, closed) {
   var parts = [];
   for (var i = 1; i < points.length; i++) {
     var a = points[i - 1];
@@ -159,12 +195,12 @@ export function envelopeExpr(points, t0) {
     if (!(to > from)) continue;
     // a segment holds from its start up to but not at its end, where the next one starts, so every t is in exactly one
     // segment; the last one keeps its end
-    var upTo = i < points.length - 1 ? 'lt' : 'lte';
+    var upTo = i < points.length - 1 || !closed ? 'lt' : 'lte';
     var slope = (b.db - a.db) / (to - from);
     // t is clipped to the segment, so outside it the power stays finite (0 times infinity is not a number, and it would
     // silence everything it is summed with)
     var level = a.db === b.db ? num(a.db) : num(a.db) + '+' + num(slope) + '*(clip(t,' + num(from) + ',' + num(to) + ')-' + num(from) + ')';
     parts.push('gte(t,' + num(from) + ')*' + upTo + '(t,' + num(to) + ')*pow(10,(' + level + ')/20)');
   }
-  return parts.length ? parts.join('+') : '1';
+  return parts;
 }

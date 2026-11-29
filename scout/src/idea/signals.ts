@@ -3,7 +3,7 @@ import type { IdeaConfig } from './config.js';
 import { matchEvents, type UpcomingEvent } from '../events/events.js';
 import type { SignalMatch } from './types.js';
 
-const STOP = new Set(['the', 'and', 'for', 'with', 'from', 'into', 'that', 'this', 'you', 'your', 'our', 'are', 'was', 'how', 'what', 'why', 'one', 'can', 'just', 'its', 'has', 'have']);
+export const STOP = new Set(['the', 'and', 'for', 'with', 'from', 'into', 'that', 'this', 'you', 'your', 'our', 'are', 'was', 'how', 'what', 'why', 'one', 'can', 'just', 'its', 'has', 'have']);
 /** A signal or a viewer ask counts when it shares at least this many words with the idea. */
 const MIN_SHARED = 2;
 /** The match rule evidence is gathered with; evidence without it was matched the old way (2 shared words, no stemming, no generic words). */

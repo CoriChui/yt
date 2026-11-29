@@ -9,6 +9,8 @@ import { localDateTime, pacificDay } from '../time.js';
 import type { ApiStats } from '../yt/broker.js';
 import { WINDOWS } from '../../../tools/outliers/lib/windows.mjs';
 import { importOutliers } from './outliers.js';
+import { joinNetwork } from '../yt/network-store.js';
+import { activeSignalSearches } from '../yt/signal-searches-store.js';
 
 /**
  * `yt scout sweep`: the channel's broad sweep searches, each run for this month's and then this week's uploads, keep the
@@ -31,6 +33,7 @@ export interface Sweep {
 
 export interface Breakout {
   videoId: string;
+  channelId: string;
   title: string;
   channel: string;
   subs: number;
@@ -98,7 +101,7 @@ export function pickBreakouts(rows: unknown[], f: Filters, now: Date): { kept: B
     const score = num(r.score) ?? 0;
     const age = (now.getTime() - Date.parse(`${uploadDate}T00:00:00Z`)) / DAY_MS;
     if (age > f.maxAgeDays || subs < f.minSubs || subs > f.maxSubs || score < f.minScore || views < f.minViews) continue;
-    kept.push({ videoId: str(r.id), title: str(r.title), channel: str(r.channel), subs, views, score, uploadDate, queries: r.queries as string[] });
+    kept.push({ videoId: str(r.id), channelId: str(r.channel_id), title: str(r.title), channel: str(r.channel), subs, views, score, uploadDate, queries: r.queries as string[] });
   }
   return { kept: kept.sort((a, b) => b.score - a.score || b.views - a.views), dropped };
 }
@@ -164,10 +167,10 @@ export function recentBreakouts(now: Date, maxAgeDays: number): Breakout[] {
 /** One sweep's breakouts, best score first. */
 export function sweepBreakouts(id: number): Breakout[] {
   const rows = getDb().prepare('SELECT * FROM sweep_breakouts WHERE sweep_id = ? ORDER BY score DESC, views DESC').all(id) as Array<{
-    video_id: string; title: string; channel: string; subs: number; views: number; score: number; upload_date: string; queries: string;
+    video_id: string; title: string; channel: string; subs: number; views: number; score: number; upload_date: string; queries: string; channel_id: string | null;
   }>;
   return rows.map((r) => ({
-    videoId: r.video_id, title: r.title, channel: r.channel, subs: r.subs, views: r.views, score: r.score,
+    videoId: r.video_id, channelId: r.channel_id ?? '', title: r.title, channel: r.channel, subs: r.subs, views: r.views, score: r.score,
     uploadDate: r.upload_date, queries: JSON.parse(r.queries) as string[],
   }));
 }
@@ -259,15 +262,19 @@ export async function runSweep(
     }
   }
   const sourcesFile = o.sourcesFile ?? configFile('sources');
-  const queries = (o.sources ?? loadSources(sourcesFile)).sweepQueries;
-  if (!queries.length) throw new Error(`no sweepQueries in ${sourcesFile}`);
+  const sources = o.sources ?? loadSources(sourcesFile);
+  if (!sources.sweepQueries.length) throw new Error(`no sweepQueries in ${sourcesFile}`);
+  // the searches built from rising signals run with the file's own (src/yt/signal-searches.ts); the file is not edited
+  const fixed = new Set(sources.sweepQueries.map((q) => q.toLowerCase().trim()));
+  const queries = [...sources.sweepQueries, ...activeSignalSearches(now).map((s) => s.query).filter((q) => !fixed.has(q))];
 
   const searches = queries.length * WINDOW_NAMES.length;
   const lastUnits = last && last.status !== 'running' && last.units > 0 ? last.units : 0;
   const units = lastUnits || searches * UNITS_PER_SEARCH;
   const minutes = Math.ceil((searches * SECONDS_PER_SEARCH) / 60);
   const reserve = sweepReserve(new Date());
-  log(`${queries.length} searches x ${WINDOW_NAMES.length} windows, about ${minutes} min and up to ${units} API units; ${reserve} units kept back for idea-gather`);
+  const extra = queries.length - sources.sweepQueries.length;
+  log(`${queries.length} searches${extra ? ` (${extra} from signals)` : ''} x ${WINDOW_NAMES.length} windows, about ${minutes} min and up to ${units} API units; ${reserve} units kept back for idea-gather`);
 
   // checked again under a write lock, so two sweeps started at the same moment cannot both get a row
   const id = getDb().transaction(() => {
@@ -292,11 +299,11 @@ export async function runSweep(
     const { kept, dropped } = pickBreakouts(rows, f, now);
 
     const ins = getDb().prepare(
-      `INSERT INTO sweep_breakouts (sweep_id, video_id, title, channel, subs, views, score, upload_date, queries)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO sweep_breakouts (sweep_id, video_id, title, channel, subs, views, score, upload_date, queries, channel_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     getDb().transaction(() => {
-      for (const b of kept) ins.run(id, b.videoId, b.title, b.channel, b.subs, b.views, b.score, b.uploadDate, JSON.stringify(b.queries));
+      for (const b of kept) ins.run(id, b.videoId, b.title, b.channel, b.subs, b.views, b.score, b.uploadDate, JSON.stringify(b.queries), b.channelId || null);
     })();
     // the kept rows only, each with every query that found it, so a pitch's own sweep search backs its o: ref
     const byId = new Map(kept.map((b) => [b.videoId, b]));
@@ -307,6 +314,8 @@ export async function runSweep(
       if (b && !forImport.has(b.videoId)) forImport.set(b.videoId, { ...r, queries: b.queries });
     }
     importOutliers([...forImport.values()], 'sweep', now);
+    // each breakout's channel joins the channel network, which then watches its uploads (no API calls here)
+    joinNetwork(kept.map((b) => ({ channelId: b.channelId, videoId: b.videoId, title: b.title })), now, sources.trends?.network);
 
     const causes: string[] = [];
     for (const r of results) if (r.error) causes.push(`${r.window} search failed: ${r.error}`);

@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080">
+  <!-- Dot's room: a back wall, a floor line at Dot's feet (y 900), a window, a frame, a desk with a laptop, a plant.
+       Ink and grey only (the look's --c-ink and --c-dim); Dot is the only orange thing. A fixed rough filter (no boil)
+       keeps the lines hand-drawn without moving. -->
+  <defs>
+    <filter id="bd-room-rough" x="-2%" y="-2%" width="104%" height="104%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="11" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+  <g filter="url(#bd-room-rough)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <!-- floor and skirting -->
+    <path d="M-20 902 L1940 898" stroke="var(--c-ink)" stroke-width="5"/>
+    <path d="M-20 880 L1940 877" stroke="var(--c-dim)" stroke-width="3"/>
+    <path d="M120 960 L320 958 M620 1004 L900 1001 M1240 962 L1520 960 M1640 1030 L1860 1027" stroke="var(--c-dim)" stroke-width="3"/>
+    <!-- window -->
+    <path d="M230 230 L610 226 L614 560 L234 564 Z" stroke="var(--c-ink)" stroke-width="5"/>
+    <path d="M422 228 L424 562 M232 396 L612 392" stroke="var(--c-ink)" stroke-width="4"/>
+    <path d="M210 572 L636 568" stroke="var(--c-ink)" stroke-width="6"/>
+    <path d="M286 300 q30 -22 64 -4 q24 -18 52 2 M492 470 q22 -14 44 0" stroke="var(--c-dim)" stroke-width="3"/>
+    <!-- a frame on the wall -->
+    <path d="M1500 280 L1680 278 L1682 416 L1502 418 Z" stroke="var(--c-ink)" stroke-width="4"/>
+    <path d="M1526 392 L1570 332 L1602 372 L1626 346 L1658 392" stroke="var(--c-dim)" stroke-width="3"/>
+    <path d="M1590 278 L1591 242" stroke="var(--c-dim)" stroke-width="3"/>
+    <!-- desk and laptop -->
+    <path d="M1420 660 L1830 656 M1440 662 L1444 898 M1806 658 L1810 896 M1440 700 L1808 696" stroke="var(--c-ink)" stroke-width="5"/>
+    <path d="M1530 656 L1514 560 L1678 556 L1694 654" stroke="var(--c-ink)" stroke-width="4"/>
+    <path d="M1540 576 L1660 574" stroke="var(--c-dim)" stroke-width="3"/>
+    <!-- plant -->
+    <path d="M100 898 L90 800 L180 798 L172 896" stroke="var(--c-ink)" stroke-width="5"/>
+    <path d="M136 798 Q120 720 70 690 M138 798 Q150 710 202 676 M136 798 Q134 730 140 650" stroke="var(--c-ink)" stroke-width="4"/>
+    <path d="M70 690 q26 -4 30 24 M202 676 q-8 26 -32 22 M140 650 q14 18 -2 38" stroke="var(--c-dim)" stroke-width="3"/>
+  </g>
+</svg>

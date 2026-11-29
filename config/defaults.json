@@ -217,7 +217,7 @@
       "why": { "mode": "lines: the owner reads written lines in the booth. free: the owner talks over the finished picture and the take is only trimmed (channels/agent-devlog/voice.md)", "deadAirSec": "a gap in the talk longer than this is proposed as a trim; the trim keeps keepGapSec of it" } },
     "file": null, "base": "voice-base.json", "changes": "voice-changes.json", "approved": "voice-approved.json", "claims": "voice-claims.json", "claimTol": { "minuteSec": 60, "secondSec": 2 },
     "pronounce": "pronounce.json",
-    "booth": { "port": 0, "takes": "voice/takes", "runUpSec": 2, "idleMinutes": 240, "guideVoice": "am_liam", "guidePython": "~/Library/Caches/yt/voice/tts/bin/python", "listen": "~/Library/Caches/yt/voice/listen",
+    "booth": { "port": 0, "takes": "voice/takes", "runUpSec": 2, "keepOldTakes": true, "idleMinutes": 240, "guideVoice": "am_liam", "guidePython": "~/Library/Caches/yt/voice/tts/bin/python", "listen": "~/Library/Caches/yt/voice/listen",
       "why": { "guideVoice": "the liveliest of the guide model's US voices: its pitch moves about 18 semitones a line, the next best 14, the old default 9 (measured 2026-11-13); a flat guide teaches a flat read" } },
     "assemble": { "airBeforeSec": 0.12, "airAfterSec": 0.25, "gapSec": 0.6, "runGapSec": 1.5,
       "why": { "gapSec": "a sentence pause; retime sets each line's real place on the timeline afterwards", "runGapSec": "lines read in one run of a take keep the take's own audio between them when the next line starts within this of the last one's end, so a sentence split across two beats keeps its pace" } },
@@ -372,5 +372,6 @@
     "fontSize": 38, "fps": 30, "crf": 16, "maxRenderSec": 600
   },
   "memes": { "density": "medium", "media": "both", "bans": [], "maxBelowVoiceDb": 6, "soundMaxSec": 2, "vault": "~/MemeVault" },
+  "capture": { "mode": "build", "freeze": { "kind": "copy", "paths": [], "exclude": ["node_modules", ".git"], "build": null, "serve": null }, "replay": { "port": 5299 } },
   "doctor": { "binaries": ["ffmpeg", "ffprobe", "yt-dlp", "whisper-cli", "asciinema", "agg", "zellij", "just", "sqlite3", "xmllint", "swiftc", "deno"] }
 }

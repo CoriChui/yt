@@ -9,14 +9,17 @@ test('manifest names the plugin yt', () => {
   assert.equal(m.version, '0.1.0')
 })
 
-test('hooks file uses absolute paths and the three events', () => {
+test('hooks file uses absolute paths and the four events', () => {
   const h = JSON.parse(renderHooks({ nodePath: '/opt/node/bin/node', guardPath: '/a b/hooks/guard.mjs' })).hooks
-  assert.deepEqual(Object.keys(h).sort(), ['PreToolUse', 'SessionStart'])
+  assert.deepEqual(Object.keys(h).sort(), ['PreToolUse', 'SessionStart', 'UserPromptSubmit'])
   const bash = h.PreToolUse.find(x => x.matcher === 'Bash').hooks[0]
   assert.equal(bash.type, 'command')
   assert.equal(bash.command, "'/opt/node/bin/node' '/a b/hooks/guard.mjs' pre-bash")
   assert.equal(h.PreToolUse.find(x => x.matcher === 'Write|Edit|MultiEdit').hooks[0].command.endsWith(' pre-write'), true)
   assert.match(h.SessionStart[0].hooks[0].command, / session-start$/)
+  // the prompt event takes no matcher; its input carries the owner's words in prompt
+  assert.equal(h.UserPromptSubmit[0].matcher, undefined)
+  assert.equal(h.UserPromptSubmit[0].hooks[0].command, "'/opt/node/bin/node' '/a b/hooks/guard.mjs' prompt")
 })
 
 const block = profileBlock({ repoRoot: '/r/video-editing' })

@@ -1,5 +1,7 @@
 // Guard 3: every owner-approved decision in the scratchpad's Decisions list maps to a
 // beat (beat.decisions) or to an explicit cut (cut.cuts, with the reason it was cut).
+// The Changes list may name the capture card of each request (- C4 (2026-11-25, R3): ...); a card id there must be
+// a real card, so the link from the request to its before and after never breaks in silence.
 
 /** The Decisions section of scratchpad.md: lines like "- D1 (2026-11-09 10:00): what was decided". */
 export function decisionsFrom(text) {
@@ -42,4 +44,29 @@ export function coverage(decisions, cut) {
     if (!known.has(c.decision)) unknown.push({ id: c.decision, beat: 0 })
   }
   return { uncovered: decisions.filter(d => !named.has(d.id)), unknown }
+}
+
+/**
+ * The Changes section of scratchpad.md: lines like "- C4 (2026-11-25): what was asked, small" or, with the capture
+ * card of the request, "- C4 (2026-11-25, R3): ...". Returns [{ id, at, cards: ['R3'], text, line }], line 1-based.
+ */
+export function changesFrom(text) {
+  const out = []
+  let inside = false
+  String(text ?? '').split('\n').forEach((line, i) => {
+    if (/^##\s/.test(line)) { inside = /^##\s+Changes\s*$/i.test(line); return }
+    if (!inside) return
+    const m = line.match(/^\s*-\s*(C\d+)\s*\(([^)]*)\):\s*(.+?)\s*$/)
+    if (!m) return
+    const parts = m[2].split(',').map(p => p.trim()).filter(Boolean)
+    const cards = parts.filter(p => /^R\d+$/.test(p))
+    out.push({ id: m[1], at: parts.filter(p => !/^R\d+$/.test(p)).join(', '), cards, text: m[3], line: i + 1 })
+  })
+  return out
+}
+
+/** Changes rows that name a card id that is not one of the capture cards: [{ id, card, line }]. Rows with no card id are fine. */
+export function unknownChangeCards(changes, cardIds) {
+  const known = new Set(cardIds)
+  return changes.flatMap(c => c.cards.filter(r => !known.has(r)).map(card => ({ id: c.id, card, line: c.line })))
 }

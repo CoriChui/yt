@@ -28,7 +28,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { envelopeExpr, musicEnvelope } from '../../audio/lib/music-duck.mjs';
+import { envelopeVolume, musicEnvelope } from '../../audio/lib/music-duck.mjs';
 import { MUSIC_DEFAULTS } from '../../audio/lib/music-library.mjs';
 import { frames } from './fcpxml.mjs';
 import { capThreads } from '../../core/lib/ffthreads.mjs';
@@ -143,7 +143,7 @@ export function musicChain(p, points) {
   return (
     `atrim=start=${p.inSec.toFixed(3)}:duration=${p.durSec.toFixed(3)},asetpts=PTS-STARTPTS,` +
     `aresample=48000,aformat=channel_layouts=stereo,` +
-    `volume=eval=frame:volume='${envelopeExpr(points, p.startSec)}',adelay=${ms}|${ms}`
+    `${envelopeVolume(points, p.startSec)},adelay=${ms}|${ms}`
   );
 }
 

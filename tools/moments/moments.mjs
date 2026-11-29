@@ -14,6 +14,10 @@ import { join } from 'node:path';
 import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
 import { mergeMoments } from './lib/ids.mjs';
 import { appendGaps, collectMoments } from './lib/sources.mjs';
+import { exitIfOff } from '../capture/lib/settings.mjs';
+
+// a final video records nothing: the off line before any argument or OBS call
+exitIfOff();
 
 const args = process.argv.slice(2);
 const usage = (msg = 'usage: yt moments [--since T] [--until T] [--gaps]') => {

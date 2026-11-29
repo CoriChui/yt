@@ -10,6 +10,9 @@ const done = (name: string) => async () => {
 };
 vi.mock('../src/yt/watchlist.js', () => ({ collectWatchlist: vi.fn() }));
 vi.mock('../src/yt/discovery.js', () => ({ collectDiscovery: vi.fn() }));
+vi.mock('../src/yt/charts.js', () => ({ collectCharts: vi.fn(async () => null) }));
+vi.mock('../src/yt/network.js', () => ({ collectNetwork: vi.fn(async () => ({})) }));
+vi.mock('../src/yt/signal-searches.js', () => ({ refreshSignalSearches: vi.fn(() => []) }));
 vi.mock('../src/yt/own.js', () => ({ syncOwnUploads: vi.fn(async () => 0) }));
 vi.mock('../src/yt/analytics.js', () => ({ syncOwnAnalytics: vi.fn(async () => 'not connected') }));
 vi.mock('../src/yt/comments.js', () => ({ collectCommentRequests: vi.fn() }));
@@ -23,6 +26,9 @@ vi.mock('../src/hooks/games.js', () => ({ collectGames: vi.fn(async () => []) })
 vi.mock('../src/hooks/wikipedia.js', () => ({ collectWikipedia: vi.fn(async () => []), WIKI_STATE: 'wikipedia_status' }));
 
 import { collectWatchlist } from '../src/yt/watchlist.js';
+import { collectCharts } from '../src/yt/charts.js';
+import { collectNetwork } from '../src/yt/network.js';
+import { refreshSignalSearches } from '../src/yt/signal-searches.js';
 import { collectCommentRequests } from '../src/yt/comments.js';
 import { collectSuggestions } from '../src/hooks/suggest.js';
 import { collectAll } from '../src/collect.js';
@@ -54,6 +60,40 @@ describe('collectAll', () => {
     const names = (db.prepare('SELECT collector FROM runs').all() as Array<{ collector: string }>).map((r) => r.collector);
     expect(names).toEqual(expect.arrayContaining(['watchlist', 'suggest', 'comments', 'hn', 'own', 'events']));
     expect(names).not.toContain('discovery');
+  });
+
+  it('runs the charts and the network with the channel sources, and signal searches after the others', async () => {
+    vi.mocked(refreshSignalSearches).mockImplementation(() => {
+      order.push('signal-searches:start');
+      return [];
+    });
+    const sources = loadSources('tests/fixtures/sources.yaml');
+    const res = await collectAll(NOW, sources);
+    expect(collectCharts).toHaveBeenCalledWith(NOW, sources, expect.any(Function));
+    expect(collectNetwork).toHaveBeenCalledWith(NOW, sources, expect.any(Function));
+    expect(order).toEqual(['watchlist:done', 'signal-searches:start', 'comments:start']);
+    expect(res.map((r) => r.name)).toEqual(expect.arrayContaining(['charts', 'network', 'signal-searches']));
+  });
+
+  it('a channel can turn the charts and the network off', async () => {
+    vi.mocked(collectCharts).mockClear();
+    vi.mocked(collectNetwork).mockClear();
+    const sources = { ...loadSources('tests/fixtures/sources.yaml'), collectorsOff: ['charts', 'network'] };
+    const res = await collectAll(NOW, sources);
+    expect(collectCharts).not.toHaveBeenCalled();
+    expect(collectNetwork).not.toHaveBeenCalled();
+    expect(res.map((r) => r.name)).not.toEqual(expect.arrayContaining(['charts']));
+  });
+
+  it('notes from the charts make the run partial, not failed', async () => {
+    vi.mocked(collectCharts).mockImplementationOnce((async (_n: Date, _s: unknown, note: (m: string) => void) => {
+      note('chart US/20 not available (400)');
+      return null;
+    }) as never);
+    const res = await collectAll(NOW);
+    expect(res.find((r) => r.name === 'charts')?.ok).toBe(true);
+    const row = db.prepare(`SELECT ok, error FROM runs WHERE collector = 'charts'`).get();
+    expect(row).toEqual({ ok: 1, error: 'chart US/20 not available (400)' });
   });
 
   it('pulls analytics after own uploads are synced', async () => {

@@ -234,7 +234,8 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   // the recordings as written: readable, and no clip runs past its file (named by its source time)
   const probes = {}
   const missing = []
-  for (const key of new Set(cut.beats.filter(b => b.kind === 'clip').map(b => b.src))) {
+  // and the beat overlays (kinetic type), whose formats the FCPXML needs too
+  for (const key of new Set([...cut.beats.filter(b => b.kind === 'clip').map(b => b.src), ...cut.beats.filter(b => b.overlay).map(b => b.overlay.src)])) {
     try { probes[key] = probe(cut.media[key]) } catch (e) { missing.push(`${key}: ${e.message}`) }
   }
   if (missing.length) throw new Error(`can't read the media:\n  ${missing.join('\n  ')}`)
@@ -317,6 +318,7 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   const check = validateFcpxml(outFile, { dtd: expandHome(config.fcpxml.dtd.file) })
   if (!check.ok) throw new Error(`the FCPXML does not match the FCPXML 1.9 DTD, so Resolve may misread it:\n  ${check.errors.join('\n  ')}`)
 
+  const overlays = cut.beats.filter(b => b.overlay).length
   const timelineName = timelineNameFor({ cut, config, now, draft: draftBuild })
   // the end of the hook (the first beat marked hookEnd), for the optional hook audio check
   const hookProblem = hookEndProblem(raw, config.resolve.hookAudioCheck)
@@ -337,6 +339,8 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
     hookAudioCheck: config.resolve.hookAudioCheck, hookEndFrame, musicFiles: [...new Set(music.clips.map(m => path.basename(m.file)))], clipSoundFiles: [...new Set((clip?.files ?? []).map(c => path.basename(c.file)))], cutHash: cutStampOf({ raw, file, root }),
     masterPreset: config.resolve.masterPreset ?? null, width: cut.width, height: cut.height,
     ...lutHandoff(cut, config),
+    // the beat overlays' lane, named in Resolve (lane 1 is V2, lane 2 over the captions is V3)
+    ...(overlays ? { videoTrackNames: { [captions ? 3 : 2]: 'Kinetic type' } } : {}),
   }))
 
   // the main cut's timeline (or a Short's, in its own output folder), for yt export check: its name, its whole-frame
@@ -356,6 +360,7 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   if (music.clips.length) console.log(`  music: ${music.clips.length} cues, their own clips (${music.mode})`)
   if (clip?.files.length) console.log(`  clip sound: ${clip.files.length} beats ducked under the voice (baked, ${clipDuck(config).depthDb} dB)`)
   if (captions) console.log(`  captions: ${captions.file}${captions.fresh ? ' (new)' : ''} on track V2${shortJson ? ` (Short chunks, ${config.shorts.look.captions.engine})` : ''}`)
+  if (overlays) console.log(`  kinetic type: ${overlays} overlays on track V${captions ? 3 : 2} ("Kinetic type")`)
   if (voice) console.log(`  voice: ${voice.file} (${voice.pieces.length} lines, its own audio track)`)
   if (sfx) console.log(`  sound cues: ${cueDir} (${cues.length} cues, their own audio track)`)
   for (const n of [...memes.notes, ...(sfx?.notes ?? []), ...loudNotes]) console.log(`  note: ${n}`)

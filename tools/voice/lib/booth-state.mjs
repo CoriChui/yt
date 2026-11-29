@@ -1,10 +1,11 @@
 // The booth's working state, <output>/audio/booth.json: { version: 1, lines, segments, approved, picked, cleared } (the format
-// lib/assemble.mjs reads; approved, picked and cleared are keyed by the line's slug). Takes are files in voice.booth.takes;
-// nothing here ever deletes one.
+// lib/assemble.mjs reads; approved, picked and cleared are keyed by the line's slug). Takes are files in voice.booth.takes.
+// Nothing here deletes one; dropOldTakes only names the takes the booth deletes when voice.booth.keepOldTakes is false.
 import fs from 'node:fs'
 import path from 'node:path'
 
 import { expandHome } from '../../core/lib/project.mjs'
+import { assignTakes } from './lines.mjs'
 
 export const boothFile = (config) => path.join(config.paths.output, 'audio', 'booth.json')
 export const takesDir = (config, root) => path.resolve(root, expandHome(config.voice?.booth?.takes ?? 'voice/takes'))
@@ -65,3 +66,28 @@ export function nextTakeName(dir) {
 
 /** A saved take as a segment of the state. */
 export const segmentOf = ({ file, offset, dur, voiced, at = new Date().toISOString() }) => ({ file, offset: num(offset), dur: num(dur), voiced, at })
+
+/**
+ * The older takes a new take makes old (voice.booth.keepOldTakes false). The new take becomes the take of every line it covers:
+ * those lines drop their pick and approval. An older take of one of those lines is dropped unless it is still the take of
+ * another line. Returns { state: the state without the dropped segments (a reset line's count is moved so it still points
+ * just past its reset), drop: [file] }; the state passed in is not changed. The caller deletes the files.
+ */
+export function dropOldTakes(state, file) {
+  const before = assignTakes(state.lines, state.segments, state.approved, state.cleared, state.picked)
+  const covered = state.lines.filter((l) => before[l.n]?.takes.includes(file))
+  const out = { ...state, approved: { ...state.approved }, picked: { ...state.picked }, cleared: { ...state.cleared } }
+  if (!covered.length) return { state: out, drop: [] }
+  for (const l of covered) {
+    delete out.approved[l.slug]
+    delete out.picked[l.slug]
+  }
+  const after = assignTakes(out.lines, out.segments, out.approved, out.cleared, out.picked)
+  const used = new Set(Object.values(after).map((a) => a.file))
+  const older = new Set(covered.flatMap((l) => before[l.n].takes).filter((f) => f !== file))
+  const drop = out.segments.map((g) => g.file).filter((f) => older.has(f) && !used.has(f))
+  const gone = new Set(drop)
+  for (const [slug, k] of Object.entries(out.cleared)) out.cleared[slug] = k - out.segments.slice(0, k).filter((g) => gone.has(g.file)).length
+  out.segments = out.segments.filter((g) => !gone.has(g.file))
+  return { state: out, drop }
+}

@@ -43,6 +43,22 @@ describe('discoveryQueriesFor', () => {
   });
 });
 
+describe('searches from signals in discovery', () => {
+  it('adds each live signal search once, then leaves it out', async () => {
+    db.prepare(`INSERT INTO signal_searches VALUES ('gta 6', 'theme:gta 6', ?, ?, NULL)`).run(NOW.toISOString(), '2026-11-11T00:00:00Z');
+    expect(discoveryQueriesFor(NOW, sources)).toEqual([...sources.discoveryQueries, 'gta 6']);
+    vi.mocked(searchVideos).mockResolvedValue([]);
+    await collectDiscovery(NOW, sources);
+    expect(vi.mocked(searchVideos).mock.calls.map((c) => c[0])).toContain('gta 6');
+    expect(discoveryQueriesFor(NOW, sources)).toEqual(sources.discoveryQueries);
+  });
+
+  it('leaves out one that expired', () => {
+    db.prepare(`INSERT INTO signal_searches VALUES ('old', 'theme:old', '2026-10-01T00:00:00Z', '2026-10-08T00:00:00Z', NULL)`).run();
+    expect(discoveryQueriesFor(NOW, sources)).toEqual(sources.discoveryQueries);
+  });
+});
+
 describe('collectDiscovery', () => {
   it('stops at the first budget error and keeps what it already stored', async () => {
     vi.mocked(searchVideos).mockImplementation(async (q: string) => {

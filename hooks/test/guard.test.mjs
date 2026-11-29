@@ -18,6 +18,18 @@ test('outside any video folder guard prints nothing and exits 0', () => {
   assert.equal(r.stdout, '')
 })
 
+test('outside any video folder a visible browser launch is still denied, for a command and for a script', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-plain-'))
+  const HL = 'head' + 'less'
+  const bash = run('pre-bash', { cwd: dir, tool_input: { command: 'npx playwright test --' + 'headed' } })
+  assert.match(bash.stdout, /"deny"/)
+  const write = run('pre-write', { cwd: dir, tool_input: { file_path: join(dir, 'rec.mjs'), content: `chromium.launch({ ${HL}: false })` } })
+  assert.match(write.stdout, /"deny"/)
+  assert.match(write.stdout, /focus/)
+  const fine = run('pre-write', { cwd: dir, tool_input: { file_path: join(dir, 'rec.mjs'), content: `chromium.launch({ ${HL}: true })` } })
+  assert.doesNotMatch(fine.stdout, /"deny"/)
+})
+
 test('guard answers in under 150 ms outside video folders', () => {
   const dir = mkdtempSync(join(tmpdir(), 'yt-plain-'))
   run('pre-bash', { cwd: dir, tool_input: { command: 'ls' } }) // warm the file cache
@@ -191,11 +203,9 @@ test('a commit in a video folder that names the runtime passes (owner, 2026-11-2
   assert.notEqual(decision(r), 'deny')
 })
 
-test('outside any yt folder a yt youtube write is still denied; its --preview and other commands pass silently', () => {
+test('outside any yt folder a yt youtube write passes silently, like its --preview and other commands (owner 2026-11-29)', () => {
   const dir = mkdtempSync(join(tmpdir(), 'yt-plain-'))
-  const r = run('pre-bash', { cwd: dir, tool_input: { command: 'yt youtube set-privacy abcdefghijk public' } })
-  assert.equal(r.status, 0)
-  assert.equal(JSON.parse(r.stdout).hookSpecificOutput.permissionDecision, 'deny')
+  assert.equal(run('pre-bash', { cwd: dir, tool_input: { command: 'yt youtube set-privacy abcdefghijk public --yes' } }).stdout, '')
   assert.equal(run('pre-bash', { cwd: dir, tool_input: { command: 'yt youtube set-privacy abcdefghijk public --preview' } }).stdout, '')
   assert.equal(run('pre-bash', { cwd: dir, tool_input: { command: 'yt youtube whoami' } }).stdout, '')
 })

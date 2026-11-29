@@ -21,6 +21,7 @@ export const STORY_RULES = [
   'story-missing', 'bad-field', 'untagged', 'artifact-share', 'artifact-first', 'built-first', 'artifact-last', 'end-card',
   'ends-on-artifact', 'length', 'goal-early', 'peaks', 'status-line', 'connectives', 'number-without-picture',
   'plain-footage-narration', 'explain-designed', 'reading-time', 'hook-phrase', 'promise-first', 'ending-phrase', 'long-sentence', 'reading-level', 'voice-stock', 'speech-opening', 'speech-banned', 'shot-length',
+  'replay-unsaid', 'replay-order', 'replay-card',
 ];
 
 import { fmtTimeline } from './timeline.mjs';
@@ -218,7 +219,7 @@ export function phraseHits(text, phrases) {
 const pct = (x) => Math.round(x * 10) / 10;
 
 /** Checks the story of a cut list. Returns { stats, findings }; each finding is { rule, level, beats: [{n, start, label}], detail }. */
-export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = null, numberAllow = [], shownText = {}, readText = {}, hookPhrases = [], endingPhrases = [], stockPhrases = [], speech = null } = {}) {
+export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = null, numberAllow = [], shownText = {}, readText = {}, hookPhrases = [], endingPhrases = [], stockPhrases = [], speech = null, cardIds = null } = {}) {
   const allowRes = numberAllowRes(numberAllow);
   const story = cut.story ?? {};
   const T = { ...thresholds, ...(story.thresholds ?? {}) };
@@ -476,6 +477,29 @@ export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = 
     const words = countWords(readText[b.n]);
     const need = readingSec(words, T);
     if (need > b.len + 1e-6) add('reading-time', 'warn', `${words} words on screen need ${pct(need)} s to read, the beat is on screen ${pct(b.len)} s (${mmss(b.start)} to ${mmss(b.start + b.len)})`, [b]);
+  }
+
+  // 19 replays (capture): a beat that plays a frozen version again (replayOf: "R3") is honest only when the voice calls
+  // it a replay, and each replay sits where its change happened, so replay beats keep card order. Back-to-back beats of
+  // one card are one replay: the line may say it once. cardIds (the capture cards, in order) is null when not known.
+  const runs = [];
+  for (const b of bs) {
+    if (!b.replayOf) continue;
+    const last = runs.at(-1);
+    if (last && last.card === b.replayOf && last.beats.at(-1).n === b.n - 1) last.beats.push(b);
+    else runs.push({ card: b.replayOf, beats: [b] });
+  }
+  const order = cardIds ? new Map(cardIds.map((id, i) => [id, i])) : null;
+  const rank = (id) => (order ? order.get(id) : Number(String(id).slice(1)));
+  for (const r of runs) {
+    if (order && !order.has(r.card)) add('replay-card', 'warn', `replayOf ${r.card} at ${mmss(r.beats[0].start)} names no capture card (yt card list)`, r.beats);
+    if (!r.beats.some((b) => /\b(replay(s|ed|ing)?|again)\b/i.test(b.voice ?? ''))) add('replay-unsaid', 'warn', `the replay of ${r.card} at ${mmss(r.beats[0].start)} is never called one; the voice must say it is a replay (or again), or a viewer takes it for the live build`, r.beats);
+  }
+  const known = runs.filter((r) => rank(r.card) !== undefined && !Number.isNaN(rank(r.card)));
+  for (let i = 1; i < known.length; i++) {
+    const prev = known[i - 1];
+    const cur = known[i];
+    if (rank(cur.card) < rank(prev.card)) add('replay-order', 'warn', `the replay of ${cur.card} at ${mmss(cur.beats[0].start)} comes after the replay of ${prev.card} at ${mmss(prev.beats[0].start)}; replays sit where their change happened, in card order`, [prev.beats[0], cur.beats[0]]);
   }
 
   findings.sort((a, b) => (a.level === b.level ? 0 : a.level === 'error' ? -1 : 1));

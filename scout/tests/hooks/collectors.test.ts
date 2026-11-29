@@ -56,6 +56,11 @@ describe('collectors', () => {
     await expect(collectReddit(sources, { now: NOW })).rejects.toThrow(/rate limited \(429\).*one request per minute/i);
   });
 
+  it('reddit says the feeds were shut down on a 404 and how to turn the collector off', async () => {
+    stubFetch(new Response('Not Found', { status: 404 }));
+    await expect(collectReddit(sources, { now: NOW })).rejects.toThrow(/HTTP 404.*shut its RSS feeds on 2026-11-13.*collectorsOff/i);
+  });
+
   it('reddit says blocked on a 403 and unreadable on a bad body', async () => {
     stubFetch(new Response('no', { status: 403 }));
     await expect(collectReddit(sources, { now: NOW })).rejects.toThrow(/blocked the request \(403\)/i);

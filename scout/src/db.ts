@@ -8,7 +8,7 @@ export type Db = Database.Database;
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS channels (
   id TEXT PRIMARY KEY, title TEXT, subs INTEGER, uploads_playlist TEXT, avg_views INTEGER,
-  origin TEXT CHECK(origin IN ('watchlist','discovered')), added_at TEXT
+  origin TEXT CHECK(origin IN ('watchlist','discovered','network')), added_at TEXT
 );
 CREATE TABLE IF NOT EXISTS videos (
   id TEXT PRIMARY KEY, channel_id TEXT, title TEXT, published_at TEXT,
@@ -63,6 +63,21 @@ CREATE TABLE IF NOT EXISTS sweeps (id INTEGER PRIMARY KEY AUTOINCREMENT, started
   status TEXT, reason TEXT, units INTEGER, searches INTEGER, kept INTEGER);
 CREATE TABLE IF NOT EXISTS sweep_breakouts (sweep_id INTEGER, video_id TEXT, title TEXT, channel TEXT, subs INTEGER,
   views INTEGER, score REAL, upload_date TEXT, queries TEXT, PRIMARY KEY (sweep_id, video_id));
+CREATE TABLE IF NOT EXISTS chart_videos (
+  video_id TEXT, region TEXT, category TEXT, rank INTEGER, channel_id TEXT, channel_title TEXT, title TEXT,
+  published_at TEXT, views INTEGER, duration_s INTEGER, is_short INTEGER, ratio REAL, seen_at TEXT,
+  PRIMARY KEY (video_id, region, category)
+);
+CREATE INDEX IF NOT EXISTS chart_videos_seen ON chart_videos(seen_at);
+CREATE TABLE IF NOT EXISTS channel_baselines (
+  channel_id TEXT PRIMARY KEY, subs INTEGER, avg_views INTEGER, videos TEXT, fetched_at TEXT
+);
+CREATE TABLE IF NOT EXISTS network_meta (
+  channel_id TEXT PRIMARY KEY, video_id TEXT, title TEXT, joined_at TEXT, last_flag_at TEXT, last_checked_at TEXT
+);
+CREATE TABLE IF NOT EXISTS signal_searches (
+  query TEXT PRIMARY KEY, source TEXT, added_at TEXT, expires_at TEXT, discovery_at TEXT
+);
 `;
 
 /** Columns added after the first release; created on old databases by `migrate`. */
@@ -77,9 +92,29 @@ const ADDED_COLUMNS: Array<[table: string, column: string, type: string]> = [
   ['own_videos', 'duration_s', 'INTEGER'],
   // who spent the units: 'sweep' for the YouTube sweep's calls, null for everything else (and every older row)
   ['quota_log', 'source', 'TEXT'],
+  // the channel behind a sweep breakout, so it can join the channel network
+  ['sweep_breakouts', 'channel_id', 'TEXT'],
 ];
 
+/** The channels table on a database made before the network origin: its CHECK refuses 'network'. */
+const CHANNELS_COLUMNS = 'id, title, subs, uploads_playlist, avg_views, origin, added_at';
+
+function allowNetworkOrigin(db: Db): void {
+  const row = db.prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'channels'`).get() as { sql: string } | undefined;
+  if (!row || row.sql.includes("'network'")) return;
+  db.transaction(() => {
+    db.exec(`ALTER TABLE channels RENAME TO channels_old;
+      CREATE TABLE channels (
+        id TEXT PRIMARY KEY, title TEXT, subs INTEGER, uploads_playlist TEXT, avg_views INTEGER,
+        origin TEXT CHECK(origin IN ('watchlist','discovered','network')), added_at TEXT
+      );
+      INSERT INTO channels (${CHANNELS_COLUMNS}) SELECT ${CHANNELS_COLUMNS} FROM channels_old;
+      DROP TABLE channels_old;`);
+  })();
+}
+
 export function migrate(db: Db): void {
+  allowNetworkOrigin(db);
   for (const [table, column, type] of ADDED_COLUMNS) {
     const cols = (db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>).map((c) => c.name);
     if (!cols.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);

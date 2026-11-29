@@ -11,7 +11,7 @@ Log every missing shot, mistake, glitch, rough edge, off-camera decision that is
 
 ## Changes
 
-One line per owner request that changes the video: `- C1 (YYYY-MM-DD): what was asked, small|medium|large`. Small swaps a beat, medium adds or moves one, large changes the question, the goal, the turn, the payoff, the look target or the artifact. A large one records the owner's answer to "new story, or next episode?".
+One line per owner request that changes the video: `- C1 (YYYY-MM-DD): what was asked, small|medium|large`. When capture made a card for the request, put its id after the date: `- C4 (2026-11-25, R3): ...`. The coverage check names a card id that is not a card. Small swaps a beat, medium adds or moves one, large changes the question, the goal, the turn, the payoff, the look target or the artifact. A large one records the owner's answer to "new story, or next episode?".
 
 ## Decisions
 

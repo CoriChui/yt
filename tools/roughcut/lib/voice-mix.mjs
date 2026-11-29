@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { expandHome } from '../../core/lib/project.mjs';
-import { envelopeExpr } from '../../audio/lib/music-duck.mjs';
+import { envelopeVolume } from '../../audio/lib/music-duck.mjs';
 import { changedLines, loadTiming, matchSpans, timingFile, voicePieces } from '../../audio/lib/retime.mjs';
 import { fmtTimeline, timelineStarts } from './timeline.mjs';
 import { voiceRuns } from './voice-runs.mjs';
@@ -82,7 +82,7 @@ export function duckFilter(places, db) {
 }
 
 /** The filter that plays the clip sound's curve (lib/clip-sound.mjs); anull when it never leaves 0 dB. */
-export const clipFilter = (points) => (points.some((p) => Math.abs(p.db) > 1e-9) ? `volume=eval=frame:volume='${envelopeExpr(points, 0)}'` : 'anull');
+export const clipFilter = (points) => (points.some((p) => Math.abs(p.db) > 1e-9) ? envelopeVolume(points, 0) : 'anull');
 
 /**
  * ffmpeg arguments that mix the voice pieces into a joined preview: input 0 the joined preview, then the

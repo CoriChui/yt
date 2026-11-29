@@ -208,8 +208,11 @@ export async function runRevoice({ samples, pieces, booth, cfg, voiceId, outDir,
     const piece = samples.subarray(i0, Math.max(i0, i1))
     if (piece.length < 0.3 * RATE || !piece.some((v) => v !== 0)) { skipped++; return }
     const send = wav16(piece)
-    const key = sha16(send, JSON.stringify([voiceId, cfg.revoice.model, cfg.revoice.settings]))
-    items.push({ p, i0, piece, send, file: path.join(cfg.cache, `rv-${key}.wav`) })
+    // voice.clone.revoice.seeds: line number -> seed, for another take of the piece that holds the line. No seed keeps the
+    // key it always had, so the pieces made before seeds existed stay cached.
+    const seed = p.lines.map((n) => cfg.revoice.seeds?.[n]).find((s) => Number.isInteger(s))
+    const key = sha16(send, JSON.stringify(seed === undefined ? [voiceId, cfg.revoice.model, cfg.revoice.settings] : [voiceId, cfg.revoice.model, cfg.revoice.settings, seed]))
+    items.push({ p, i0, piece, send, seed, file: path.join(cfg.cache, `rv-${key}.wav`) })
   })
   const toMake = items.filter((it) => !fs.existsSync(it.file))
   const cached = items.length - toMake.length
@@ -218,7 +221,7 @@ export async function runRevoice({ samples, pieces, booth, cfg, voiceId, outDir,
   for (const it of toMake) {
     let bytes
     try {
-      bytes = await client.revoice(voiceId, it.send, cfg.revoice, cfg.format)
+      bytes = await client.revoice(voiceId, it.send, it.seed === undefined ? cfg.revoice : { ...cfg.revoice, seed: it.seed }, cfg.format)
     } catch (e) {
       throw new Error(`the piece at ${it.p.at.toFixed(2)} s (lines ${it.p.lines.join(', ')}): ${e.message}`)
     }
