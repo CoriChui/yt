@@ -53,6 +53,10 @@ export function lineDiff(oldText, newText) {
 const SNIPPET_KEYS = ['title', 'description', 'categoryId', 'tags', 'defaultLanguage', 'defaultAudioLanguage']
 const STATUS_KEYS = ['privacyStatus', 'embeddable', 'license', 'publicStatsViewable', 'selfDeclaredMadeForKids', 'containsSyntheticMedia']
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o?.[k] !== undefined).map((k) => [k, o[k]]))
+// Studio's "Not applicable" video language reads back as zxx, but videos.update answers 400 invalidVideoMetadata
+// when zxx is sent, even unchanged (2026-11-29). Leaving it out lets the write through; YouTube then fills the
+// audio language from defaultLanguage.
+const sendable = (s) => (s.defaultAudioLanguage === 'zxx' ? (({ defaultAudioLanguage, ...rest }) => rest)(s) : s)
 
 export { visible }
 
@@ -77,13 +81,13 @@ async function snippetPlan(c, id, field, value, diffLines) {
   if (!v.snippet?.categoryId) throw new Error(`video ${id} came back with no category, so its snippet cannot be sent back whole`)
   const old = v.snippet[field] ?? ''
   if (String(old).trimEnd() === String(value).trimEnd()) throw new Error(`the ${field} is already that`)
-  const before = pick(v.snippet, SNIPPET_KEYS)
+  const before = sendable(pick(v.snippet, SNIPPET_KEYS))
   return {
     lines: [head(v), `${field}:`, ...diffLines(old, value).map(visible), cost('videos.update')],
     // read again after the yes: the snippet goes back whole, so a change made since would be overwritten
     async apply() {
       const now = await getVideo(c, id, 'snippet')
-      if (!same(pick(now.snippet, SNIPPET_KEYS), before)) throw new Error(STALE(id))
+      if (!same(sendable(pick(now.snippet, SNIPPET_KEYS)), before)) throw new Error(STALE(id))
       return c.data('videos.update', 'videos', { method: 'PUT', params: { part: 'snippet' }, body: { id, snippet: { ...before, [field]: value } } })
     },
   }
