@@ -28,6 +28,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { draftVoiceProblems } from '../core/lib/draft-voice.mjs';
+import { musicSettings } from '../audio/lib/music-library.mjs';
 import { expandHome } from '../core/lib/project.mjs';
 import { errorsByRule, writeStepStats } from '../core/lib/timings.mjs';
 import { beatShotItems } from '../core/lib/beat-shots.mjs';
@@ -229,7 +230,7 @@ export function bandOnScreen(samples, t, { th, frame } = {}) {
 }
 
 /** Rules whose flags belong to the cut as a whole; a --changed run works them out again instead of carrying them over. */
-const GLOBAL_RULES = new Set(['stale-preview', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'one-stagger', 'illustration-label', 'replayed-footage', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
+const GLOBAL_RULES = new Set(['stale-preview', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'one-stagger', 'illustration-label', 'replayed-footage', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'draft-speech-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
 
 /**
  * The key of what a beat shows: the render's key, or for raw footage the clip, its cut and the recording
@@ -1192,6 +1193,8 @@ export async function check(I) {
     // a draft voice never reaches a final (not waivable); both preview names, since either can be the one the gate reads
     const previews = [...new Set([I.previewFile, path.join(I.config.paths.output, 'preview', `${I.cutBase}.mp4`), path.join(I.config.paths.output, 'preview', `${I.cutBase}-focus.mp4`)])];
     for (const evidence of draftVoiceProblems({ config: I.config, root: I.root, raw: I.raw, previews })) flag(beats[0], 'draft-voice-in-final', 'error', evidence, 0);
+    // music ducking under a draft speech file is not the recorded voice: a warning, so a final never has it silently
+    if (musicSettings(I.config).draftSpeech) flag(beats[0], 'draft-speech-in-final', 'warn', `audio.music.draftSpeech is set (${musicSettings(I.config).draftSpeech}): the music ducks under that file, not the recorded voice; remove it once the voice is timed`, 0);
     // a stand-in shot or a leftover placeholder never reaches a final (not waivable)
     for (const p of standinProblems({ beats, shotFor: I.shotFor })) flag(p.beat, 'standin-in-final', 'error', p.evidence);
     await finalLeakScan(I, flag, flags.slice());

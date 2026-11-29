@@ -35,6 +35,7 @@ export const MUSIC_DEFAULTS = {
   resolveVolume: 'baked',
   keyframeForm: 'db',
   subscriptionUntil: null,
+  draftSpeech: null,
   duck: { depthDb: -12, leadSec: 0.08, attackSec: 0.15, releaseSec: 0.6, minPauseSec: 1, floorDb: -60 },
   dynamic: { enabled: true, dropBeforeSec: 0.5, returnAfterSec: 0.8, explainExtraDb: -4 },
   extend: { minSimilarity: 0.93, crossfadeSec: 1.2, minStretchSec: 30 },

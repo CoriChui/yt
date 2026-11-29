@@ -15,7 +15,7 @@ import { expandHome } from '../core/lib/project.mjs'
 import { outputProblem } from '../audio/lib/args.mjs'
 import { loadMusicIndex, measureLufs, musicLibrary, musicSettings } from '../audio/lib/music-library.mjs'
 import { limitedSfx, renderCueFiles, voicePeakFor } from '../audio/lib/sfx.mjs'
-import { speechOf } from '../audio/lib/speech.mjs'
+import { draftSpeechLine, musicSpeech } from '../audio/lib/speech.mjs'
 import { writeStepStats } from '../core/lib/timings.mjs'
 import { LUT_NAME, lutFilesOf } from './lib/lut.mjs'
 import { shortCaptionsJson } from '../audio/lib/chunks.mjs'
@@ -285,7 +285,7 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   // the music ducks around the voice's heard words, the same envelope as the preview and the studio
   const musicCfg = musicSettings(config)
   const ducking = !!voice && clipSoundOn(config)
-  const speech = cut.music?.length || ducking ? speechOf({ root, config, raw, read: cut }) : null
+  const speech = cut.music?.length || ducking ? musicSpeech({ root, config, raw, read: cut, onDraft: f => console.log(draftSpeechLine(f)) }) : null
   const music = timelineMusic({ cut, beatSec, config, speech, out })
   // the clip's own sound under the voice: the same envelope, baked per beat on lane -5, the clip playing its silent copy
   const clip = ducking ? timelineClipSound({ cut, probes, beatSec, speech, config, out }) : null

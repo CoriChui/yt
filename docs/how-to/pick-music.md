@@ -33,9 +33,21 @@ Every change saves at once to `<output>/audio/music-picks.json`. Nothing in the 
 
 ## The duck
 
-Music goes down while you speak and comes back in the pauses. The level curve comes from the voice's word times (`tools/audio/lib/music-duck.mjs`), and the preview, the studio and Resolve use the same curve. Before the voice is recorded, a draft preview uses the draft voice's lines. With no voice timed, nothing ducks, and the lane says so.
+Music goes down while you speak and comes back in the pauses. The level curve comes from the voice's word times (`tools/audio/lib/music-duck.mjs`), and the preview, the studio and Resolve use the same curve. Before the voice is recorded, a draft preview uses the draft voice's lines. With no voice timed, nothing ducks, and the lane says so, unless the video names a draft speech file (next section).
 
 The settings are in `audio.music.duck`: `depthDb` -12 (how far a cue with `underVoice` goes down; it was -10 until 2026-11-14, owner decision D4, and a video can set its own in video.json), `leadSec` 0.08 (the dip starts this long before the first word, so a first syllable is never under full music), `attackSec` 0.15 (down, ending `leadSec` before the first word), `releaseSec` 0.6 (back up after the last word), `minPauseSec` 1 (a shorter pause stays down) and `floorDb` -60.
+
+## Ducking before the voice is recorded
+
+A video with a hand-made draft voice (a computer-read take laid on a Resolve track by hand) can tell the music where that voice speaks. Set `audio.music.draftSpeech` in video.json to a JSON file, a path with `~` allowed, or relative to the video folder:
+
+```json
+{ "audio": { "music": { "draftSpeech": "draft-speech.json" } } }
+```
+
+The file is a list of spans in timeline seconds: `[{ "start": 4.2, "end": 7.9 }, { "start": 9.0, "end": 12.4 }]`. While no voice is timed (no `voice.file`, or it is set but not retimed yet), the Resolve music clips, the preview's music bed, the studio's music lane, `yt cut lint` and `yt audio music spots` use these spans in place of the voice's words, with the same duck curve. A timed voice always wins: once `yt audio retime` has run, the file is ignored. The build, the preview and lint say "music ducks under the draft speech in <file>, not the recorded voice" whenever the spans are in use.
+
+This is for drafts. `yt doctor` warns while `audio.music.draftSpeech` is set, and `yt cut qa --final` flags `draft-speech-in-final` (a warning). Remove the setting when the recorded voice is timed. It does not reach the clip's own sound: that still ducks only under a timed voice.
 
 ## Dynamic music
 
