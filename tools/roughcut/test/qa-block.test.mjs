@@ -5,8 +5,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { loadConfig } from '../../core/lib/project.mjs'
+import { labelsOf } from '../../motion/lib/short-label.mjs'
 import { plainStyle } from '../../motion/test/helpers/styles.mjs'
-import { blockWordsOf, blockZone, checkTextBlock, notBlockText, shortBlockPlan } from '../lib/qa-block.mjs'
+import { blockWordsOf, blockZone, checkBlockOverUi, checkLabelPlacement, checkTextBlock, notBlockText, shortBlockPlan } from '../lib/qa-block.mjs'
 import { qaForCut, skipsCaptionZone } from '../lib/qa-config.mjs'
 import { checkCaptionType, checkEdgeText, checkSafeZone } from '../lib/qa-shorts.mjs'
 import { RULES } from '../lib/qa-waivers.mjs'
@@ -92,4 +93,62 @@ test('shorts-edge-text reads the block like any burned-in text: the block drawn 
   assert.deepEqual(checkEdgeText([{ beat: 1, t: 1, box: frame, panel: 'frame', lines }], { band: 6 }), [])
   const cut = [{ beat: 1, t: 1, box: frame, panel: 'frame', lines: [{ ...lines[0], box: { ...lines[0].box, x: 1080 - lines[0].box.w } }] }]
   assert.deepEqual(checkEdgeText(cut, { band: 6 }).map((f) => f.rule), ['shorts-edge-text'])
+})
+
+test('shorts-block-over-ui: a line of the block covering a declared footage box is an error; block.top clears it; no declaration, no check', () => {
+  assert.ok(RULES.includes('shorts-block-over-ui'))
+  const box = { x: 68, y: 700, w: 818, h: 200, what: 'the prompt box' }
+  const mk = (blockPiece, mode = {}) => {
+    const sh = { composition: 'Short', props: { beats: { 1: { type: [{ text: 'ONE PROMPT', at: 0 }], ...(blockPiece ? { block: blockPiece } : {}) } } } }
+    return shortBlockPlan({ short: sh, beats: beats.slice(0, 1), words: say('I gave Claude one prompt and watch what happens next here', 0.2), config: block({ order: 'spoken', ...mode }) })
+  }
+  // the block starts at 460: its second row (y 600 to 734) is over a box from 700
+  const [f] = checkBlockOverUi(mk({ avoid: [box] }))
+  assert.equal(f.rule, 'shorts-block-over-ui')
+  assert.equal(f.severity, 'error')
+  assert.equal(f.beat, 1)
+  assert.match(f.evidence, /covers the prompt box \(y \d+ to \d+ against its y 700 to 900\); move the block for this beat with block\.top/)
+  // moved up, it clears the box
+  assert.deepEqual(checkBlockOverUi(mk({ top: 300, avoid: [box] })), [])
+  // nothing declared, nothing to find; no block, no check
+  assert.deepEqual(checkBlockOverUi(mk(null)), [])
+  assert.deepEqual(checkBlockOverUi(null), [])
+})
+
+test('shorts-block-over-ui: a panel label of a stack frame counts as UI; the block moved off it passes', () => {
+  const label = { panel: 'bottom', text: 'OUR CITY', x: 65, y: 986, w: 300, h: 52 }
+  const mk = (top) => shortBlockPlan({
+    short: { composition: 'Short', props: { beats: { 1: { type: [{ text: 'ONE PROMPT', at: 0 }], block: { top } } } } },
+    beats: beats.slice(0, 1),
+    words: say('I gave Claude one prompt and watch what happens next here', 0.2),
+    labels: { 1: [label] },
+    config: block({ order: 'spoken' }),
+  })
+  const [f] = checkBlockOverUi(mk(900))
+  assert.equal(f.rule, 'shorts-block-over-ui')
+  assert.equal(f.beat, 1)
+  assert.match(f.evidence, /covers the OUR CITY label \(y \d+ to \d+ against its y 986 to 1038\)/)
+  assert.deepEqual(checkBlockOverUi(mk(300)), [])
+  // no labels given: no change
+  assert.deepEqual(checkBlockOverUi(shortBlockPlan({ short, beats, words, config: block() })), [])
+})
+
+test('shorts-label-offset: same-side stack labels at different offsets are an error; labelsOf output passes', () => {
+  assert.ok(RULES.includes('shorts-label-offset') && RULES.includes('shorts-label-zone'))
+  const cfg = block()
+  const frame = { mode: 'stack', top: { label: { text: 'Real Miami', pos: 'top-right' } }, bottom: { label: { text: 'Our city', pos: 'top-right' } } }
+  const o = { style: cfg.shorts.style, safe: cfg.shorts.safeBox, look: cfg.shorts.look }
+  const good = labelsOf(frame, o)
+  assert.deepEqual(checkLabelPlacement({ 1: good }), [])
+  // the old placement: 314 and 24 px below the panel tops
+  const bad = [{ ...good[0], off: 314 }, { ...good[1], off: 24, y: 986 }]
+  const [f] = checkLabelPlacement({ 1: bad })
+  assert.equal(f.rule, 'shorts-label-offset')
+  assert.equal(f.severity, 'error')
+  assert.equal(f.beat, 1)
+  assert.match(f.evidence, /different offsets in their panels \(REAL MIAMI 314 px, OUR CITY 24 px\)/)
+  // within 2 px is fine; different sides are fine; a label past y 1500 is a zone error
+  assert.deepEqual(checkLabelPlacement({ 1: [{ ...good[0], off: 314 }, { ...good[1], off: 313 }] }), [])
+  assert.deepEqual(checkLabelPlacement({ 1: [{ ...good[0], side: 'top' }, { ...good[1], side: 'bottom', off: 24 }] }), [])
+  assert.equal(checkLabelPlacement({ 1: [{ ...good[1], y: 1480, h: 60 }] })[0].rule, 'shorts-label-zone')
 })

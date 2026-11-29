@@ -95,6 +95,32 @@ test('a Short keeps real order: from never goes back', () => {
   assert.doesNotMatch(problemsOf(same, s), /real order/)
 })
 
+test('a Short may go back in the long order only with the owner\'s words in from.waive.order', () => {
+  const s = setup()
+  const lint2 = (raw) => lint(raw, { config: s.sc, root: s.root, file: s.file })
+  const flash = (waive) => {
+    const b = good(s.stamp)
+    b.beats[2].from = { beat: 1, label: 'Hook', ...(waive === undefined ? {} : { waive }) }
+    b.beats[2].in = 11
+    b.beats[2].dur = 4
+    return b
+  }
+  const ok = lint2(flash({ order: 'go back to the first run here, it is a flashback' }))
+  assert.doesNotMatch(ok.problems.join('\n'), /real order/)
+  assert.match(ok.warnings.join('\n'), /beat 3 "Win" at .*: goes back to long beat 1 after long beat 2 on the owner's waiver \("go back to the first run here, it is a flashback"\)/)
+  for (const bad of [undefined, { order: '' }, { order: '   ' }, { order: 5 }]) {
+    const r = lint2(flash(bad))
+    assert.match(r.problems.join('\n'), /from goes back to long beat 1 after long beat 2; a Short keeps real order/)
+    assert.doesNotMatch(r.warnings.join('\n'), /on the owner's waiver/)
+  }
+  // a waived beat does not pull the order down: the next beat is compared with the highest long beat seen (2)
+  const later = flash({ order: 'flashback, owner said so' })
+  later.beats.push({ label: 'Back', src: 'A', in: 40, dur: 3, from: { beat: 1, label: 'Hook' } })
+  const r = lint2(later)
+  assert.equal((r.problems.join('\n').match(/real order/g) ?? []).length, 1)
+  assert.match(r.problems.join('\n'), /beat 4 "Back" at .*: from goes back to long beat 1 after long beat 2/)
+})
+
 test('a Short plays only original recordings and renders from real code', () => {
   const s = setup()
   const b = good(s.stamp)
@@ -265,4 +291,15 @@ test('a Short with a broken style names the style problem', () => {
   bad.palette.ink = 'red'
   const sc = listConfig({ ...lc, shorts: { ...lc.shorts, style: bad } }, { root: s.root, file: s.file, exists: () => false })
   assert.match(lint(good(s.stamp), { config: sc, root: s.root, file: s.file }).problems.join('\n'), /\/shorts\/style\/palette\/ink must match pattern/)
+})
+
+test('a stack panel label: a bad position or empty text is a problem on its beat', () => {
+  const s = setup()
+  const stack = (top, bottom) => ({ mode: 'stack', top: { crop: [0, 0, 1920, 1058], ...top }, bottom: { src: 'A', in: 29, crop: [0, 0, 1920, 1058], ...bottom } })
+  const b = good(s.stamp)
+  b.beats[1].frame = stack({ label: { text: 'REAL', pos: 'top-left' } }, { label: { text: 'OURS', pos: 'bottom-right' } })
+  assert.doesNotMatch(problemsOf(b, s), /top label|bottom label/)
+  b.beats[1].frame = stack({ label: { text: 'REAL', pos: 'middle' } }, { label: { text: '' } })
+  assert.match(problemsOf(b, s), /beat 2 "Fail" at .*: top label: pos is one of top-left, top-right, bottom-left, bottom-right/)
+  assert.match(problemsOf(b, s), /bottom label: text is 1 to 24 characters/)
 })

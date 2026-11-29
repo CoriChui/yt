@@ -1,9 +1,9 @@
 // The text block on the page (lib/short-block.mjs plans it). The Short scene draws the key phrases, so a Short with no
 // voice yet still shows them; the captions overlay draws the spoken chunks and the word bar on top, in the same place, from
-// the same plan. Each key phrase and each chunk pops in when it starts (a short scale up from text.pop.scale and a fade,
+// the same plan. In order "spoken" each line of a chunk pops in on its own, when its first word is said. Each key phrase and each chunk pops in when it starts (a short scale up from text.pop.scale and a fade,
 // on the video's ease, no overshoot) and is cut when the next one starts. The bar cuts into place with a new chunk and
 // slides to the next word inside one. The shadow is hard (no blur) in a palette role; there is no plate.
-import { metricsOf } from '../../lib/short-block.mjs'
+import { metricsOf, norm } from '../../lib/short-block.mjs'
 import { anim, frameOf } from '../../lib/short-time.mjs'
 import { W, H, between, fr, pos, r2, role } from './html.mjs'
 
@@ -29,16 +29,21 @@ function pop(start, end, motion, fps) {
 }
 
 // lines of one piece in a role, inside one group that pops from the left of its first line
-function group({ lines, start, end }, p, text, roleName, motion, fps) {
+// a line's text; with `accent` (marked mode) the words in that list are in the accent role and the rest keeps the line's colour
+const lineHtml = (s, accent) => (accent
+  ? s.split(' ').map((w) => (accent.includes(norm(w)) ? `<span style="color:${role('accent')}">${esc(w)}</span>` : esc(w))).join(' ')
+  : esc(s))
+
+function group({ lines, start, end, accent }, p, text, roleName, motion, fps) {
   const top = lines[0].y
-  const rows = lines.map((l) => `<div style="${pos(l.x, l.y - top)};${faceCss(text, p.size)};color:${role(roleName)};text-shadow:${shadow(text)}">${esc(l.text)}</div>`).join('')
+  const rows = lines.map((l) => `<div style="${pos(l.x, l.y - top)};${faceCss(text, p.size)};color:${role(roleName)};text-shadow:${shadow(text)}">${lineHtml(l.text, accent)}</div>`).join('')
   const origin = `${r2(text.x)}px ${r2(p.baseline)}px`
   return `<div style="${pos(0, top, W, null)};transform-origin:${origin}"${fr(pop(start, end, motion, fps))}>${rows}</div>`
 }
 
-/** The key phrases of every beat of a plan, in the accent role. motion: blockMotion. */
+/** The key phrases of every beat of a plan, in the accent role (in ink with only the marked words in accent when text.accent is marked). motion: blockMotion. */
 export function blockKeysHtml(plan, text, motion, fps = 30) {
-  const html = plan.flatMap((p) => p.keys.map((k) => group(k, p, text, 'accent', motion, fps))).join('')
+  const html = plan.flatMap((p) => p.keys.map((k) => group(k, p, text, text.accent === 'marked' ? 'ink' : 'accent', motion, fps))).join('')
   return `<div style="${pos(0, 0, W, H)}">${html}</div>`
 }
 
@@ -63,6 +68,10 @@ function barHtml(p, text, motion, fps) {
 
 /** The spoken chunks (ink) and the word bar (accent) of every beat of a plan. motion: blockMotion. */
 export function blockChunksHtml(plan, text, motion, fps = 30) {
-  const html = plan.map((p) => p.chunks.map((c) => group(c, p, text, 'ink', motion, fps)).join('') + barHtml(p, text, motion, fps)).join('')
+  // a chunk whose lines have their own times (order "spoken") is one group a line, top line first
+  const chunk = (c, p) => (c.lines.some((l) => l.at !== undefined)
+    ? c.lines.map((l) => group({ lines: [l], start: l.at ?? c.start, end: c.end, accent: c.accent }, p, text, 'ink', motion, fps)).join('')
+    : group(c, p, text, 'ink', motion, fps))
+  const html = plan.map((p) => p.chunks.map((c) => chunk(c, p)).join('') + barHtml(p, text, motion, fps)).join('')
   return `<div style="${pos(0, 0, W, H)}">${html}</div>`
 }

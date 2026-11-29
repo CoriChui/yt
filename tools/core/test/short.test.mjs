@@ -47,6 +47,16 @@ test('a Short gets its own output, size, thresholds, captions and approvals, and
   assert.equal(config.voice.file, 'voice/final.wav')
 })
 
+test('a Short never takes captions.overlay from the long video; shorts.captions.overlay sets it, else true', () => {
+  const file = `${root}/shorts/fast-fail/cut.json`
+  const off = { ...config, captions: { ...config.captions, overlay: false } }
+  assert.equal(listConfig(off, { root, file, exists: () => false }).captions.overlay, true)
+  assert.equal(listConfig(off, { root, file: `${root}/cut.json` }).captions.overlay, false)
+  const shortsOff = { ...off, shorts: { ...off.shorts, captions: { overlay: false } } }
+  assert.equal(listConfig(shortsOff, { root, file, exists: () => false }).captions.overlay, false)
+  assert.deepEqual(validate('video', { ...VIDEO, shorts: { captions: { overlay: false } } }), [])
+})
+
 test('a Short with its own reading on disk points voice.file at it', () => {
   const c = listConfig(config, { root, file: `${root}/shorts/fast-fail/cut.json`, exists: (p) => p === `${root}/shorts/fast-fail/voice.wav` })
   assert.equal(c.voice.file, 'shorts/fast-fail/voice.wav')

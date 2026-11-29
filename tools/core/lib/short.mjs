@@ -65,6 +65,8 @@ export function listConfig(config, { root, file, exists = fs.existsSync }) {
     captions: { srt: rel('captions.srt') },
     voice: { changes: rel('voice-changes.json'), approved: rel('voice-approved.json'), claims: rel('voice-claims.json') },
   })
+  // the long video's captions.overlay is its own choice; a Short's text block is designed type, so it stays on unless shorts.captions.overlay says off
+  out.captions = { ...out.captions, overlay: config.shorts.captions?.overlay ?? true }
   out.paths = { ...config.paths, output: path.join(longOutput, 'shorts', s.name) }
   out.story = { ...config.story, thresholds: { ...config.story.thresholds, ...sh.story.thresholds, lengthSec: sh.lengthSec } }
   // never the long video's reading: the Short's own voice.wav when it exists, else none

@@ -34,7 +34,7 @@ import { beatShotItems } from '../core/lib/beat-shots.mjs';
 import { motionListFor, shotsByBeat } from './lib/shot-beats.mjs';
 import { shotView } from './lib/shot-view.mjs';
 import { qaForCut, readSize, scalePlan, skipsCaptionZone } from './lib/qa-config.mjs';
-import { blockWordsOf, blockZone, checkTextBlock, notBlockText, shortBlockPlan } from './lib/qa-block.mjs';
+import { blockWordsOf, blockZone, checkBlockOverUi, checkLabelPlacement, checkTextBlock, labelBoxesOf, notBlockText, shortBlockPlan } from './lib/qa-block.mjs';
 import { H as DESIGN_H } from '../motion/hf/_shorts/html.mjs';
 import { focusDir, focusFile, pickFocus } from './focus.mjs';
 import { readCut } from './lib/cut.mjs';
@@ -266,7 +266,7 @@ export function collect({ root, config, file, raw }, opts = {}) {
   // previews and renders are read at the cut's aspect (a 16:9 cut reads exactly as configured); a portrait cut's caption
   // zone is the kit's word slot
   // the text block (shorts.style.text mode block): its plan from the Short shot and captions.json's words; its band is the zone
-  const block = frame.height > frame.width ? shortBlockPlan({ short: shortShot, beats: lay.beats.map((b) => ({ n: b.n, start: b.tlStart, end: b.tlEnd })), words: readJson(shortCaptionsJson(path.resolve(root, expandHome(config.captions?.srt ?? 'captions.srt'))), {}).words ?? [], config }) : null;
+  const block = frame.height > frame.width ? shortBlockPlan({ short: shortShot, beats: lay.beats.map((b) => ({ n: b.n, start: b.tlStart, end: b.tlEnd })), words: readJson(shortCaptionsJson(path.resolve(root, expandHome(config.captions?.srt ?? 'captions.srt'))), {}).words ?? [], labels: labelBoxesOf(raw, config), config }) : null;
   const th = qaForCut(config, frame, { spine: !!shortShot?.props?.spine, typed: hasWordSlotPieces(shortShot), zone: blockZone(block, DESIGN_H) });
   const cutBase = path.basename(file, '.json');
   const dir = qaDir(config);
@@ -487,7 +487,7 @@ function shortsLayoutFlags(I, { cues, rows, W, H, recording, short }) {
   const out = [];
   out.push(...checkSafeZone({ items: planned.map((x) => ({ beat: x.n, start: x.b.start, text: x.r.fx?.target ?? x.r.frame?.follow?.target ?? x.b.label, props: x.plan })), cues, short, beats: rows.map((x) => ({ n: x.n, start: x.b.start, end: x.b.end })), config }));
   out.push(...checkCaptionType({ cues, short, beats: rows.map((x) => ({ n: x.n, start: x.b.start, end: x.b.end })), config }));
-  out.push(...checkTextBlock(I.block, config));
+  out.push(...checkTextBlock(I.block, config), ...checkBlockOverUi(I.block), ...checkLabelPlacement(labelBoxesOf(I.raw, config)));
   out.push(...checkLength(I.tlTotal, config));
   out.push(...checkVoiceStart(cues[0]?.start ?? null, { final: !!I.opts.final, config }));
   out.push(...checkEndsOnResult(I.raw, short));

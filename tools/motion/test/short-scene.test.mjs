@@ -81,7 +81,7 @@ test('a beat with no piece and no footage is refused; a footage beat with no pie
 test('the Short shot\'s props are checked: known pieces, beats of the cut, one depth cause each', () => {
   const p = props(plainStyle(), { 1: { type: [{ text: 'A', at: 0 }] }, 2: { wobble: {} }, 9: { type: [{ text: 'B', at: 0 }] }, 3: { depth: {} } })
   const bad = sceneProblems('Short', p).join('\n')
-  assert.match(bad, /Short: beat 2: "wobble" is not a kit piece \(type, counter, standIn, hero, depth\)/)
+  assert.match(bad, /Short: beat 2: "wobble" is not a kit piece \(type, counter, standIn, hero, depth, block\)/)
   assert.match(bad, /Short: beat 9 is not a beat of the Short \(it has 3\)/)
   assert.match(bad, /Short: beat 3: a depth move needs a cause/)
   assert.match(sceneProblems('Short', props(plainStyle(), {}, { spine: { steps: [1, 1] } })).join('\n'), /Short: spine steps end on beats in order, each once/)

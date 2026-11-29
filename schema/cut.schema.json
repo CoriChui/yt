@@ -550,6 +550,20 @@
               "label": {
                 "type": "string",
                 "minLength": 1
+              },
+              "waive": {
+                "type": "object",
+                "description": "The owner's waiver of the real-order rule for this beat: a flashback to an earlier long beat. order holds the owner's own words; an empty one is no waiver.",
+                "required": [
+                  "order"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "order": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
               }
             }
           },
@@ -640,6 +654,30 @@
                               "minimum": 0
                             },
                             "description": "[x, y, w, h] in recording pixels; w and h even"
+                          },
+                          "label": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "text"
+                            ],
+                            "description": "In a Short: the panel's name, drawn by the Short scene in the style's plate (not in the footage). Inside the panel and the safe box; a text block over it is shorts-block-over-ui.",
+                            "properties": {
+                              "text": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 24
+                              },
+                              "pos": {
+                                "enum": [
+                                  "top-left",
+                                  "top-right",
+                                  "bottom-left",
+                                  "bottom-right"
+                                ],
+                                "description": "default top-left"
+                              }
+                            }
                           }
                         }
                       },
@@ -662,6 +700,30 @@
                                 "type": "number",
                                 "minimum": 1,
                                 "maximum": 3
+                              }
+                            }
+                          },
+                          "label": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "text"
+                            ],
+                            "description": "In a Short: the panel's name, drawn by the Short scene in the style's plate (not in the footage). Inside the panel and the safe box; a text block over it is shorts-block-over-ui.",
+                            "properties": {
+                              "text": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 24
+                              },
+                              "pos": {
+                                "enum": [
+                                  "top-left",
+                                  "top-right",
+                                  "bottom-left",
+                                  "bottom-right"
+                                ],
+                                "description": "default top-left"
                               }
                             }
                           }
@@ -732,6 +794,30 @@
                               "minimum": 0
                             },
                             "description": "[x, y, w, h] in recording pixels; w and h even"
+                          },
+                          "label": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "text"
+                            ],
+                            "description": "In a Short: the panel's name, drawn by the Short scene in the style's plate (not in the footage). Inside the panel and the safe box; a text block over it is shorts-block-over-ui.",
+                            "properties": {
+                              "text": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 24
+                              },
+                              "pos": {
+                                "enum": [
+                                  "top-left",
+                                  "top-right",
+                                  "bottom-left",
+                                  "bottom-right"
+                                ],
+                                "description": "default top-left"
+                              }
+                            }
                           }
                         }
                       },
@@ -804,6 +890,30 @@
                             "required": [
                               "target"
                             ]
+                          },
+                          "label": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "text"
+                            ],
+                            "description": "In a Short: the panel's name, drawn by the Short scene in the style's plate (not in the footage). Inside the panel and the safe box; a text block over it is shorts-block-over-ui.",
+                            "properties": {
+                              "text": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 24
+                              },
+                              "pos": {
+                                "enum": [
+                                  "top-left",
+                                  "top-right",
+                                  "bottom-left",
+                                  "bottom-right"
+                                ],
+                                "description": "default top-left"
+                              }
+                            }
                           }
                         }
                       }
