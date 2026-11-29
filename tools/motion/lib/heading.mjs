@@ -135,6 +135,7 @@ export function headingLayout(composition, props = {}) {
     case 'Picture': boxes.push({ what: 'picture', y0: a.y0, y1: a.y1 }); break
     case 'Card':
     case 'Lines': boxes.push({ what: 'lines', y0: a.y0, y1: a.y1 }); break
+    case 'MinuteGrid': boxes.push({ what: 'rows', y0: a.y0, y1: a.y1 }); break
     case 'Deck': boxes.push({ what: 'cards', ...fitted(deckExtent(), heading) }); break
     case 'Notes': boxes.push({ what: 'sheets', ...fitted(notesExtent(Array.isArray(props.pages) ? props.pages.length : 1), heading) }); break
     case 'Doodle': boxes.push({ what: 'card', ...fitted(doodleExtent(props.pop), heading) }); break

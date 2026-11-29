@@ -14,6 +14,7 @@ import { standInFitProblems } from '../hf/StandIn/scene.mjs'
 import { quoteTooLong } from '../hf/Quote/scene.mjs'
 import { oneRowProblems } from '../hf/Lines/scene.mjs'
 import { MAX_COLUMNS, MAX_ROWS, barsFitProblems, tonesOf } from '../hf/Bars/scene.mjs'
+import { MAX_MINUTES, MAX_ROWS as MG_MAX_ROWS, minuteGridFitProblems } from '../hf/MinuteGrid/scene.mjs'
 import { isPortrait, portraitTextProblems } from './portrait.mjs'
 import { MAX_FAILS, VALUE_TONES, ownerMarkProblems } from '../hf/_shared/devices.mjs'
 import { markedWords, paceOf, timesOk } from './quoteMarks.mjs'
@@ -336,6 +337,26 @@ const HF_CHECKS = {
     cols?.forEach((c, k) => { texts.push([`columns[${k}].unit`, c?.unit, 'font'], [`columns[${k}].prefix`, c?.prefix, 'font']) })
     for (const m of glyphProblems(p, texts)) bad(m)
     if (shaped && cols.every(c => isNum(c?.max) && c.max > 0)) for (const m of barsFitProblems(p, p.theme)) bad(m)
+  },
+  // a "how long each tool took" card: a film frame, name, minutes, tokens and one bar per row on one shared scale, rows in the order
+  // given (hf/MinuteGrid/scene.mjs). Each row needs a picture (frame: or file:); minutes may be fractional, the figure rounds.
+  MinuteGrid(p, bad) {
+    headingProblems(p, bad)
+    const rows = Array.isArray(p.rows) ? p.rows : null
+    if (!rows || rows.length < 1 || rows.length > MG_MAX_ROWS) return bad(`needs 1 to ${MG_MAX_ROWS} rows: [{ label, minutes, tokens?, note?, frame, at? }]`)
+    const texts = [['heading', isStr(p.heading) ? p.heading : undefined, 'font']]
+    let shaped = true
+    rows.forEach((r, i) => {
+      if (!isStr(r?.label)) { bad(`rows[${i}] needs label`); shaped = false }
+      if (!(isNum(r?.minutes) && r.minutes >= 0.5 && r.minutes <= MAX_MINUTES)) { bad(`rows[${i}].minutes is a number of minutes, 0.5 to ${MAX_MINUTES} (one bar a row, on one scale for the card)`); shaped = false }
+      if (r?.tokens !== undefined && !(isNum(r.tokens) && r.tokens >= 0)) { bad(`rows[${i}].tokens is millions of tokens, a number (0 or more): 8.1 draws "8.1M tokens"`); shaped = false }
+      if (r?.note !== undefined && !isStr(r.note)) { bad(`rows[${i}].note is text`); shaped = false }
+      if (!isStr(r?.frame)) { bad(`rows[${i}] needs frame ("frame:~/film.mp4@12.5" or "file:~/path.png")`); shaped = false }
+      if (r?.at !== undefined && !isNum(r.at)) bad(`rows[${i}].at must be a number (seconds)`)
+      texts.push([`rows[${i}].label`, r?.label, 'font'], [`rows[${i}].note`, r?.note, 'font'])
+    })
+    for (const m of glyphProblems(p, texts)) bad(m)
+    if (shaped) for (const m of minuteGridFitProblems(p, p.theme)) bad(m)
   },
   // the small scene the render tests use
   TestCard(p, bad) {
