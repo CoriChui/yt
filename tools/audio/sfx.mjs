@@ -5,6 +5,7 @@
 // yt audio sfx inbox        file Freesound, Mixkit and Epidemic Sound downloads (config audio.sfx.downloads) into the library inbox with their licence, then re-index
 // yt audio sfx add <file...> --source epidemic --id <id> --title "<title>" [--page <url>] [--kind sfx|music]   file Epidemic Sound downloads with a subscription licence record, then re-index
 // yt audio sfx find <words...> [--limit N]   search the index by file and folder names
+// yt audio sfx check|moments|apply|studio take a Short's list too (shorts/<name>/cut.json): its picks, plan and tones are in its own output folder; the library and cue folder are shared
 // yt audio sfx apply [cut.json] [--write]   the studio's picks by timeline time; --write copies the new sounds, adds their SOURCES lines and replaces sfx in cut.json
 // yt audio sfx studio [cut.json] [--port N]   a local page: the preview without its library cues, the cues played in the page, swaps saved as picks
 // yt audio sfx house [--max-len S] [--fade S] [--port N]   a local page to star the channel's house sounds by kind, in order
@@ -28,6 +29,7 @@ import { readCut } from '../roughcut/lib/cut.mjs';
 import { fmtTimeline, timelineStarts } from '../roughcut/lib/timeline.mjs';
 import { budgetSettings, cueBudget, effectMoments, minuteCounts, planStampNote } from './lib/sfx-budget.mjs';
 import { cutStampOf } from '../roughcut/lib/stamp.mjs';
+import { withList } from '../core/lib/short.mjs';
 
 /**
  * The effects budget as lines for check and moments: the whole cut against audio.sfx.budget, then one line per minute, then
@@ -142,8 +144,18 @@ export function reindex(ctx, fail) {
 }
 
 /** The `yt audio sfx` command. helpers: fail, readCutFile, voiceFile from audio.mjs. */
-export function sfx(ctx, argv, { fail, readCutFile, voiceFile }) {
+export function sfx(baseCtx, argv, { fail, readCutFile, voiceFile }) {
   const [sub, ...rest] = argv;
+  let ctx = baseCtx;
+  // a Short (shorts/<name>/cut.json) keeps its picks, plan, tones and memes in its own output folder, and its voice is its own;
+  // the library and the cue folder (audio.sfx.dir) stay shared, as the cues a Short names are files of that folder
+  const forList = (file) => {
+    try {
+      return withList(baseCtx, file);
+    } catch (e) {
+      return fail(e.message);
+    }
+  };
   if (sub === 'list') {
     const l = listing(ctx.config);
     const sounds = l.files.filter((f) => SOUND.test(f));
@@ -158,7 +170,8 @@ export function sfx(ctx, argv, { fail, readCutFile, voiceFile }) {
   }
   if (sub === 'check') {
     if (rest.length > 1) fail('usage: yt audio sfx check [cut.json]');
-    const { raw } = readCutFile(ctx, rest[0]);
+    const { file: checkFile, raw } = readCutFile(ctx, rest[0]);
+    ctx = forList(checkFile);
     let cut;
     try {
       cut = readCut(raw, { config: ctx.config });
@@ -188,6 +201,7 @@ export function sfx(ctx, argv, { fail, readCutFile, voiceFile }) {
     const pos = rest.filter((a) => a !== '--json');
     if (pos.length > 1 || pos.some((a) => a.startsWith('--'))) fail('usage: yt audio sfx moments [cut.json] [--json]');
     const { file, raw } = readCutFile(ctx, pos[0]);
+    ctx = forList(file);
     let cut;
     try {
       cut = readCut(raw, { config: ctx.config });
@@ -294,6 +308,7 @@ export function sfx(ctx, argv, { fail, readCutFile, voiceFile }) {
     const pos = rest.filter((a) => a !== '--write');
     if (pos.length > 1 || pos.some((a) => a.startsWith('--'))) fail('usage: yt audio sfx apply [cut.json] [--write]');
     const { file, raw } = readCutFile(ctx, pos[0]);
+    ctx = forList(file);
     let picks;
     try {
       picks = readPicks(ctx.config);
@@ -327,6 +342,7 @@ export function sfx(ctx, argv, { fail, readCutFile, voiceFile }) {
     if (pos.length > 1 || pos.some((a) => a.startsWith('--'))) fail('usage: yt audio sfx studio [cut.json] [--port N]');
     refuseWhileRecording(ctx, fail);
     const { file } = readCutFile(ctx, pos[0]);
+    ctx = forList(file);
     // loaded here, not at the top: the studio pulls in the preview and server code the other subcommands do not need
     return import('./sfx-studio.mjs').then(({ runStudio }) => runStudio(ctx, { cutFile: file, port })).catch((e) => fail(e.message));
   }
