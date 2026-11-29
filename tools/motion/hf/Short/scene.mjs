@@ -13,6 +13,7 @@ import { frameOf } from '../../lib/short-time.mjs'
 import { clipInfo, pictureInfo } from '../_shared/clip.mjs'
 import { counterHtml } from '../_shorts/counter.mjs'
 import { depthAttrs } from '../_shorts/depth.mjs'
+import { labelsHtml } from '../_shorts/label.mjs'
 import { heroHtml } from '../_shorts/hero.mjs'
 import { shortPage } from '../_shorts/page.mjs'
 import { blockKeysHtml } from '../_shorts/block.mjs'
@@ -59,6 +60,7 @@ export async function build(props, ctx) {
     const c = pctx(p.beat)
     let inner = ''
     if (p.hero) inner += heroHtml({ id: p.beat, box: heroBox(p.hero.box, props.kit, props.safe), at: p.start, until }, c)
+    if (props.labels?.[p.beat]) inner += labelsHtml(props.labels[p.beat], style, { at: p.start, until, fps })
     if (p.spec.standIn) inner += standInHtml({ ...p.spec.standIn, at: p.start + (p.spec.standIn.at ?? 0), until: p.start + (p.spec.standIn.until ?? p.dur) }, c)
     if (p.spec.counter) inner += counterHtml({ ...p.spec.counter, at: p.start + (p.spec.counter.at ?? 0), until: p.end }, c)
     if (p.spec.type && !text) inner += typeHtml({ lines: p.spec.type.map((l) => ({ ...l, at: p.start + (l.at ?? 0) })), until: p.end }, c)

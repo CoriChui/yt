@@ -1,6 +1,8 @@
 // A Short's text block (video.json shorts.style.text, mode "block"): one block of type in one place instead of the type
-// column and the caption chunks. The beat's key phrase (its type lines) sits on top in the accent role, the spoken chunk
-// under it in ink, and an accent bar runs under the word the voice is saying. One face and one size for the whole block,
+// column and the caption chunks. In order "voice" the beat's key phrase (its type lines) sits on top in the accent role, the
+// spoken chunk under it in ink, and an accent bar runs under the word the voice is saying. In order "spoken" there is no key
+// phrase line: only the spoken words, in spoken order, chunk by chunk, each line of a chunk showing when its first word is
+// said, and the punch words (the type lines' `accent` lists) in the accent role wherever they fall. One face and one size for the whole block,
 // left aligned from text.x, its first line at text.top. Widths are measured from the font file at the block's own weight
 // and width axis (fontkit), the same advances the browser draws with, so a line that would leave the safe box wraps at a
 // word, and a beat whose longest word alone is too wide is set smaller as a whole. A line is never cut.
@@ -29,8 +31,15 @@ export const TEXT_DEFAULTS = Object.freeze({
   top: 460,
   words: 4,
   pauseSec: 0.5,
+  // "voice": the key phrase on top and the spoken chunk under it, every piece starting when its time says.
+  // "spoken": no key phrase line; the beat's spoken words in spoken order, a line of a chunk showing when its first word is
+  // said (top line first), the type lines only naming the punch words (their `accent`, or their words with accent "phrase").
+  order: 'voice',
+  // "phrase": the whole key phrase (order "voice") or every word of the type lines (order "spoken") is in the accent role.
+  // "marked": only the words a type line names in its `accent` list are in the accent role, the rest is ink.
+  accent: 'phrase',
   shadow: Object.freeze({ x: 8, y: 8, role: 'stage' }),
-  bar: Object.freeze({ h: 16, gap: 6, moveSec: 0.1 }),
+  bar: Object.freeze({ on: true, h: 16, gap: 6, moveSec: 0.1 }),
   pop: Object.freeze({ scale: 0.9 }),
 })
 
@@ -41,7 +50,9 @@ export function textOf(style) {
   const t = style?.text
   if (!t || t.mode !== 'block') return null
   const out = { ...TEXT_DEFAULTS, ...t }
-  for (const k of SUBS) out[k] = { ...TEXT_DEFAULTS[k], ...(t[k] ?? {}) }
+  for (const k of SUBS) out[k] = { ...TEXT_DEFAULTS[k], ...(t[k] && typeof t[k] === 'object' ? t[k] : {}) }
+  // bar: false is the short way to say bar: { on: false }
+  if (t.bar === false) out.bar.on = false
   return out
 }
 
@@ -161,8 +172,19 @@ export const blockBeats = (timing, beats = {}) => timing.map(({ beat, start, dur
   beat,
   start,
   end: start + dur,
-  key: (beats?.[beat]?.type ?? []).map((l) => ({ text: l.text, at: start + (l.at ?? 0) })),
+  key: keyLinesOf(beats?.[beat], start),
+  ...blockOf(beats?.[beat]),
 }))
+
+/** A beat's type lines on the timeline: [{ text, at, accent? }]. */
+export const keyLinesOf = (beat, start) => (beat?.type ?? []).map((l) => ({ text: l.text, at: start + (l.at ?? 0), ...(l.accent ? { accent: l.accent } : {}) }))
+
+/** A beat's own place for the block (its `block` piece): { top?, size?, avoid? }; top is the block's first line instead of text.top, size the beat's type size instead of text.size (a chunk that wraps to three lines in a tight spot fits two at a smaller size), avoid the footage UI the block must not cover. */
+export const blockOf = (beat) => {
+  const b = beat?.block
+  if (!b) return {}
+  return { ...(Number.isFinite(b.top) ? { top: b.top } : {}), ...(Number.isFinite(b.size) ? { size: b.size } : {}), ...(Array.isArray(b.avoid) && b.avoid.length ? { avoid: b.avoid } : {}) }
+}
 
 /** The faces a page with the block declares: [{ family, weight }]. */
 export const blockFaces = (text) => (text ? [{ family: metricsOf(text).face.family, weight: text.weight }] : [])
@@ -173,46 +195,62 @@ const R = (v) => Math.round(v * 100) / 100
  * Every piece of the block, per beat. beats: [{ beat, start, end, key: [{ text, at }] }] with at in timeline seconds;
  * words: [{ text, start, end }], every spoken word on the timeline (none before the voice); text: textOf(style).
  * Returns [{ beat, start, end, size, pitch, baseline, keys, chunks, bars }]:
- *   keys:   [{ start, end, text, lines: [{ text, x, y, w }], words: [{ norm, x, y, w }] }]
- *   chunks: [{ start, end, lines: [{ text, x, y, w }], words: [{ text, start, end, x, y, w }] }]
- *   bars:   [{ start, end, x, y, w, h, move }], move when it slides from the word before instead of cutting to its place
- * y is the top of a line box; a key or chunk word's box is its line's.
+ *   keys:   [{ start, end, text, accent?, lines: [{ text, x, y, w }], words: [{ norm, x, y, w }] }], accent only in marked mode: the
+ *           accent words (norm), so the page colours those words and the rest is ink
+ *   chunks: [{ start, end, accent?, lines: [{ text, x, y, w, at? }], words: [{ text, start, end, x, y, w }] }], at only in order
+ *           "spoken": when the line shows (its first word's start); accent: the punch words (norm) of the beat, in order "spoken"
+ *   bars:   [{ start, end, x, y, w, h, move }], move when it slides from the word before instead of cutting to its place; none
+ *           with text.bar.on false
+ * y is the top of a line box; a key or chunk word's box is its line's. A beat's own `top` (blockBeats) replaces text.top and its
+ * `avoid` boxes come back on the beat.
  */
 export function blockPlan({ beats, words = [], text, safe }) {
   const width = safe.x1 - text.x - Math.max(0, text.shadow.x)
   return beats.map((b) => {
-    const keyLines = [...(b.key ?? [])].sort((p, q) => p.at - q.at)
+    const spokenOrder = text.order === 'spoken'
+    const typeLines = [...(b.key ?? [])].sort((p, q) => p.at - q.at)
+    // spoken order: the type lines only name the punch words; nothing of them is drawn as a line
+    const keyLines = spokenOrder ? [] : typeLines
+    const punch = spokenOrder
+      ? new Set(typeLines.flatMap((l) => (text.accent === 'marked' ? (l.accent ?? []) : String(l.text).split(/\s+/))).flatMap((a) => String(a).split(/\s+/)).map(norm).filter(Boolean))
+      : null
+    const top = b.top ?? text.top
     const keySet = new Set(keyLines.flatMap((l) => String(l.text).split(/\s+/).map(norm).filter(Boolean)))
     const spoken = words.filter((w) => w.start >= b.start - 1e-9 && w.start < b.end - 1e-9).sort((p, q) => p.start - q.start)
     const chunkWords = chunkBeat(spoken, keySet, text, b.end)
     // one size a beat: the block's size, or smaller when one word alone is wider than the line
     const all = [...keyLines.flatMap((l) => String(l.text).split(/\s+/)), ...spoken.map((w) => w.text)].map(shown).filter(Boolean)
     const widest = Math.max(0, ...all.map((w) => lineWidth(w, text, 1)))
-    const size = widest > 0 ? Math.min(text.size, Math.floor(width / widest)) : text.size
+    const baseSize = b.size ?? text.size
+    const size = widest > 0 ? Math.min(baseSize, Math.floor(width / widest)) : baseSize
     const pitch = size * text.lineHeight
     const place = (ws, row0) => {
       const rows = wrap(ws, text, size, width)
-      const lines = rows.map((r, i) => ({ text: r.join(' '), x: text.x, y: R(text.top + (row0 + i) * pitch), w: R(lineWidth(r.join(' '), text, size)) }))
+      const lines = rows.map((r, i) => ({ text: r.join(' '), x: text.x, y: R(top + (row0 + i) * pitch), w: R(lineWidth(r.join(' '), text, size)) }))
       const boxes = rows.flatMap((r, i) => r.map((w, j) => {
         const before = r.slice(0, j).join(' ')
         const x = text.x + (j ? lineWidth(`${before} `, text, size) + text.tracking * size : 0)
         return { word: w, x: R(x), y: lines[i].y, w: R(lineWidth(w, text, size)) }
       }))
-      return { lines, boxes }
+      return { lines, boxes, rows }
     }
     const keys = keyLines.map((l, i) => {
       const ws = String(l.text).split(/\s+/).map(shown).filter(Boolean)
       const p = place(ws, 0)
-      return { start: Math.max(b.start, l.at), end: Math.min(b.end, keyLines[i + 1]?.at ?? b.end), text: ws.join(' '), lines: p.lines, words: p.boxes.map((x, k) => ({ norm: norm(String(l.text).split(/\s+/).filter((w) => shown(w))[k]), x: x.x, y: x.y, w: x.w })) }
+      const marked = text.accent === 'marked' ? (l.accent ?? []).flatMap((a) => String(a).split(/\s+/)).map(norm).filter(Boolean) : null
+      return { start: Math.max(b.start, l.at), end: Math.min(b.end, keyLines[i + 1]?.at ?? b.end), text: ws.join(' '), ...(marked ? { accent: marked } : {}), lines: p.lines, words: p.boxes.map((x, k) => ({ norm: norm(String(l.text).split(/\s+/).filter((w) => shown(w))[k]), x: x.x, y: x.y, w: x.w })) }
     }).filter((k) => k.end > k.start)
     const keyRows = Math.max(0, ...keys.map((k) => k.lines.length))
     const chunks = chunkWords.map((c) => {
       const p = place(c.words.map((w) => shown(w.text)), keyRows)
-      return { start: c.start, end: c.end, lines: p.lines, words: c.words.map((w, k) => ({ text: shown(w.text), start: w.start, end: w.end, x: p.boxes[k].x, y: p.boxes[k].y, w: p.boxes[k].w })) }
+      // spoken order: a line shows when its first word is said
+      let at = 0
+      const lines = p.lines.map((l, i) => { const first = c.words[at]; at += p.rows[i].length; return spokenOrder ? { ...l, at: first.start } : l })
+      return { start: c.start, end: c.end, ...(punch ? { accent: [...punch] } : {}), lines, words: c.words.map((w, k) => ({ text: shown(w.text), start: w.start, end: w.end, x: p.boxes[k].x, y: p.boxes[k].y, w: p.boxes[k].w })) }
     })
     const baseline = baselineOf(text, size)
-    const bars = barsOf({ spoken, keys, chunks, keySet, beatEnd: b.end, baseline, text })
-    return { beat: b.beat, start: b.start, end: b.end, size, pitch: R(pitch), baseline: R(baseline), keys, chunks, bars }
+    const bars = text.bar.on === false ? [] : barsOf({ spoken, keys, chunks, keySet, beatEnd: b.end, baseline, text })
+    return { beat: b.beat, start: b.start, end: b.end, size, pitch: R(pitch), baseline: R(baseline), keys, chunks, bars, ...(b.avoid ? { avoid: b.avoid } : {}) }
   })
 }
 
@@ -275,7 +313,7 @@ export function blockBoxes(p, text) {
   const line = (what, l, start, end) => ({ what, start, end, x: l.x + lx, y: l.y + p.baseline - cap, w: l.w + sx - lx, h: cap + sy })
   return [
     ...p.keys.flatMap((k) => k.lines.map((l) => line(`the key phrase "${k.text}"`, l, k.start, k.end))),
-    ...p.chunks.flatMap((c) => c.lines.map((l) => line(`the chunk "${c.lines.map((x) => x.text).join(' ')}"`, l, c.start, c.end))),
+    ...p.chunks.flatMap((c) => c.lines.map((l) => line(`the chunk "${c.lines.map((x) => x.text).join(' ')}"`, l, l.at ?? c.start, c.end))),
     ...p.bars.map((b) => ({ what: 'the word bar', start: b.start, end: b.end, x: b.x + lx, y: b.y, w: b.w + sx - lx, h: b.h + sy })),
   ]
 }

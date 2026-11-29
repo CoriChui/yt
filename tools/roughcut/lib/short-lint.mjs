@@ -14,6 +14,7 @@ import { NO_STYLE, styleProblems } from '../../motion/lib/short-style.mjs'
 import { probeCreation } from './footage-dates.mjs'
 import { rawPlacer } from './lint.mjs'
 import { mediaOutside, outsideText } from './qa-shorts.mjs'
+import { labelProblems } from '../../motion/lib/short-label.mjs'
 import { cropProblems, viewBoxes } from './reframe.mjs'
 import { cutStampOf } from './stamp.mjs'
 import { shotsByBeat } from './shot-beats.mjs'
@@ -83,6 +84,7 @@ function portraitProblems(raw, { config, where, motion, inShort }) {
       const ownTarget = fx.target !== undefined || (b.verify !== undefined && [].concat(b.verify).length > 0)
       if (f.mode === 'follow' && !ownTarget) problems.push(`${at}: follow needs a target: fx.target or a verify text`)
       if (f.mode === 'crop' && Array.isArray(f.crop)) problems.push(...cropAspectProblems(f.crop, raw, config, 'full').map((m) => `${at}: ${m}`))
+      problems.push(...labelProblems(f).map((m) => `${at}: ${m}`))
       if (f.mode === 'stack') {
         for (const panel of ['top', 'bottom']) {
           const p = f[panel]
@@ -251,7 +253,12 @@ function fromProblems(raw, { config, root, file, readLong, where, warnings }) {
     if (own) problems.push(`${at}: ${own}`)
     const n = b.from?.beat
     if (Number.isInteger(n)) {
-      if (last !== null && n < last) problems.push(`${at}: from goes back to long beat ${n} after long beat ${last}; a Short keeps real order`)
+      if (last !== null && n < last) {
+        // a flashback is allowed only with the owner's own words in from.waive.order; it stays visible as a warning
+        const words = typeof b.from.waive?.order === 'string' ? b.from.waive.order.trim() : ''
+        if (words) warnings.push(`${at}: goes back to long beat ${n} after long beat ${last} on the owner's waiver ("${words}")`)
+        else problems.push(`${at}: from goes back to long beat ${n} after long beat ${last}; a Short keeps real order`)
+      }
       last = Math.max(last ?? n, n)
     }
     const bottom = b.frame?.mode === 'stack' ? b.frame.bottom : null

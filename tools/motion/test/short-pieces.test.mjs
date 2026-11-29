@@ -6,6 +6,7 @@ import { coverRect, heroBox, heroFilter, pixelScale } from '../lib/short-hero.mj
 import { frameOf, steps } from '../lib/short-time.mjs'
 import { counterHtml } from '../hf/_shorts/counter.mjs'
 import { depthAttrs } from '../hf/_shorts/depth.mjs'
+import { styleProblems } from '../lib/short-style.mjs'
 import { heroHtml } from '../hf/_shorts/hero.mjs'
 import { spineHtml } from '../hf/_shorts/spine.mjs'
 import { standInHtml } from '../hf/_shorts/standin.mjs'
@@ -136,4 +137,19 @@ test('counterHtml: a typePlate makes each shown value its own plate with tabular
   const tail = /;width:max-content;padding:8px 24px;margin:-8px -24px;background:rgba\(16, 20, 24, 0\.85\);border-radius:8px;font-variant-numeric:tabular-nums/g
   assert.ok(on.match(tail).length > 10)
   assert.equal(on.replace(tail, ''), off)
+})
+
+test('shorts.style.grade filters the hero canvas only; no grade means no filter; out-of-range is refused', () => {
+  const box = { x: 68, y: 470, w: 818, h: 780 }
+  const heroes = { b3: { count: 90 } }
+  const plain = heroHtml({ id: 'b3', box, at: 0, until: 1 }, ctxOf(plainStyle(), { heroes }))
+  assert.doesNotMatch(plain, /filter/)
+  const graded = heroHtml({ id: 'b3', box, at: 0, until: 1 }, ctxOf({ ...plainStyle(), grade: { contrast: 1.1, saturation: 1.18 } }, { heroes }))
+  assert.match(graded, /<canvas [^>]*style="[^"]*;filter:contrast\(1\.1\) saturate\(1\.18\)"><\/canvas>/)
+  assert.equal(graded.match(/filter/g).length, 1, 'only the canvas carries the filter')
+  assert.doesNotMatch(heroHtml({ id: 'b3', box, at: 0, until: 1 }, ctxOf({ ...plainStyle(), grade: {} }, { heroes })), /filter/)
+  assert.deepEqual(styleProblems({ ...plainStyle(), grade: { contrast: 1.1 } }), [])
+  assert.ok(styleProblems({ ...plainStyle(), grade: { contrast: 1.5 } }).length > 0)
+  assert.ok(styleProblems({ ...plainStyle(), grade: { saturation: 0.5 } }).length > 0)
+  assert.ok(styleProblems({ ...plainStyle(), grade: { hue: 1 } }).length > 0)
 })

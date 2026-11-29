@@ -4,7 +4,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
 import { loadConfig } from '../../core/lib/project.mjs'
-import { TEXT_DEFAULTS, blockBand, blockBoxes, blockGlyphProblems, blockMotion, blockPlan, chunkBeat, evenSplit, isBlock, lineWidth, textOf } from '../lib/short-block.mjs'
+import { TEXT_DEFAULTS, blockBand, blockBeats, blockBoxes, blockGlyphProblems, blockMotion, blockPlan, chunkBeat, evenSplit, isBlock, lineWidth, textOf } from '../lib/short-block.mjs'
+import { shortShotProblems } from '../lib/short-props.mjs'
 import { plainStyle } from './helpers/styles.mjs'
 
 const safe = loadConfig(null).config.shorts.safeBox
@@ -137,4 +138,97 @@ test('the pop eases with the video motionStyle and lasts its shortest duration; 
   const n = blockMotion(text, style, null)
   assert.equal(n.popSec, style.motion.enterSec)
   assert.equal(blockMotion({ ...text, pop: { scale: 0.9, sec: 0.2 } }, style).popSec, 0.2)
+})
+
+// ---- owner notes 2026-11-26: bar off, reading order, accent only on marked words ----
+
+test('bar false (or bar { on: false }) draws no bar; the default keeps it', () => {
+  const beat = { beat: 7, start: 0, end: 4, key: [{ text: 'ROADS RACE', at: 0.3 }] }
+  const words = say('Now the roads race across the whole map.')
+  const run = (t) => blockPlan({ beats: [beat], words, text: textOf({ text: { mode: 'block', ...t } }), safe })[0]
+  assert.ok(run({}).bars.length > 0)
+  assert.equal(run({ bar: false }).bars.length, 0)
+  assert.equal(run({ bar: { on: false } }).bars.length, 0)
+  assert.equal(run({ bar: { h: 8 } }).bars[0].h, 8)
+  assert.equal(textOf({ text: { mode: 'block', bar: false } }).bar.moveSec, TEXT_DEFAULTS.bar.moveSec)
+  assert.equal(blockBoxes(run({ bar: false }), textOf({ text: { mode: 'block', bar: false } })).some((b) => b.what === 'the word bar'), false)
+})
+
+test('order spoken: no key phrase line, the spoken words in spoken order, each line of a chunk at its first word, punch words from the type lines', () => {
+  const beat = { beat: 1, start: 0, end: 4, key: [{ text: 'ONE PROMPT', at: 0.8, accent: ['one'] }, { text: 'GTA 6-STYLE', at: 2.1, accent: ['6-style'] }] }
+  const words = say('I gave Claude one prompt and waited')
+  const mk = (t) => textOf({ text: { mode: 'block', ...t } })
+  const run = (t, b = beat, w = words) => blockPlan({ beats: [b], words: w, text: mk(t), safe })[0]
+  const p = run({ order: 'spoken', accent: 'marked' })
+  assert.deepEqual(p.keys, [], 'no key phrase line')
+  // every spoken word, in the order it is said
+  assert.equal(p.chunks.flatMap((c) => c.words.map((w) => w.text)).join(' '), 'I GAVE CLAUDE ONE PROMPT AND WAITED')
+  assert.deepEqual(p.chunks.flatMap((c) => c.lines.map((l) => l.text)).join(' ').split(' '), p.chunks.flatMap((c) => c.words.map((w) => w.text)))
+  // lines start at the top and go down, one pitch each; the chunk starts at the first row
+  p.chunks.forEach((c) => c.lines.forEach((l, i) => assert.equal(l.y, mk({}).top + i * p.pitch)))
+  // a line shows when its first word is said, top line first, never before the chunk
+  for (const c of p.chunks) {
+    assert.equal(c.lines[0].at, c.start)
+    c.lines.forEach((l, i) => i && assert.ok(l.at >= c.lines[i - 1].at))
+    const firsts = c.lines.map((l) => c.words.find((w) => w.y === l.y).start)
+    assert.deepEqual(c.lines.map((l) => l.at), firsts)
+  }
+  // the punch words of the type lines, wherever they fall
+  assert.deepEqual(p.chunks[0].accent, ['one', '6-style'])
+  // accent phrase (default): every word of the type lines is a punch word
+  assert.deepEqual(run({ order: 'spoken' }).chunks[0].accent, ['one', 'prompt', 'gta', '6-style'])
+  // no type lines: no punch words and the same words
+  const bare = run({ order: 'spoken' }, { beat: 1, start: 0, end: 4 })
+  assert.deepEqual(bare.chunks[0].accent, [])
+  assert.equal(bare.chunks.flatMap((c) => c.words.length).reduce((a, b) => a + b, 0), 7)
+  // voice order is unchanged: key phrase lines, chunks without a line time or punch list
+  const voice = run({})
+  assert.equal(voice.keys.length, 2)
+  assert.ok(voice.chunks.every((c) => !('accent' in c) && c.lines.every((l) => !('at' in l))))
+  // a bar (on by default) still follows the voice in spoken order, under the chunk words
+  assert.ok(run({ order: 'spoken' }).bars.length > 0)
+  assert.equal(run({ order: 'spoken', bar: false }).bars.length, 0)
+})
+
+test('a beat\'s block piece: top replaces text.top, avoid comes back on the beat and nothing changes without it', () => {
+  const key = [{ text: 'ONE PROMPT', at: 0, accent: ['one'] }]
+  const timing = [{ beat: 1, start: 0, dur: 4 }]
+  const words = say('I gave Claude one prompt')
+  const mk = (beats) => blockPlan({ beats: blockBeats(timing, beats), words, text: textOf({ text: { mode: 'block', order: 'spoken' } }), safe })[0]
+  const plain = mk({ 1: { type: key } })
+  assert.equal(plain.chunks[0].lines[0].y, 460)
+  assert.equal('avoid' in plain, false)
+  const moved = mk({ 1: { type: key, block: { top: 330, avoid: [{ x: 68, y: 820, w: 818, h: 200, what: 'the prompt box' }] } } })
+  assert.equal(moved.chunks[0].lines[0].y, 330)
+  assert.deepEqual(moved.avoid, [{ x: 68, y: 820, w: 818, h: 200, what: 'the prompt box' }])
+  assert.ok(blockBand([moved], textOf({ text: { mode: 'block' } })).y0 < blockBand([plain], textOf({ text: { mode: 'block' } })).y0)
+  // the piece is checked
+  const bad = (block) => shortShotProblems({ beats: { 1: { type: key, block } } }).join('|')
+  assert.match(bad({ top: 'x' }), /block is/)
+  assert.match(bad({ size: 20 }), /block is/)
+  assert.equal(mk({ 1: { type: key, block: { size: 100 } } }).size, 100)
+  assert.equal(plain.size, 140)
+  assert.equal(bad({ size: 100 }), '')
+  assert.match(bad({ avoid: [{ x: 1, y: 2, w: 0, h: 3 }] }), /block is/)
+  assert.equal(bad({ top: 330, avoid: [{ x: 1, y: 2, w: 3, h: 4 }] }), '')
+})
+
+test('accent marked: only the words a type line names are accent, the rest of the key phrase is ink; phrase mode is unchanged', () => {
+  const key = [{ text: 'ROADS RACE', at: 0.3, accent: ['race'] }]
+  const run = (t, k = key) => blockPlan({ beats: [{ beat: 7, start: 0, end: 4, key: k }], words: [], text: textOf({ text: { mode: 'block', ...t } }), safe })[0]
+  assert.deepEqual(run({ accent: 'marked' }).keys[0].accent, ['race'])
+  assert.equal('accent' in run({}).keys[0], false)
+  assert.equal('accent' in run({ accent: 'phrase' }).keys[0], false)
+  // a marked line with no accent list has no accent word
+  assert.deepEqual(run({ accent: 'marked' }, [{ text: 'ROADS RACE', at: 0 }]).keys[0].accent, [])
+  // blockBeats carries the list from the Short's type lines
+  assert.deepEqual(blockBeats([{ beat: 7, start: 2, dur: 3 }], { 7: { type: [{ text: 'ROADS RACE', at: 0.3, accent: ['RACE'] }, { text: 'X' }] } })[0].key, [{ text: 'ROADS RACE', at: 2.3, accent: ['RACE'] }, { text: 'X', at: 2 }])
+})
+
+test('a type line accent list must name words of that line', () => {
+  const p = (accent) => ({ timing: [{ beat: 1, start: 0, dur: 3 }], beats: { 1: { type: [{ text: 'ROADS RACE', at: 0, accent }] } } })
+  assert.deepEqual(shortShotProblems(p(['race'])), [])
+  assert.deepEqual(shortShotProblems(p(['RACE,'])), [])
+  assert.match(shortShotProblems(p(['map']))[0], /accent \["map"\]; it is a list of words of that line/)
+  assert.match(shortShotProblems(p('race'))[0], /it is a list of words/)
 })

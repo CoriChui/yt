@@ -96,3 +96,23 @@ test('the block pieces write no colour literal', () => {
   assert.deepEqual(colourLiterals(src), [])
   assert.doesNotMatch(blockBody(capProps(block()), ctx), /#[0-9a-f]{3,8}\b|rgba?\(/i)
 })
+
+test('accent marked: the key phrase draws in ink with only the marked word in an accent span; phrase mode draws it whole in accent', async () => {
+  const marked = { ...plainStyle(), text: { mode: 'block', accent: 'marked' } }
+  const b = { 1: { type: [{ text: 'ONE PROMPT', at: 0, accent: ['one'] }] }, 2: { type: [{ text: 'ROADS RACE', at: 0.3, accent: ['RACE'] }] } }
+  const html = await page({ ...props(marked, { motionStyle }), beats: b })
+  assert.match(html, /color:var\(--s-ink\);text-shadow:8px 8px 0 var\(--s-stage\)">ROADS <span style="color:var\(--s-accent\)">RACE<\/span><\/div>/)
+  assert.match(html, /<span style="color:var\(--s-accent\)">ONE<\/span> PROMPT/)
+  // without the switch the same type lines draw whole in accent, no span
+  const phrase = await page({ ...props(block(), { motionStyle }), beats: b })
+  assert.doesNotMatch(phrase, /<span style="color:var\(--s-accent\)"/)
+  assert.match(phrase, /color:var\(--s-accent\);text-shadow:8px 8px 0 var\(--s-stage\)">ROADS RACE</)
+})
+
+test('bar false: the captions page draws chunks and no bar element; the default still draws one', () => {
+  const withBar = blockBody(capProps(block()), ctx)
+  const noBar = blockBody(capProps({ ...plainStyle(), text: { mode: 'block', bar: false } }), ctx)
+  assert.match(withBar, /background:var\(--s-accent\);box-shadow/)
+  assert.doesNotMatch(noBar, /background:var\(--s-accent\)/)
+  assert.match(noBar, /I TYPED/)
+})
