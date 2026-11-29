@@ -112,6 +112,34 @@ Short beat with no mark (`shorts-synthetic-unmarked`, never waivable).
 `yt voice booth`, `approve` and `claims` still refuse a Short's list: they hold the long video's booth state and
 approvals.
 
+## Fix how a word is said
+
+The clone can say a word in a way the owner doesn't want (owner, 2026-11-30: the t in "caught" came out crisp and sounded
+British). Add the word to the pronunciation list in the channel's `config.json`:
+
+```json
+{ "voice": { "clone": { "pronunciation": [
+  { "word": "caught", "phoneme": "ˈkɑt", "alphabet": "ipa" },
+  { "word": "Nginx", "alias": "engine x" }
+] } } }
+```
+
+A phoneme rule says how the word sounds (`ipa`, or `cmu-arpabet`). An alias rule swaps in other words to say. Words match
+as whole words in any case. One video can add words of its own with `voice.clone.pronunciationAdd` in its `video.json`;
+an entry there for the same word replaces the channel's. Phoneme rules work on `eleven_v4`, not on every model.
+
+The list lives at the voice service as one pronunciation dictionary for the channel (`yt-<channel id>`). `read` makes it the
+first time and sets its rules again when the list changed, then names it on every line it sends. Its id and version are kept
+in the clone cache folder (`pronunciation-<name>.json`), which holds no secrets. To make it by hand, or to see the rules:
+
+```
+yt voice clone pronunciation --dry-run
+yt voice clone pronunciation
+```
+
+Only a line that holds a listed word gets a new cache key, so a new rule re-reads just those lines. Run `read` again and
+the rest stay cached. Re-reading changes a line's length: run `yt audio retime` afterwards, as after any read.
+
 ## Then
 
 The usual chain, as for the booth ([record-the-voice.md](record-the-voice.md)): `yt audio loudness <file> --fix`,
