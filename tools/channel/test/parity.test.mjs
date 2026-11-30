@@ -97,6 +97,8 @@ function normalize(config, foundation) {
     delete c.resolve.renderQueue
     delete c.resolve.why
   }
+  // a Short's packaging file has its own counts, a new packaging key on purpose (tools/packaging/lib/short.mjs)
+  if (c.packaging) delete c.packaging.short
   // the capture switch is a new section on purpose (docs/how-to/capture-a-build.md); build is what videos did by hand
   delete c.capture
   if (c.youtube) {
@@ -159,7 +161,7 @@ test('the only keys the branch adds to the default channel config are channel an
     }
   }
   walk(old, now, '')
-  const allowed = ['capture', 'channel', 'preview.voice.engine', 'preview.voice.guideVoice', 'qa.sameMoment', 'resolve.renderQueue', 'resolve.why.renderQueue', 'shorts.kit.captionSlot', 'voice.free', 'voice.mode', 'youtube']
+  const allowed = ['capture', 'channel', 'packaging.short', 'preview.voice.engine', 'preview.voice.guideVoice', 'qa.sameMoment', 'resolve.renderQueue', 'resolve.why.renderQueue', 'shorts.kit.captionSlot', 'voice.free', 'voice.mode', 'youtube']
   assert.deepEqual(added.filter((k) => !allowed.includes(k)), [])
   assert.deepEqual(Object.keys(now.youtube).sort(), ['projectQuota', 'why'])
 })

@@ -18,7 +18,7 @@ function getAjv() {
 }
 const compiled = new Map()
 
-const FILES = { video: 'video.json', 'hook-candidates': 'hook/candidates.json', cut: 'cut.json', 'voice-changes': 'voice-changes.json', 'packaging-candidates': 'packaging/candidates.json' }
+const FILES = { video: 'video.json', 'hook-candidates': 'hook/candidates.json', cut: 'cut.json', 'voice-changes': 'voice-changes.json', 'packaging-candidates': 'packaging/candidates.json', 'short-packaging': 'packaging.json' }
 
 function validator(name) {
   if (!compiled.has(name)) {

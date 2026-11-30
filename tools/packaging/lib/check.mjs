@@ -86,7 +86,7 @@ export const flat = (s) => String(s ?? '').toLowerCase().replace(/[‘’]/g, "'
 const tokens = (s) => String(s ?? '').toLowerCase().replace(/[‘’']/g, '').match(/[a-z0-9]+/g) ?? [];
 
 /** The beats marked `synthetic`, each as 'beat N "Label" at <timeline time> (what)', joined by "; ". "" when none. */
-function syntheticBeats(cut, config) {
+export function syntheticBeats(cut, config) {
   const marked = (cut?.beats ?? []).map((b, i) => ({ b, i })).filter(({ b }) => typeof b?.synthetic === 'string' && b.synthetic.trim());
   if (!marked.length) return '';
   const starts = timelineStarts(readCut(cut, { config }));

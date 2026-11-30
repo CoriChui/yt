@@ -1,5 +1,8 @@
 #!/usr/bin/env node
-// yt packaging check [cut.json]              the packaging rules on packaging/upload.json, before the owner uploads
+// yt packaging check [cut.json]              the packaging rules on packaging/upload.json, before the owner uploads.
+//   For a Short (shorts/<name>/cut.json, or no argument inside that folder) it reads shorts/<name>/packaging.json instead:
+//   title, 1 or 2 plain intro lines, a link, 3 to 6 hashtags and the synthetic answer, with the same private-word,
+//   em-dash, stock-phrase and disclosure rules. No thumbnail, chapters or export record. See docs/how-to/package-a-short.md.
 // yt packaging chapters [cut.json] [--write]  chapter lines from the cut's scenes; --write puts them in upload.json
 // yt packaging candidates [--after] [--fixture pitch.json]  print and check packaging/candidates.json (10 titles, 3 thumbnail ideas, the owner's pick); never writes it.
 //   The file must list the Packaging rule ids it applied (rulesApplied); without them the command prints the Packaging section and says to run /yt:candidates.
@@ -31,6 +34,8 @@ import { cutStampOf } from '../roughcut/lib/stamp.mjs';
 import { finalCandidateCheck } from './lib/candidates.mjs';
 import { runCandidates } from './lib/candidates-run.mjs';
 import { citeProblem, ruleSection } from '../core/lib/creator-rules.mjs';
+import { defaultList, listConfig, shortOf } from '../core/lib/short.mjs';
+import { checkShortPackaging, shortDescription, shortPackagingWarnings, SHORT_PACKAGING } from './lib/short.mjs';
 
 const USAGE = 'usage: yt packaging check [cut.json] | chapters [cut.json] [--write] | candidates [--after] [--fixture pitch.json]';
 const TEMPLATE = 'templates/project/packaging/upload.json';
@@ -84,8 +89,41 @@ async function thumbnailText(file, config, { boxes = false } = {}) {
   }
 }
 
+/** A Short's packaging.json against its cut: the problems, the warnings and the description it makes. Writes nothing. */
+function checkShort({ root, config }, file) {
+  const s = shortOf(file, root);
+  const cfg = listConfig(config, { root, file });
+  const pkFile = path.join(s.dir, SHORT_PACKAGING);
+  const rel = path.relative(root, pkFile);
+  if (!fs.existsSync(pkFile)) fail(`no ${rel}; write it (schema/short-packaging.schema.json, docs/how-to/package-a-short.md)`);
+  const doc = readJson(pkFile, 'the Short packaging file');
+  const raw = readJson(file, 'the cut list');
+  const priv = privacyWords(config, { root });
+  const problems = checkShortPackaging({ doc, cut: raw, config: cfg, privacy: priv.words });
+  if (priv.problem) problems.push({ where: 'privacy', message: priv.problem });
+  const warnings = [...syntheticWarnings(raw, cfg), ...shortPackagingWarnings({ doc, config: cfg })];
+  console.log(`yt packaging check: ${rel}`);
+  for (const p of problems) console.log(`  ${p.where}: ${p.message}`);
+  for (const w of warnings) console.log(`  warning: ${w}`);
+  if (problems.length) {
+    console.log(`  ${problems.length} problem${problems.length > 1 ? 's' : ''}: fix them and run yt packaging check again`);
+    process.exit(1);
+  }
+  console.log('  description:');
+  for (const l of shortDescription(doc).trimEnd().split('\n')) console.log(l ? `    ${l}` : '');
+  console.log('  passed: the owner may upload (agents never do)');
+}
+
 async function check({ root, config }, argv) {
   const pos = argv.filter((a) => !a.startsWith('--'));
+  const listFile = pos[0] ? path.resolve(pos[0]) : defaultList(root, process.cwd());
+  let isShort;
+  try {
+    isShort = shortOf(listFile, root);
+  } catch (e) {
+    fail(e.message);
+  }
+  if (isShort) return checkShort({ root, config }, listFile);
   const file = uploadFile(root);
   if (!fs.existsSync(file)) fail(`no packaging/upload.json in ${root}; start from the foundation's ${TEMPLATE}`);
   const upload = readJson(file, 'the upload answers');

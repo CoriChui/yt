@@ -1,0 +1,45 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "shorts/<name>/packaging.json",
+  "description": "What a Short is posted with: a title, one or two plain lines saying which model built what, a link, 3 to 6 hashtags and the answer to the synthetic content question. The counts come from config/defaults.json (packaging.short), not from this schema. yt packaging check shorts/<name>/cut.json reads it.",
+  "type": "object",
+  "required": ["title", "intro", "link", "hashtags", "synthetic"],
+  "additionalProperties": false,
+  "properties": {
+    "title": { "type": "string", "description": "The Short's title." },
+    "intro": {
+      "description": "One or two plain lines naming the model and what it built. They open the description. No dates line.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "credits": {
+      "description": "Optional credit lines (for footage from a stock site), placed after the intro.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "link": { "type": "string", "description": "The link under the intro, usually the long video (https://...)." },
+    "hashtags": {
+      "description": "Each starts with # and holds letters, digits and underscores.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "synthetic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["answer", "why"],
+      "properties": {
+        "answer": { "type": ["string", "null"], "description": "\"yes\" or \"no\"; the check refuses anything else." },
+        "why": { "type": "string" }
+      }
+    },
+    "reels": {
+      "description": "Optional settings for yt reels prep.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "coverAt": { "type": "number", "minimum": 0, "description": "Timeline second of the cover frame; default packaging.short.coverAt." },
+        "handle": { "type": "string", "description": "The Instagram account the Reel is posted from, named in the safelist step." }
+      }
+    }
+  }
+}
