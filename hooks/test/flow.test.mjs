@@ -199,3 +199,53 @@ test('a session that never had a session start in the folder takes the baseline 
   assert.equal(existsSync(join(f.root, 'flow', 'baseline.json')), true)
   assert.equal(readState(f.root).paused.why, 'baseline')
 })
+
+test('the owner\'s hold stops it in that session until their next message', (t) => {
+  const f = driven(t)
+  f.prompt('wait, I look at it first')
+  assert.equal(f.stop(), null)
+  f.log(started('task'), call('Edit', { file_path: join(f.root, 'brief.md') }))
+  assert.equal(f.stop(), null)
+  assert.doesNotMatch(JSON.stringify(readState(f.root)), /look at it first/)
+  f.prompt('<task-notification>\n<task-id>1</task-id>')
+  assert.equal(f.stop(), null, 'a notice is not the owner')
+  f.prompt('go on')
+  assert.equal(f.stop().decision, 'block')
+})
+
+test('a question of the owner is answered first', (t) => {
+  const f = driven(t)
+  f.prompt('why is the brief so long?')
+  assert.equal(f.stop(), null)
+  f.log(started('task'), call('Edit', { file_path: join(f.root, 'brief.md') }))
+  assert.equal(f.stop().decision, 'block')
+})
+
+test('what the hook is not told counts as a reason to stop', (t) => {
+  const f = driven(t)
+  assert.equal(f.stop({ background_tasks: undefined }), null)
+  assert.equal(f.stop({ last_assistant_message: undefined }), null)
+  assert.equal(f.stop().decision, 'block')
+})
+
+test('a command or an edit of a driving session keeps its lease', (t) => {
+  const f = driven(t)
+  f.stop()
+  for (const [event, tool_input] of [['pre-bash', { command: 'ls' }], ['pre-write', { file_path: join(f.root, 'brief.md'), content: 'x' }]]) {
+    f.put('flow/lease.json', { session: 's1', at: Date.now() - 40 * 60e3 })
+    f.run(event, { tool_input })
+    assert.ok(Date.now() - f.read('flow/lease.json').at < 60e3, event)
+  }
+})
+
+test('a sent-on turn is a run, closed at the session\'s next stop', (t) => {
+  const f = driven(t)
+  f.stop()
+  const open = readState(f.root).runs.at(-1)
+  assert.deepEqual([open.stage, open.by, open.session, open.end], ['hook', 'drive', 's1', null])
+  f.stop()
+  const closed = readState(f.root).runs
+  assert.equal(closed.length, 1)
+  assert.ok(closed[0].end)
+  assert.equal(closed[0].ok, null)
+})

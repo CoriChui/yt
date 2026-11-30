@@ -92,8 +92,8 @@ const READ = {
     const how = 'write packaging/candidates.json (docs/how-to/write-packaging-candidates.md)'
     const doc = readJson(file)
     if (!doc) return missing('no title and thumbnail candidates', how)
-    if (!doc.pick) return owner('the owner picks the title and the thumbnail', 'show every candidate in full, then write the pick with the owner\'s words', { evidence: true })
     const why = staleWhy({ ...c, id: 'candidates', hash: c.hash, out: file, inputs: [join(c.root, 'hook', 'pick.json')], what: 'the hook pick' })
+    if (!doc.pick) return why ? stale(why, how) : owner('the owner picks the title and the thumbnail', 'show every candidate in full, then write the pick with the owner\'s words', { evidence: true })
     return why ? stale(why, how) : done('picked')
   },
 
@@ -118,7 +118,7 @@ const READ = {
       const file = join(c.root, 'hook', 'check.json')
       const how = 'yt hook check, with yt flow start data before it and yt flow end data after it'
       if (!existsSync(file)) return missing('the hook was not checked against what was recorded', how, { evidence: false })
-      const why = staleWhy({ ...c, id: 'data', hash: c.hash, out: file, inputs: [join(c.root, 'hook', 'pick.json'), moments, c.beats.file], what: 'the hook pick, the moments or the beats' })
+      const why = staleWhy({ ...c, id: 'data', hash: c.hash, out: file, inputs: [join(c.root, 'hook', 'pick.json'), moments], what: 'the hook pick, the moments or the beats' })
       if (why) return stale(why, how)
       if (readJson(file)?.pickKept === false) return owner('the picked hook no longer holds against the recording', 'show the owner hook/check.md and pick again', { evidence: true })
       return done('the hook was checked against the recording')
@@ -311,14 +311,20 @@ function voiceConflict(c) {
 
 const asOf = (stage, why) => ({ ...stage, state: 'failed', by: 'owner', why })
 
+/** A gate stands on these two, so the owner's word on a failed one lets it run again; it never stands in for the file. */
+export const RETRY_ONLY = new Set(['brief', 'data'])
+
 /** The stages that need the owner after two failed tries or a run at the wrong effort; skipped and accepted ones from the baseline. */
 function applyState(stage, { state, baseline }) {
   if (arr(baseline?.skipped).includes(stage.id) && !stage.evidence && !DONE.has(stage.state)) return { ...stage, state: 'skipped', why: 'before the flow was switched on' }
-  if (!DONE.has(stage.state) && state?.accepted?.[stage.id]?.hash === stage.hash) return { ...stage, state: 'done', why: `the owner accepted it as it is (${stage.why})` }
+  if (!DONE.has(stage.state) && baseline?.settled?.[stage.id] === stage.hash) return { ...stage, state: 'done', by: 'agent', why: 'the video was exported before the flow was switched on' }
+  const said = state?.accepted?.[stage.id]
+  if (!DONE.has(stage.state) && said?.hash === stage.hash && !RETRY_ONLY.has(stage.id)) return { ...stage, state: 'done', why: `the owner accepted it as it is (${stage.why})` }
   if (['stale', 'missing'].includes(stage.state) && stage.evidence && baseline?.accepted?.[stage.id] === stage.hash) return { ...stage, state: 'done', why: `as it was when accepted (${stage.why})` }
   const m = state?.mismatch?.[stage.id]
   if (m) return asOf(stage, m.line ?? 'it ran at the wrong effort')
-  const runs = arr(state?.runs).filter((r) => r.stage === stage.id && r.end)
+  const since = RETRY_ONLY.has(stage.id) ? Date.parse(said?.at ?? '') || 0 : 0
+  const runs = arr(state?.runs).filter((r) => r.stage === stage.id && r.end && Date.parse(r.end) > since)
   const last = runs.at(-1)
   const bad = runs.filter((r) => r.ok === false && r.hash === stage.hash)
   if (!DONE.has(stage.state) && stage.by === 'agent' && last && last.ok === false && bad.length >= 2) return asOf(stage, `tried twice with the same inputs and not done: ${last.why ?? stage.why}`)

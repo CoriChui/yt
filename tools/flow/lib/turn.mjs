@@ -1,13 +1,17 @@
 // What a turn was, read from the end of its transcript: who started it, whether it worked in the video folder, and whether
 // something is still open for the owner. Anything that cannot be read is 'unknown', which never sends a session on.
 import { closeSync, fstatSync, openSync, readSync } from 'node:fs'
-import { isAbsolute, resolve, sep } from 'node:path'
+import { basename, isAbsolute, resolve, sep } from 'node:path'
 
 export const TAIL = 4 * 1024 * 1024
 const STARTS = { human: 'owner', task_notification: 'task', 'task-notification': 'task', peer: 'peer' }
 const EDITS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit'])
 // yt as a command word, by name or by path, at the start of a command
-const YT = /(?:^|[\n;&|(]|\b(?:do|then|else|exec|env|utility|background)\s)\s*(?:[A-Za-z_]\w*=\S*\s+)*["']?(?:[^\s"';&|]*\/)?yt["']?\s+[a-z-]/
+const YT = /(?:^|[\n;&|(]|\b(?:do|then|else|exec|env|utility|background)\s)\s*(?:[A-Za-z_]\w*=\S*\s+)*["']?(?:[^\s"';&|]*\/)?yt["']?\s+([a-z-]+)(?:[ \t]+([^\s;&|)]+))?/g
+// yt commands that only read: they are not work
+const READS = new Set(['help', '-h', '--help', 'status', 'measure', 'tokens', 'doctor', 'bug', 'youtube', 'stats'])
+const readOnly = (sub, arg) => READS.has(sub) || ['status', 'list', 'show', '--help', '-h'].includes(arg) || (sub === 'flow' && !['start', 'end'].includes(arg))
+const works = (cmd) => [...cmd.matchAll(YT)].some((m) => !readOnly(m[1], m[2]))
 const DENIED = /^(?:The user doesn't want to|Permission to use .{1,80} has been denied|.{0,60}\bpermission\b.{0,60}\bdenied\b)/i
 const UNKNOWN = { startedBy: 'unknown', touched: false, asked: false, denied: false, plan: false }
 
@@ -52,9 +56,12 @@ const inside = (root, p, cwd) => {
   return full === root || full.startsWith(root + sep)
 }
 
+// the scratchpad is notes: an edit of it alone is not work
+const edits = (root, p, cwd) => inside(root, p, cwd) && basename(p) !== 'scratchpad.md'
+
 /**
  * The turn at the end of a transcript: startedBy owner, task (a background task or a helper of this session), peer (another
- * session) or unknown; touched: it edited a file in root or ran a yt command there; asked: a question to the owner is open;
+ * session) or unknown; touched: it edited a file in root or ran a yt command there that does something; asked: a question to the owner is open;
  * denied: a call was refused and nothing went through after it, or the owner refused one; plan: a plan waits for approval.
  */
 export function readTurn(transcriptPath, root) {
@@ -77,10 +84,10 @@ export function readTurn(transcriptPath, root) {
     for (const b of blocks(e)) {
       if (b?.type === 'tool_use') {
         if (['AskUserQuestion', 'ExitPlanMode'].includes(b.name)) open.set(b.id, b.name)
-        if (EDITS.has(b.name)) out.touched ||= inside(root, b.input?.file_path ?? b.input?.notebook_path, e.cwd)
+        if (EDITS.has(b.name)) out.touched ||= edits(root, b.input?.file_path ?? b.input?.notebook_path, e.cwd)
         if (b.name === 'Bash') {
           const cmd = String(b.input?.command ?? '')
-          out.touched ||= YT.test(cmd) && (inside(root, e.cwd, null) || cmd.includes(root))
+          out.touched ||= works(cmd) && (inside(root, e.cwd, null) || cmd.includes(root))
         }
       } else if (b?.type === 'tool_result') {
         const d = e.permissionDecision
@@ -100,11 +107,15 @@ export function readTurn(transcriptPath, root) {
   return out
 }
 
-/** True when a closing message asks something: a question mark outside code, links and quoted words. */
+// asking with no question mark
+const ASKS = /\b(?:needs?|waits?|waiting|ready) (?:for |on |only )*(?:you|your|the owner)\b|\bi need (?:a|an|one) (?:yes|ok|pick|call|answer|decision|word)\b|\b(?:pick|choose|select) (?:one|between|the one|a |an |which|from|option)|\b(?:tell|let) me (?:which|what|if|whether|know|when|your)\b|\byour (?:call|pick|choice|turn|yes|ok|okay|decision|verdict|word|approval|move)\b|\b(?:say|reply|answer|type|send) (?:me )?(?:with )?(?:yes|no|go|ok|which|when|the (?:letter|number|id)|["“'`])|\breply with\b|\b(?:up to|waits? (?:for|on)|ready for) you\b|\bon your (?:yes|ok|word|go)\b|\bif you (?:want|like|prefer|agree|say)\b|\bonce you\b|\bwhich (?:one )?do you\b|\bto decide\b/i
+
+/** True when a closing message asks something: a question mark outside code, links and quoted words, or words that ask. A message that is not there counts as asking. */
 export function asksSomething(message) {
-  const t = String(message ?? '')
+  if (typeof message !== 'string') return true
+  const t = message.replace(/[’‘]/g, "'")
     .replace(/```[\s\S]*?(?:```|$)/g, ' ').replace(/`[^`\n]*`/g, ' ')
     .replace(/\bhttps?:\/\/\S+/g, ' ')
     .replace(/"[^"\n]{0,300}"|“[^”\n]{0,300}”/g, ' ')
-  return /[?？]/.test(t)
+  return /[?？]/.test(t) || ASKS.test(t)
 }

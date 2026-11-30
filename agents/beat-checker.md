@@ -16,7 +16,7 @@ Only these, and each one in full (no head, tail, grep or first page; a long file
 
 - the beats: the file `yt flow --json` names under `beats.file`
 - `brief.md`, `hook/pick.json`, the picked candidate in `hook/candidates.json`
-- every `outliers.md` in `hook/outliers/*/` that the picked hook points at
+- every `outliers.md` in a `hook/outliers*` folder (`hook/outliers*/outliers.md`) that the picked hook points at
 - `voice-facts.json` if there is one
 - the Decisions and Changes lists of `scratchpad.md`
 - the research, spec or log files the brief, the beats or your task name by path

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { test } from 'node:test'
 
-import { leaseFile, QUIET_MS, renewLease, takeLease } from '../lib/lease.mjs'
+import { leaseFile, leaseHolder, QUIET_MS, renewLease, takeLease } from '../lib/lease.mjs'
 import { folder } from './lib/folder.mjs'
 
 const T = Date.parse('2026-12-01T10:00:00Z')
@@ -33,4 +33,24 @@ test('a broken lease, one from the future and a session with no id', (t) => {
   assert.equal(takeLease(f.root, 'a', T), true)
   f.put('flow/lease.json', { session: 'b', at: T + 9 * QUIET_MS })
   assert.equal(takeLease(f.root, 'a', T), true)
+})
+
+test('a session takes its own quiet lease back, unless another one took it', (t) => {
+  const { root } = folder(t)
+  takeLease(root, 'a', T)
+  assert.equal(leaseHolder(root, T + QUIET_MS), null)
+  renewLease(root, 'a', T + 2 * QUIET_MS)
+  assert.equal(leaseHolder(root, T + 2 * QUIET_MS), 'a')
+  takeLease(root, 'b', T + 4 * QUIET_MS)
+  renewLease(root, 'a', T + 4 * QUIET_MS + 1)
+  assert.equal(leaseHolder(root, T + 4 * QUIET_MS + 1), 'b')
+})
+
+test('renewing writes once a minute at most', (t) => {
+  const f = folder(t)
+  takeLease(f.root, 'a', T)
+  renewLease(f.root, 'a', T + 59e3)
+  assert.equal(f.read('flow/lease.json').at, T)
+  renewLease(f.root, 'a', T + 60e3)
+  assert.equal(f.read('flow/lease.json').at, T + 60e3)
 })

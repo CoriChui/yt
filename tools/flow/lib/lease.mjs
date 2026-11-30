@@ -1,7 +1,10 @@
 // One driving session per video folder: flow/lease.json (not tracked) holds its id and when it was last seen. A lease quiet
-// for 30 minutes is free again; a live one is never taken from another session.
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+// for 30 minutes is free again; a live one is never taken from another session. Light on purpose: every command of a driven
+// session renews it.
+import { readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+
+import { flowDir } from './flow-dir.mjs'
 
 export const QUIET_MS = 30 * 60 * 1000
 
@@ -17,7 +20,7 @@ function read(root) {
 }
 
 function write(root, session, now) {
-  mkdirSync(join(root, 'flow'), { recursive: true })
+  flowDir(root)
   const tmp = `${leaseFile(root)}.${process.pid}.tmp`
   writeFileSync(tmp, JSON.stringify({ session, at: now }) + '\n')
   renameSync(tmp, leaseFile(root))
@@ -35,8 +38,14 @@ export function takeLease(root, session, now = Date.now()) {
   return read(root)?.session === session // two sessions at once: the last write has it
 }
 
-/** Keeps a live lease this session already holds. Never takes one. */
+/** Keeps a lease this session still holds, quiet or not: nobody else took it. Never takes one. Written once a minute at most. */
 export function renewLease(root, session, now = Date.now()) {
   const l = session ? read(root) : null
-  if (l?.session === session && live(l, now)) write(root, session, now)
+  if (l?.session === session && Math.abs(now - l.at) >= 60e3) write(root, session, now)
+}
+
+/** The session that holds a live lease, or null. */
+export function leaseHolder(root, now = Date.now()) {
+  const l = read(root)
+  return l && live(l, now) ? l.session : null
 }

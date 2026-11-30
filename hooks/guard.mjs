@@ -13,6 +13,7 @@ import { dirname, join, resolve } from 'node:path'
 import { findProjectRoot } from '../tools/core/lib/project.mjs'
 import { capturePreWrite, capturePrompt } from './lib/capture.mjs'
 import { buildContext, videoRoot } from './lib/context.mjs'
+import { anyFlow } from './lib/flow-scan.mjs'
 import { tiedRoot, tieSession } from './lib/session-video.mjs'
 import { decidePreBash, decidePreWrite, sessionStartSummary, spinLoopDecision, visibleBrowserDecision, visibleBrowserWriteDecision } from './lib/decide.mjs'
 
@@ -85,6 +86,12 @@ async function stop(input, ctx) {
   if (out) process.stdout.write(JSON.stringify(out))
 }
 
+// A driven session's commands and edits keep its lease, so a long turn never loses it.
+async function renew(input, ctx) {
+  if (ctx?.config?.flow?.drive !== true) return
+  try { (await import('../tools/flow/lib/lease.mjs')).renewLease(ctx.root, String(input.session_id ?? '')) } catch {}
+}
+
 async function flowOnly(input, ctx) {
   if (!ctx?.config?.flow) return
   if (event === 'stop') return stop(input, ctx)
@@ -112,6 +119,7 @@ try {
     const c = root ? buildContext({ cwd: root, env: process.env }) : null
     return c?.kind === 'video' ? { ...c, cwd: resolve(cwd) } : null
   }
+  if (event === 'pre-bash' || event === 'pre-write') await renew(input, captureCtx())
   if (FLOW_ONLY.includes(event)) await flowOnly(input, captureCtx())
   else if (ctx) {
     if (event === 'pre-bash' && process.env.YT_GUARD_FAIL_FOR_TEST) throw new Error('forced failure for the tests')
@@ -138,7 +146,7 @@ try {
     const held = visibleBrowserWriteDecision(input.tool_input)
     if (held) emit(held)
     else note('PreToolUse', capturePreWrite(file, captureCtx()))
-  } else if (event === 'session-start') process.stdout.write((await flow((m) => m.flowFolders(cwd), [])).join('\n'))
+  } else if (event === 'session-start' && anyFlow(cwd)) process.stdout.write((await flow((m) => m.flowFolders(cwd), [])).join('\n'))
 } catch (e) {
   // a prompt is never blocked, and neither is an agent or the end of a turn
   if (event === 'prompt' || FLOW_ONLY.includes(event)) process.exit(0)

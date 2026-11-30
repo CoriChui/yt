@@ -3,8 +3,8 @@
 // yt flow start <stage>                      a step begins (its inputs are noted, its tokens count from here)
 // yt flow end <stage> [--failed "<why>"]     it ended; a stage that is still not done is a failed run
 // yt flow pause "<the owner's words>"        the owner said to stop the flow
-// yt flow resume                             and to go on
-// yt flow accept <stage> "<owner's words>"   the owner takes a failed or stale stage as it is
+// yt flow resume ["<the owner's words>"]     and to go on; the words are needed after the first look at flow/baseline.json
+// yt flow accept <stage> "<owner's words>"   the owner takes a failed or stale stage as it is (a brief or data check: lets it run again)
 // For agents and hooks; the owner never needs it. See docs/how-to/follow-the-flow.md.
 import { pathToFileURL } from 'node:url'
 
@@ -12,12 +12,13 @@ import { runtimeName } from '../core/lib/foundation.mjs'
 import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
 import { flowOf } from './lib/config.mjs'
 import { beatsSource } from './lib/inputs.mjs'
+import { leaseHolder } from './lib/lease.mjs'
 import { overCap, runSpent, totalsOf, transcriptsOf, units } from './lib/spend.mjs'
-import { boundaryAt, endRun, ensureBaseline, isStage, newestHandoff, readState, startRun, writeState } from './lib/state.mjs'
-import { nextStep, ORDER, readStages } from './lib/stages.mjs'
+import { boundaryAt, endRun, ensureBaseline, isStage, newestHandoff, noteSpent, readState, startRun, writeState } from './lib/state.mjs'
+import { nextStep, ORDER, readStages, RETRY_ONLY } from './lib/stages.mjs'
 import { flowText } from './lib/text.mjs'
 
-const USAGE = 'usage: yt flow [--json] | start <stage> | end <stage> [--failed "<why>"] | pause "<the owner\'s words>" | resume | accept <stage> "<the owner\'s words>"'
+const USAGE = 'usage: yt flow [--json] | start <stage> | end <stage> [--failed "<why>"] | pause "<the owner\'s words>" | resume ["<the owner\'s words>"] | accept <stage> "<the owner\'s words>"'
 const NO_ACCEPT = new Set(['storyboard', 'build'])
 
 export function main(argv, { cwd = process.cwd(), env = process.env, log = console.log, now = Date.now() } = {}) {
@@ -42,6 +43,14 @@ export function main(argv, { cwd = process.cwd(), env = process.env, log = conso
     return stages.find((s) => s.id === id)
   }
 
+  // what runs that just ended cost: the transcripts are read outside the state's lock
+  const note = (s, runs) => {
+    if (!runs.length) return
+    const files = transcriptsOf(root, { env, session })
+    for (const run of runs) run.spent = runSpent({ run, state: s, files, now })
+    noteSpent(root, runs.map((run) => [run, run.spent]))
+  }
+
   if (sub === undefined || sub === '--json') {
     let beats = null
     try { const b = beatsSource(root, config); beats = { file: b.file, kind: b.kind, hash: b.hash } } catch { /* the stage names the file */ }
@@ -60,11 +69,9 @@ export function main(argv, { cwd = process.cwd(), env = process.env, log = conso
   if (sub === 'start' && rest.length === 1) {
     const stage = stageOf(rest[0])
     let r
-    writeState(root, (s) => {
-      r = startRun(s, stage, { session, now })
-      for (const run of r.closed ?? []) run.spent = runSpent({ run, state: s, files: transcriptsOf(root, { env, session }), now })
-    })
+    const after = writeState(root, (s) => { r = startRun(s, stage, { session, now, holder: leaseHolder(root, now) }) })
     if (r.error) throw fail(r.error)
+    note(after, r.closed)
     log(`started ${stage.id}${stage.how ? `: ${stage.how}` : ''}`)
     return 0
   }
@@ -74,11 +81,9 @@ export function main(argv, { cwd = process.cwd(), env = process.env, log = conso
     // judged by its files, not by an older mismatch or failure
     const stage = readStages({ root, config, state: { ...state, mismatch: {}, runs: state.runs.filter((r) => r.stage !== rest[0] || r.ok) }, baseline, now }).find((s) => s.id === rest[0])
     let r
-    writeState(root, (s) => {
-      r = endRun(s, stage, { failed: rest[2]?.trim() ?? null, now })
-      if (r.run) r.run.spent = runSpent({ run: r.run, state: s, files: transcriptsOf(root, { env, session }), now })
-    })
+    const ended = writeState(root, (s) => { r = endRun(s, stage, { failed: rest[2]?.trim() ?? null, session, now }) })
     if (r.error) throw fail(r.error)
+    note(ended, [r.run])
     const after = readStages({ root, config, state: readState(root), baseline, now })
     const next = nextStep(after)
     log(`ended ${stage.id}: ${r.run.ok ? 'done' : `not done (${r.run.why})`}, ${units(r.run.spent)} token units`)
@@ -91,8 +96,13 @@ export function main(argv, { cwd = process.cwd(), env = process.env, log = conso
     log('paused')
     return 0
   }
-  if (sub === 'resume' && !rest.length) {
-    writeState(root, (s) => { s.paused = null })
+  if (sub === 'resume' && rest.length < 2) {
+    const words = rest[0]?.trim() ?? ''
+    if (state.baselineOpen && !words) throw fail('the owner has not seen flow/baseline.json yet: show it, then yt flow resume "<their words>"', 2)
+    writeState(root, (s) => {
+      s.paused = null
+      if (s.baselineOpen && words) Object.assign(s, { baselineOpen: false, baselineWords: words })
+    })
     log('on')
     return 0
   }
@@ -100,11 +110,12 @@ export function main(argv, { cwd = process.cwd(), env = process.env, log = conso
     const stage = stageOf(rest[0])
     if (NO_ACCEPT.has(stage.id)) throw fail(`${stage.title} has its own yes; it is not accepted here`)
     if (!['failed', 'stale'].includes(stage.state)) throw fail(`${stage.title} is ${stage.state}; only a failed or stale stage is accepted`)
+    if (RETRY_ONLY.has(stage.id) && stage.state === 'stale') throw fail(`${stage.title} is stale: run it again`)
     writeState(root, (s) => {
       s.accepted[stage.id] = { hash: stage.hash, words: rest[1].trim(), at: new Date(now).toISOString() }
       delete s.mismatch[stage.id]
     })
-    log(`accepted ${stage.id}`)
+    log(RETRY_ONLY.has(stage.id) ? `${stage.id} may run again; its file still has to be made` : `accepted ${stage.id}`)
     return 0
   }
   throw fail(USAGE, 2)

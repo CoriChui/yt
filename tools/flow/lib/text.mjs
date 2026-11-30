@@ -25,12 +25,13 @@ export function flowText(stages, { baseline = null, paused = null, over = null, 
   if (boundary) out.push(`Phase boundary: ${boundary.title} is done. Write the handoff and stop, so the owner can clear the session.`)
   if (over) out.push(over)
   if (paused?.why === 'baseline') {
+    const taken = Object.keys({ ...baseline?.accepted, ...baseline?.settled })
     const bits = [
       baseline?.skipped?.length ? `skipped: ${baseline.skipped.join(', ')}` : '',
-      Object.keys(baseline?.accepted ?? {}).length ? `taken as they are: ${Object.keys(baseline.accepted).join(', ')}` : '',
+      taken.length ? `taken as they are: ${taken.join(', ')}` : '',
       baseline?.lines?.length ? `voice lines with no source, left alone: ${baseline.lines.length}` : '',
     ].filter(Boolean)
-    out.push(`Paused: show the owner flow/baseline.json first (${bits.join('; ')}). On their yes: yt flow resume.`)
+    out.push(`Paused: show the owner flow/baseline.json first (${bits.join('; ')}). On their yes: yt flow resume "<their words>".`)
   } else if (paused) out.push(`Paused by the owner${paused.words ? `: "${clip(paused.words, 120)}"` : ''}. On their word: yt flow resume.`)
   const done = stages.filter((s) => s.state === 'done')
   const skipped = stages.filter((s) => s.state === 'skipped')

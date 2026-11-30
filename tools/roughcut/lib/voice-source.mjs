@@ -1,5 +1,6 @@
 // Where a voice line came from. An agent-written line has one source: the voice draft, picked or edited by the owner. The
-// owner's own words have theirs: a fact of kind owner, their words in the voice changes, what they said in a free take.
+// owner's own words have theirs: a fact of kind owner, their words in the voice changes, what they said in a free take. The
+// hook sentence they picked is theirs too.
 // Compared word by word, so spaces, case, quotes and punctuation do not matter and one changed word does.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -45,6 +46,8 @@ export function unsourcedLines({ raw, draft = null, owner = [], baseline = [] })
   })
 }
 
+const hookLine = (root) => [json(join(root, 'hook', 'pick.json'))?.sentence].filter((t) => typeof t === 'string' && t.trim())
+
 /** unsourcedLines for a video folder, with its draft and its owner lines read from disk. */
 export const unsourcedIn = ({ root, config, raw, baseline }) =>
-  unsourcedLines({ raw, draft: json(join(root, 'voice-draft.json')), owner: ownerLines(root, config), baseline })
+  unsourcedLines({ raw, draft: json(join(root, 'voice-draft.json')), owner: [...ownerLines(root, config), ...hookLine(root)], baseline })

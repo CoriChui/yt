@@ -162,3 +162,20 @@ A daemon or a headless runner, a dashboard, anything that presses a button in Re
 - The Stop input fields come from a summary of the hooks docs page. The first build step checks them against a real run.
 - New hook events go in `tools/install/lib/render.mjs`, which writes the generated `hooks/hooks.json`, and the doctor check that reads it. Each machine runs the install once, and a running session needs a restart, so the trial starts a fresh ep2 session.
 - If the hook input has no effort for a helper, the check reads it from the helper's own log, which nes-rebuild says carries it. If neither has it, only the agent type is checked and the spec's effort promise is dropped, and the owner is told.
+
+## After the review (2026-12-01)
+
+The reviewer found 15 things. What changed against the text above:
+
+- The owner's message is read first. Stop, wait, no, not yet: that session holds until their next message. A question is answered and the turn ends. Only the kind is kept, not the words.
+- A closing message that asks in words (no question mark) stops it too, and so does a hook input with no message or no task list.
+- A scratchpad edit or a yt command that only reads is not work in the folder.
+- `yt flow resume` needs the owner's words the first time, and the baseline's voice lines count from then on. The baseline is written once; a missing one is asked back from git.
+- `accept` on the brief or the data check lets it run again. It never stands in for the file.
+- An exported or uploaded video has everything before its build taken as it is.
+- A run belongs to its session. State writes take a short lock, and each command or edit of a driving session renews its lease.
+- A sent-on turn is a run, so it counts toward the caps.
+- The hook sentence the owner picked is a source for a voice line. `prompts.jsonl` is not: the owner quoting a bad line would make it sourced.
+- `flow/.gitignore` is written with the folder, and a handoff filed under the repo's name counts for a video inside it.
+
+Left as it is: a fact of kind `owner` is a record an agent writes, and the draft's two-failure limit can miss when the facts change between tries (the 20-send limit holds).

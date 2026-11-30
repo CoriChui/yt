@@ -16,6 +16,7 @@ const turn = (o) => ({ turn: { ...base().turn, ...o } })
 test('the base case sends the session on, and so does a turn a background task started', () => {
   assert.deepEqual(decide(base()), { block: stage })
   assert.deepEqual(decide({ ...base(), ...turn({ startedBy: 'task' }) }), { block: stage })
+  assert.deepEqual(decide({ ...base(), word: 'ask', ...turn({ startedBy: 'task' }) }), { block: stage }, 'the question was answered in an earlier turn')
   assert.deepEqual(decide({ ...base(), sent: ['moments:h0', 'cut:h1'] }), { block: stage }, 'other inputs, another stage')
 })
 
@@ -23,6 +24,7 @@ const flips = {
   'drive off': { drive: false }, paused: { paused: { why: 'owner' } }, 'over its cap': { over: () => 'over' }, 'past a boundary': { boundary: { id: 'build' } },
   'another session\'s lease': { lease: () => false }, 'nothing left': { stage: null }, 'the owner\'s step': { stage: { ...stage, by: 'owner' } }, 'a step that cannot be read': { stage: { ...stage, broken: true } },
   'a peer\'s turn': turn({ startedBy: 'peer' }), 'an unknown turn': turn({ startedBy: 'unknown' }), 'no work in the folder': turn({ touched: false }),
+  'the owner said to hold': { word: 'hold' }, 'on hold, a task\'s turn': { word: 'hold', ...turn({ startedBy: 'task' }) }, 'the owner asked something': { word: 'ask' },
   'a question tool open': turn({ asked: true }), 'a message that asks': { asks: true }, 'a denied call': turn({ denied: true }), 'a plan open': turn({ plan: true }), 'plan mode': { planMode: true },
   'a background task': { tasks: true }, recording: { recording: true }, 'a lock held': { busy: 'render' }, 'sent before': { sent: ['moments:h1'] }, 'sent too often': { blocks: BLOCKS_MAX },
 }
@@ -40,7 +42,8 @@ test('a step with no inputs yet has a key too', () => assert.equal(sendKey({ id:
 
 test('open background tasks', () => {
   assert.equal(openTasks([{ status: 'running' }, { status: 'completed' }, {}]).length, 2)
-  assert.equal(openTasks(undefined).length, 0)
+  assert.equal(openTasks([]).length, 0)
+  assert.equal(openTasks(undefined).length, 1, 'no list: nobody knows')
 })
 
 test('locks: a live owner holds, a dead one does not, and one with no owner holds until it is old', (t) => {

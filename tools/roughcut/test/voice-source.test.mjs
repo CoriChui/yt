@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -40,6 +40,9 @@ test('owner lines come from facts of kind owner and the words in the voice chang
   writeFileSync(join(root, 'voice-changes.json'), JSON.stringify([{ from: 'x', to: 'y', words: 'say it was fast' }]))
   assert.deepEqual(ownerLines(root, {}), ['I was wrong', 'say it was fast'])
   assert.deepEqual(unsourcedIn({ root, config: {}, raw: cut('I was wrong', 'a fact') }).map((u) => u.line), ['a fact'])
+  mkdirSync(join(root, 'hook'))
+  writeFileSync(join(root, 'hook', 'pick.json'), JSON.stringify({ id: 'a', sentence: 'A fact.' }))
+  assert.deepEqual(unsourcedIn({ root, config: {}, raw: cut('a fact', 'other') }).map((u) => u.line), ['other'], 'the hook the owner picked')
   writeFileSync(join(root, 'voice-draft.json'), '{')
   assert.throws(() => unsourcedIn({ root, config: {}, raw: cut('x') }), /voice-draft\.json/)
 })

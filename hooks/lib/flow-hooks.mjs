@@ -1,7 +1,7 @@
 // The flow's half of the hooks, in folders whose video.json has "flow": the stage list at session start, one line on a
 // prompt when a stage changed, one line per video for a session started above them, and, with flow.drive on, the word that
 // sends a stopping session on. Loaded by guard.mjs only when one of those can be said, inside a try: an error blocks nothing.
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
 
@@ -12,17 +12,17 @@ import { flowOf } from '../../tools/flow/lib/config.mjs'
 import { busy, decide, openTasks, sendKey } from '../../tools/flow/lib/drive.mjs'
 import { beatsSource } from '../../tools/flow/lib/inputs.mjs'
 import { renewLease, takeLease } from '../../tools/flow/lib/lease.mjs'
-import { overCap, totalsOf } from '../../tools/flow/lib/spend.mjs'
+import { overCap, runSpent, totalsOf, transcriptsOf } from '../../tools/flow/lib/spend.mjs'
 import { nextStep, readStages } from '../../tools/flow/lib/stages.mjs'
-import { boundaryAt, ensureBaseline, newestHandoff, readBaseline, readState, sessionOf, writeState } from '../../tools/flow/lib/state.mjs'
+import { boundaryAt, closeDriveRuns, ensureBaseline, newestHandoff, noteSpent, openDriveRun, readBaseline, readState, sessionOf, writeState } from '../../tools/flow/lib/state.mjs'
 import { clip, flowText, promptLine, SESSION_MAX, snapshot, stopReason } from '../../tools/flow/lib/text.mjs'
 import { asksSomething, readTurn } from '../../tools/flow/lib/turn.mjs'
+import { ownerWord } from '../../tools/flow/lib/word.mjs'
 import { isWrappedPrompt } from './capture.mjs'
+import { videoFolders } from './flow-scan.mjs'
 
 const FLOW_MAX = 900 // what the stage list may take of the session start, so today's summary keeps its part
 const LINE_MAX = 110
-const DEPTH = 3
-const FOLDERS_READ = 400
 const LINES = 12
 const PEER = /^\s*(?:<(?:cross-session-message|teammate-message)\b|Another\b[^\n]{0,60}\bsent (?:a |you a )?message)/i
 
@@ -39,9 +39,10 @@ export function flowSessionStart(ctx, input, summary, { now = Date.now(), home =
   const session = String(input?.session_id ?? '')
   state = writeState(root, (s) => {
     if (!session) return
-    const mine = sessionOf(s, session, now)
+    const fresh = ['startup', 'clear'].includes(input?.source)
+    const mine = sessionOf(s, session, now, { fresh })
     // a fresh or cleared session has crossed every boundary behind it; a compacted or resumed one has not
-    if (['startup', 'clear'].includes(input?.source)) mine.startedAt = now
+    if (fresh) mine.startedAt = now
     mine.printed = snapshot(stages)
   })
   renewLease(root, session, now)
@@ -61,7 +62,7 @@ function cutOf(root, config) {
   }
 }
 
-/** The line on a prompt, or null. Notes when the owner last spoke. */
+/** The line on a prompt, or null. Notes when the owner last spoke, and whether they said to hold or asked something. */
 export function flowPrompt(ctx, input, { now = Date.now() } = {}) {
   if (!on(ctx)) return null
   const { root, config } = ctx
@@ -76,7 +77,9 @@ export function flowPrompt(ctx, input, { now = Date.now() } = {}) {
     const mine = sessionOf(s, session, now)
     line = promptLine(mine.printed, stages)
     mine.printed = snapshot(stages)
-    if (owner) s.ownerAt = now
+    if (!owner) return
+    s.ownerAt = now
+    mine.word = ownerWord(words)
   })
   renewLease(root, session, now)
   return line
@@ -84,29 +87,10 @@ export function flowPrompt(ctx, input, { now = Date.now() } = {}) {
 
 /** One line per video with the flow on and not shipped, in the folders under cwd, three levels down. Writes nothing. */
 export function flowFolders(cwd, { home = homedir(), now = Date.now() } = {}) {
-  const top = resolve(cwd)
-  if (top === '/' || top === resolve(home) || resolve(home).startsWith(`${top}/`)) return []
   const out = []
-  let read = 0
-  let level = [top]
-  for (let depth = 0; depth < DEPTH && level.length; depth++) {
-    const next = []
-    for (const dir of level) {
-      if (read++ >= FOLDERS_READ) return out
-      let names = []
-      try {
-        names = readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith('.') && e.name !== 'node_modules').map((e) => join(dir, e.name))
-      } catch { /* a folder nobody may read */ }
-      for (const d of names.sort()) {
-        if (!existsSync(join(d, 'video.json'))) {
-          next.push(d)
-          continue
-        }
-        const line = folderLine(top, d, now)
-        if (line && out.push(line) >= LINES) return out
-      }
-    }
-    level = next
+  for (const d of videoFolders(cwd, home)) {
+    const line = folderLine(resolve(cwd), d, now)
+    if (line && out.push(line) >= LINES) break
   }
   return out
 }
@@ -161,14 +145,24 @@ export function flowStop(ctx, input, { now = Date.now(), home = homedir(), env =
   renewLease(root, session, now)
   // a session started above the folder never had the session start that takes the baseline
   const baseline = ensureBaseline({ root, config, stages: readStages({ root, config, now }), rawCut: cutOf(root, config), now })
-  const state = readState(root)
+  // the turn this session was sent on for ends here
+  let ended = []
+  let state = readState(root)
+  if (state.runs.some((r) => r.by && r.session === session && !r.end)) {
+    state = writeState(root, (s) => { ended = closeDriveRuns(s, session, now) })
+    const files = transcriptsOf(root, { home, env, session })
+    for (const run of ended) run.spent = runSpent({ run, state, files, now })
+    noteSpent(root, ended.map((run) => [run, run.spent]))
+  }
+  if (!state.sessions[session]) state = writeState(root, (s) => { sessionOf(s, session, now) })
   const stages = readStages({ root, config, state, baseline, now })
-  const mine = state.sessions[session] ?? {}
+  const mine = state.sessions[session]
   const since = state.ownerAt ?? 0
   let over = null
   const verdict = decide({
     drive: flow.drive,
     paused: state.paused,
+    word: mine.word ?? null,
     stage: nextStep(stages),
     boundary: boundaryAt({ stages, state, session, handoff: newestHandoff(root, home) }),
     turn: readTurn(String(input.transcript_path ?? ''), root),
@@ -188,6 +182,7 @@ export function flowStop(ctx, input, { now = Date.now(), home = homedir(), env =
       const m = sessionOf(s, session, now)
       m.sent.push(sendKey(verdict.block))
       m.blocks = { since, n }
+      openDriveRun(s, verdict.block, { session, now })
     })
     return { decision: 'block', reason: stopReason(verdict.block) }
   }

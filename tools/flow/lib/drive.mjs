@@ -28,17 +28,19 @@ export function busy({ env = process.env, home, now = Date.now(), alive = pidAli
   return slots.some((n) => held(join(heavyDir(env, home), n), now, alive)) ? 'heavy job' : null
 }
 
-/** Background work that has not ended. */
-export const openTasks = (list) => (Array.isArray(list) ? list : []).filter((t) => !/^(?:completed|failed|killed|stopped|cancelled|canceled|done)$/i.test(String(t?.status ?? '')))
+/** Background work that has not ended. A list that is not there counts as one: nobody knows. */
+export const openTasks = (list) => (Array.isArray(list) ? list : [{}]).filter((t) => !/^(?:completed|failed|killed|stopped|cancelled|canceled|done)$/i.test(String(t?.status ?? '')))
 
 /**
- * facts: { drive, paused, over, boundary, lease, stage, turn, asks, planMode, tasks, recording, busy, sent, blocks }.
+ * facts: { drive, paused, word (the owner's last message in this session: hold, ask or null), over, boundary, lease, stage, turn, asks, planMode, tasks, recording, busy, sent, blocks }.
  * lease is what takeLease says, asked last (it writes). Returns { block: stage } or { stop: reason }.
  */
 export function decide(f) {
   const stop = (reason) => ({ stop: reason })
   if (!f.drive) return stop('off')
   if (f.paused) return stop('paused')
+  if (f.word === 'hold') return stop('the owner said to hold')
+  if (f.word === 'ask' && f.turn.startedBy === 'owner') return stop('the owner asked something')
   if (!f.stage) return stop('nothing left')
   if (f.stage.by !== 'agent' || f.stage.broken) return stop('the owner\'s')
   if (f.boundary) return stop('phase boundary')

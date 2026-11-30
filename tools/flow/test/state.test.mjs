@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { spawn, spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 
-import { boundaryAt, baselineFile, endRun, ensureBaseline, readState, sessionOf, startRun, stateFile, writeState } from '../lib/state.mjs'
+import { runtimeName } from '../../core/lib/foundation.mjs'
+import { boundaryAt, baselineFile, closeDriveRuns, endRun, ensureBaseline, newestHandoff, openDriveRun, readState, sessionOf, startRun, stateFile, writeState } from '../lib/state.mjs'
 import { nextStep } from '../lib/stages.mjs'
 import { flowText, promptLine, PROMPT_MAX, SESSION_MAX, snapshot, STOP_MAX, stopReason } from '../lib/text.mjs'
 import { fixture, folder } from './lib/folder.mjs'
@@ -138,4 +142,69 @@ test('a prompt line only when a stage changed', () => {
   assert.equal(promptLine(null, stages), null)
   assert.equal(promptLine(snapshot(stages), stages), null)
   assert.match(promptLine({ brief: 'done' }, stages), /story brief missing/)
+})
+
+test('writers wait for each other: no write is lost', async (t) => {
+  const f = folder(t)
+  const lib = fileURLToPath(new URL('../lib/state.mjs', import.meta.url))
+  const one = (id) => new Promise((done) => spawn(process.execPath, ['--input-type=module', '-e', `import { writeState, sessionOf } from ${JSON.stringify(lib)}; for (let i = 0; i < 5; i++) writeState(${JSON.stringify(f.root)}, (s) => { sessionOf(s, '${id}' + i) })`], { stdio: 'inherit' }).on('exit', done))
+  assert.deepEqual(await Promise.all(['a', 'b', 'c'].map(one)), [0, 0, 0])
+  assert.equal(Object.keys(readState(f.root).sessions).length, 15)
+  assert.equal(existsSync(join(f.root, 'flow', 'lock')), false)
+})
+
+test('a lock left behind is taken over', (t) => {
+  const f = folder(t)
+  const lock = join(f.root, 'flow', 'lock')
+  mkdirSync(lock, { recursive: true })
+  utimesSync(lock, new Date(Date.now() - 60e3), new Date(Date.now() - 60e3))
+  writeState(f.root, (s) => { s.ownerAt = 5 })
+  assert.equal(readState(f.root).ownerAt, 5)
+})
+
+test('a session first seen at a prompt starts then; one that is resumed or compacted does not', () => {
+  const s = { sessions: {} }
+  assert.equal(sessionOf(s, 'a', 7).startedAt, 7)
+  assert.equal(sessionOf(s, 'b', 7, { fresh: false }).startedAt, null)
+  assert.equal(sessionOf(s, 'a', 9).startedAt, 7)
+})
+
+test('a sent-on turn is a run of its own: no failure, in nobody\'s way, closed by the session\'s next start', () => {
+  const s = { runs: [], sessions: {} }
+  openDriveRun(s, stage(), { session: 'a', now: 1000 })
+  assert.match(endRun(s, stage(), { session: 'a' }).error, /no run of brief/)
+  assert.equal(startRun(s, stage(), { session: 'b', now: 1500 }).error, undefined)
+  assert.equal(closeDriveRuns(s, 'b').length, 0)
+  assert.equal(startRun(s, stage({ id: 'draft' }), { session: 'a', now: 2000 }).closed.length, 1)
+  assert.deepEqual([s.runs[0].by, s.runs[0].ok, Date.parse(s.runs[0].end)], ['drive', null, 2000])
+})
+
+test('the holder of the lease keeps its run, whenever it was last seen', () => {
+  const s = { runs: [], sessions: {} }
+  startRun(s, stage(), { session: 'a', now: 1e9 })
+  assert.match(startRun(s, stage(), { session: 'b', now: 2e9, holder: 'a' }).error, /another session/)
+  assert.equal(startRun(s, stage(), { session: 'b', now: 2e9 }).closed.length, 1)
+})
+
+test('an exported video: everything before its build is taken as it is, until it changes', (t) => {
+  const f = fixture(t, 'gta6')
+  const stages = f.stages().map((s) => (s.id === 'build' ? { ...s, state: 'done' } : s))
+  const b = ensureBaseline({ root: f.root, config: f.config, stages, rawCut: f.read('cut.json') })
+  assert.ok('voice' in b.settled && !('start' in b.settled))
+  const id = Object.keys(b.settled).find((x) => x === 'voice')
+  assert.equal(f.stage(id, { baseline: b }).state, 'done')
+  assert.notEqual(f.stage(id, { baseline: { ...b, settled: { [id]: 'other' } } }).state, 'done')
+  assert.equal(readState(f.root).paused.why, 'baseline')
+})
+
+test('a handoff filed under the repo\'s name counts for a video inside it', (t) => {
+  const f = folder(t)
+  const video = join(f.root, 'shorts', 'one')
+  mkdirSync(video, { recursive: true })
+  const home = join(f.base, 'home')
+  const put = (name) => { const p = join(home, `.${runtimeName()}`, 'handoffs', name, 'h.md'); mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, 'x') }
+  put('my video')
+  assert.equal(newestHandoff(video, home), 0, 'no repo: only its own name')
+  spawnSync('git', ['init', '-q', f.root])
+  assert.ok(newestHandoff(video, home) > 0)
 })

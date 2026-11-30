@@ -89,6 +89,8 @@ test('candidates: missing, waiting for the pick, stale by time, and settled by a
   const f = folder(t, { files: { 'hook/candidates.json': JSON.stringify(CANDS), 'hook/candidates.md': 'x' } })
   f.put('hook/pick.json', PICK, '2026-11-20T10:00:00Z')
   assert.equal(f.stage('candidates').state, 'missing')
+  f.put('packaging/candidates.json', { pick: null }, '2026-11-19T10:00:00Z')
+  assert.equal(f.stage('candidates').state, 'stale', 'older than the hook: nothing for the owner to pick from')
   f.put('packaging/candidates.json', { pick: null })
   assert.equal(f.stage('candidates').state, 'owner')
   f.put('packaging/candidates.json', { pick: { title: 't' } }, '2026-11-19T10:00:00Z')
@@ -157,7 +159,7 @@ test('after the recording: moments, the hook check and the cut', (t) => {
   f.put('cut.json', CUT, '2026-11-22T12:00:00Z')
   assert.equal(f.stage('cut').state, 'done')
   assert.equal(beatsSource(f.root, f.config).kind, 'cut')
-  assert.equal(f.stage('data').state, 'stale', 'the beats are newer than the check')
+  assert.equal(f.stage('data').state, 'done', 'an edit of the cut does not undo the hook check')
   f.put('hook/check.json', { pickKept: false }, '2026-11-23T12:00:00Z')
   assert.equal(f.stage('data').state, 'owner')
   // picking the hook again after the moments are mined does not undo the recording

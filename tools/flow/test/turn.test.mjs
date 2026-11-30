@@ -63,5 +63,16 @@ test('what is open: a question, a plan, a refused call', (t) => {
 
 test('a closing message that asks', () => {
   for (const m of ['Done. Go on?', 'Built.\n\nShould I swap it? I can also leave it. Say which.', 'Which one?\n\n1. A\n2. B']) assert.equal(asksSomething(m), true, m)
-  for (const m of ['Done.', 'The hook is "Can it build a city?" now.', 'See https://x.y/z?a=1', '`a ? b : c` is fixed', '```\nwhy?\n```\nFixed.', '', null]) assert.equal(asksSomething(m), false, String(m))
+  for (const m of ['Done.', 'The hook is "Can it build a city?" now.', 'See https://x.y/z?a=1', '`a ? b : c` is fixed', '```\nwhy?\n```\nFixed.', 'Pick 2 is in the cut.', 'The draft is written. Next: the storyboard.', '']) assert.equal(asksSomething(m), false, m)
+  for (const m of ['I need your pick.', 'Waiting for you.', 'It waits on your yes.', 'Pick one of these.', 'Tell me which.', 'Your call.', 'Reply with a number.', 'Say go and I start.', 'That’s up to you.', null, undefined]) assert.equal(asksSomething(m), true, String(m))
+})
+
+test('work: a note in the scratchpad and a command that only reads are none', (t) => {
+  const read = reader(t)
+  const sh = (command) => call('Bash', { command }, { cwd: read.root })
+  const touched = (...rows) => read(started('owner'), ...rows).touched
+  assert.equal(touched(call('Edit', { file_path: `${read.root}/scratchpad.md` })), false)
+  assert.equal(touched(call('Edit', { file_path: `${read.root}/brief.md` })), true)
+  for (const c of ['yt measure', 'yt flow', 'yt flow --json', 'yt tokens', 'yt rec status', 'yt help', 'yt sfx --help']) assert.equal(touched(sh(c)), false, c)
+  for (const c of ['yt build', 'yt flow start brief', 'yt rec status && yt build', 'taskpolicy -c utility yt cut lint']) assert.equal(touched(sh(c)), true, c)
 })

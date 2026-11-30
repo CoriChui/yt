@@ -94,6 +94,9 @@ test('free mode is held to the same source, the owner\'s words count, and baseli
   const gate = (cut = CUT) => voiceSourceGate(f.root, cut, { config: f.config, final: true })
   assert.match(gate().message, /1 voice line has no source: 0:00\.0 "one"/)
   f.put('flow/baseline.json', { at: '2026-11-30T00:00:00Z', skipped: [], accepted: {}, lines: [{ label: 'one', line: 'It built a city.' }] })
+  f.put('flow/state.json', { baselineOpen: true })
+  assert.equal(gate().ok, false, 'the owner has not seen them yet')
+  f.put('flow/state.json', { baselineOpen: false })
   assert.deepEqual(gate(), { ok: true, message: null })
   const changed = structuredClone(CUT)
   changed.beats[0].voice = 'It built a town.'

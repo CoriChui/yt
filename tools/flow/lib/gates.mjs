@@ -21,7 +21,8 @@ export function storyboardInputsGate(root, config) {
 /** { ok, message }: no voice line an agent wrote outside the draft. A final build refuses, any other build only says so. */
 export function voiceSourceGate(root, raw, { config, final = false }) {
   if (!flowOf(config)) return { ok: true, message: null }
-  const open = unsourcedIn({ root, config, raw, baseline: readBaseline(root)?.lines })
+  // the lines from before the flow count only once the owner has seen them
+  const open = unsourcedIn({ root, config, raw, baseline: readState(root).baselineOpen ? [] : readBaseline(root)?.lines })
   if (!open.length) return { ok: true, message: null }
   let starts = []
   try { starts = timelineStarts(readCut(raw, { config })) } catch { /* lint names a cut that does not read */ }

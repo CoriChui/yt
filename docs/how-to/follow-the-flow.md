@@ -20,8 +20,8 @@ The stages are read from the files the tools already write (`tools/flow/lib/stag
 ## What is held back
 
 - `yt storyboard approve` refuses while a section of `brief.md` is blank or the beats were not checked against the data. Before a recording the `yt:beat-checker` agent makes that check and writes `flow/data-check.json`; after one it is `yt hook check`. A `wrong` finding stays open until the beats change, or the lead writes `"settled": true` on it with the owner's words in `words`.
-- `yt build --final` refuses a voice line with no source, and names the beat by its timeline time. A draft build only warns. A line has a source when the owner picked or edited it in `voice-draft.json`, or when its words are the owner's own: a fact of kind `owner`, the words of a voice change, or the free take. Case, spaces and punctuation don't count; one changed word does.
-- Lines that were in the cut when the flow was switched on are in `flow/baseline.json` and are left alone until they change.
+- `yt build --final` refuses a voice line with no source, and names the beat by its timeline time. A draft build only warns. A line has a source when the owner picked or edited it in `voice-draft.json`, or when its words are the owner's own: a fact of kind `owner`, the words of a voice change, the free take, or the hook sentence you picked. Case, spaces and punctuation don't count; one changed word does.
+- Lines that were in the cut when the flow was switched on are in `flow/baseline.json` and are left alone until they change. They count once you have seen that file.
 
 None of these has a waiver, and an agent never settles a finding or accepts a stage on its own. Shorts are not held back here.
 
@@ -31,13 +31,15 @@ Each agent file lists what it reads, and the brief that starts it names the vide
 
 ## Sending a session on
 
-With `"flow": { "drive": true }` a session that stops is sent to the next step, with the stage, the reason and the command. That happens only when the step is an agent's, nothing is paused, over its cap or at a phase boundary, and this turn worked in the folder (an edit there or a `yt` command). It doesn't happen when another session's message started the turn, when a question, a refused call, a plan or a background task is open, while something is recording, or while a render or heavy job holds its lock. The same step with the same inputs is sent once in a session, and at most 20 steps are sent between two of your messages.
+With `"flow": { "drive": true }` a session that stops is sent to the next step, with the stage, the reason and the command. That happens only when the step is an agent's, nothing is paused, over its cap or at a phase boundary, and this turn worked in the folder (an edit there other than `scratchpad.md`, or a `yt` command that does more than read). It doesn't happen when another session's message started the turn, when a question, a refused call, a plan or a background task is open, when the session's last words ask for you, while something is recording, or while a render or heavy job holds its lock. The same step with the same inputs is sent once in a session, and at most 20 steps are sent between two of your messages. Each sent-on turn counts toward the caps.
+
+Your own message comes first. "Stop", "wait", "no" or "not yet" holds that session until your next message. A question ("why is beat 3 so long?") is answered and the turn ends there. A request ("can you fix beat 4?") or "go on" doesn't hold anything.
 
 One session drives a folder at a time (`flow/lease.json`, free again after 30 quiet minutes). When a lock or a recording held it back, the next turn picks it up.
 
 ## Switching it on
 
-Add `"flow": {}` to `video.json` (new videos have it). The first run writes `flow/baseline.json`: the stages that are skipped because the video is past them, the stages taken as they are, and the voice lines that have no source yet. When there is anything in it the flow stays paused until you have seen it. Then say yes and the session runs `yt flow resume`.
+Add `"flow": {}` to `video.json` (new videos have it). The first run writes `flow/baseline.json`: the stages that are skipped because the video is past them, the stages taken as they are, and the voice lines that have no source yet. When there is anything in it the flow stays paused until you have seen it. Then say so, and the session runs `yt flow resume` with your words. A video that was already exported or uploaded has everything before its build taken as it is. The file is written once; if it goes missing, the flow asks for it back from git instead of writing a new one.
 
 Say "stop the flow" at any time. The session records your words with `yt flow pause`.
 
@@ -56,8 +58,10 @@ yt flow                                   the stages, the next step, what was sp
 yt flow start <stage>                     before a step
 yt flow end <stage>                       after it (--failed "<why>" when it could not be done)
 yt flow pause "<the owner's words>"       the owner said to stop
-yt flow resume                            the owner said to go on
+yt flow resume ["<owner's words>"]        the owner said to go on (the words are needed the first time)
 yt flow accept <stage> "<owner's words>"  the owner takes a failed or stale stage as it is
 ```
 
-A step that ends without its stage being done is a failed try. After two failed tries on the same inputs the stage waits for the owner. `flow/state.json` holds the runs and is not committed; `flow/baseline.json` is.
+A step that ends without its stage being done is a failed try. After two failed tries on the same inputs the stage waits for the owner. `accept` on the story brief or the data check only lets it run again: its file still has to be made. A run belongs to the session that started it, and another session can't end it, or start the same stage while that one is about.
+
+`flow/state.json` holds the runs and is not committed (`flow/.gitignore`); `flow/baseline.json` is.
