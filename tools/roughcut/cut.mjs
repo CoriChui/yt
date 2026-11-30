@@ -13,7 +13,7 @@
 // yt cut review --copy shorts/<name>/cut.json            the phone look copy of a Short: its preview at constant 12 Mbps, review.mp4
 // yt cut strip shorts/<name>/cut.json                     the storyboard strip of a Short: stills at 0, 0.5, 1, 2, 4, 8 s and each beat middle
 // yt cut qa-batch write|submit|fetch|read      bulk frame QA as a batch job (off by default, qa.batch.enabled)
-// yt cut qa [cut.json] [--changed | --beats 3,5] [--gate] [--final | --draft] [--baseline] [--preview file.mp4]   the QA gate; exit 1 when it is closed
+// yt cut qa [cut.json] [--changed | --beats 3,5] [--gate] [--final [--full-scan] | --draft] [--baseline] [--preview file.mp4]   the QA gate; exit 1 when it is closed; --full-scan reads every beat in the final leak scan, not only the changed ones
 // yt cut install-resolve                                       installs the Resolve menu script
 // yt cut probe-music [--measure [wav]]                         the one-time check that Resolve reads music volume keyframes (the owner runs it)
 // yt cut paper [cut.json]                                       the paper edit: the story in words, written to paper-edit.md
@@ -266,7 +266,8 @@ async function runQaCmd(args) {
   let ok
   try {
     if (args.includes('--draft') && args.includes('--final')) fail('use --draft or --final, not both')
-    ok = await runQa(ctx, { beats, changed: args.includes('--changed'), gate: args.includes('--gate'), final: args.includes('--final'), draft: args.includes('--draft'), baseline: args.includes('--baseline'), preview: pi >= 0 ? resolve(args[pi + 1]) : null })
+    if (args.includes('--full-scan') && !args.includes('--final')) fail('--full-scan goes with --final')
+    ok = await runQa(ctx, { beats, changed: args.includes('--changed'), gate: args.includes('--gate'), final: args.includes('--final'), fullScan: args.includes('--full-scan'), draft: args.includes('--draft'), baseline: args.includes('--baseline'), preview: pi >= 0 ? resolve(args[pi + 1]) : null })
   } catch (e) {
     fail(e.message)
   }

@@ -5,7 +5,7 @@ import { copyFileSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { ocrContentCache, ocrStats } from '../lib/ocr.mjs'
+import { failedRead, ocrContentCache, ocrStats } from '../lib/ocr.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const bin = join(here, 'fixtures', 'fake-ocr.mjs')
@@ -55,4 +55,20 @@ test('note is told how many frames are about to be read, and nothing is read for
   await cache.read([a], { bin, note: n => seen.push(n) })
   await cache.read([a], { bin, note: n => seen.push(n) })
   assert.deepEqual(seen, [1])
+})
+
+test('a frame the helper could not read is not kept, and is asked for again', async () => {
+  const dir = tmp()
+  const blind = join(dir, 'blind.mjs')
+  writeFileSync(blind, "#!/usr/bin/env node\nfor (const f of process.argv.slice(2)) console.log(f + (f.endsWith('bad.png') ? '\\tERROR: cannot read' : '\\tok\\t0.1,0.1,0.5,0.05'))\n", { mode: 0o755 })
+  const good = png(dir, 'good.png', 'one')
+  const bad = png(dir, 'bad.png', 'two')
+  const file = join(dir, 'ocr.json')
+  const first = await ocrContentCache(file).read([good, bad], { bin: blind })
+  assert.equal(failedRead(first.get(bad)), true)
+  assert.equal(failedRead(first.get(good)), false)
+  const read0 = ocrStats.read
+  const second = await ocrContentCache(file).read([good, bad], { bin })
+  assert.equal(ocrStats.read - read0, 1, 'only the failed one')
+  assert.equal(second.get(bad)[0].text, 'TIMER 10')
 })

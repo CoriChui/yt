@@ -52,7 +52,7 @@ function project({ voiceFileSet = false } = {}) {
 function capture(p, opts = {}) {
   const calls = [];
   const result = preview(p.ctx(), { ...opts, run: (args) => calls.push(args) });
-  const norm = JSON.parse(JSON.stringify(calls).split(p.dir).join('<TMP>').replace(/[0-9a-f]{16}\.mov/g, 'KEY.mov'));
+  const norm = JSON.parse(JSON.stringify(calls).split(p.dir).join('<TMP>').replace(/[0-9a-f]{16}\.(mov|frames)/g, 'KEY.$1'));
   return { calls, norm, result };
 }
 
