@@ -316,3 +316,57 @@ test('a capture mode or freeze kind outside the lists is refused', () => {
   assert.notDeepEqual(validate('channel', { channel: CH_BLOCK, capture: 'later' }), [])
   assert.deepEqual(validate('video', { ...GOOD, capture: { mode: 'build', freeze: { kind: 'commit', paths: ['/a'], serve: 'npm start' }, replay: { port: 5300 } } }), [])
 })
+
+test('failSoft: bad keys are dropped and named, the valid keys merge', () => {
+  const root = tmp(); video(root, { ...GOOD, guard: { denyCommands: ['x'], askCommands: 'no' }, paths: { raw: ['rawx'], bad: true }, recording: { futureKnob: 1 } })
+  const { config, errors } = loadConfig(root, { lenient: true, failSoft: true })
+  assert.deepEqual(config.guard.denyCommands, ['x'])
+  assert.deepEqual(config.paths.raw, ['raw', 'casts', 'voice', 'rawx'])
+  const all = errors.join('\n')
+  assert.match(all, /dropped \/guard\/askCommands/)
+  assert.match(all, /dropped \/recording\/futureKnob/)
+  assert.equal(errors.length, 2)
+})
+
+test('failSoft: a bad pattern drops its whole list, and a missing required key is reported but not dropped', () => {
+  const root = tmp(); video(root, { title: 'x', pitch: { id: 'abcdef' }, guard: { denyCommands: ['('], askCommands: ['y'] } })
+  const { config, errors } = loadConfig(root, { lenient: true, failSoft: true })
+  assert.deepEqual(config.guard.askCommands, ['y'])
+  assert.notDeepEqual(config.guard.denyCommands, ['('])
+  assert.match(errors.join('\n'), /dropped \/guard\/denyCommands/)
+  assert.match(errors.join('\n'), /required property 'slug'/)
+})
+
+test('failSoft: JSON that does not parse still falls back to the defaults, and says so', () => {
+  const root = tmp(); video(root, '{"slug": "x",')
+  const { config, errors } = loadConfig(root, { lenient: true, failSoft: true })
+  assert.match(errors[0], /not valid JSON.*defaults used/)
+  assert.ok(config.guard.denyCommands.length > 0)
+})
+
+test('without failSoft, lenient still drops nothing', () => {
+  const root = tmp(); video(root, { ...GOOD, recording: { futureKnob: 1 }, guard: { denyCommands: ['x'] } })
+  const { config } = loadConfig(root, { lenient: true })
+  assert.notDeepEqual(config.guard.denyCommands, ['x'])
+})
+
+test('failSoft: several problems under one key drop that key once, and the rest of video.json stays', () => {
+  const cases = [
+    { guard: { denyCommands: ['(', '['], askCommands: ['mine'] } },
+    { guard: { denyCommands: [1, 2], askCommands: ['mine'] } },
+    { audio: { music: { subscriptionUntil: 5 } }, guard: { askCommands: ['mine'] } },
+  ]
+  for (const extra of cases) {
+    const root = tmp(); video(root, { ...GOOD, ...extra })
+    const { config, errors } = loadConfig(root, { lenient: true, failSoft: true })
+    assert.ok(config.guard.askCommands.includes('mine'), errors.join('\n'))
+    assert.doesNotMatch(errors.join('\n'), /defaults used/)
+    assert.equal(errors.filter(e => /\(dropped /.test(e)).length, 1)
+  }
+})
+
+test('failSoft: a video.json that is not an object falls back to the defaults, and says so', () => {
+  const root = tmp(); video(root, '[1]')
+  const { errors } = loadConfig(root, { lenient: true, failSoft: true })
+  assert.match(errors[0], /defaults used/)
+})
