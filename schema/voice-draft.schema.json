@@ -22,7 +22,7 @@
           },
           "picked": { "type": "string", "minLength": 1 },
           "edited": { "description": "The picked line after the owner's edit.", "type": "string", "minLength": 1 },
-          "words": { "description": "What the owner said when they picked it, in their own words.", "type": "string", "minLength": 1 }
+          "words": { "description": "What the owner said when they picked it, in their own words, or (picked on the page) when they picked on yt voice pick and typed nothing.", "type": "string", "minLength": 1 }
         }
       }
     }

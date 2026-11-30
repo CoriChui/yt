@@ -51,7 +51,9 @@ export function sampleFrom(voiceMd) {
   return part?.match(/^"([\s\S]+?)"\s*$/m)?.[1] ?? null
 }
 
-const isOwner = (f) => f.kind === 'owner'
+/** A fact that is the owner's own message. */
+export const ownWords = (f) => f.kind === 'owner'
+const isOwner = ownWords
 
 export function sheetText(beats, { free = false, sample = null } = {}) {
   const head = free

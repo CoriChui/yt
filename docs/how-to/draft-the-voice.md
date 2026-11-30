@@ -23,7 +23,7 @@ The sheet is a talking sheet: what is on screen and up to three prompts per beat
 1. `/yt:script` (or the storyboard's own hint, "N beats have no voice draft") sends the `yt:script-writer` agent.
 2. The agent reads the whole phrase bank with `yt voice bank --part N`, makes templates from real lines told in the same situation, fills them with the facts and writes `voice-draft.json` (`schema/voice-draft.schema.json`): 2 or 3 versions a beat.
 3. `yt voice lint` warns. It never refuses.
-4. The owner picks, with their words. `edited` holds the line after their edit.
+4. The owner picks, in the chat with their words or on a page: `yt voice pick` prints a link to this Mac. Per beat it shows the frame, every version with lint's warnings, the facts behind them and how many words fit. A click picks, the line can be edited there, and the owner's words are optional. Each answer is saved at once as `picked`, `words` and `edited` in `voice-draft.json`, nothing else is written, and `cut.json` is not touched. A line with an open `[...]` can't be picked, and a pick made on an older version of the draft is refused until the page is reloaded.
 5. A fresh editor puts the picked lines in `cut.json`. Then `yt voice approve`, `yt voice claims`, and the recording: the booth (`record-the-voice.md`) or the clone (`clone-the-voice.md`).
 
 ## What lint looks for

@@ -1,6 +1,6 @@
-// yt voice bank [--part N | --situation <name>] | sheet [cut.json] | lint [voice-draft.json]
-// The steps before a recording: the phrase bank, the sheet (the writer's in lines mode, a talking sheet in free mode) and the
-// warnings about a draft. None of them touches cut.json. See docs/how-to/draft-the-voice.md.
+// yt voice bank [--part N | --situation <name>] | sheet [cut.json] | lint [voice-draft.json] | pick [voice-draft.json] [--port N]
+// The steps before a recording: the phrase bank, the sheet (the writer's in lines mode, a talking sheet in free mode), the
+// warnings about a draft and the page the owner picks on (pick.mjs). None of them touches cut.json. See docs/how-to/draft-the-voice.md.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
@@ -101,4 +101,8 @@ export function runLint(args) {
   for (const w of found) console.log([w.beat ? at.get(w.beat) ?? `"${w.beat}"` : null, w.version, `${w.id}: ${w.detail}`].filter(Boolean).join(' '))
   const n = draft.beats.reduce((a, b) => a + b.versions.length, 0)
   console.log(`${found.length} warning${found.length === 1 ? '' : 's'} on ${n} version${n === 1 ? '' : 's'}`)
+}
+
+export async function runPick(args) {
+  await (await import('./pick.mjs')).runPickPage(args, { fail, project, loadBeats })
 }
