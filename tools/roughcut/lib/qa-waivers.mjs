@@ -38,7 +38,7 @@ export const RULES = [
   // sound cues (provisional)
   'sound-off',
   // repeated footage
-  'replayed-footage',
+  'replayed-footage', 'same-moment-zoom',
   // a speed that yt audio tighten or retime set (a note)
   'speed-note',
   // words

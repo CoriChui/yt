@@ -45,6 +45,14 @@ test('set-title shows old and new, sends nothing until apply, then the whole sni
   assert.deepEqual(JSON.parse(put.init.body), { id: 'v1', snippet: { title: 'New title', description: 'Line one\nLine two\n', categoryId: '28', tags: ['nes'], defaultLanguage: 'en' } })
 })
 
+// YouTube returns "Not applicable" (Studio's video language for a wordless video) as zxx but answers 400
+// invalidVideoMetadata when zxx is sent back, even unchanged (seen 2026-11-29 on the story channel's ep1)
+test('set-title leaves out a zxx audio language, which YouTube sends but will not take back', async () => {
+  const { c, fetch } = setup({ snippet: { ...SNIPPET, defaultAudioLanguage: 'zxx' } })
+  await (await planTitle(c, 'v1', 'New title')).apply()
+  assert.equal(JSON.parse(writes(fetch)[0].init.body).snippet.defaultAudioLanguage, undefined)
+})
+
 test('set-title refuses an empty, too long, unchanged or angle-bracket title', async () => {
   const { c } = setup()
   await assert.rejects(planTitle(c, 'v1', '  '), /empty/)

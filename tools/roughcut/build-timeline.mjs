@@ -19,6 +19,7 @@ import { speechOf } from '../audio/lib/speech.mjs'
 import { writeStepStats } from '../core/lib/timings.mjs'
 import { LUT_NAME, lutFilesOf } from './lib/lut.mjs'
 import { shortCaptionsJson } from '../audio/lib/chunks.mjs'
+import { shortOverlayProblem } from './lib/short-overlay.mjs'
 import { captionOverlay, shortCaptionOpts, shortCaptionOverlay } from './lib/captions.mjs'
 import { bakeClipSound, clipDuck, clipEnvelope, clipSoundOn, duckedBeats, pointsIn } from './lib/clip-sound.mjs'
 import { overruns, readCut } from './lib/cut.mjs'
@@ -311,6 +312,8 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   let captions = noCaptions ? null
     : shortJson ? (fs.existsSync(shortJson) ? shortCaptionOverlay(shortJson, timelineSec, config, path.join(out, 'preview', 'captions-overlay.mov'), shortCaptionOpts(file, root, config)) : null)
     : fs.existsSync(srt) ? captionOverlay(srt, timelineSec, config.captions, path.join(out, 'preview', 'captions-overlay.mov')) : null
+  const overlayProblem = shortOverlayProblem({ config, noCaptions, captions })
+  if (overlayProblem) throw new Error(overlayProblem)
   if (captions) captions = { ...captions, file: contentName(captions.file, fs.readFileSync(`${captions.file}.key`, 'utf8')) }
   const { xml, totalSec, problems } = buildFcpxml(cut, probes, captions, voice, { cues, beatGains: memes.gains, music: music.clips, ...(clip ? { clipSound: clip.files } : {}) })
   fs.mkdirSync(out, { recursive: true })
