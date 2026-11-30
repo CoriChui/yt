@@ -26,7 +26,7 @@ import { fileURLToPath } from 'node:url'
 import { expandHome, loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
 import { readCut } from './lib/cut.mjs'
 import { lint, rawPlacer } from './lib/lint.mjs'
-import { speechOf } from '../audio/lib/speech.mjs'
+import { draftSpeechLine, musicSpeech } from '../audio/lib/speech.mjs'
 import { changesFrom, coverage, decisionsFrom, unknownChangeCards, unreadDecisionLines } from './lib/coverage.mjs'
 import { capturePaths, readCards } from '../capture/lib/store.mjs'
 import { honesty } from './lib/honesty.mjs'
@@ -85,9 +85,9 @@ function runLint(args) {
   try {
     read = readCut(raw, { config })
   } catch { /* a broken cut list: lint names the problems */ }
-  if (read && config.voice?.file) {
+  if (read && (config.voice?.file || config.audio?.music?.draftSpeech)) {
     try {
-      speech = speechOf({ root, config, raw, read })
+      speech = musicSpeech({ root, config, raw, read, onDraft: f => console.log(`note: ${draftSpeechLine(f)}`) })
     } catch (e) {
       // not timed yet is normal and quiet; anything else is said once
       if (!/not timed yet/.test(e.message)) console.log(`warning: the voice timing could not be read, so music overlap counts every voiced beat as speech: ${e.message}`)
