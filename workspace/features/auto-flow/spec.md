@@ -76,15 +76,15 @@ A step runs again only when its inputs changed. The same stage with the same inp
 - **Session start.** The stage list, at most 1,500 characters, also after a clear or a compaction. Today's summary (slug, open scratchpad items) stays inside the same limit.
 - **Started outside a video folder** (nes-rebuild's root): one line for each unshipped video folder up to three levels down. Nothing drives until the session edits a file in one, which is how a session is tied to a folder today.
 - **Prompt.** One line of at most 200 characters, only when a stage changed since the last print.
-- **Agent start.** A general agent told to act as one of our agent files is refused, with the name of the right type, because a run through a general agent loses its model and effort. Three script runs took medium instead of high that way.
-- **Agent stop.** The hook input names the agent's type and effort. A mismatch with the agent file prints one line and logs it in `scratchpad.md`.
+- **Agent start.** A general agent told to act as one of our agent files gets one line naming the right type and the file's model and effort. Not a refusal: a session started before the agent file existed doesn't have the type (it happened to the script writer on ep2). Three script runs took medium instead of high through a general agent.
+- **Agent stop.** The agent's effort and model are compared with its file. For a helper the effort is read from the hook input, else from its own log, which has an `effort` field. A mismatch prints one line, logs it in `scratchpad.md`, and leaves the stage `failed` until it is run again at the right effort or the owner accepts it.
 - **Stop.** Built last. Sends the session back with at most 600 characters (the stage, why, the command or agent), only when every point below holds:
   - the flow is on for this folder, not paused and under its cap, and this session holds the folder's lease (one driving session per folder: `flow/lease.json` with the session id and a time, renewed by each hook, free again after 30 quiet minutes; a second session never takes a live one)
   - the next step is an agent's, not the owner's and not past a phase boundary
   - this turn edited a file in the folder or ran a `yt` command there, so a plain conversation ends normally
   - the turn did not start with another session's message
   - the last message asks nothing, and no question, denied call, plan approval or background task is open
-  - nothing is recording, and no other heavy job or render holds its lock
+  - nothing is recording, and no other heavy job or render holds its lock. Read from the recording state files, never from `yt rec status`: that one clears the state when OBS isn't running, which is right for a person and wrong for a hook
   - this stage with these inputs has not been sent back before in this session
 
 Every hook fails open: an error lets the session stop and prints one line. The runtime also ends a run of blocks by itself, but its count resets at each tool call, so the flow keeps its own.
@@ -104,11 +104,21 @@ Counted by `yt tokens` in its weighted units, main session and helpers, from the
 
 The owner gave no number. **Open for the owner**, with a default of 10M between two of their messages and 100M for the whole video. Above either the flow stops, says what it spent and asks. In `video.json` as `flow.cap`. Only steps the flow started count, between `yt flow start` and `end`, helpers included, across all of the video's sessions and the foundation worktrees they open. At motion-design-comparison's pace (253M in 51 active hours) 10M is about two hours of work; at gta6's it is about one.
 
+## The beat check gets its own agent
+
+The data check for a planned storyboard has no agent today. ep2's ran as a general agent on a long prompt, at the session's medium effort, and read some reports only in part. It still found a wrong line in the storyboard that mattered. It becomes an agent file with its effort, a listed set of inputs read in full, and a claim check on its findings afterwards. Its output is `flow/data-check.json`.
+
+## Facts and beats
+
+Facts travel by beat label. When beats are merged, renamed or dropped, the reader names the facts with no beat and the beats with no facts, and the voice draft is stale. Nothing is pruned without a listing, and version ids must not repeat ids of older picks. `yt voice sheet` leaves out facts whose beat is gone.
+
 ## Agents' inputs
 
 Each stage lists the files its agent may read, and the brief names them. Two runs read a copied `capture/prompts.jsonl` with old lines in it because they were told to read their folder. Version 1 is instruction only: nothing blocks another read.
 
 ## Switching it on
+
+ep2's `voice.mode` is `free` and its notes say no drafted lines, while the owner now wants every line from the writer (relayed). The reader reports that as a conflict and waits. **Open for the owner.** Nobody switches the mode for them.
 
 Switching it on writes a baseline: every stage with no evidence that comes before the furthest stage that has it reads `skipped`, and is never driven. gta6 has no voice draft and an empty `moments/`, and it is past both, so without this the Stop hook would push a session to redo finished work. The baseline is shown to the owner before the first drive.
 
