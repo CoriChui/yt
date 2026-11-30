@@ -1,6 +1,6 @@
 # Check the export
 
-The final mix comes out of Resolve. You set the master once per project, export into the video's export folder, and run one check on the file before packaging. Agents never upload. No tool rewrites, re-muxes or normalizes an export (owner decision D3, 2026-11-14).
+The final mix comes out of Resolve. You set the master once per project, export into the video's export folder, and run one check on the file before packaging. Agents upload only as Private, on the owner's yes (`yt youtube upload-private`). No tool rewrites, re-muxes or normalizes an export (owner decision D3, 2026-11-14).
 
 ```
 yt export check [shorts/<name>/cut.json] [export.mp4|mov] [--json]

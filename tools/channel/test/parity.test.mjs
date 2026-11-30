@@ -111,6 +111,8 @@ function normalize(config, foundation) {
   if (c.packaging) delete c.packaging.short
   // the capture switch is a new section on purpose (docs/how-to/capture-a-build.md); build is what videos did by hand
   delete c.capture
+  // the upload guard lets yt youtube upload-private through to its own ask (owner 2026-11-30)
+  if (c.guard?.denyCommands) c.guard.denyCommands = c.guard.denyCommands.map((p) => p.replace('\\bupload\\b(?!-private\\b)', '\\bupload\\b'))
   if (c.youtube) {
     delete c.youtube.projectQuota
     delete c.youtube.reserve

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// yt packaging check [cut.json]              the packaging rules on packaging/upload.json, before the owner uploads.
+// yt packaging check [cut.json]              the packaging rules on packaging/upload.json, before the upload.
 //   For a Short (shorts/<name>/cut.json, or no argument inside that folder) it reads shorts/<name>/packaging.json instead:
 //   title, 1 or 2 plain intro lines, a link, 3 to 6 hashtags and the synthetic answer, with the same private-word,
 //   em-dash, stock-phrase and disclosure rules. No thumbnail, chapters or export record. See docs/how-to/package-a-short.md.
@@ -28,9 +28,7 @@ import { chaptersFromCut } from './lib/chapters.mjs';
 import { readMediaDates } from '../roughcut/lib/footage-dates.mjs';
 import { aiHeadlineException, checkPackaging, musicCheck, packagingWarnings, phoneSizeWarnings, privacyWords, syntheticWarnings, THUMB } from './lib/check.mjs';
 import { loadMusicIndex, musicLibrary } from '../audio/lib/music-library.mjs';
-import { newestExport } from '../export/lib/check.mjs';
-import { exportCheckFile, exportDir, exportRecordProblem, readRecord } from '../export/lib/records.mjs';
-import { cutStampOf } from '../roughcut/lib/stamp.mjs';
+import { currentExport } from '../export/lib/current.mjs';
 import { finalCandidateCheck } from './lib/candidates.mjs';
 import { runCandidates } from './lib/candidates-run.mjs';
 import { citeProblem, ruleSection } from '../core/lib/creator-rules.mjs';
@@ -111,7 +109,7 @@ function checkShort({ root, config }, file) {
   }
   console.log('  description:');
   for (const l of shortDescription(doc).trimEnd().split('\n')) console.log(l ? `    ${l}` : '');
-  console.log('  passed: the owner may upload (agents never do)');
+  console.log('  passed: ready to upload (the owner, or yt youtube upload-private on the owner\'s yes)');
 }
 
 async function check({ root, config }, argv) {
@@ -162,8 +160,8 @@ async function check({ root, config }, argv) {
     notes.push(...music.notes);
     problems.push(...music.problems);
   }
-  // the export the owner uploads: a passing yt export check of the newest export, for this cut, unchanged since
-  const exportProblem = exportCheckProblem({ root, config, raw, file: cutFileOf(root, pos) });
+  // the export that goes up: a passing yt export check of the newest export, for this cut, unchanged since
+  const exportProblem = currentExport({ root, config, raw, file: cutFileOf(root, pos) }).problem;
   if (exportProblem) problems.push({ where: 'export', message: exportProblem });
   // the phone check: the thumbnail at the size a phone shows it
   let small = null;
@@ -183,23 +181,7 @@ async function check({ root, config }, argv) {
     console.log(`  ${problems.length} problem${problems.length > 1 ? 's' : ''}: fix them and run yt packaging check again`);
     process.exit(1);
   }
-  console.log('  passed: the owner may upload (agents never do)');
-}
-
-/** The export check's record against the cut list now and the export folder, as one problem or null. */
-function exportCheckProblem({ root, config, raw, file }) {
-  let record;
-  try {
-    record = readRecord(exportCheckFile(config));
-  } catch (e) {
-    return `${e.message}; run yt export check`;
-  }
-  const st = record?.file && fs.existsSync(record.file) ? fs.statSync(record.file) : null;
-  const latest = newestExport(exportDir(config)).file;
-  const newest = latest ? { file: latest, mtimeMs: fs.statSync(latest).mtimeMs } : null;
-  return exportRecordProblem({
-    record, cutHash: cutStampOf({ raw, file, root }), stat: st && { size: st.size, mtimeMs: st.mtimeMs }, newest,
-  });
+  console.log('  passed: ready to upload (the owner, or yt youtube upload-private on the owner\'s yes)');
 }
 
 function chapters({ root, config }, argv) {

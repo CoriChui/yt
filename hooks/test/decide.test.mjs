@@ -294,6 +294,18 @@ test('yt youtube writes are allowed for agents (owner 2026-11-29: "i want auto y
   }
 })
 
+test('a Private upload asks the owner every time, in any folder; its preview and a public upload do not change (owner 2026-11-30)', () => {
+  for (const kind of ['video', 'foundation', 'none']) {
+    for (const c of ['yt youtube upload-private --yes', 'cd ~/x && yt youtube upload-private shorts/a/cut.json --yes', 'yt youtube upload-private --preview; yt youtube upload-private', 'node /r/tools/youtube/youtube.mjs upload-private --again', "bash -c 'yt youtube --channel story upload-private --yes'"]) {
+      const r = decidePreBash(c, ctx({ kind }))
+      assert.equal(r.decision, 'ask', `${kind}: ${c}`)
+      assert.match(r.reason, /Private.*owner's yes/)
+    }
+    for (const c of ['yt youtube upload-private --preview', 'grep -rn upload-private docs', 'git commit -m "yt youtube upload-private sends it"']) assert.equal(decidePreBash(c, ctx({ kind })).decision, 'allow', `${kind}: ${c}`)
+  }
+  assert.equal(decidePreBash('yt youtube upload v.mp4', ctx()).decision, 'deny')
+})
+
 const inVideo = ctx({ isVideoDir: () => true })
 
 test('a commit that names the runtime passes in a video folder (owner, 2026-11-23: "drop the check")', () => {

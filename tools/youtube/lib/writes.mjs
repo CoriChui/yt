@@ -2,7 +2,7 @@
 // lines are the exact change (old and new lines for text; file, type and size for a thumbnail or captions) and apply()
 // makes it. Nothing is sent before apply(), and the CLI calls apply() only after the owner's typed yes (lib/confirm.mjs).
 // videos.update replaces the whole part it is given, so the snippet or status goes back whole with one field changed.
-// There is no upload here: the owner uploads in YouTube Studio.
+// The upload itself is in upload.mjs, always as Private.
 import fs from 'node:fs'
 import path from 'node:path'
 
