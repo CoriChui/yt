@@ -7,6 +7,9 @@
 // than export.lengthTolerance off fails), and the loudness steps between beats (loudness.maxStepLu; null warns on the largest). One ok/warn/fail line each,
 // timeline times only, then the summary. Any fail exits 1. The result goes to <output>/build/export-check.json, which
 // yt packaging check reads. It refuses while OBS records, for a file with no audio, and with no built timeline on record.
+// A Short (yt export check shorts/<name>/cut.json [file], an export file under <output>/shorts/<name>/export, or run inside
+// shorts/<name>/) is judged against its own timeline (<output>/shorts/<name>/build/last-timeline.json), looks in its own
+// export folder and writes its own export-check.json; the long video's records are never read or written for it.
 // It never writes, re-muxes or normalizes the export.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,10 +17,11 @@ import path from 'node:path';
 import { isRecording } from '../../hooks/lib/context.mjs';
 import { judgeMix, measureMix } from '../audio/lib/mixcheck.mjs';
 import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
+import { defaultList, listConfig, shortOfFile } from '../core/lib/short.mjs';
 import { judgeDraft, judgeLength, judgeSteps, newestExport, summary, videoDuration } from './lib/check.mjs';
 import { exportCheckFile, exportDir, lastTimelineFile, readImportReport, readRecord, timelinePending, writeRecord } from './lib/records.mjs';
 
-const USAGE = 'usage: yt export check [export.mp4|mov] [--json]';
+const USAGE = 'usage: yt export check [shorts/<name>/cut.json] [export.mp4|mov] [--json]';
 const RECORDING = 'OBS is recording; this measures sound with ffmpeg and would make the recording stutter. Run it after yt rec stop.';
 
 function fail(msg) {
@@ -37,11 +41,34 @@ function project() {
   return { root, config };
 }
 
-function check({ root, config }, argv) {
+const isCutList = (a) => /(^|\/)cut\.json$/.test(a);
+
+/**
+ * The config this check runs on. A Short (a named shorts/<name>/cut.json, an export file under its export folder, or
+ * the cwd inside shorts/<name>/) gets its own: its timeline record, export folder and check record, so the long
+ * video's are neither read nor written. Anything else is the video's config as before.
+ */
+function listScope(root, config, pos) {
+  const named = pos.find(isCutList);
+  const rest = pos.filter((a) => !isCutList(a));
+  if (named && pos.filter(isCutList).length > 1) fail(USAGE);
+  let file = named ? path.resolve(named) : null;
+  if (!file && rest[0]) file = shortOfFile(path.resolve(rest[0]), { root, output: config.paths.output });
+  if (!file) file = defaultList(root, process.cwd());
+  try {
+    return { config: listConfig(config, { root, file }), rest };
+  } catch (e) {
+    return fail(e.message);
+  }
+}
+
+function check({ root, config: videoConfig }, argv) {
   const json = argv.includes('--json');
   const unknown = argv.filter((a) => a.startsWith('--') && a !== '--json');
   if (unknown.length) fail(`unknown option ${unknown[0]}; ${USAGE}`);
-  const pos = argv.filter((a) => !a.startsWith('--'));
+  const scope = listScope(root, videoConfig, argv.filter((a) => !a.startsWith('--')));
+  const config = scope.config;
+  const pos = scope.rest;
   if (pos.length > 1) fail(USAGE);
   if (isRecording(config, root)) fail(RECORDING);
   let timeline;

@@ -90,6 +90,8 @@ function normalize(config, foundation) {
     delete c.shorts.kit?.captionSlot
     delete c.shorts.why?.kit
   }
+  // the same-moment zoom check's thresholds are a QA key added on purpose (qa-same-moment.mjs)
+  if (c.qa) delete c.qa.sameMoment
   // a Short's packaging file has its own counts, a new packaging key on purpose (tools/packaging/lib/short.mjs)
   if (c.packaging) delete c.packaging.short
   // the capture switch is a new section on purpose (docs/how-to/capture-a-build.md); build is what videos did by hand
@@ -154,7 +156,7 @@ test('the only keys the branch adds to the default channel config are channel an
     }
   }
   walk(old, now, '')
-  const allowed = ['capture', 'channel', 'packaging.short', 'shorts.kit.captionSlot', 'preview.voice.engine', 'preview.voice.guideVoice', 'voice.free', 'voice.mode', 'youtube']
+  const allowed = ['capture', 'channel', 'packaging.short', 'preview.voice.engine', 'preview.voice.guideVoice', 'qa.sameMoment', 'shorts.kit.captionSlot', 'voice.free', 'voice.mode', 'youtube']
   assert.deepEqual(added.filter((k) => !allowed.includes(k)), [])
   assert.deepEqual(Object.keys(now.youtube).sort(), ['projectQuota', 'why'])
 })

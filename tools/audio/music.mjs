@@ -4,7 +4,7 @@
 // yt audio music index             convert any track still without a ready file, then measure the library into index.json
 // yt audio music find <words...> [--bpm 80-110] [--min-sec S] [--limit N]   search the index by title, mood and genre
 // yt audio music spots [cut.json] [--json]   the places music fits by default (intro, breaks, end), by beat and timeline time
-// yt audio music apply [cut.json] [--write]   show the studio's music picks by timeline time; --write adds the new SOURCES lines, then replaces music (and adds new media keys) in cut.json
+// yt audio music apply [cut.json | shorts/<name>/cut.json] [--write]   (a Short uses its own picks) show the studio's music picks by timeline time; --write adds the new SOURCES lines, then replaces music (and adds new media keys) in cut.json
 // yt audio music stems <track id> [--from <bundle.zip|folder>] [--keep bass,instruments,melody] [--as <name>]
 //                                  file a track's Epidemic stems; --keep sums some of them into a new library entry (no drums, say)
 // yt audio music extend <track id> --sec S [--as <name>] [--epidemic]
@@ -14,6 +14,7 @@
 import path from 'node:path';
 
 import { expandHome } from '../core/lib/project.mjs';
+import { withList } from '../core/lib/short.mjs';
 import { isRecording } from '../../hooks/lib/context.mjs';
 import { addMusic, buildMusicIndex, convertMissing, convertReady, fileMusicDownloads, loadMusicIndex, musicLibrary, musicSettings, musicSpots, rankMusic, writeMusicIndex } from './lib/music-library.mjs';
 import { speechOf } from './lib/speech.mjs';
@@ -190,16 +191,23 @@ export function music(ctx, argv, { fail, readCutFile }) {
     const pos = rest.filter((a) => a !== '--write');
     if (pos.length > 1 || pos.some((a) => a.startsWith('--'))) fail('usage: yt audio music apply [cut.json] [--write]');
     const { file, raw } = readCutFile(ctx, pos[0]);
+    // a Short (shorts/<name>/cut.json) has its own picks, in its own output folder, as the studio writes them
+    let lctx;
+    try {
+      lctx = withList(ctx, file);
+    } catch (e) {
+      fail(e.message);
+    }
     let picks;
     try {
-      picks = readMusicPicks(ctx.config);
+      picks = readMusicPicks(lctx.config);
     } catch (e) {
       fail(e.message);
     }
     if (!picks) fail('no music picks yet: open yt audio sfx studio');
     let r;
     try {
-      r = applyMusicPicks({ config: ctx.config, root: ctx.root, cutFile: file, raw, picks, write });
+      r = applyMusicPicks({ config: lctx.config, root: ctx.root, cutFile: file, raw, picks, write });
     } catch (e) {
       fail(e.message);
     }
@@ -207,6 +215,7 @@ export function music(ctx, argv, { fail, readCutFile }) {
     for (const l of r.lines) console.log(l);
     for (const k of r.newKeys) console.log(`New media key: ${k.key} -> ${k.path}`);
     for (const l of r.sourceLines) console.log(`New SOURCES line: ${l}`);
+    for (const c of r.kept ?? []) console.log(`Kept as it is (not in the studio picks): beat${c.to && c.to !== c.from ? `s ${c.from} to ${c.to}` : ` ${c.from}`}, ${c.src}`);
     if (!write) console.log('Nothing written. Run again with --write to apply.');
     else console.log('Written. Next: yt build. The new music SOURCES.md lines go in the next foundation commit.');
     return undefined;

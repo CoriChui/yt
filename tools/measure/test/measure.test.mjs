@@ -718,3 +718,70 @@ test('measureClient reads the Keychain items the channel config names', async ()
   await c.data('channels.list', 'channels', { params: {} })
   assert.deepEqual(asked, ['c-svc/c-acct', 't-svc/t-acct'])
 })
+
+// ---- a Short has its own shipped record and clocks; the long video's is never touched
+
+const SHORT_CUT = 'shorts/one/cut.json'
+function withShort(f) {
+  mkdirSync(join(f.root, 'shorts', 'one'), { recursive: true })
+  writeFileSync(join(f.root, SHORT_CUT), JSON.stringify(CUT))
+  return f
+}
+const shortShipped = (f) => JSON.parse(readFileSync(join(f.root, 'shorts', 'one', 'measure', 'shipped.json'), 'utf8'))
+
+test('yt shipped on a Short writes shorts/<name>/measure/shipped.json and never touches the long record or the scout link', () => {
+  const f = withShort(folder())
+  setDetail(f, { publishedAt: recent() })
+  const longRec = JSON.stringify({ videoId: 'LONGLONGLON', at: '2026-11-08T10:00:00Z', publishedAt: '2026-11-08T10:00:00Z' })
+  writeFileSync(join(f.root, 'measure', 'shipped.json'), longRec)
+  const r = f.run('shipped', SHORT_CUT, 'https://youtu.be/abcdefghijk')
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(readFileSync(join(f.root, 'measure', 'shipped.json'), 'utf8'), longRec, 'the long record is byte for byte the same')
+  assert.doesNotMatch(f.calls(), /shipped/, 'a Short never re-links the long video pitch in the scout')
+  const s = shortShipped(f)
+  assert.equal(s.videoId, 'abcdefghijk')
+  assert.equal(s.pitch, null)
+  assert.match(r.stdout, /shorts\/one\/measure\/shipped\.json/)
+  assert.match(r.stdout, /48 h reading due .*: yt measure shorts\/one\/cut\.json --label 48h/)
+  assert.match(r.stdout, /7 d reading due .*: yt measure shorts\/one\/cut\.json --label 7d/)
+  assert.match(r.stdout, /undo: yt shipped shorts\/one\/cut\.json --clear/)
+})
+
+test('yt shipped inside a Short folder defaults to that Short, and --clear and --trimmed-end act on the Short record only', () => {
+  const f = withShort(folder())
+  setDetail(f, { publishedAt: recent() })
+  const longRec = JSON.stringify({ videoId: 'LONGLONGLON', at: '2026-11-08T10:00:00Z' })
+  writeFileSync(join(f.root, 'measure', 'shipped.json'), longRec)
+  const inShort = (...a) => spawnSync(process.execPath, [yt, ...a], { cwd: join(f.root, 'shorts', 'one'), encoding: 'utf8', env: { ...process.env, YT_PROJECT: '', HOME: f.dir, YT_PUBLISH_TIME_NO_API: '1' } })
+  assert.equal(inShort('shipped', 'abcdefghijk').status, 0)
+  assert.equal(shortShipped(f).videoId, 'abcdefghijk')
+  assert.equal(inShort('shipped', '--trimmed-end', '20').status, 0)
+  assert.equal(shortShipped(f).trimmedEndAt, 20)
+  assert.equal(inShort('shipped', '--clear').status, 0)
+  assert.ok(!existsSync(join(f.root, 'shorts', 'one', 'measure', 'shipped.json')))
+  assert.equal(readFileSync(join(f.root, 'measure', 'shipped.json'), 'utf8'), longRec)
+})
+
+test('yt shipped --clear on a Short with no record says so and leaves the long record alone', () => {
+  const f = withShort(folder())
+  writeFileSync(join(f.root, 'measure', 'shipped.json'), '{"videoId":"LONGLONGLON"}')
+  const r = f.run('shipped', SHORT_CUT, '--clear')
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /shorts\/one\/measure\/shipped\.json/)
+  assert.ok(existsSync(join(f.root, 'measure', 'shipped.json')))
+})
+
+test('yt measure on a Short reads its own record and writes its readings in its own folder, never the long ones', () => {
+  const f = withShort(folder())
+  const longRec = JSON.stringify({ videoId: 'LONGLONGLON', at: '2026-11-08T10:00:00Z' })
+  writeFileSync(join(f.root, 'measure', 'shipped.json'), longRec)
+  assert.equal(f.run('measure', SHORT_CUT, '--label', '48h').status, 1, 'no Short record yet: the long one is not a stand-in')
+  writeFileSync(join(f.root, 'shorts', 'one', 'measure.tmp'), '')
+  mkdirSync(join(f.root, 'shorts', 'one', 'measure'), { recursive: true })
+  writeFileSync(join(f.root, 'shorts', 'one', 'measure', 'shipped.json'), JSON.stringify({ videoId: 'abcdefghijk', at: '2026-11-08T10:00:00Z', pitch: null, noPitchReason: 'a Short' }))
+  const r = f.run('measure', SHORT_CUT, '--label', '48h')
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.ok(existsSync(join(f.root, 'shorts', 'one', 'measure', '48h.json')))
+  assert.ok(!existsSync(join(f.root, 'measure', '48h.json')), 'the long reading is not written')
+  assert.equal(readFileSync(join(f.root, 'measure', 'shipped.json'), 'utf8'), longRec)
+})

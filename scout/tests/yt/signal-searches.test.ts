@@ -76,6 +76,17 @@ describe('refreshSignalSearches', () => {
     const [first] = refreshSignalSearches(NOW, sources());
     expect(first?.query).toBe('gta 6');
   });
+
+  it('a one-word theme that is an everyday word ("car", "secret") is no search; a rare name still is', () => {
+    const chart = (id: string, ch: string, title: string) =>
+      db.prepare(`INSERT INTO chart_videos VALUES (?, 'US', '0', 1, ?, 'A', ?, '2026-11-18T00:00:00Z', 50000, 600, 0, 9, '2026-11-20T10:00:00Z')`).run(id, ch, title);
+    chart('c1', 'UCa', 'Fastest car ever'); chart('c2', 'UCb', 'Cheapest car ever');
+    chart('c3', 'UCc', 'Gilla monster hunt'); chart('c4', 'UCd', 'Gilla speedrun');
+    const everyday = (w: string) => ['car', 'monster', 'hunt', 'fastest', 'cheapest', 'ever', 'speedrun'].includes(w);
+    const got = refreshSignalSearches(NOW, sources(), undefined, everyday).map((s) => s.query);
+    expect(got).toContain('gilla');
+    expect(got).not.toContain('car');
+  });
 });
 
 describe('discovery run', () => {
