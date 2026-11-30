@@ -12,6 +12,8 @@ The sound studio is a local page where you hear each cue of a cut over the previ
 5. `yt audio sfx studio [cut.json] [--port N]` opens the page. It prints a local address; open it in your browser.
 6. `yt audio sfx apply [cut.json]` shows the picks as changes to the cut list. It writes nothing.
 7. `yt audio sfx apply [cut.json] --write` writes them. Only the `sfx` key of `cut.json` changes.
+
+For a Short, give its list to the studio, `apply`, `check` and `moments`: `yt audio sfx apply shorts/<name>/cut.json`. The picks, the sound plan (`sfx-proposal.json`) and the tones then live in the Short's own output folder, and the long video's are never read or written. The library and the cue folder stay shared, so a Short's cues are files of the same folder.
 8. `yt build` again, to hear the new cues in the preview and the timeline.
 
 `index`, `inbox`, `studio` and `apply --write` refuse while OBS records, and the recording guard denies them too. Run them after `yt rec stop`. `find`, `list` and `apply` without `--write` are light and may run any time.

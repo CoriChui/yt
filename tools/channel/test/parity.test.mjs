@@ -90,6 +90,8 @@ function normalize(config, foundation) {
     delete c.shorts.kit?.captionSlot
     delete c.shorts.why?.kit
   }
+  // the same-moment zoom check's thresholds are a QA key added on purpose (qa-same-moment.mjs)
+  if (c.qa) delete c.qa.sameMoment
   // a final import queues a render job, a new resolve key on purpose; its why text and the master preset's changed with it
   if (c.resolve) {
     delete c.resolve.renderQueue
@@ -157,7 +159,7 @@ test('the only keys the branch adds to the default channel config are channel an
     }
   }
   walk(old, now, '')
-  const allowed = ['capture', 'channel', 'shorts.kit.captionSlot', 'preview.voice.engine', 'preview.voice.guideVoice', 'resolve.renderQueue', 'resolve.why.renderQueue', 'voice.free', 'voice.mode', 'youtube']
+  const allowed = ['capture', 'channel', 'preview.voice.engine', 'preview.voice.guideVoice', 'qa.sameMoment', 'resolve.renderQueue', 'resolve.why.renderQueue', 'shorts.kit.captionSlot', 'voice.free', 'voice.mode', 'youtube']
   assert.deepEqual(added.filter((k) => !allowed.includes(k)), [])
   assert.deepEqual(Object.keys(now.youtube).sort(), ['projectQuota', 'why'])
 })

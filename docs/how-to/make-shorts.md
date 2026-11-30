@@ -155,6 +155,12 @@ A stack's bottom panel is not held to the safe box. Voice start is read from the
 
 A Short's lines are read by the owner's clone: `yt voice clone read shorts/<name>/cut.json`, then the steps in [clone-the-voice.md](clone-the-voice.md#a-short). The cloned beats carry `synthetic` and the owner ticks the synthetic box at upload (QA rule `shorts-synthetic-unmarked`). The booth, `yt voice approve` and `yt voice claims` work on the long cut only and refuse a Short's list, so a Short never writes its lines into the long video's booth state or approvals.
 
-## Not here yet
+## After the export
 
-Picking the moments, testing a Short's hook, the export and the packaging come in later steps.
+These take the Short's list the same way `yt build` does (`shorts/<name>/cut.json`, or run inside `shorts/<name>/`).
+
+- `yt export check shorts/<name>/cut.json [file]` judges the Short's export against its own timeline (`<output>/shorts/<name>/build/last-timeline.json`, so a 1080x1920 file at 873 frames matches a Short of 873 frames). With no file it takes the newest export in `<output>/shorts/<name>/export/`. It writes `<output>/shorts/<name>/build/export-check.json` and never reads or writes the long video's records. A path to an export file under `<output>/shorts/<name>/` finds the Short without the list. A Short that was never built stops with "no built timeline on record", it does not fall back to the long timeline.
+- `yt shipped shorts/<name>/cut.json <video id or link>` records the upload in `shorts/<name>/measure/shipped.json`, with its own 48 h and 7 d clocks. It does not call the scout (a Short has no pitch of its own and the scout keeps one link per pitch), so the record has `"pitch": null`. The long video's `measure/shipped.json` is never touched. `yt measure shorts/<name>/cut.json --label 48h` reads that record and writes `shorts/<name>/measure/48h.json`. A Short is not ranked against the long videos and adds no findings to the shared notes.
+- `yt audio music apply shorts/<name>/cut.json` reads the music picks in the Short's own output folder (`<output>/shorts/<name>/audio/music-picks.json`), which `yt audio sfx studio shorts/<name>/cut.json` writes there, and changes only that Short's `cut.json`.
+
+Picking the moments, testing a Short's hook and the packaging come in later steps.

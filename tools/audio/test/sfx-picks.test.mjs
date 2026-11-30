@@ -459,3 +459,51 @@ test('sfx moments gives the cut stamp for the plan, and warns when the plan has 
   fs.writeFileSync(plan, JSON.stringify({ cues }));
   assert.match(moments().stdout, /^warning: the sound plan has no cut stamp/m);
 });
+
+// ---- a Short: its picks, its stamp and its cut.json, never the long video's
+
+test('yt audio sfx apply on a Short reads that Short\'s picks and writes only its cut.json and the shared cue folder', () => {
+  const s = setup();
+  fs.writeFileSync(path.join(s.lib, 'index.json'), JSON.stringify(s.index));
+  fs.writeFileSync(path.join(s.dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, paths: { output: s.out }, audio: { sfx: { dir: s.cues, sources: s.sources, library: s.lib } } }));
+  const shortDir = path.join(s.dir, 'shorts', 's1');
+  fs.mkdirSync(shortDir, { recursive: true });
+  const shortCut = path.join(shortDir, 'cut.json');
+  fs.writeFileSync(shortCut, fs.readFileSync(s.cutFile));
+  const longBefore = fs.readFileSync(s.cutFile, 'utf8');
+  const yt = (...args) => spawnSync('node', [AUDIO, 'sfx', 'apply', ...args], { cwd: s.dir, encoding: 'utf8' });
+  const shortCfg = { paths: { output: path.join(s.out, 'shorts', 's1') } };
+  assert.equal(yt('shorts/s1/cut.json').status, 1, 'no picks for the Short yet');
+  // long picks exist and must not be used for the Short
+  writePicks(s.config, s.picks([{ at: 7.5, id: 'c3', gain: -3, pitch: 0 }]));
+  const wrong = yt('shorts/s1/cut.json');
+  assert.equal(wrong.status, 1);
+  assert.match(wrong.stderr, /no picks yet/);
+  const raw = JSON.parse(fs.readFileSync(shortCut, 'utf8'));
+  writePicks(shortCfg, { ...s.picks([{ at: 7.5, id: 'c3', gain: -12, pitch: 0 }]), cut: shortCut, stamp: cutStampOf({ raw, file: shortCut, root: s.dir }) });
+  const dry = yt('shorts/s1/cut.json');
+  assert.equal(dry.status, 0, dry.stderr);
+  assert.match(dry.stdout, /gain -9 to -12 dB/);
+  const w = yt('shorts/s1/cut.json', '--write');
+  assert.equal(w.status, 0, w.stderr);
+  assert.equal(JSON.parse(fs.readFileSync(shortCut, 'utf8')).sfx[0].file, 'kenney-pack-click3.wav');
+  assert.equal(fs.readFileSync(s.cutFile, 'utf8'), longBefore, 'the long cut list is untouched');
+});
+
+test('yt audio sfx check and moments on a Short read the Short\'s own plan folder', () => {
+  const s = setup();
+  fs.writeFileSync(path.join(s.dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, paths: { output: s.out }, audio: { sfx: { dir: s.cues, sources: s.sources, library: s.lib } } }));
+  const shortDir = path.join(s.dir, 'shorts', 's1');
+  fs.mkdirSync(shortDir, { recursive: true });
+  const shortCut = path.join(shortDir, 'cut.json');
+  fs.writeFileSync(shortCut, JSON.stringify({ ...s.raw, beats: [{ scene: 'S1', label: 'A', placeholder: 10, peak: 'reveal' }], sfx: [] }));
+  // a plan in the long output must not be counted for the Short; one in the Short's own folder is
+  const plan = (dir, n) => {
+    fs.mkdirSync(path.join(dir, 'audio'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'audio', 'sfx-proposal.json'), JSON.stringify({ cues: Array.from({ length: n }, (_, i) => ({ at: i + 1, moment: 'm' })) }));
+  };
+  plan(s.out, 3);
+  plan(path.join(s.out, 'shorts', 's1'), 1);
+  const j = JSON.parse(spawnSync('node', [AUDIO, 'sfx', 'moments', 'shorts/s1/cut.json', '--json'], { cwd: s.dir, encoding: 'utf8' }).stdout);
+  assert.equal(j.proposed, 1);
+});

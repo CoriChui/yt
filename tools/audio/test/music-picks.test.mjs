@@ -251,3 +251,86 @@ test('a track listed only under another section still gets its line', () => {
   const r = s.run(s.picks([swap()]));
   assert.equal(r.sourceLines.length, 1);
 });
+
+// ---- append, never replace: a cue the picks never saw (added to cut.json after the studio opened) is kept
+
+const CITY = { src: 'city-sound', from: 3, gain: -7.1, in: 0.2, fadeIn: 0.5, fadeOut: 0.5, dynamic: false }
+function withCityCue(s) {
+  const picks = s.picks([swap({ gain: -9 })]) // the studio saw one cue
+  s.raw.media['city-sound'] = '/x/city.wav'
+  s.raw.music = [...s.raw.music, CITY] // the owner asked for a city sound after that
+  fs.writeFileSync(s.cutFile, `${JSON.stringify(s.raw, null, 2)}\n`)
+  return picks
+}
+
+test('a cue added to cut.json after the studio opened is kept as written, after the cues apply writes', () => {
+  const s = setup()
+  const picks = withCityCue(s)
+  const r = s.run(picks, { write: true })
+  assert.equal(r.lines.length, 1)
+  assert.deepEqual(r.kept.map((c) => c.src), ['city-sound'])
+  const after = JSON.parse(fs.readFileSync(s.cutFile, 'utf8'))
+  assert.deepEqual(after.music.map((c) => c.src), ['music-paper-lanterns', 'city-sound'])
+  assert.deepEqual(after.music[1], CITY, 'byte for byte the cue as it was')
+  assert.equal(after.media['city-sound'], '/x/city.wav')
+})
+
+test('the kept cue shows in a dry run and nothing is written; with nothing else to change nothing is written at all', () => {
+  const s = setup()
+  const picks = withCityCue(s)
+  const before = s.snapshot()
+  const dry = s.run(picks)
+  assert.deepEqual(dry.kept.map((c) => c.src), ['city-sound'])
+  assert.equal(s.snapshot(), before)
+  const same = s.run({ ...picks, proposed: [{ ...s.raw.music[0], base: 0 }] }, { write: true })
+  assert.deepEqual(same.lines, [])
+  assert.equal(s.snapshot(), before)
+})
+
+test('a cue the owner removed in the studio is still removed, and a cue the picks never saw is still kept', () => {
+  const s = setup()
+  const picks = withCityCue(s)
+  const r = s.run({ ...picks, proposed: [{ src: 'music-quiet-hours', from: 2, gain: -12 }] }, { write: true })
+  assert.ok(r.lines.some((l) => /beats 1 to 2 removed/.test(l)))
+  const after = JSON.parse(fs.readFileSync(s.cutFile, 'utf8'))
+  assert.deepEqual(after.music.map((c) => c.src), ['music-quiet-hours', 'city-sound'])
+})
+
+test('a cue the picks saw that was changed by hand still refuses', () => {
+  const s = setup()
+  const picks = withCityCue(s)
+  s.raw.music[0] = { ...s.raw.music[0], gain: -20 }
+  assert.throws(() => s.run(picks, { write: true }), /changed since the studio opened/)
+})
+
+// ---- a Short: its picks, its stamp and its cut.json, never the long video's
+
+test('yt audio music apply on a Short reads that Short\'s picks and writes only its cut.json', () => {
+  const s = setup()
+  fs.writeFileSync(path.join(s.dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, paths: { output: s.out }, audio: { music: { library: s.lib, sources: s.sources } } }))
+  writeMusicIndex(s.lib, s.index)
+  const shortDir = path.join(s.dir, 'shorts', 's1')
+  fs.mkdirSync(shortDir, { recursive: true })
+  const shortCut = path.join(shortDir, 'cut.json')
+  fs.writeFileSync(shortCut, fs.readFileSync(s.cutFile))
+  const longBefore = fs.readFileSync(s.cutFile, 'utf8')
+  const yt = (...args) => spawnSync('node', [AUDIO, 'music', 'apply', ...args], { cwd: s.dir, encoding: 'utf8' })
+  // the Short's picks live in the Short's own output folder
+  const shortCfg = { paths: { output: path.join(s.out, 'shorts', 's1') } }
+  const raw = JSON.parse(fs.readFileSync(shortCut, 'utf8'))
+  assert.equal(yt('shorts/s1/cut.json').status, 1, 'no picks for the Short yet')
+  // long picks exist and must not be used for the Short
+  writeMusicPicks({ paths: { output: s.out } }, s.picks([swap({ gain: -1 })]))
+  const wrong = yt('shorts/s1/cut.json')
+  assert.equal(wrong.status, 1)
+  assert.match(wrong.stderr, /no music picks yet/)
+  const p = { ...s.picks([swap({ gain: -9 })]), cut: shortCut, stamp: cutStampOf({ raw, file: shortCut, root: s.dir }) }
+  writeMusicPicks(shortCfg, p)
+  const dry = yt('shorts/s1/cut.json')
+  assert.equal(dry.status, 0, dry.stderr)
+  assert.match(dry.stdout, /gain -12 to -9 dB/)
+  const w = yt('shorts/s1/cut.json', '--write')
+  assert.equal(w.status, 0, w.stderr)
+  assert.equal(JSON.parse(fs.readFileSync(shortCut, 'utf8')).music[0].src, 'music-paper-lanterns')
+  assert.equal(fs.readFileSync(s.cutFile, 'utf8'), longBefore, 'the long cut list is untouched')
+})

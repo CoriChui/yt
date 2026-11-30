@@ -3,7 +3,7 @@
 The final mix comes out of Resolve. You set the master once per project, export into the video's export folder, and run one check on the file before packaging. Agents never upload. No tool rewrites, re-muxes or normalizes an export (owner decision D3, 2026-11-14).
 
 ```
-yt export check [export.mp4|mov] [--json]
+yt export check [shorts/<name>/cut.json] [export.mp4|mov] [--json]
 ```
 
 ## 1. The master preset
@@ -40,6 +40,8 @@ Export the newest timeline whole, from the Deliver page, into `<output>/export/`
 ## 3. Run the check
 
 `yt export check` with no file takes the newest `.mp4` or `.mov` in that folder (dotfiles left out). It runs mixcheck's two ffmpeg scans once, so it refuses while OBS records. Run it after `yt rec stop`.
+
+For a Short, name its list (`yt export check shorts/<name>/cut.json`), run inside `shorts/<name>/`, or give an export file under `<output>/shorts/<name>/`. The check then uses the Short's own timeline record, export folder and `export-check.json` (all under `<output>/shorts/<name>/`), and never touches the long video's.
 
 Each check prints one line, `ok`, `warn` or `fail`, with its numbers. Times are timeline times (`m:ss.s`). The last line is the summary, for example `export check: PASS (2 warnings) for <file>, timeline "<name>"`. Any `fail` exits 1. Warnings do not.
 

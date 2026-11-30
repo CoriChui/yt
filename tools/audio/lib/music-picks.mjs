@@ -7,7 +7,8 @@
 // A cue names exactly one of src and id. A cue without `base` was added.
 //
 // apply shows the changes by timeline time and beat. With write it adds the SOURCES.md lines for tracks not listed yet, then
-// writes cut.json once: only `music` and new `media` keys change, an existing media key never does. Every check runs before the first write.
+// writes cut.json once: only `music` and new `media` keys change, an existing media key never does. A music cue the picks never saw
+// (added to cut.json after the studio opened) is kept as written, after the others: apply appends, it never replaces the list. Every check runs before the first write.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -144,6 +145,20 @@ export function diffMusic(base, proposed, { titleOf = (c) => c.src, starts = nul
   return lines;
 }
 
+/**
+ * The cues of the cut's music (the same objects) that no cue of the picks' base matches, when every base cue is found
+ * in it. When one is not found the cut changed under the picks, and none is called unseen: the caller refuses.
+ */
+function unseenCues(base, music) {
+  const free = [...music];
+  for (const b of base) {
+    const i = free.findIndex((c) => isDeepStrictEqual(c, b));
+    if (i < 0) return [];
+    free.splice(i, 1);
+  }
+  return free;
+}
+
 const readyFile = (entry, library) => path.join(library, entry.ready);
 /** A path as cut.json writes it: under the home folder as ~/..., else absolute. */
 const written = (abs) => {
@@ -160,8 +175,12 @@ const written = (abs) => {
  */
 export function applyMusicPicks({ config, root, cutFile, raw, picks, index = loadMusicIndex(musicLibrary(config)), write = false, now = new Date() }) {
   if (path.resolve(picks.cut ?? '') !== path.resolve(cutFile)) throw new Error(`these music picks are for ${picks.cut}`);
-  if (cutStampOf({ raw, file: cutFile, root }) !== picks.stamp) throw new Error('the cut changed since the studio opened; open the studio again');
-  if (!isDeepStrictEqual(picks.base ?? [], raw.music ?? [])) throw new Error('the music cues in cut.json changed since the studio opened; open the studio again');
+  // a cue the picks never saw (added to cut.json after the studio opened) is not ours to judge or drop: it is kept as written.
+  // Every cue the picks did see must still be there unchanged.
+  const extras = unseenCues(picks.base ?? [], raw.music ?? []);
+  const seenRaw = extras.length ? { ...raw, music: (raw.music ?? []).filter((c) => !extras.includes(c)) } : raw;
+  if (cutStampOf({ raw: seenRaw, file: cutFile, root }) !== picks.stamp) throw new Error('the cut changed since the studio opened; open the studio again');
+  if (!isDeepStrictEqual(picks.base ?? [], seenRaw.music ?? [])) throw new Error('the music cues in cut.json changed since the studio opened; open the studio again');
   for (const [k, v] of Object.entries(picks.baseMedia ?? {})) {
     if (raw.media?.[k] !== v) throw new Error(`media "${k}" in cut.json changed since the studio opened; open the studio again`);
   }
@@ -253,6 +272,7 @@ export function applyMusicPicks({ config, root, cutFile, raw, picks, index = loa
     if (n.dynamic !== null) cue.dynamic = n.dynamic;
     return cue;
   });
+  music.push(...extras);
   const problems = [];
   const abs = Object.fromEntries(Object.entries(media).map(([k, v]) => [k, expandHome(v)]));
   readMusic(music, abs, cut.beats.length, problems);
@@ -281,8 +301,8 @@ export function applyMusicPicks({ config, root, cutFile, raw, picks, index = loa
 
   const lines = diffMusic(baseCues, resolved, { titleOf: (c) => titles.get(c.src) ?? c.src, starts });
   // nothing changes: nothing is written, not even cut.json
-  if (!lines.length) return { lines, newKeys: [], sourceLines: [] };
-  if (!write) return { lines, newKeys, sourceLines };
+  if (!lines.length) return { lines, newKeys: [], sourceLines: [], kept: extras };
+  if (!write) return { lines, newKeys, sourceLines, kept: extras };
   if (sourceLines.length) {
     fs.writeFileSync(`${sourcesFile}.part`, addSourceLines(text, sourceLines));
     fs.renameSync(`${sourcesFile}.part`, sourcesFile);
@@ -291,5 +311,5 @@ export function applyMusicPicks({ config, root, cutFile, raw, picks, index = loa
   if (newKeys.length) out.media = { ...(raw.media ?? {}), ...Object.fromEntries(newKeys.map((k) => [k.key, k.path])) };
   fs.writeFileSync(`${cutFile}.part`, `${JSON.stringify(out, null, 2)}\n`);
   fs.renameSync(`${cutFile}.part`, cutFile);
-  return { lines, newKeys, sourceLines };
+  return { lines, newKeys, sourceLines, kept: extras };
 }
