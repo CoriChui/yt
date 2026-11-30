@@ -10,7 +10,7 @@
 //   Lists every beat whose line is in the clone (the sidecar of voice.file) and has no `synthetic`; --write adds it.
 //   A Short's voice.file is its own shorts/<name>/voice.wav, so its sidecar is shorts/<name>/voice.json.
 // yt voice clone pronunciation [--dry-run]
-//   Makes the channel's pronunciation dictionary at the voice service match voice.clone.pronunciation (read does this on its own).
+//   Makes the pronunciation dictionary for this video's rules at the voice service, if it isn't there (read does this on its own).
 // Only the owner's clone (voice.clone.voiceId, from config only). The key is read from the Keychain at call time and
 // never printed. --dry-run says what would be sent and sends nothing. Read and revoice refuse while OBS records.
 // See docs/how-to/clone-the-voice.md.
@@ -202,7 +202,7 @@ function mark(args) {
   console.log(`marked ${plural(idx.length, 'beat')} synthetic in ${cutFile}: ${idx.map((i) => where(i)).join('; ')}`)
 }
 
-/** yt voice clone pronunciation [--dry-run]: makes the channel's dictionary match voice.clone.pronunciation (and the video's additions). */
+/** yt voice clone pronunciation [--dry-run]: makes the dictionary for the channel's rules and the video's additions. */
 async function pronunciation(args) {
   const { opt } = parseArgs(args, [], ['--dry-run'])
   const { config } = project()
@@ -213,7 +213,7 @@ async function pronunciation(args) {
   }
   for (const r of cfg.pronunciation) console.log(`  ${r.word} -> ${r.alias !== undefined ? `say "${r.alias}"` : `/${r.phoneme}/ (${r.alphabet})`}`)
   if (opt['--dry-run']) {
-    console.log(`dry run: dictionary ${cfg.pronunciationName} would be made to match these ${cfg.pronunciation.length} rules; nothing was sent`)
+    console.log(`dry run: dictionary ${cfg.pronunciationName} would hold these ${plural(cfg.pronunciation.length, 'rule')}; nothing was sent`)
     return
   }
   let d

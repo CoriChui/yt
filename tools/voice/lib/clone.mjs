@@ -309,7 +309,7 @@ export async function runRead({ lines, cfg, voiceId, pron = {}, only = null, out
   const cached = wanted.length - toMake.length
   if (dryRun) return { toMake: toMake.length, cached, chars: toMake.reduce((n, it) => n + it.body.text.length, 0) }
   if (toMake.length) await checkOwnVoice(client, voiceId, cfg.read.model)
-  // the channel's dictionary (made or brought up to date once), named on every line sent
+  // the dictionary for these rules (made once), named on every line sent
   const dict = toMake.length ? await syncDictionary({ client, cfg, log }) : null
   for (const it of toMake) {
     const sendBody = dict ? { ...it.body, pronunciation_dictionary_locators: locatorsFor(dict) } : it.body

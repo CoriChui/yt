@@ -9,13 +9,13 @@ import { test } from 'node:test'
 import { loadConfig } from '../../core/lib/project.mjs'
 import { boothLines } from '../lib/booth-lines.mjs'
 import { cloneConfig, vendorClient } from '../lib/clone-vendor.mjs'
-import { mergePronunciation, syncDictionary, stateFile } from '../lib/clone-pronunciation.mjs'
+import { dictionaryName, mergePronunciation, syncDictionary, stateFile } from '../lib/clone-pronunciation.mjs'
 import { readItems, runRead } from '../lib/clone.mjs'
 
 const CAUGHT = { word: 'caught', phoneme: 'ˈkɑt', alphabet: 'ipa' }
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'yt-pron-'))
 const baseCfg = (cache, pronunciation = [CAUGHT]) => ({
-  cache, format: 'wav_48000', pronunciationName: 'yt-test', pronunciation: mergePronunciation(pronunciation),
+  cache, format: 'wav_48000', pronunciationName: dictionaryName('test', mergePronunciation(pronunciation)), pronunciation: mergePronunciation(pronunciation),
   read: { model: 'eleven_v4', settings: { stability: 0.5 } },
 })
 const mk = (...texts) => boothLines({ name: 't', beats: texts.map((voice, i) => ({ label: `B${i}`, placeholder: 3, voice })) }, { config: { audio: { lead: 0.25, tail: 0.3 }, timeline: { fps: 30, width: 320, height: 180 } } })
@@ -50,7 +50,7 @@ test('config: agent-devlog carries the caught rule with a why; cloneConfig reads
   assert.match(dev.voice.clone.why.pronunciation, /2026-11-30/)
   const c = cloneConfig({ channel: { id: 'agent-devlog' }, voice: { clone: { pronunciation: [CAUGHT], pronunciationAdd: [{ word: 'sql', alias: 'sequel' }] } } })
   assert.equal(c.pronunciation.length, 2)
-  assert.equal(c.pronunciationName, 'yt-agent-devlog')
+  assert.match(c.pronunciationName, /^yt-agent-devlog-[0-9a-f]{10}$/)
 })
 
 test('cache key: changes only for lines that hold a listed word', () => {
@@ -72,38 +72,51 @@ test('cache key: changes only for lines that hold a listed word', () => {
   assert.equal(w[1].key, readItems({ lines: mk('Caught!', 'a caughtx b'), cfg: baseCfg(cache, []), voiceId: 'v' })[1].key)
 })
 
-test('sync: creates once, then updates only when the rules change', async () => {
+test('a word added in one video never reaches another video or the channel', async () => {
   const cache = tmp()
-  const { fetch, calls } = stubFetch((url) => ({ json: url.endsWith('add-from-rules') ? { id: 'dict1', version_id: 'v1' } : { id: 'dict1', version_id: 'v2' } }))
+  let n = 0
+  const { fetch, calls } = stubFetch(() => ({ json: { id: `dict${++n}`, version_id: `v${n}` } }))
+  const client = vendorClient({ keychain: { service: 's', account: null }, fetch, secret: () => 'k' })
+  const of = (clone) => ({ ...cloneConfig({ channel: { id: 'dev' }, voice: { clone } }), cache })
+  const plain = of({ pronunciation: [CAUGHT] })
+  const withWord = of({ pronunciation: [CAUGHT], pronunciationAdd: [{ word: 'sql', alias: 'sequel' }] })
+  const replaced = of({ pronunciation: [{ word: 'sql', alias: 'ess queue ell' }] })
+  const a = await syncDictionary({ client, cfg: plain })
+  const b = await syncDictionary({ client, cfg: withWord })
+  const c = await syncDictionary({ client, cfg: replaced })
+  assert.equal(new Set([a.id, b.id, c.id]).size, 3, 'three sets of rules, three dictionaries')
+  assert.equal((await syncDictionary({ client, cfg: plain })).id, a.id, 'the channel still has its own')
+  assert.equal(calls.length, 3)
+  assert.deepEqual(calls[0].body.rules.map((r) => r.string_to_replace), ['caught'])
+  assert.deepEqual(calls[1].body.rules.map((r) => r.string_to_replace), ['caught', 'sql'])
+})
+
+test('a video may add its own words: the key passes the schema', () => {
+  const root = tmp()
+  const v = { slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, voice: { clone: { pronunciationAdd: [{ word: 'sql', alias: 'sequel' }] } } }
+  fs.writeFileSync(path.join(root, 'video.json'), JSON.stringify(v))
+  const { config, errors } = loadConfig(root)
+  assert.deepEqual(errors.filter((e) => /pronunciation/.test(e)), [])
+  assert.deepEqual(config.voice.clone.pronunciationAdd, v.voice.clone.pronunciationAdd)
+})
+
+test('sync: creates once; a reply with no id is refused', async () => {
+  const cache = tmp()
+  const { fetch, calls } = stubFetch(() => ({ json: { id: 'dict1', version_id: 'v1' } }))
   const client = vendorClient({ keychain: { service: 's', account: null }, fetch, secret: () => 'k' })
   const cfg = baseCfg(cache)
   const a = await syncDictionary({ client, cfg })
   assert.equal(a.action, 'created')
-  assert.equal(calls.length, 1)
   assert.match(calls[0].url, /\/v1\/pronunciation-dictionaries\/add-from-rules$/)
-  assert.equal(calls[0].body.name, 'yt-test')
+  assert.equal(calls[0].body.name, cfg.pronunciationName)
   assert.deepEqual(calls[0].body.rules, [{ string_to_replace: 'caught', case_sensitive: false, word_boundaries: true, type: 'phoneme', phoneme: 'ˈkɑt', alphabet: 'ipa' }])
   assert.equal(calls[0].init.headers['xi-api-key'], 'k')
   assert.equal((await syncDictionary({ client, cfg })).action, 'unchanged')
   assert.equal(calls.length, 1, 'same rules: no call')
-  const b = await syncDictionary({ client, cfg: baseCfg(cache, [CAUGHT, { word: 'sql', alias: 'sequel' }]) })
-  assert.equal(b.action, 'updated')
-  assert.equal(calls.length, 2)
-  assert.match(calls[1].url, /\/pronunciation-dictionaries\/dict1\/set-rules$/)
-  assert.equal(calls[1].body.rules.length, 2)
-  assert.equal(JSON.parse(fs.readFileSync(stateFile(cache, 'yt-test'), 'utf8')).versionId, 'v2')
+  assert.equal(JSON.parse(fs.readFileSync(stateFile(cache, cfg.pronunciationName), 'utf8')).versionId, 'v1')
   assert.equal(await syncDictionary({ client, cfg: baseCfg(cache, []) }), null)
-})
-
-test('sync: a dictionary deleted at the service is made again', async () => {
-  const cache = tmp()
-  let n = 0
-  const { fetch } = stubFetch((url) => (url.includes('set-rules') ? { status: 404, body: 'gone' } : { json: { id: `d${++n}`, version_id: 'v' } }))
-  const client = vendorClient({ keychain: { service: 's', account: null }, fetch, secret: () => 'k' })
-  await syncDictionary({ client, cfg: baseCfg(cache) })
-  const r = await syncDictionary({ client, cfg: baseCfg(cache, [CAUGHT, { word: 'a', alias: 'b' }]) })
-  assert.equal(r.action, 'created')
-  assert.equal(r.id, 'd2')
+  const { fetch: f2 } = stubFetch(() => ({ json: {} }))
+  await assert.rejects(syncDictionary({ client: vendorClient({ keychain: { service: 's', account: null }, fetch: f2, secret: () => 'k' }), cfg: baseCfg(tmp()) }), /no id/)
 })
 
 test('read: every line sent carries the dictionary locators; a dry run sends nothing', async () => {
@@ -113,7 +126,6 @@ test('read: every line sent carries the dictionary locators; a dry run sends not
   const client = {
     voice: async () => ({ name: 'me', category: 'professional' }),
     createDictionary: async () => ({ id: 'dict1', version_id: 'v1' }),
-    setRules: async () => { throw new Error('not expected') },
     speak: async (id, body) => { sent.push(body); return Buffer.from('x') },
   }
   const cfg = baseCfg(cache)
@@ -139,7 +151,6 @@ test('read: only the line with a listed word is made again when a rule is added'
   const client = {
     voice: async () => ({ name: 'me', category: 'professional' }),
     createDictionary: async () => ({ id: 'd', version_id: 'v1' }),
-    setRules: async () => ({ id: 'd', version_id: 'v2' }),
     speak: async (id, body) => { sent.push(body.text); return Buffer.from('x') },
   }
   const dec = () => new Float32Array(4800)

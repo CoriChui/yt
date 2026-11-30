@@ -4,13 +4,14 @@
 // logged or written, and no error message carries it.
 import { keychainSecret } from '../../core/lib/keychain.mjs'
 import { expandHome } from '../../core/lib/project.mjs'
-import { mergePronunciation } from './clone-pronunciation.mjs'
+import { dictionaryName, mergePronunciation } from './clone-pronunciation.mjs'
 
 const API = 'https://api.elevenlabs.io/v1'
 
 /** voice.clone with its defaults filled in and the cache folder expanded. */
 export function cloneConfig(config) {
   const c = config.voice?.clone ?? {}
+  const pronunciation = mergePronunciation(c.pronunciation, c.pronunciationAdd)
   return {
     vendor: c.vendor ?? 'elevenlabs',
     voiceId: c.voiceId ?? null,
@@ -19,8 +20,8 @@ export function cloneConfig(config) {
     revoice: { model: c.revoice?.model, settings: c.revoice?.settings ?? {}, maxGainDb: c.revoice?.maxGainDb ?? 12, seeds: c.revoice?.seeds ?? {} },
     cache: expandHome(c.cache ?? '~/Library/Caches/yt/voice/clone'),
     format: c.format ?? 'wav_48000',
-    pronunciation: mergePronunciation(c.pronunciation, c.pronunciationAdd),
-    pronunciationName: `yt-${config.channel?.id ?? 'default'}`,
+    pronunciation,
+    pronunciationName: dictionaryName(config.channel?.id, pronunciation),
   }
 }
 
@@ -82,13 +83,6 @@ export function vendorClient({ keychain, fetch = globalThis.fetch, secret = keyc
     async createDictionary(name, rules) {
       const r = await call('/pronunciation-dictionaries/add-from-rules', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, rules }),
-      })
-      return r.json()
-    },
-    /** Replaces all rules of a dictionary and makes a new version: { id, version_id, version_rules_num }. */
-    async setRules(id, rules) {
-      const r = await call(`/pronunciation-dictionaries/${encodeURIComponent(id)}/set-rules`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rules }),
       })
       return r.json()
     },

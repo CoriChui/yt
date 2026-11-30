@@ -1,6 +1,7 @@
 // Pronunciation for the clone: the rules from config (voice.clone.pronunciation, plus a video's pronunciationAdd), the
-// one ElevenLabs pronunciation dictionary kept for the channel, and which lines a rule touches (only those get a new
-// cache key). The HTTP client is injected, so tests never reach the network.
+// dictionary at the voice service that holds them, and which lines a rule touches (only those get a new cache key).
+// A dictionary is named by its rules and never changed: two videos with other rules have two dictionaries, so one video's
+// words can't reach another. The HTTP client is injected, so tests never reach the network.
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -59,7 +60,10 @@ export function lineRulesHash(text, rules) {
 
 const hashOf = (rules) => sha16(JSON.stringify(rules.map(apiRule)))
 
-/** Where the channel's dictionary id and version are kept: next to the clone cache, local, no secrets. */
+/** The dictionary's name: the channel and the rules. Other rules, another name. */
+export const dictionaryName = (channelId, rules) => `yt-${channelId ?? 'default'}-${hashOf(rules).slice(0, 10)}`
+
+/** Where a dictionary's id and version are kept: next to the clone cache, local, no secrets. */
 export const stateFile = (cacheDir, name) => path.join(cacheDir, `pronunciation-${name.replace(/[^\w.-]/g, '_')}.json`)
 
 function readState(file) {
@@ -78,35 +82,23 @@ function writeState(file, state) {
 }
 
 /**
- * Makes the channel's dictionary match the rules: created once, then its rules set again only when they changed.
- * Returns { id, versionId, action: 'created' | 'updated' | 'unchanged', name } or null when there are no rules.
+ * The dictionary for these rules: made once, then found again by its state file.
+ * Returns { id, versionId, action: 'created' | 'unchanged', name } or null when there are no rules.
  */
 export async function syncDictionary({ client, cfg, log = () => {} }) {
   const rules = cfg.pronunciation ?? []
   if (!rules.length) return null
-  const file = stateFile(cfg.cache, cfg.pronunciationName)
-  const hash = hashOf(rules)
+  const name = cfg.pronunciationName
+  const file = stateFile(cfg.cache, name)
+  const rulesHash = hashOf(rules)
   const saved = readState(file)
-  const create = async () => {
-    const r = await client.createDictionary(cfg.pronunciationName, rules.map(apiRule))
-    const state = { name: cfg.pronunciationName, id: r.id, versionId: r.version_id, rulesHash: hash }
-    writeState(file, state)
-    log(`created the pronunciation dictionary ${cfg.pronunciationName} (${rules.length} rule${rules.length === 1 ? '' : 's'})`)
-    return { ...state, action: 'created' }
-  }
-  if (!saved) return create()
-  if (saved.rulesHash === hash) return { ...saved, action: 'unchanged' }
-  let r
-  try {
-    r = await client.setRules(saved.id, rules.map(apiRule))
-  } catch (e) {
-    if (e?.status === 404) return create()
-    throw e
-  }
-  const state = { name: cfg.pronunciationName, id: saved.id, versionId: r.version_id, rulesHash: hash }
+  if (saved && saved.rulesHash === rulesHash) return { ...saved, action: 'unchanged' }
+  const r = await client.createDictionary(name, rules.map(apiRule))
+  if (typeof r?.id !== 'string' || typeof r?.version_id !== 'string') throw new Error('the voice service made a pronunciation dictionary but sent no id and version')
+  const state = { name, id: r.id, versionId: r.version_id, rulesHash }
   writeState(file, state)
-  log(`updated the pronunciation dictionary ${cfg.pronunciationName} (${rules.length} rule${rules.length === 1 ? '' : 's'})`)
-  return { ...state, action: 'updated' }
+  log(`created the pronunciation dictionary ${name} (${rules.length} rule${rules.length === 1 ? '' : 's'})`)
+  return { ...state, action: 'created' }
 }
 
 /** The field the text-to-speech call takes. */

@@ -128,14 +128,18 @@ A phoneme rule says how the word sounds (`ipa`, or `cmu-arpabet`). An alias rule
 as whole words in any case. One video can add words of its own with `voice.clone.pronunciationAdd` in its `video.json`;
 an entry there for the same word replaces the channel's. Phoneme rules work on `eleven_v4`, not on every model.
 
-The list lives at the voice service as one pronunciation dictionary for the channel (`yt-<channel id>`). `read` makes it the
-first time and sets its rules again when the list changed, then names it on every line it sends. Its id and version are kept
-in the clone cache folder (`pronunciation-<name>.json`), which holds no secrets. To make it by hand, or to see the rules:
+The rules go to the voice service as one pronunciation dictionary, named by the channel and the rules (`yt-<channel id>-<hash>`).
+`read` makes it the first time and names it on every line it sends. A dictionary is never changed: new rules make a new one,
+so a word added for one video can't reach another video's reading. Its id and version are kept in the clone cache folder
+(`pronunciation-<name>.json`), which holds no secrets. To make it by hand, or to see the rules:
 
 ```
 yt voice clone pronunciation --dry-run
 yt voice clone pronunciation
 ```
+
+Check a rule by ear before you trust it. On `eleven_v4` the phoneme /ˈkɑɾ/ for "caught" was read as "car", the alias "cawd"
+was heard as "cored", and a rule for the phrase ("caught in", /ˈkɑɾɪn/) worked.
 
 Only a line that holds a listed word gets a new cache key, so a new rule re-reads just those lines. Run `read` again and
 the rest stay cached. Re-reading changes a line's length: run `yt audio retime` afterwards, as after any read.
