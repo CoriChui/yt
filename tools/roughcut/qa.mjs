@@ -42,7 +42,7 @@ import { readCut } from './lib/cut.mjs';
 import { readFx, privatePatterns, GLIDE_AT, GLIDE_DUR } from './lib/focus.mjs';
 import { ocrContentCache } from './lib/ocr.mjs';
 import { fmtSource, fmtTimeline, previewSpans, timelineStarts } from './lib/timeline.mjs';
-import { beatLoudness, readLoudness } from './lib/loudness.mjs';
+import { beatLoudness, integratedLufs, predictMix, readLoudness } from './lib/loudness.mjs';
 import * as xt from './lib/qa-extra.mjs';
 import { checkFocusProps, lateHighlights } from './lib/qa-focus.mjs';
 import { leakFrames, mergeRuns, scanLines, scanProps, textPatterns } from './lib/qa-leaks.mjs';
@@ -766,7 +766,10 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
     }
   };
   const loudnessChecks = () => {
-    const lufs = beatLoudness(readLoudness(preview), beats, { windowSec: config.loudness.windowSec });
+    const heard = readLoudness(preview);
+    const mix = predictMix(integratedLufs(heard), config);
+    if (mix) meta.mix = mix;
+    const lufs = beatLoudness(heard, beats, { windowSec: config.loudness.windowSec });
     meta.loudness = beats.map((b, i) => ({ beat: b.n, lufs: lufs[i] }));
     for (const s of loudnessSteps(lufs, config.loudness.maxStepLu ?? null)) {
       const b = beats[s.beat - 1];
@@ -1389,6 +1392,7 @@ export async function runQa(ctx, opts = {}) {
   const listWaivers = () => {
     for (const w of r.waiversChanged) console.log(`  waiver to re-check: ${w.where}: "${w.allow.join('", "')}" (${w.why}); ${w.reason}`);
   };
+  if (r.meta.mix) console.log(`  ${r.meta.mix.text}`);
   if (r.meta.finalScan) console.log(`  final leak scan: ${r.meta.finalScan.frames} frames read in ${r.meta.finalScan.sec} s`);
   if (opts.gate) {
     // the gate before a Resolve import: just what blocks it

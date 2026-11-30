@@ -104,6 +104,8 @@ function normalize(config, foundation) {
   }
   // a music cue's duck under a draft voice, off (null) by default
   delete c.audio?.music?.draftSpeech
+  // the gain on the whole mix, 0 (nothing written) by default
+  delete c.audio?.masterGainDb
   // a final import queues a render job, a new resolve key on purpose; its why text and the master preset's changed with it
   if (c.resolve) {
     delete c.resolve.renderQueue
@@ -177,7 +179,7 @@ test('the only keys the branch adds to the default channel config are channel an
     }
   }
   walk(old, now, '')
-  const allowed = ['audio.music.draftSpeech', 'capture', 'channel', 'packaging.short', 'preview.voice.engine', 'preview.voice.guideVoice', 'qa.chapterAhead', 'qa.overlay.typeBandShare', 'qa.overlay.typeBlurShare', 'qa.overlay.typeContrast', 'qa.sameMoment', 'resolve.renderQueue', 'resolve.why.renderQueue', 'shorts.kit.captionSlot', 'voice.clone.chain', 'voice.clone.pronunciation', 'voice.clone.why.chain', 'voice.clone.why.pronunciation', 'voice.free', 'voice.mode', 'youtube']
+  const allowed = ['audio.music.draftSpeech', 'capture', 'channel', 'packaging.short', 'preview.voice.engine', 'preview.voice.guideVoice', 'qa.chapterAhead', 'qa.overlay.typeBandShare', 'qa.overlay.typeBlurShare', 'qa.overlay.typeContrast', 'qa.sameMoment', 'resolve.renderQueue', 'resolve.why.renderQueue', 'shorts.kit.captionSlot', 'audio.masterGainDb', 'voice.clone.chain', 'voice.clone.pronunciation', 'voice.clone.why.chain', 'voice.clone.why.pronunciation', 'voice.free', 'voice.mode', 'youtube']
   assert.deepEqual(added.filter((k) => !allowed.includes(k)), [])
   assert.deepEqual(Object.keys(now.youtube).sort(), ['projectQuota', 'why'])
 })

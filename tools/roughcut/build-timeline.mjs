@@ -24,6 +24,7 @@ import { shortOverlayProblem } from './lib/short-overlay.mjs'
 import { captionOverlay, shortCaptionOpts, shortCaptionOverlay } from './lib/captions.mjs'
 import { addCurves, bakeClipSound, clipDuck, clipEnvelope, clipSoundOn, duckedBeats, playsOwnFile, pointsIn, shapedBeat, shapePoints } from './lib/clip-sound.mjs'
 import { overruns, readCut } from './lib/cut.mjs'
+import { masterGain } from './lib/loudness.mjs'
 import { buildFcpxml, frames as toFrames } from './lib/fcpxml.mjs'
 import { validateFcpxml } from './lib/fcpxml-validate.mjs'
 import { memeBeatGains } from './lib/meme-levels.mjs'
@@ -331,7 +332,7 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   const overlayProblem = shortOverlayProblem({ config, noCaptions, captions })
   if (overlayProblem) throw new Error(overlayProblem)
   if (captions) captions = { ...captions, file: contentName(captions.file, fs.readFileSync(`${captions.file}.key`, 'utf8')) }
-  const { xml, totalSec, problems } = buildFcpxml(cut, probes, captions, voice, { cues, beatGains: memes.gains, music: music.clips, ...(clip ? { clipSound: clip.files } : {}) })
+  const { xml, totalSec, problems } = buildFcpxml(cut, probes, captions, voice, { cues, beatGains: memes.gains, music: music.clips, masterGainDb: masterGain(config), ...(clip ? { clipSound: clip.files } : {}) })
   fs.mkdirSync(out, { recursive: true })
   fs.writeFileSync(outFile, xml)
   const check = validateFcpxml(outFile, { dtd: expandHome(config.fcpxml.dtd.file) })

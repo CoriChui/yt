@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import { beatLoudness, parseEbur128, readLoudness } from '../lib/loudness.mjs';
+import { beatLoudness, integratedLufs, masterGain, parseEbur128, predictMix, readLoudness } from '../lib/loudness.mjs';
 
 const LOG = `[Parsed_ebur128_0 @ 0x1] t: 0.0999792  TARGET:-23 LUFS    M:-120.7 S:-120.7     I: -70.0 LUFS       LRA:   0.0 LU
 [Parsed_ebur128_0 @ 0x1] t: 0.199979   TARGET:-23 LUFS    M: -18.5 S:-120.7     I: -18.5 LUFS       LRA:   0.0 LU
@@ -39,4 +39,32 @@ test('readLoudness measures a made-up file: two tones 18 dB apart', { skip: !ffm
   const per = beatLoudness(readLoudness(f), [{ start: 0, end: 2 }, { start: 2, end: 4 }], { windowSec: 1.5 });
   assert.ok(Math.abs(per[1] - per[0] - 18) < 1, `${per}`);
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('integratedLufs gates silence and the quiet parts, as the standard does', () => {
+  const at = (m, n) => Array.from({ length: n }, (_, i) => ({ t: i / 10, m }));
+  assert.equal(integratedLufs(at(-16, 50)), -16);
+  assert.equal(integratedLufs([...at(-16, 50), ...at(null, 50), ...at(-40, 50)]), -16);
+  assert.equal(integratedLufs(at(null, 5)), null);
+});
+
+test('integratedLufs agrees with the meter on a real file', () => {
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-int-')), 'a.wav');
+  spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=440:d=6,volume=volume=if(lt(t\\,3)\\,0.5\\,0.1):eval=frame', f]);
+  const log = spawnSync('ffmpeg', ['-nostats', '-hide_banner', '-i', f, '-af', 'ebur128', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
+  const meter = Number(/Integrated loudness:\s+I:\s+(-?[\d.]+)/.exec(log)[1]);
+  assert.ok(Math.abs(integratedLufs(readLoudness(f)) - meter) <= 0.1);
+});
+
+test('predictMix names the gain that lands on the target; a Short has no master gain', () => {
+  const config = { audio: { targetLufs: -14, toleranceLu: 1, masterGainDb: 0 } };
+  const p = predictMix(-16, config);
+  assert.ok(!p.ok);
+  assert.match(p.text, /audio\.masterGainDb 2 in video\.json/);
+  const q = predictMix(-16, { audio: { ...config.audio, masterGainDb: 2 } });
+  assert.ok(q.ok);
+  assert.equal(q.lufs, -14);
+  assert.doesNotMatch(q.text, /video\.json/);
+  assert.equal(masterGain({ short: { name: 's' }, audio: { masterGainDb: 2 } }), 0);
+  assert.equal(predictMix(null, config), null);
 });

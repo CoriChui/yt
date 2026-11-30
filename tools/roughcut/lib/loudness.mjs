@@ -47,3 +47,33 @@ export function beatLoudness(frames, beats, { windowSec = 3 } = {}) {
     return Math.round(10 * Math.log10(energy) * 100) / 100;
   });
 }
+
+/**
+ * The integrated loudness (LUFS, EBU R128) of the same frames: the momentary values are the standard's 400 ms blocks, gated
+ * at -70 LUFS (parseEbur128) and then 10 LU under their mean. null for a file with no sound.
+ */
+export function integratedLufs(frames) {
+  const mean = (xs) => 10 * Math.log10(xs.reduce((a, v) => a + 10 ** (v / 10), 0) / xs.length);
+  const loud = frames.map((f) => f.m).filter((m) => m !== null);
+  if (!loud.length) return null;
+  const gate = mean(loud) - 10;
+  return Math.round(mean(loud.filter((m) => m > gate)) * 10) / 10;
+}
+
+/** audio.masterGainDb, the gain on every sound of the long video's timeline. A Short is mixed on its own, so it has none. */
+export const masterGain = (config) => (config?.short ? 0 : (config?.audio?.masterGainDb ?? 0));
+
+/**
+ * What the export will measure, from the preview's loudness and the master gain: { preview, gain, lufs, ok, text }, or null
+ * with no sound. The master limiter only pulls peaks down, so the export can come out a little lower, never louder.
+ */
+export function predictMix(preview, config) {
+  if (preview === null || preview === undefined) return null;
+  const gain = masterGain(config);
+  const { targetLufs, toleranceLu } = config.audio;
+  const lufs = Math.round((preview + gain) * 10) / 10;
+  const ok = Math.abs(lufs - targetLufs) <= toleranceLu + 1e-9;
+  const want = Math.round((targetLufs - preview) * 10) / 10;
+  const text = `mix: the preview measures ${preview.toFixed(1)} LUFS${gain ? `, ${gain > 0 ? '+' : ''}${gain} dB master gain makes ${lufs.toFixed(1)}` : ''} (target ${targetLufs} +/- ${toleranceLu})`;
+  return { preview, gain, lufs, ok, text: ok || config.short ? text : `${text}; audio.masterGainDb ${want} in video.json would land on it` };
+}

@@ -284,7 +284,7 @@
   "audio": {
     "model": "~/Library/Caches/yt/whisper/ggml-large-v3-turbo.bin", "language": "en",
     "cleanup": ["highpass=f=80", "afftdn=nr=8:nf=-50:tn=0"], "deess": "deesser=i=0.3",
-    "targetLufs": -14, "peakDbtp": -1, "peakMargin": 0.5, "lra": 11, "toleranceLu": 1, "rate": 48000, "maxWpm": 180,
+    "targetLufs": -14, "masterGainDb": 0, "peakDbtp": -1, "peakMargin": 0.5, "lra": 11, "toleranceLu": 1, "rate": 48000, "maxWpm": 180,
     "mixcheck": { "maxJumpLu": 6, "silenceSec": 3, "silenceDb": -50 },
     "lead": 0.25, "tail": 0.3, "captionSlack": 0.2, "duckDb": -12, "joinGapSec": 0.1,
     "clipSound": { "enabled": true,

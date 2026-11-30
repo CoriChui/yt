@@ -66,7 +66,7 @@ Every check that measured writes `<output>/build/export-check.json`: pass or fai
 
 Fix it in Resolve, export again and run `yt export check` again.
 
-- Loudness or true peak: check the `yt master` preset is on the timeline (Fairlight page, master bus). Play the whole timeline with the loudness meter on and bring the mix to -14 LUFS integrated.
+- Loudness or true peak: check the `yt master` preset is on the timeline (Fairlight page, master bus). Play the whole timeline with the loudness meter on and bring the mix to -14 LUFS integrated. When the whole mix is off by a few LU, set `audio.masterGainDb` (below) instead of the master fader, so the next import has it too.
 - Or let Resolve do it: on the Deliver page, in the audio settings, look for loudness normalisation. The labels differ by version. Set its target to -14 LUFS. Resolve's normalisation and its own meter can disagree (forum reports confirm it), so only the check on the exported file counts.
 - Clipping: lower the gain on the loud track or the master. A limiter alone is not enough if the source already clips.
 - Length: export the newest timeline, whole. If the cut changed, run `yt build` first.
@@ -78,3 +78,15 @@ Fix it in Resolve, export again and run `yt export check` again.
 `yt audio mixcheck <file.mp4|wav> [--json]` stays as the plain measurement of any file: the same six mix lines, plus the cut's music lines (cues, cues under the voice, subscription tracks). It knows nothing of the timeline and writes no record, so it does not count for packaging.
 
 The numbers use `audio.mixcheck`, `loudness` and `export` in `config/defaults.json`; a video's `video.json` can override them.
+
+## Raise or lower the whole mix
+
+`yt cut qa` (and so `yt build`) prints what the mix measures on the preview and what the export should measure:
+
+```
+mix: the preview measures -16.0 LUFS (target -14 +/- 1); audio.masterGainDb 2 in video.json would land on it
+```
+
+`audio.masterGainDb` in `video.json` adds that many dB to every sound the build puts on the long video's timeline: the voice, the music, the effects, the clip sound and the beats' own sound. A muted beat stays muted. It is a volume on each clip, so leave Resolve's master fader at 0 or the gain counts twice. The preview itself is not raised. The limiter on the master only pulls peaks down, so a pushed export can measure a little under the prediction; `yt export check` is the measurement that counts.
+
+Raising the mix is the owner's call. A Short doesn't take it: its sound is mixed on its own.

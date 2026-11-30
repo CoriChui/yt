@@ -308,3 +308,40 @@ test('musicClips baked: one file per cue, its length within a frame, its level a
   assert.equal(fs.statSync(again[0].file).mtimeMs, m);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('fcpxml: the master gain goes on every sound, a muted beat stays muted, and 0 changes nothing', () => {
+  const c = readCut({ media: { B: '/m/b.mp4', S: '/m/s.mp4' }, beats: [
+    { label: 'a', src: 'B', in: 0, dur: 4 },
+    { label: 'b', src: 'B', in: 10, dur: 4, mute: true },
+    { label: 'c', src: 'S', in: 0, dur: 4 },
+    { label: 'd', src: 'B', in: 20, dur: 4 },
+    { label: 'e', placeholder: 4 },
+  ] });
+  const probes = {
+    B: { width: 1920, height: 1080, fps: 60, durationSec: 100, audioChannels: 2, audioRate: 48000 },
+    S: { width: 1920, height: 1080, fps: 60, durationSec: 100, audioChannels: 0 },
+  };
+  const voice = { file: '/m/v.wav', sec: 20, channels: 1, rate: 48000, pieces: [{ beat: 1, srcFrame: 0, durFrames: 60, startFrame: 10 }] };
+  const f = c.fps;
+  const extras = {
+    cues: [{ file: '/m/q.wav', startFrame: 5, durFrames: 10, name: 'cue' }],
+    beatGains: { 3: -6 },
+    clipSound: [{ file: '/m/cs.wav', startFrame: 0, durFrames: 60, name: 'clip sound' }],
+    music: [
+      { file: '/m/m.wav', startFrame: 0, durFrames: 4 * f, inFrame: 0, name: 'm1', lane: -1 },
+      { file: '/m/m.wav', startFrame: 4 * f, durFrames: 4 * f, inFrame: 0, name: 'm2', lane: -1, points: [{ frame: 0, value: '-12dB' }, { frame: 30, value: '0.5' }] },
+    ],
+  };
+  const { xml } = buildFcpxml(c, probes, null, voice, { ...extras, masterGainDb: 2 });
+  const amounts = [...xml.matchAll(/adjust-volume amount="([^"]+)"/g)].map((m) => m[1]);
+  // beat a, its voice, music, cue and clip sound; the muted beat; beat c has no sound; beat d with its own gain
+  assert.deepEqual(amounts, ['2dB', '2dB', '2dB', '2dB', '2dB', '-96dB', '-4dB']);
+  assert.match(xml, /value="-10dB"/);
+  assert.match(xml, /value="0.629463"/);
+  if (canValidate) {
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-gain-')), 'x.fcpxml');
+    fs.writeFileSync(file, xml);
+    assert.deepEqual(validateFcpxml(file, { dtd }).errors ?? [], []);
+  }
+  assert.equal(buildFcpxml(c, probes, null, voice, { ...extras, masterGainDb: 0 }).xml, buildFcpxml(c, probes, null, voice, extras).xml);
+});
