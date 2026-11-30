@@ -35,6 +35,7 @@ The sheet is a talking sheet: what is on screen and up to three prompts per beat
 - `opener`: "look", "okay" or "well" opens more than two sentences in ten beats, in the picked lines or in one version letter.
 - `time-word`, `stock`, `em-dash`, and `placeholder` on a picked line.
 - `beat-gone`, `beat-missing`: the cut changed since the draft.
+- `old-pick-id`: a version has the id of the line picked for another beat.
 
 It can't hear whether a line is true or funny. Read every line against its facts.
 

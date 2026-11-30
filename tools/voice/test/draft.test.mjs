@@ -152,3 +152,12 @@ test('the facts schema takes a good file and refuses a fact with no source', () 
   assert.deepEqual(validate('voice-facts', { a: [{ id: 'f1', text: 'x', source: 's', kind: 'owner' }] }), [])
   assert.ok(validate('voice-facts', { a: [{ id: 'f1', text: 'x' }] }).length)
 })
+
+test('a version with the id of the line picked for another beat is named; the pick itself is not', () => {
+  const d = many(2, () => 'It broke.')
+  d.draft.beats[0].picked = '1a'
+  d.draft.beats[1].versions[0].id = '1a'
+  assert.deepEqual(lintDraft(d).filter((w) => w.id === 'old-pick-id').map((w) => [w.beat, w.version]), [['l1', '1a']])
+  d.draft.beats[1].picked = '1a'
+  assert.deepEqual(lintDraft(d).filter((w) => w.id === 'old-pick-id'), [])
+})

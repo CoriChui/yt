@@ -43,11 +43,13 @@ export function main(argv, { cwd = process.cwd(), env = process.env, log = conso
   }
 
   if (sub === undefined || sub === '--json') {
+    let beats = null
+    try { const b = beatsSource(root, config); beats = { file: b.file, kind: b.kind, hash: b.hash } } catch { /* the stage names the file */ }
     const files = state.runs.some((r) => !r.end) ? transcriptsOf(root, { env, session }) : []
     const totals = totalsOf({ root, state, now, files })
     const over = overCap(flow, totals)
     const boundary = session ? boundaryAt({ stages, state, session, handoff: newestHandoff(root) }) : null
-    if (sub) log(JSON.stringify({ on: true, root, paused: state.paused, spent: totals, over, boundary: boundary?.id ?? null, next: nextStep(stages), stages }, null, 2))
+    if (sub) log(JSON.stringify({ on: true, root, paused: state.paused, spent: totals, over, boundary: boundary?.id ?? null, next: nextStep(stages), beats, stages }, null, 2))
     else {
       log(flowText(stages, { baseline, paused: state.paused, over, boundary, max: 6000 }))
       log(`spent by the flow: ${units(totals.between)} of ${units(flow.cap.between)} since the owner's last message, ${units(totals.video)} of ${units(flow.cap.video)} on this video`)

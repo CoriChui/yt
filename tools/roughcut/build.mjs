@@ -24,8 +24,9 @@ import { markTimelineImported } from '../export/lib/records.mjs'
 import { momentsNote } from '../moments/lib/stale.mjs'
 import { statePaths } from '../rec/lib/state.mjs'
 import { storyboardGate } from '../storyboard/lib/approval.mjs'
+import { voiceSourceGate } from '../flow/lib/gates.mjs'
 import { ConfigError, expandHome, loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
-import { defaultList, listConfig, listDir } from '../core/lib/short.mjs'
+import { defaultList, listConfig, listDir, shortOf } from '../core/lib/short.mjs'
 import { logRun, readStepStats, whyOf } from '../core/lib/timings.mjs'
 import { machine, runResolve } from './lib/resolve-click.mjs'
 import { ONCE_IMPORT, importFileName } from './lib/resolve.mjs'
@@ -295,6 +296,15 @@ export async function build({ root, config, file }, opts = {}) {
       return false
     }
     if (gate.message) console.log(`yt build: note: ${gate.message}`)
+    if (!shortOf(file, root)) {
+      let source
+      try { source = voiceSourceGate(root, raw, { config, final: Boolean(opts.final) }) } catch (e) { source = { ok: !opts.final, message: `the source of the voice lines could not be checked: ${e.message}` } }
+      if (!source.ok) {
+        console.error(`yt build: ${source.message}`)
+        return false
+      }
+      if (source.message) console.log(`yt build: warning: ${source.message}`)
+    }
   }
   const unmined = momentsNote(root, statePaths(config, root).dir)
   if (unmined) console.log(`yt build: note: ${unmined}`)

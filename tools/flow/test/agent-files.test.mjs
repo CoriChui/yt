@@ -29,7 +29,7 @@ function video(t, { flow = {} } = {}) {
 }
 
 test('every agent file has a model and an effort, and every stage agent has a file', () => {
-  for (const name of Object.keys(STAGE_OF).filter((n) => n !== 'beat-checker')) assert.ok(agentFile(name)?.model && agentFile(name)?.effort, name)
+  for (const name of Object.keys(STAGE_OF)) assert.ok(agentFile(name)?.model && agentFile(name)?.effort, name)
   assert.deepEqual(agentFile('script-writer'), { name: 'script-writer', model: 'opus', effort: 'high' })
   assert.equal(agentFile('nobody'), null)
   assert.equal(agentFile('../AGENTS'), null)

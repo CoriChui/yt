@@ -10,6 +10,8 @@ You write the voice draft for one video. You start fresh. You propose; the owner
 
 Run in the video folder (the one with `video.json` and `cut.json`). `<output>` is `paths.output` in `video.json`, else `~/Movies/yt/<slug>`.
 
+Read these and nothing else: the sheet, `voice-facts.json`, `voice-draft.json` if there is one, the channel's voice file and `voice/moves.md`, the bank, and what the brief names. Not `capture/`, not older drafts, not the conversation's files.
+
 Rules you hold:
 - Never write `cut.json`, `voice-approved.json`, `voice-changes.json` or `voice-facts.json`. You write `voice-draft.json` and nothing else. Never pick a version. A beat that already has `picked` in the draft keeps its versions, pick and words as they are.
 - Use only the beat's listed facts. No invented event, number, reason, quote, opinion or feeling, and no "so that" the facts don't give ("so it should be fun"). "I" needs a fact marked owner. Otherwise say who did it.
@@ -35,7 +37,7 @@ Rules you hold:
      { "label": "<beat label>", "versions": [
        { "id": "4a", "text": "...", "template": "we [did X], and [plain result]", "bank": "b123", "facts": ["f2"] } ] } ] }
    ```
-   `id` is the beat number and a, b or c. `facts` are the ids the line uses. `bankRead` has only codes you read yourself.
+   `id` is the beat number and a, b or c, and never an id another beat already has as its pick (when the beats were renumbered, take the next free letter). `facts` are the ids the line uses. `bankRead` has only codes you read yourself.
 8. Run `yt voice lint` and fix what you can: copied words, a fact that is missing, a line too long for its beat, the same opener again and again, time words. Leave a warning that fixing would make the line worse, and say so.
 9. Read every line once against its facts. Cut any part no fact backs.
 

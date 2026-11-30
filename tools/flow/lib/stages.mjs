@@ -128,7 +128,7 @@ const READ = {
     if (!check) return missing('the beats were not checked against the data', how, { evidence: false })
     if (check.beats !== c.beats.hash) return stale('the beats changed since the data check', how)
     if (!Array.isArray(check.sources) || !check.sources.length) return stale('the data check names no sources', how)
-    const open = arr(check.findings).filter((f) => f?.settled !== true && f?.level === 'wrong')
+    const open = arr(check.findings).filter((f) => f?.level === 'wrong' && !(f.settled === true && String(f.words ?? '').trim()))
     if (open.length) return stale(`the data check found ${open.length} wrong claim${open.length > 1 ? 's' : ''} in the beats; fix the beats and check again`, 'fix the beats, then the yt:beat-checker agent')
     return done('the beats were checked against the data')
   },
