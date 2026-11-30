@@ -267,6 +267,16 @@
         "genericWords": "a copy of genericWords in channels/agent-devlog/scout/idea.yaml, folded the same way; a test keeps the two lists equal"
       }
     },
+    "short": {
+      "titleMax": 60, "introLinesMax": 2, "hashtagsMin": 3, "hashtagsMax": 6, "coverAt": 1,
+      "why": {
+        "titleMax": "the same limit as the long video's title: it reads whole in the Shorts feed",
+        "introLinesMax": "owner research 2026-11-30: of 38 similar Shorts, the top ones open with 1 or 2 plain lines naming the model and what it built",
+        "hashtagsMin": "the same research: 3 to 6 hashtags after the link",
+        "hashtagsMax": "the same research: 3 to 6 hashtags after the link",
+        "coverAt": "the cover frame of a Reel comes from this timeline second, after the first line has built, unless the Short's packaging.json says otherwise"
+      }
+    },
     "stockPhrases": ["dive into", "deep dive", "delve", "let's dive", "game-changer", "game changer", "unleash", "unlock the power", "seamless", "elevate", "in today's fast-paced", "it's worth noting", "buckle up", "without further ado", "journey", "revolutionize", "harness the power", "the world of", "perfectly", "flawless", "first try", "fully automated"]
   },
   "audio": {

@@ -157,4 +157,4 @@ A Short's lines are read by the owner's clone: `yt voice clone read shorts/<name
 
 ## Not here yet
 
-Picking the moments, testing a Short's hook, the export and the packaging come in later steps.
+Picking the moments, testing a Short's hook and the export come in later steps. Its packaging is in [package-a-short.md](package-a-short.md), and posting it as an Instagram Reel by hand in [post-a-reel.md](post-a-reel.md).
