@@ -2,6 +2,8 @@
 // token is refreshed once per run, and every call sends it as an Authorization header. No secret goes in a URL, a log,
 // a file or an error message. Each Data API call adds its units to the project's quota ledger (lib/quota.mjs) before it is
 // sent, and is refused when the project's day total would pass the limit; Analytics and Reporting have their own quotas. fetch and the Keychain read are injected, so tests stay offline.
+import fs from 'node:fs'
+
 import { keychainSecret } from '../../core/lib/keychain.mjs'
 import { addUnits, DAILY, quotaWarning, readUsed } from './quota.mjs'
 
@@ -30,7 +32,13 @@ export const UNITS = {
   'thumbnails.set': 50,
   'captions.insert': 400,
   'captions.update': 450,
+  // its own daily bucket (100 uploads a day since 2026-06-01), so it takes nothing from the 10,000
+  'videos.insert': 0,
 }
+
+// one piece of a resumable upload: a multiple of 256 KB
+const PIECE = 32 * 1024 * 1024
+const TRIES = 6
 
 /** The Keychain account that holds the channel's sign-in token: channel.keychain.youtube.account in its config. */
 export function accountFor(config) {
@@ -104,7 +112,7 @@ const withQuery = (base, params = {}) => {
 
 /**
  * fetch, secret: injectable. account: the channel's token account (accountFor(config)). items: itemsFor(config), for a channel with its own client or token item; without it the client item is the shared one. ledger: the project's quota folder (lib/quota.mjs), or null to not count. limit: the most units a day this run may bring the project's total to (the channel's quota; 10000 by default); a call that would pass it is refused before it is sent. warn: gets the quota warning once a run.
- * Returns { token, data, upload, analytics, reporting, download }.
+ * Returns { token, data, upload, uploadVideo, analytics, reporting, download }.
  */
 export function youtubeClient({ fetch = globalThis.fetch, secret = keychainSecret, ledger = null, limit = DAILY, warn = () => {}, now = () => new Date(), account = ACCOUNT, items = null } = {}) {
   const tokenItem = items?.token ?? { service: ITEMS.token, account }
@@ -188,6 +196,74 @@ export function youtubeClient({ fetch = globalThis.fetch, secret = keychainSecre
     async upload(method, path, { params = {}, method: verb = 'POST', headers = {}, body }) {
       count(method)
       return asJson(await call(withQuery(`${UPLOAD}/${path}`, params), { method: verb, headers, body }))
+    },
+    /**
+     * A new video by the resumable protocol: one request opens the session, the file goes up in pieces, and a broken
+     * piece is picked up where YouTube says it stopped. Returns the video resource. The session address is never
+     * logged, and only a googleapis.com upload address gets the login.
+     */
+    async uploadVideo({ params = {}, meta, file, type, piece = PIECE, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), onProgress = () => {} }) {
+      count('videos.insert')
+      const size = fs.statSync(file).size
+      const open = await call(withQuery(`${UPLOAD}/videos`, { ...params, uploadType: 'resumable' }), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Length': String(size), 'X-Upload-Content-Type': type },
+        body: JSON.stringify(meta),
+      })
+      const session = open.headers?.get?.('location') ?? ''
+      if (!/^https:\/\/([a-z0-9-]+\.)*googleapis\.com\/upload\/youtube\//.test(session)) throw new Error('YouTube opened no upload session at googleapis.com; nothing was uploaded')
+      secrets.push(session)
+      const put = async (headers, body) => {
+        const t = await token()
+        return fetch(session, { method: 'PUT', redirect: 'manual', headers: { ...headers, Authorization: `Bearer ${t}` }, body })
+      }
+      // the next byte YouTube wants, from a 308's Range header ("bytes=0-999"); no Range means it holds nothing yet
+      const nextByte = (r) => {
+        const m = /(\d+)\s*$/.exec(r.headers?.get?.('range') ?? '')
+        return m ? Number(m[1]) + 1 : 0
+      }
+      const fd = fs.openSync(file, 'r')
+      try {
+        let at = 0
+        let failed = 0
+        let ask = false // ask where it stopped before sending more
+        for (;;) {
+          const n = Math.min(piece, size - at)
+          let r
+          try {
+            if (ask || n <= 0) r = await put({ 'Content-Range': `bytes */${size}` })
+            else {
+              const buf = Buffer.alloc(n)
+              fs.readSync(fd, buf, 0, n, at)
+              r = await put({ 'Content-Type': type, 'Content-Range': `bytes ${at}-${at + n - 1}/${size}` }, buf)
+            }
+          } catch (e) {
+            if (++failed >= TRIES) throw new Error(`the upload broke off at ${at} of ${size} bytes: ${scrub(e?.message ?? e, secrets)}`)
+            ask = true
+            await sleep(1000 * 2 ** failed)
+            continue
+          }
+          if (r.status >= 200 && r.status < 300) return r.json()
+          if (r.status === 308) {
+            const next = nextByte(r)
+            if (next > at) failed = 0
+            else if (!ask && ++failed >= TRIES) throw new Error(`YouTube took no more than ${next} of ${size} bytes; the upload was not finished`)
+            at = next
+            ask = false
+            onProgress(at, size)
+            continue
+          }
+          if ((r.status === 401 || r.status === 429 || r.status >= 500) && ++failed < TRIES) {
+            if (r.status === 401) access = null // a long upload outlives the hour an access token lasts
+            ask = true
+            await sleep(1000 * 2 ** failed)
+            continue
+          }
+          throw await replyError(r, secrets)
+        }
+      } finally {
+        fs.closeSync(fd)
+      }
     },
     async analytics(params) {
       return asJson(await call(withQuery(ANALYTICS, params), { method: 'GET' }))

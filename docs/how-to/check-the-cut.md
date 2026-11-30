@@ -69,7 +69,7 @@ Timecodes worked out from logs can be wrong. A clip can name the text that must 
 
 It exits with 1 while any clip is `moved` or `missing`. Proof frames and `report.json` go to `<output>/verify/`, and read text is cached in `<output>/verify/ocr-cache.json`, so a second run only reads new windows. Matching ignores case, spacing and line wraps. With two panes side by side, text from the other pane can land in the middle of a wrapped line, so pick text that sits on one line.
 
-`yt cut verify --sweep` reads whole recordings for leak words (`privacy.leakWordsFile` in `video.json`, a file outside the repo) and for frozen or choppy stretches. It writes `<output>/verify/safe-ranges.json`, and `yt cut lint` then warns about every beat that crosses an unsafe span. The sweep is slow and refuses while OBS records.
+`yt cut verify --sweep` reads whole recordings for leak words (`privacy.leakWordsFile` in `video.json`, a file outside the repo) and for frozen or choppy stretches. It writes `<output>/verify/safe-ranges.json`, and `yt cut lint` then warns about every beat that crosses an unsafe span. A frame the OCR could not read counts as unsafe ("text not read") and is read again on the next run. The sweep is slow and refuses while OBS records.
 
 ## The QA gate
 

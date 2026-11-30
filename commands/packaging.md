@@ -1,6 +1,6 @@
 ---
 name: packaging
-description: Draft the title, thumbnail words, description, chapters and pinned question for this video, record the owner's answer to the synthetic content question, and run the packaging check. Never uploads. Run it in a video folder once the cut is final.
+description: Draft the title, thumbnail words, description, chapters and pinned question for this video, record the owner's answer to the synthetic content question, and run the packaging check. Never publishes. Run it in a video folder once the cut is final.
 argument-hint: "[notes from the owner]"
 disable-model-invocation: true
 ---
@@ -19,4 +19,4 @@ Run this in a video folder. The answers live in `packaging/upload.json`, with `d
 6. **Synthetic content.** Ask the owner how they answer the platform's synthetic or altered content question, and write their answer (`yes` or `no`) and their reason in their words into `synthetic`. Never pick it for them. It is "yes" only for realistic AI-made media a viewer could take for real (a line in the cloned voice, a photo-real generated clip or picture); the check warns about every beat marked `synthetic` in the cut list, and fails on "no" while any beat is marked. Stylized pictures and the things the agents built are "no".
 7. **Check.** Export into `<output>/export/` and run `yt export check` first (docs/how-to/check-the-final-mix.md); packaging fails without a fresh passing one. Then `yt packaging check`. Fix every problem it names and run it again. Show the phone-size thumbnail it writes, next to the top 5 thumbnails from `hook/outliers/outliers.json` at the same size (`https://i.ytimg.com/vi/<id>/mqdefault.jpg`), and judge it there (R12, R88). This only reads.
 
-Drafts the owner will paste go in a plain fenced block. Agents never upload, publish or post: when the check passes, the owner uploads.
+Drafts the owner will paste go in a plain fenced block. Agents never publish or post. When the check passes, the owner uploads, or on the owner's yes for this video you upload it as Private: show `yt youtube upload-private --preview`, then run it with `--yes`.

@@ -79,7 +79,7 @@ its loudness curve, cut to the original length, brought to the original level an
 stays silent. A reply that would need more than +12 dB to reach that level came back near silent, so revoice stops on it
 and names the piece instead of lifting its noise (`voice.clone.revoice.maxGainDb`). It writes `voice-revoiced.wav` with `voice-revoiced.json`. Same cache, so a second run sends nothing.
 
-Read and revoice refuse while OBS records.
+Read, revoice, apply and takes refuse while OBS records.
 
 ## A Short
 
@@ -111,6 +111,74 @@ Short beat with no mark (`shorts-synthetic-unmarked`, never waivable).
 
 `yt voice booth`, `approve` and `claims` still refuse a Short's list: they hold the long video's booth state and
 approvals.
+
+## The whole way in one command
+
+```
+yt voice clone apply --dry-run
+yt voice clone apply --beats 3,7-9
+yt voice clone apply shorts/<name>/cut.json
+```
+
+Run it after the owner has said yes to the lines: it changes the reading the cut plays, the cut's timing and, on the long
+video, `voice.file`. It runs the read, the chain, `yt audio loudness --fix`, transcribe, script, script-check,
+`retime --write`, points `voice.file` at the finished reading and runs `mark --write`. A step that fails stops it. A word
+script-check hears differently doesn't: it is printed, and you listen to that line.
+
+The chain is `voice.clone.chain`, an ffmpeg audio filter run on the reading before loudness (null runs none). Agent
+Devlog's is the push into a fast limiter the owner approved by ear. It writes `voice-clone.chain.wav`, then
+`voice-clone.chain.loud.wav`.
+
+A line that didn't change keeps its old word times, moved along with it, so one new line doesn't re-time the captions of
+the others. The lines the words were heard with are kept in `<stem>.lines.json`. `--dry-run` sends and writes nothing.
+
+When `voice.file` is the owner's own recording, apply refuses; `--replace` points it at the clone and leaves the recording
+where it is. A Short's `voice.wav` that isn't a clone reading is never written over: move it away first.
+
+## Pick between takes of a line
+
+```
+yt voice clone takes --beat 13 -n 3
+yt voice clone takes --beat 13 --use 2
+```
+
+The first makes three more takes of beat 13's line with other seeds (each one is paid for) and puts them in
+`<output>/audio/takes/beat-13/` to listen to. Take 0 is the line as the reading has it. The second puts take 2 in the
+reading, cutting only that line again; the rest stays as it was. Then run `yt voice clone apply --beats 13`. Takes are
+only added, never deleted, so `--use 0` goes back. A take of an older text of the line is refused. The seed is best
+effort at the service: the same seed can still read differently.
+
+## Fix how a word is said
+
+The clone can say a word in a way the owner doesn't want (owner, 2026-11-30: the t in "caught" came out crisp and sounded
+British). Add the word to the pronunciation list in the channel's `config.json`:
+
+```json
+{ "voice": { "clone": { "pronunciation": [
+  { "word": "caught", "phoneme": "ˈkɑt", "alphabet": "ipa" },
+  { "word": "Nginx", "alias": "engine x" }
+] } } }
+```
+
+A phoneme rule says how the word sounds (`ipa`, or `cmu-arpabet`). An alias rule swaps in other words to say. Words match
+as whole words in any case. One video can add words of its own with `voice.clone.pronunciationAdd` in its `video.json`;
+an entry there for the same word replaces the channel's. Phoneme rules work on `eleven_v4`, not on every model.
+
+The rules go to the voice service as one pronunciation dictionary, named by the channel and the rules (`yt-<channel id>-<hash>`).
+`read` makes it the first time and names it on every line it sends. A dictionary is never changed: new rules make a new one,
+so a word added for one video can't reach another video's reading. Its id and version are kept in the clone cache folder
+(`pronunciation-<name>.json`), which holds no secrets. To make it by hand, or to see the rules:
+
+```
+yt voice clone pronunciation --dry-run
+yt voice clone pronunciation
+```
+
+Check a rule by ear before you trust it. On `eleven_v4` the phoneme /ˈkɑɾ/ for "caught" was read as "car", the alias "cawd"
+was heard as "cored", and a rule for the phrase ("caught in", /ˈkɑɾɪn/) worked.
+
+Only a line that holds a listed word gets a new cache key, so a new rule re-reads just those lines. Run `read` again and
+the rest stay cached. Re-reading changes a line's length: run `yt audio retime` afterwards, as after any read.
 
 ## Then
 

@@ -50,6 +50,14 @@ test('editor shorter and source are matched by label, not index', () => {
   assert.equal(scoreCase(so, [after2], { ...ctx, before }).pass, true)
 })
 
+test('editor shorter is timeline length: a beat sped up is shorter, one slowed down is not', () => {
+  const sh = { kind: 'editor', expect: { beat: 'c', change: 'shorter', reach: 0 } }
+  const was = cut([{ label: 'b', dur: 4 }, { label: 'c', dur: 12.5, speed: 1.2 }])
+  const after = (beat) => cut([{ label: 'b', dur: 4 }, { label: 'c', ...beat }])
+  assert.equal(scoreCase(sh, [after({ dur: 12.5, speed: 1.95 })], { ...ctx, before: was }).pass, true)
+  assert.equal(scoreCase(sh, [after({ dur: 12, speed: 0.8 })], { ...ctx, before: was }).pass, false)
+})
+
 test('hook passes when the pick is in the first within, ignoring case and spaces', () => {
   const k = { kind: 'hook', expect: { pick: 'The Toy', within: 2 } }
   assert.equal(scoreCase(k, [{ ranked: ['x', '  the toy '] }], ctx).pass, true)

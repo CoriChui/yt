@@ -15,11 +15,11 @@ const BANNER_MIN = [2048, 1152]
 // the fields channels.update takes in brandingSettings.channel; the title is left out (it may only be sent unchanged)
 const CHANNEL_KEYS = ['description', 'keywords', 'country', 'defaultLanguage', 'trackingAnalyticsAccountId', 'unsubscribedTrailer']
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o?.[k] !== undefined).map((k) => [k, o[k]]))
-const tail = (id) => `…${String(id).slice(-4)}`
+export const tail = (id) => `…${String(id).slice(-4)}`
 const cost = (...methods) => `cost: ${methods.reduce((s, m) => s + UNITS[m], 0)} quota units`
-const sizeText = (b) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : b >= 1024 ? `${(b / 1024).toFixed(0)} KB` : `${b} bytes`)
+export const sizeText = (b) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : b >= 1024 ? `${(b / 1024).toFixed(0)} KB` : `${b} bytes`)
 
-async function readChannel(c, ownChannelId) {
+export async function readChannel(c, ownChannelId) {
   if (!ownChannelId) throw new Error('set OWN_CHANNEL_ID in channels/<id>/channel.env first')
   const d = await c.data('channels.list', 'channels', { params: { part: 'brandingSettings', mine: 'true' } })
   const ch = d.items?.[0]

@@ -1,6 +1,6 @@
 # Use the YouTube API
 
-`yt youtube` reads the channel's numbers and, with a yes (typed, or `--yes`), edits a video after the upload and the channel's own settings. It never uploads or publishes on its own. The owner uploads in YouTube Studio; uploads from an unverified API project would be locked to private anyway.
+`yt youtube` reads the channel's numbers and, with a yes (typed, or `--yes`), uploads a video as Private, edits it after the upload and changes the channel's own settings. It never uploads a public video. Since 2026-11-02 YouTube no longer locks uploads from an unverified API project to private, so the tool fixes the privacy itself.
 
 Code: `tools/youtube/` (`youtube.mjs` is the command, `lib/` holds the client, the login, the reads and the writes).
 
@@ -94,6 +94,7 @@ After the yes, the tool reads the video again. If anything changed since the pre
 - `yt youtube set-description <videoId> [file]`: a line diff of the old and new description. The default is the description file named in `upload.json`. Chapters live in the description, so this is how they change.
 - `yt youtube set-thumbnail <videoId> [file]`: the file, its type, size and (for a png) its picture size. png or jpeg, 2 MB at most. Custom thumbnails need a phone-verified channel.
 - `yt youtube set-captions <videoId> <file> [--language en] [--name <track>]`: an srt, vtt or sbv file. It replaces the track with the same language and name, or adds a new one.
+- `yt youtube upload-private [shorts/<name>/cut.json] [--again]`: uploads the checked export as Private, in a video folder (owner 2026-11-30: agents may). `yt packaging check` has to pass and the export has to be the one `yt export check` passed, unchanged since, for the current cut. The title, the description and the altered-content answer come from `packaging/upload.json` (for a Short, `shorts/<name>/packaging.json`). The privacy is always private, whatever any file says. After the upload the video is read back, and if it isn't private it is set to private at once. A file that is already up is refused without `--again`; the uploads are listed in `<output>/build/youtube/uploads.json`. It uses one of the 100 uploads a day, and nothing from the 10,000 units. The file goes up in pieces, so a dropped connection picks up where it stopped, but if the command itself is killed the next run starts over. Making it public is the owner's. The guard hook asks for the owner's yes on every run but `--preview`.
 - `yt youtube set-privacy <videoId> private|unlisted|public`: only for a video that is private or unlisted now and not scheduled. Going public says plainly that it publishes the video. A public or scheduled video is changed in YouTube Studio.
 
 The channel's own settings take a file and no video id. Both check that the login is for the channel's `OWN_CHANNEL_ID`, and both send all of `brandingSettings` back with one field changed, because `channels.update` deletes any field left out (keywords, country, the banner). Code: `tools/youtube/lib/channel-writes.mjs`.

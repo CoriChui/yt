@@ -367,6 +367,7 @@ export function decidePreBash(command, ctx, staged) {
   if (spin) return withWarning(spin, ctx)
   const browser = visibleBrowserDecision(command)
   if (browser) return withWarning(browser, ctx)
+  if (uploadsPrivate(command, cwd)) return withWarning({ decision: 'ask', reason: 'yt youtube upload-private sends a video to YouTube (as Private); it needs the owner\'s yes every time' }, ctx)
   if (ctx.kind !== 'video') return ALLOW
   const g = ctx.config.guard ?? {}
   if (matchesAny(withoutPaths(command), g.denyCommands)) return withWarning({ decision: 'deny', reason: 'uploads and publishing are the owner\'s job' }, ctx)
@@ -375,6 +376,18 @@ export function decidePreBash(command, ctx, staged) {
   if (hit) return withWarning({ decision: 'deny', reason: `${hit} is or holds raw footage; it is never deleted, moved or overwritten by an agent${why ? ` (${why})` : ''}` }, ctx)
   if (push) return withWarning({ decision: 'ask', reason: 'pushing needs the owner\'s yes every time' }, ctx)
   return ALLOW
+}
+
+// Whether a command runs yt youtube upload-private for real (not its --preview). Asked in any folder, since the command
+// can change into the video folder itself.
+function uploadsPrivate(command, cwd) {
+  if (!/\bupload-private\b/.test(command)) return false
+  let hit = false
+  walk(command, cwd, (inv, words) => {
+    const at = words.indexOf('upload-private')
+    if (at > 0 && words.slice(0, at).some(w => /(?:^|\/)youtube(?:\.mjs)?$/.test(w)) && !words.includes('--preview')) hit = true
+  })
+  return hit
 }
 
 // Walks a command for raw deletes and writes: { hit, why, push }. vars: variables

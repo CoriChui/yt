@@ -39,6 +39,7 @@ import { shortCaptionOpts, shortCaptionOverlay } from './lib/captions.mjs';
 import { shortRender } from './lib/short-render.mjs';
 import { shortCaptionsJson } from '../audio/lib/chunks.mjs';
 import { slateFile } from './lib/slate.mjs';
+import { dropPartPicture, partPicture, picturesPath, pictureOutput, savePartPicture, writePictures } from './lib/picture-id.mjs';
 import { PREVIEW_CLOCK, cutStampOf, writeStamp } from './lib/stamp.mjs';
 import { PREVIEW_FPS, beatWhere, fmtTimeline, previewSpans, timelineStarts } from './lib/timeline.mjs';
 import { piecePlaces, voiceFile, voiceMixArgs, voicePlan } from './lib/voice-mix.mjs';
@@ -118,6 +119,8 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
   const overlay = !short ? null : captionsGiven !== undefined ? captionsGiven : shortCaptions({ root, config, file: listFile, sec: starts.at(-1)?.end ?? 0, out: path.join(DIR, 'captions-overlay.mov') });
   const overlayKey = overlay && fs.existsSync(`${overlay.file}.key`) ? fs.readFileSync(`${overlay.file}.key`, 'utf8') : '';
   const files = [];
+  const pictures = [];
+  fs.rmSync(picturesPath(dest), { force: true });
   cut.beats.forEach((b, i) => {
     // a draft's picture for this beat (a shot's render or still) is read like a focus render: from 0, for the beat's length.
     // It is asked for every beat, a placeholder included, and wins over the slate.
@@ -149,7 +152,9 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
     const part = path.join(parts, `${key}.mov`);
     if (!fs.existsSync(part)) {
       const v = `setpts=(PTS-STARTPTS)/${speed},scale=${width}:${h}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${width}:${h}:(ow-iw)/2:(oh-ih)/2:color=${pad},fps=${PREVIEW_FPS},tpad=stop_mode=clone:stop_duration=${len},trim=end_frame=${frames},format=yuv420p`;
-      const labelF = `${short ? '' : `,drawtext=text='${drawtextEscape(label)}':x=24:y=h-th-18:fontsize=${Math.round(height / 54)}:fontcolor=0x7c7c8c:box=1:boxcolor=${pad}@0.7:boxborderw=8`}`;
+      // the finished picture goes two ways: hashed as it is (lib/picture-id.mjs), and with the label into the part
+      const labelOf = (text) => `drawtext=text='${drawtextEscape(text)}':x=24:y=h-th-18:fontsize=${Math.round(height / 54)}:fontcolor=0x7c7c8c:box=1:boxcolor=${pad}@0.7:boxborderw=8`;
+      const out2 = short ? ',split=2[pic][v]' : `,split=2[pic][raw];[raw]${labelOf(label)}[v]`;
       // a draft's picture is silent: a render's own sound would play under the draft voice
       const audio = !picture && hasAudio(src) && !b.mute;
       const args = ['-v', 'error', ...(still ? ['-loop', '1', '-framerate', String(PREVIEW_FPS)] : []), '-ss', String(inSec), '-t', String(readSec), '-i', src];
@@ -163,13 +168,18 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
         ...(ov === null ? [] : [`[${ov}:v]scale=${width}:${h},fps=${PREVIEW_FPS},setpts=PTS-STARTPTS,format=yuva444p`]),
         ...(bo === null ? [] : [`[${bo}:v]setpts=PTS-STARTPTS,scale=${width}:${h}:flags=lanczos,fps=${PREVIEW_FPS},setpts=PTS+${over.at}/TB,format=yuva444p`]),
       ];
-      const vgraph = !layers.length ? `[0:v]${v}${labelF}[v]`
-        : [`[0:v]${v}[b0]`, ...layers.map((l, k) => `${l}[o${k}];[b${k}][o${k}]overlay=eof_action=pass:format=auto${k === layers.length - 1 ? `,format=yuv420p${labelF}[v]` : `[b${k + 1}]`}`)].join(';');
-      args.push('-filter_complex', `${vgraph};${audio ? `[0:a]${atempo(speed)},${memeGain ? `volume=${Number(memeGain.toFixed(2))}dB,` : ''}aresample=48000,aformat=channel_layouts=stereo,apad,atrim=end_sample=${samples}[a]` : `[1:a]${own ? `asetpts=PTS-STARTPTS,${atempo(b.speed ?? 1)},aresample=48000,aformat=channel_layouts=stereo,` : ''}apad,atrim=end_sample=${samples}[a]`}`, '-map', '[v]', '-map', '[a]');
-      args.push('-c:v', 'libx264', '-crf', '20', '-preset', 'veryfast', '-c:a', 'pcm_s16le', '-y', part);
+      const vgraph = !layers.length ? `[0:v]${v}${out2}`
+        : [`[0:v]${v}[b0]`, ...layers.map((l, k) => `${l}[o${k}];[b${k}][o${k}]overlay=eof_action=pass:format=auto${k === layers.length - 1 ? `,format=yuv420p${out2}` : `[b${k + 1}]`}`)].join(';');
+      args.push('-filter_complex', `${vgraph};${audio ? `[0:a]${atempo(speed)},${memeGain ? `volume=${Number(memeGain.toFixed(2))}dB,` : ''}aresample=48000,aformat=channel_layouts=stereo,apad,atrim=end_sample=${samples}[a]` : `[1:a]${own ? `asetpts=PTS-STARTPTS,${atempo(b.speed ?? 1)},aresample=48000,aformat=channel_layouts=stereo,` : ''}apad,atrim=end_sample=${samples}[a]`}`, ...pictureOutput(part), '-map', '[v]', '-map', '[a]');
+      const enc = ['-c:v', 'libx264', '-crf', '20', '-preset', 'veryfast'];
+      args.push(...enc, '-c:a', 'pcm_s16le', '-y', part);
+      dropPartPicture(part);
       run(capThreads(args));
+      // the label's digits are its time and beat number: a beat that only moved shows the same picture
+      savePartPicture(part, frames, [enc, short ? null : labelOf(label.replace(/\d/g, '0'))]);
     }
     files.push(part);
+    pictures.push({ frames, picture: partPicture(part, frames) });
   });
   const lens = spans.map((s) => s.len);
   const t = spans.length ? spans[spans.length - 1].end : 0;
@@ -228,6 +238,7 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
   } else run(capThreads(['-v', 'error', '-f', 'concat', '-safe', '0', '-i', listTxt, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-y', dest]));
   // which cut list this was made from, and on which clock; yt cut qa refuses a preview whose stamp is not the cut list's now
   writeStamp(dest, cutStampOf({ raw, file: listFile, root }), { cut: listFile, clock: PREVIEW_CLOCK, voiceless, shortCaptions: short ? !!overlay : null });
+  writePictures(dest, pictures, { fps: PREVIEW_FPS });
   if (!voiceOverride) fs.rmSync(draftSide, { force: true });
   return { dest, seconds: t, partStarts, partLens: lens, beats: files.length, music: bed?.placed.length ?? 0, sfx: cues?.placed.length ?? 0, voice: voice?.pieces.length ?? 0, warnings: [...(voice?.warnings ?? []), ...(memes.notes), ...(cues?.notes ?? [])] };
 }

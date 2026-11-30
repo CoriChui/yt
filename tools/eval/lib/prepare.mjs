@@ -51,6 +51,9 @@ export function briefFor(kase, caseDir) {
   ].join('\n')
 }
 
+// Names prepare or the helper writes in the run folder: an input with one of them would be replaced without a word.
+const RESERVED = ['brief.md', 'output.json', 'output.2.json']
+
 const inside = (dir, f) => !isAbsolute(f) && !relative(dir, join(dir, f)).startsWith('..')
 
 /** cases: [{ case, dir }]. Writes <runDir>/<id>/ with the inputs copied and brief.md, and run.json. Returns the case folders. */
@@ -61,6 +64,7 @@ export function prepareRun(cases, runDir) {
     const dest = join(runDir, kase.id)
     mkdirSync(dest, { recursive: true })
     for (const f of kase.inputs) {
+      if (RESERVED.includes(f)) throw new Error(`case ${kase.id}: an input cannot be named ${f}, the run folder uses that name (a story brief goes in as story-brief.md)`)
       if (!inside(dir, f)) throw new Error(`case ${kase.id}: input ${f} must be inside the case folder`)
       if (!existsSync(join(dir, f))) throw new Error(`case ${kase.id}: input ${f} is not in the case folder`)
       mkdirSync(dirname(join(dest, f)), { recursive: true })

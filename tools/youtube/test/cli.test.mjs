@@ -26,15 +26,15 @@ test('a bad video id is refused before anything else', () => {
 })
 
 test('every write refuses without a terminal and says nothing was changed', () => {
-  for (const args of [['set-title', 'abcdefghijk', 'New'], ['set-privacy', 'abcdefghijk', 'public'], ['set-thumbnail', 'abcdefghijk', 'x.png'], ['set-description', 'abcdefghijk', 'd.md'], ['set-captions', 'abcdefghijk', 'c.srt'], ['reports', 'create', 'channel_x_a1'], ['reply', 'UgxAbcdefghij', 'Thanks'], ['set-channel-description', 'd.md'], ['set-banner', 'b.png']]) {
+  for (const args of [['set-title', 'abcdefghijk', 'New'], ['set-privacy', 'abcdefghijk', 'public'], ['set-thumbnail', 'abcdefghijk', 'x.png'], ['set-description', 'abcdefghijk', 'd.md'], ['set-captions', 'abcdefghijk', 'c.srt'], ['reports', 'create', 'channel_x_a1'], ['reply', 'UgxAbcdefghij', 'Thanks'], ['set-channel-description', 'd.md'], ['set-banner', 'b.png'], ['upload-private']]) {
     const r = run(...args)
     assert.equal(r.status, 1, args.join(' '))
     assert.match(r.stderr, /typed yes on a terminal/, args.join(' '))
   }
 })
 
-test('there is no upload command; --yes skips the terminal check (it fails later on the missing login, not on the terminal)', () => {
-  assert.match(run('upload', 'x.mp4').stderr, /never uploads/)
+test('there is no public upload command; --yes skips the terminal check (it fails later on the missing login, not on the terminal)', () => {
+  assert.match(run('upload', 'x.mp4').stderr, /only as Private/)
   const r = run('set-privacy', 'abcdefghijk', 'public', '--yes', '--channel', 'no-such-channel')
   assert.doesNotMatch(r.stderr, /typed yes on a terminal/)
   assert.match(run('set-title', 'abcdefghijk', 'x --yes').stderr, /--yes must be a word of its own/)

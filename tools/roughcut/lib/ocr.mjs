@@ -75,6 +75,9 @@ export async function ocrBoxes(images, opts) {
   return out;
 }
 
+/** Did the helper fail to read this frame? It prints one line with no box; recognized text always has one. */
+export const failedRead = (lines) => lines.some((l) => !l.box && /^ERROR: cannot read/.test(l.text));
+
 /** A JSON cache of OCR lines keyed by "<ocr version>+<languages>:<path>:<size>:<mtime>@<second>". */
 export function ocrCache(file, { languages = [] } = {}) {
   let data = {};
@@ -106,6 +109,7 @@ export function ocrCache(file, { languages = [] } = {}) {
 /**
  * A JSON cache of OCR lines keyed by what is in the frame: "<ocr version>+<languages>:<sha1 of the file>". A frame read once
  * (a jpg of the preview, a crop) costs nothing on the next run, whatever its file name, and the same picture twice in a batch is read once.
+ * A frame the helper could not read is never kept, so the next run tries it again.
  * read(files, { jobs, bin, cacheDir, note }) gives Map(file -> [{text, box}]); note(n) is called before n frames are read.
  */
 export function ocrContentCache(file, { languages = [] } = {}) {
@@ -127,9 +131,15 @@ export function ocrContentCache(file, { languages = [] } = {}) {
         const todo = [...byKey.values()];
         if (note) note(todo.length);
         const got = await ocrBoxes(todo, { jobs, languages, bin, cacheDir });
-        for (const [k, f] of byKey) data[k] = (got.get(f) ?? []).map((l) => ({ text: l.text, box: l.box }));
+        const failed = new Map();
+        for (const [k, f] of byKey) {
+          const lines = (got.get(f) ?? []).map((l) => ({ text: l.text, box: l.box }));
+          if (failedRead(lines)) failed.set(k, lines);
+          else data[k] = lines;
+        }
         fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.writeFileSync(file, JSON.stringify(data));
+        if (failed.size) return new Map(files.map((f) => [f, data[keyOf.get(f)] ?? failed.get(keyOf.get(f))]));
       }
       return new Map(files.map((f) => [f, data[keyOf.get(f)]]));
     },

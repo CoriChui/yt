@@ -56,7 +56,7 @@ If the media on disk changed on purpose, freeze again with `--replace`, then acc
 
 A case is a folder in `cases/<id>/` with a `case.json` (`schema/eval-case.schema.json`). The right answer of a case is a recorded owner verdict. A case without `record.file` (inside the case folder) and `record.words` or `record.date` is refused, and so is a case with a record file that is not there. Do not write a case from your own opinion.
 
-The kinds are critic, editor, hook and packaging.
+The kinds are critic, editor, hook and packaging. An editor `shorter` is judged on timeline seconds, so a beat that was only sped up counts. An input cannot be named `brief.md`, `output.json` or `output.2.json`; a story brief goes in as `story-brief.md`. The case id is printed in the brief, so it must not hint at the answer.
 
 ```
 yt eval agents prepare [--kind <k>] [--only <id,...>]
@@ -69,6 +69,18 @@ yt eval agents due
 `score` reads those files and appends one agents row to `history.jsonl`. It prints how many cases pass, the same for the last run, and a line for each failure. A missing, empty or non-JSON output scores as `no-output`, a fail with that reason, and the other cases still score. There is no judge model: scoring compares the output with the record.
 
 `due` lists the kinds never scored, or whose agent files changed since their last scored run (`AGENT_FILES` in `tools/eval/lib/prepare.mjs`: for example `agents/critic.md` for critic, `agents/editor.md` for editor). When `due` lists a kind, prepare and score that kind.
+
+## Backtest the critic
+
+A critic case passes when any one expected beat is found. It can't say whether the cold read beats a random pick, so a shipped video with a retention curve is scored another way:
+
+```
+node tools/eval/backtest.mjs <answer.json> <output.json> [<answer.json> <output.json> ...]
+```
+
+The critic's answer has the same shape as in a critic case. `answer.json` holds the beats and the dips (found by `tools/measure/lib/dips.mjs`, the rule `yt measure` uses), and is kept away from the folder the helper reads. A dip is caught when any beat it spans is among the 10 weakest scores. Beats tied at the cutoff share the places left. Next to the hits is what a random pick of 10 would catch, then the same for the beats named in `leaves`, and the mean place of the dip's own beat (0 is the weakest, 0.5 is a random beat). Beats the dip rule never looks at (the first 3%, the end, anything trimmed off the upload) are left out of both sides.
+
+Under 20 dips in all, or under 100 viewers on any curve, the script says there is too little data to conclude anything. On a curve of 11 viewers one person leaving is a dip.
 
 ## Log a glitch
 

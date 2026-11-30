@@ -79,7 +79,7 @@ export function buildSteps(cutFile, { config, root, final = false, draft = false
     // captions.overlay false: no caption track on the timeline (the srt is still made, for the upload)
     { name: 'timeline', argv: y('timeline', cutFile, '--focus', ...(config.captions?.overlay === false ? ['--no-captions'] : []), ...(final ? ['--final'] : []), ...d) },
     { name: 'preview', argv: y('preview', cutFile, '--focus') },
-    { name: 'qa', argv: y('qa', cutFile, ...(all ? [] : ['--changed']), '--gate', ...(final ? ['--final'] : []), ...d) },
+    { name: 'qa', argv: y('qa', cutFile, ...(all ? [] : ['--changed']), '--gate', ...(final ? ['--final', ...(all ? ['--full-scan'] : [])] : []), ...d) },
   )
   if (resolve) steps.push({ name: 'resolve', resolve: true })
   return steps

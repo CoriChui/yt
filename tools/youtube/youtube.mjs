@@ -16,6 +16,10 @@
 // yt youtube set-thumbnail <videoId> [file]     default: upload.json's thumbnail (png or jpeg, 2 MB at most)
 // yt youtube set-captions <videoId> <file> [--language en] [--name <track name>]
 // yt youtube set-privacy <videoId> private|unlisted|public
+// yt youtube upload-private [shorts/<name>/cut.json] [--again]
+//                                           uploads the checked export as Private, in a video folder: yt packaging check must
+//                                           pass and the export must be the one yt export check passed. Title, description and
+//                                           the altered-content answer come from packaging. Only on the owner's yes.
 // yt youtube reply <commentId> <text>       a public reply under a top-level comment on the channel's own video
 // yt youtube set-channel-description <file> the channel's About text (1000 characters at most)
 // yt youtube set-banner <file>              the channel banner (png or jpeg, 16:9, 2048x1152 at least, 6 MB at most)
@@ -25,7 +29,7 @@
 // reports create, and reply) shows the exact change, then asks y/N on a terminal. --yes answers for the owner, with or
 // without a terminal, so agents can manage the channel (owner 2026-11-29). With --preview it shows the change and stops,
 // sending nothing. Every change made is logged in ~/Library/Caches/yt/youtube/writes.jsonl (and in the video folder).
-// Privacy changes only a private or unlisted video. Nothing here uploads; the owner uploads in YouTube Studio.
+// Privacy changes only a private or unlisted video. An upload is always Private; nothing here uploads a public video.
 // Secrets stay in the Keychain (the channel's account from its config.json; agentdevlog for Agent Devlog) and go out only as headers. Data API units are counted in
 // ~/Library/Caches/yt/youtube/quota/<project>/ (one folder per Google Cloud project, shared with the scout), with a warning above 80% of the channel's quota and a refusal at the limit.
 // See docs/how-to/use-the-youtube-api.md.
@@ -40,11 +44,13 @@ import { accountFor, itemsFor, youtubeClient } from './lib/client.mjs'
 import { NO_TTY, runChange } from './lib/confirm.mjs'
 import { runLogin } from './lib/login.mjs'
 import { DAILY, ledgerDir, projectId } from './lib/quota.mjs'
+import { packagedUpload } from './lib/packaged.mjs'
 import { comments, reach, reportsCreatePlan, reportsFetch, reportsList, retention, stats, whoami } from './lib/reads.mjs'
 import { planBanner, planChannelDescription } from './lib/channel-writes.mjs'
+import { planUpload } from './lib/upload.mjs'
 import { planCaptions, planDescription, planPrivacy, planReply, planThumbnail, planTitle } from './lib/writes.mjs'
 
-const USAGE = 'usage: yt youtube login | whoami | stats [<videoId>] | retention <videoId> | reach <videoId> | comments <videoId> | reports list|fetch|create ... | set-title|set-description|set-thumbnail|set-captions|set-privacy <videoId> ... | reply <commentId> <text> | set-channel-description <file> | set-banner <file>; yt youtube --help for more'
+const USAGE = 'usage: yt youtube login | whoami | stats [<videoId>] | retention <videoId> | reach <videoId> | comments <videoId> | reports list|fetch|create ... | set-title|set-description|set-thumbnail|set-captions|set-privacy <videoId> ... | upload-private [shorts/<name>/cut.json] | reply <commentId> <text> | set-channel-description <file> | set-banner <file>; yt youtube --help for more'
 
 const fail = (msg) => {
   console.error(`yt youtube: ${String(msg).replace(/\s*\n\s*/g, ' ')}`)
@@ -280,7 +286,7 @@ async function main() {
   yes = args.includes('--yes') && !preview
   const rest = args.filter((a) => a !== '--preview' && a !== '--yes')
   // without --preview the owner's yes is typed on a terminal; with none, stop before reading anything
-  const isWrite = Object.hasOwn(WRITES, cmd) || Object.hasOwn(CHANNEL_WRITES, cmd) || cmd === 'reply' || (cmd === 'reports' && rest[0] === 'create')
+  const isWrite = Object.hasOwn(WRITES, cmd) || Object.hasOwn(CHANNEL_WRITES, cmd) || cmd === 'reply' || cmd === 'upload-private' || (cmd === 'reports' && rest[0] === 'create')
   if (isWrite && !preview && !yes && !process.stdin.isTTY) fail(`${NO_TTY}. Nothing was changed.`)
   if (cmd === 'reports') return reports(rest, p, preview)
   if (cmd === 'reply') {
@@ -289,6 +295,26 @@ async function main() {
     if (!COMMENT_ID.test(id)) fail(`"${id}" is not a comment id; yt youtube comments <videoId> lists them`)
     const plan = await planReply(client(), id, words.join(' '), { ownChannelId: ownChannelIdFor(channelConfig.channel.id) })
     return change(plan, p, { command: 'reply', comment: id }, preview)
+  }
+  if (cmd === 'upload-private') {
+    const again = rest.includes('--again')
+    const pos = rest.filter((a) => a !== '--again')
+    if (pos.length > 1 || pos.some((a) => a.startsWith('-'))) fail('upload-private takes at most one shorts/<name>/cut.json, and --again')
+    if (!p) fail('run upload-private in a video folder')
+    if (taken.id && taken.id !== p.config.channel.id) fail(`this video is on channel ${p.config.channel.id}, not ${taken.id}`)
+    const up = packagedUpload({ root: p.root, config: p.config, list: pos[0] ?? null })
+    let shown = -1
+    const onProgress = (at, size) => {
+      const pct = Math.floor((at / size) * 10) * 10
+      if (pct > shown) console.log(`uploaded ${shown = pct}%`)
+    }
+    const plan = await planUpload(client(), ownChannelIdFor(channelConfig.channel.id), { ...up, uploadsFile: path.join(up.config.paths.output, 'build', 'youtube', 'uploads.json'), again, onProgress })
+    await change(plan, p, { command: cmd, video: null, file: up.file }, preview)
+    if (plan.result) {
+      console.log(`video ${plan.result.video} is up and private: https://studio.youtube.com/video/${plan.result.video}/edit`)
+      console.log(`next: yt youtube set-thumbnail ${plan.result.video}, set-captions, then yt shipped ${plan.result.video} once the owner has made it public`)
+    }
+    return
   }
   if (Object.hasOwn(CHANNEL_WRITES, cmd)) {
     const [plan, value] = CHANNEL_WRITES[cmd](rest)
@@ -299,7 +325,7 @@ async function main() {
     const [plan, value] = await WRITES[cmd](rest, p)
     return change(await plan(client(), id, value), p, { command: cmd, video: id }, preview)
   }
-  if (/^(upload|insert|publish)/.test(cmd)) fail('yt never uploads or publishes; the owner uploads in YouTube Studio')
+  if (/^(upload|insert|publish)/.test(cmd)) fail('yt uploads only as Private, with yt youtube upload-private; publishing is the owner\'s')
   fail(`unknown command ${cmd}; ${USAGE}`)
 }
 

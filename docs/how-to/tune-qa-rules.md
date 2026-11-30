@@ -33,6 +33,16 @@ A beat of type `graphic` is checked for `camera-move`, `caption-overlap`, `edge-
 
 `underline-offset` reads the preview frames of a footage beat with an `fx.kind` highlight, finds the phrase by OCR and looks for the highlight colour (`look.motion.highlight`) within one row under it.
 
+## Names you cut
+
+When the story drops something that has a name (a chapter, a tool, a test), list the name in `video.json`:
+
+```json
+{ "qa": { "cutNames": ["Live editing", "Cost"] } }
+```
+
+`cut-name-on-screen` is a warning on every designed beat (`type: "graphic"`) that still shows a listed name. It reads the text the gate already read, so it costs nothing. A name matches as whole words in any case, also when it runs over two lines of one text block. With no list the rule is silent. It doesn't guess names from the scratchpad, and it doesn't look at footage or at overlay cards over footage. A name that stays on one shot on purpose gets a waiver on that beat.
+
 ## After a rule changes
 
 The QA state file keeps a fingerprint of the QA code and the settings it reads. When it differs, `yt cut qa --changed` checks every beat again, so no flag made by older rules is carried over.

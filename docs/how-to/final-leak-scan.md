@@ -30,7 +30,19 @@ All in `config/defaults.json` under `privacy.finalScan`. A `video.json` can over
 
 ## Speed
 
-OCR results are cached by what is in the frame, in the same cache the gate uses (`qa/ocr-content-cache.json`). A second run on an unchanged preview reads nothing new.
+After a scan, the beats it read and found clean are remembered in `qa/<cut>-final-scan.json` (hashes only, no text). The next final scan reads the beats whose picture changed and skips the rest. The gate says how many beats it read and how many it reused.
+
+`yt cut preview` hashes every finished frame of a beat, before the burned-in label and the encode, and writes the result next to the preview (`<preview>.pictures.json`). So a beat counts as changed when anything in its picture did: the recording, the in and out, the zoom, an overlay, a cover patch, a shot's new render, its length or the preview's size. A beat that only moved keeps its picture and is skipped. A longer label is a changed picture too, so a beat whose number gains a digit is read again.
+
+Everything is read again when the leak words, the patterns, `privacy.finalScan`, `privacy.ocrLanguages`, `qa.pixels`, the OCR program, ffmpeg, macOS or the scan's own code changed. It is also read whole when the preview has no picture record (it was made by an older version), isn't from the current cut list or isn't the file the record was made for, and when the leak-words file can't be read.
+
+A beat with a leak or another privacy flag, or with a frame the OCR couldn't read, is never remembered. A run that stops half way remembers nothing. A frame that can't be read is an error of its own, since nobody knows what is in it.
+
+`yt cut qa --final --full-scan` reads every beat, and so does `yt build --final --all`.
+
+Parts cached before this existed have no picture hash, so their beats are read every time until the part is made again. To fix that at once, delete `preview/parts` and build.
+
+OCR results are also cached by what is in the frame, in the cache the gate uses (`qa/ocr-content-cache.json`). A frame that couldn't be read isn't kept there.
 
 ## If it flags too much
 

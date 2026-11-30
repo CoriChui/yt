@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pick the lines</title>
+<style>
+:root { color-scheme: dark; --bg: #14161f; --fg: #e8e9f0; --mute: #9499b0; --card: #1e2130; --line: #343850; --ok: #4cc38a; --bad: #f0616d; --acc: #7c9cff; }
+@media (prefers-color-scheme: light) { :root { color-scheme: light; --bg: #f5f6fa; --fg: #1a1c28; --mute: #5b607a; --card: #fff; --line: #d6d9e6; --ok: #1f8a56; --bad: #c5303d; --acc: #3557d6; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, sans-serif; padding: 0 16px 60px; }
+header { position: sticky; top: 0; background: var(--bg); padding: 14px 0 10px; border-bottom: 1px solid var(--line); z-index: 1; }
+header > div, main { max-width: 1040px; margin: 0 auto; }
+header > div { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: baseline; }
+h1 { font-size: 20px; margin: 0; }
+#count { color: var(--mute); font-variant-numeric: tabular-nums; }
+header label { margin-left: auto; color: var(--mute); font-size: 14px; }
+article { display: grid; grid-template-columns: 280px 1fr; gap: 20px; padding: 22px 0; border-bottom: 1px solid var(--line); }
+@media (max-width: 760px) { article { grid-template-columns: 1fr; } }
+aside img { width: 100%; border-radius: 6px; display: block; background: #000; }
+aside p { margin: 6px 0 0; color: var(--mute); font-size: 14px; }
+h2 { font-size: 16px; margin: 0 0 10px; }
+h2 span { color: var(--mute); font-weight: 400; font-variant-numeric: tabular-nums; }
+.v { display: grid; grid-template-columns: auto 1fr; gap: 10px; width: 100%; text-align: left; font: inherit; color: inherit; background: var(--card); border: 2px solid transparent; border-radius: 8px; padding: 12px 14px; margin: 0 0 8px; cursor: pointer; }
+.v:hover { border-color: var(--line); }
+.v[aria-pressed="true"] { border-color: var(--ok); }
+.v b { color: var(--mute); font-weight: 500; }
+.v small { display: block; color: var(--mute); font-size: 13px; }
+.v small.w { color: var(--bad); }
+:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.mine { display: grid; gap: 8px; margin-top: 12px; }
+.mine label { display: grid; gap: 4px; color: var(--mute); font-size: 14px; }
+textarea, input[type="text"] { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; width: 100%; resize: vertical; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.row button { font: inherit; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+.msg { color: var(--mute); font-size: 14px; }
+.over { color: var(--bad); }
+.hide { display: none; }
+</style>
+</head>
+<body>
+<header><div><h1 id="title">Pick the lines</h1><span id="count"></span><label><input type="checkbox" id="open"> only the open ones</label></div></header>
+<main id="list"></main>
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids.filter((k) => k !== null && k !== undefined));
+  return e;
+};
+const time = (s) => `${Math.floor(Math.round(s * 10) / 600)}:${((Math.round(s * 10) % 600) / 10).toFixed(1).padStart(4, '0')}`;
+const countWords = (t) => (t.trim().match(/\S+/g) || []).length;
+
+function counter(state) {
+  const c = state.count;
+  $('title').textContent = state.title || 'Pick the lines';
+  $('count').textContent = `${c.picked} picked, ${c.open} open${c.silent ? `, ${c.silent} silent` : ''}`;
+}
+
+async function save(b, body, msg) {
+  msg.className = 'msg';
+  msg.textContent = 'Saving...';
+  try {
+    const r = await fetch('pick', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ label: b.label, ...body }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || 'not saved');
+    counter(j);
+    return j.beats.find((x) => x.label === b.label);
+  } catch (e) {
+    msg.className = 'msg over';
+    msg.textContent = e instanceof TypeError ? 'Not saved: the computer does not answer. Your text is still here.' : `Not saved: ${e.message}`;
+    return null;
+  }
+}
+
+function tile(b) {
+  const art = el('article');
+  const side = el('aside');
+  if (b.image) side.append(el('img', { src: `frame?label=${encodeURIComponent(b.label)}`, alt: '', loading: 'lazy' }));
+  if (b.note) side.append(el('p', { textContent: b.note }));
+  if (b.now) side.append(el('p', { textContent: `In the cut now: ${b.now}` }));
+  for (const f of b.facts) side.append(el('p', { textContent: `${f.owner ? 'You said' : 'Fact'}: ${f.text}` }));
+  const body = el('div');
+  const head = el('h2', { textContent: `${b.label} ` });
+  if (b.start !== null) head.append(el('span', { textContent: `${time(b.start)}, ${b.sec.toFixed(1)} s, up to ${b.maxWords} words` }));
+  body.append(head);
+  if (b.gone) body.append(el('p', { className: 'msg over', textContent: 'The cut has no beat with this label any more.' }));
+  art.append(side, body);
+  if (b.silent) {
+    body.append(el('p', { className: 'msg', textContent: 'Left silent on purpose.' }));
+    art.dataset.done = '1';
+    return art;
+  }
+  const msg = el('span', { className: 'msg' });
+  msg.setAttribute('role', 'status');
+  const line = el('textarea', { rows: 2, value: '' });
+  const words = el('input', { type: 'text', placeholder: 'optional' });
+  const n = el('span', { className: 'msg' });
+  const undo = el('button', { type: 'button', textContent: 'Take it back' });
+  const mine = el('div', { className: 'mine' }, el('label', {}, 'Your line (edit it here)', line), el('label', {}, 'Why, in your words', words), el('div', { className: 'row' }, undo, n));
+  const buttons = b.versions.map((v) => {
+    const t = el('span', {}, v.text);
+    for (const w of v.warnings) t.append(el('small', { className: 'w', textContent: w }));
+    const btn = el('button', { className: 'v', type: 'button' }, el('b', { textContent: v.id }), t);
+    btn.onclick = () => put({ picked: v.id, seen: v.text, line: v.text, words: words.value });
+    body.append(btn);
+    return btn;
+  });
+  // outside the box above: a refused first pick leaves that box hidden
+  body.append(mine, msg);
+  let cur = b;
+  let want = 0;
+  function show() {
+    buttons.forEach((x, i) => x.setAttribute('aria-pressed', String(b.versions[i].id === cur.picked)));
+    mine.classList.toggle('hide', cur.picked === null);
+    art.dataset.done = cur.picked === null ? '' : '1';
+    length();
+  }
+  function length() {
+    const c = countWords(line.value);
+    const over = b.maxWords !== null && c > b.maxWords;
+    n.className = over ? 'msg over' : 'msg';
+    n.textContent = b.maxWords === null ? `${c} words` : `${c} of ${b.maxWords} words`;
+  }
+  // a new pick, or a take-back, sets the text boxes; saving typed text never writes over what is being typed
+  let queue = Promise.resolve();
+  function put(payload, { fill = true } = {}) {
+    const mark = ++want;
+    queue = queue.then(async () => {
+      const got = await save(b, payload, msg);
+      if (!got || mark !== want) return;
+      cur = got;
+      if (fill) line.value = cur.edited || (b.versions.find((v) => v.id === cur.picked) || { text: '' }).text;
+      if (cur.picked === null) words.value = '';
+      msg.textContent = cur.picked === null ? '' : 'Saved';
+      show();
+      filter();
+    });
+  }
+  undo.onclick = () => put({ picked: null });
+  const typed = () => {
+    if (cur.picked === null) return;
+    const v = b.versions.find((x) => x.id === cur.picked);
+    put({ picked: v.id, seen: v.text, line: line.value, words: words.value }, { fill: false });
+  };
+  line.onchange = typed;
+  words.onchange = typed;
+  line.oninput = length;
+  words.value = b.words;
+  line.value = b.edited || (b.versions.find((v) => v.id === b.picked) || { text: '' }).text;
+  show();
+  return art;
+}
+
+function filter() {
+  const only = $('open').checked;
+  for (const a of $('list').children) a.classList.toggle('hide', only && a.dataset.done === '1' && !a.contains(document.activeElement));
+}
+$('open').onchange = filter;
+
+fetch('state').then((r) => r.json().then((j) => {
+  if (!r.ok) throw new Error(j.error);
+  counter(j);
+  $('list').replaceChildren(...j.beats.map(tile));
+})).catch((e) => { $('list').textContent = `The draft could not be read: ${e.message}`; });
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # Measure a video after it goes up
 
-The owner uploads. Agents never upload, publish or post. After the upload, two readings show where viewers left and what they watched again, and repeated findings turn into proposed threshold changes.
+The owner uploads, or an agent uploads as Private on the owner's yes (`yt youtube upload-private`). Agents never publish or post. After the upload, two readings show where viewers left and what they watched again, and repeated findings turn into proposed threshold changes.
 
 ## Before the first upload
 

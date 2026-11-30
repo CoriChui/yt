@@ -11,6 +11,7 @@ import path from 'node:path'
 
 import { writeWav } from './assemble.mjs'
 import { checkOwnVoice } from './clone-vendor.mjs'
+import { lineRulesHash, locatorsFor, syncDictionary } from './clone-pronunciation.mjs'
 import { soundRuns } from '../../audio/lib/clicks.mjs'
 
 const RATE = 48000
@@ -56,8 +57,10 @@ export function readItems({ lines, cfg, voiceId, pron = {} }) {
     const body = { text: spokenText(line.text, pron), model_id: cfg.read.model, voice_settings: cfg.read.settings }
     if (i > 0) body.previous_text = spokenText(lines[i - 1].text, pron)
     if (i + 1 < lines.length) body.next_text = spokenText(lines[i + 1].text, pron)
-    const key = sha16(JSON.stringify([voiceId, body]))
-    return { line, body, key, file: path.join(cfg.cache, `${key}.wav`) }
+    // a line that uses a listed word also hashes the rules it uses; every other line keeps the key it always had
+    const rules = lineRulesHash(body.text, cfg.pronunciation ?? [])
+    const key = sha16(JSON.stringify(rules ? [voiceId, body, rules] : [voiceId, body]))
+    return { line, body, key, rules, file: path.join(cfg.cache, `${key}.wav`) }
   })
 }
 
@@ -112,7 +115,7 @@ export function cleanReadLine(x) {
 }
 
 /** Writes bytes to a cache file through a .part file, so a failed call never leaves half a result. */
-function putCache(file, bytes) {
+export function putCache(file, bytes) {
   fs.mkdirSync(path.dirname(file), { recursive: true })
   fs.writeFileSync(`${file}.part`, bytes)
   fs.renameSync(`${file}.part`, file)
@@ -281,9 +284,10 @@ function spliceBase({ lines, voiceId, only, outDir, decode }) {
 
 /**
  * yt voice clone read. only: a Set of beat numbers to make (others are only read from the cache). dryRun: counts only.
- * Returns { toMake, cached, chars } on a dry run, else { made, cached, wrote (the reading, or null), missing (line ns) }.
+ * recut: a Set of beats (inside only) whose line is cut from its cache file again although its text is the same (another
+ * take was put there). Returns { toMake, cached, chars } on a dry run, else { made, cached, wrote (the reading, or null), missing (line ns) }.
  */
-export async function runRead({ lines, cfg, voiceId, pron = {}, only = null, outDir, dryRun = false, client, decode = decodeFile, gapSec = 0.6, log = () => {} }) {
+export async function runRead({ lines, cfg, voiceId, pron = {}, only = null, recut = null, outDir, dryRun = false, client, decode = decodeFile, gapSec = 0.6, log = () => {} }) {
   if (only) {
     const voiced = new Set(lines.map((l) => l.beat))
     const bad = [...only].filter((b) => !voiced.has(b))
@@ -295,8 +299,8 @@ export async function runRead({ lines, cfg, voiceId, pron = {}, only = null, out
   if (splice) {
     items = items.map((it) => {
       const e = splice.byBeat.get(it.line.beat)
-      const same = e && fs.existsSync(e.file) && spokenText(e.line, pron) === it.body.text
-      if (only.has(it.line.beat) && !same) return it
+      const same = e && fs.existsSync(e.file) && spokenText(e.line, pron) === it.body.text && (e.rules ?? null) === it.rules
+      if (only.has(it.line.beat) && (!same || recut?.has(it.line.beat))) return it
       return { ...it, file: e.file, kept: true, savedText: e.line }
     })
   }
@@ -306,16 +310,19 @@ export async function runRead({ lines, cfg, voiceId, pron = {}, only = null, out
   const cached = wanted.length - toMake.length
   if (dryRun) return { toMake: toMake.length, cached, chars: toMake.reduce((n, it) => n + it.body.text.length, 0) }
   if (toMake.length) await checkOwnVoice(client, voiceId, cfg.read.model)
+  // the dictionary for these rules (made once), named on every line sent
+  const dict = toMake.length ? await syncDictionary({ client, cfg, log }) : null
   for (const it of toMake) {
+    const sendBody = dict ? { ...it.body, pronunciation_dictionary_locators: locatorsFor(dict) } : it.body
     let bytes
     try {
-      bytes = await client.speak(voiceId, it.body, cfg.format)
+      bytes = await client.speak(voiceId, sendBody, cfg.format)
     } catch (e) {
       // only a refused request (400, 422: often the context) is tried again without it; a 401, 429 or 5xx is not, since
       // a 5xx may already have been billed and a second call would pay twice
-      const bare = Object.fromEntries(Object.entries(it.body).filter(([k]) => k !== 'previous_text' && k !== 'next_text'))
+      const bare = Object.fromEntries(Object.entries(sendBody).filter(([k]) => k !== 'previous_text' && k !== 'next_text'))
       const refused = e?.status === 400 || e?.status === 422
-      if (!refused || Object.keys(bare).length === Object.keys(it.body).length) throw new Error(`${lineName(it.line)}: ${e.message}`)
+      if (!refused || Object.keys(bare).length === Object.keys(sendBody).length) throw new Error(`${lineName(it.line)}: ${e.message}`)
       try {
         bytes = await client.speak(voiceId, bare, cfg.format)
       } catch (e2) {
@@ -336,8 +343,9 @@ export async function runRead({ lines, cfg, voiceId, pron = {}, only = null, out
     const [a, b] = Array.isArray(e?.samples) ? e.samples : [Math.round((e?.start ?? 0) * RATE), Math.round((e?.end ?? 0) * RATE)]
     const seg = e && splice.old && b > a ? splice.old.subarray(a, b) : null
     const x = seg ?? cleanReadLine(decode(it.file))
+    const rules = it.kept ? e?.rules : it.rules
     if (k) { parts.push(gap); t += gap.length }
-    side.push({ n: it.line.n, beat: it.line.beat, label: it.line.label, line: it.kept ? it.savedText : it.line.text, file: it.file, start: r3(t / RATE), end: r3((t + x.length) / RATE), samples: [t, t + x.length] })
+    side.push({ n: it.line.n, beat: it.line.beat, label: it.line.label, line: it.kept ? it.savedText : it.line.text, ...(rules ? { rules } : {}), file: it.file, start: r3(t / RATE), end: r3((t + x.length) / RATE), samples: [t, t + x.length] })
     parts.push(x)
     t += x.length
   })

@@ -1,4 +1,4 @@
-// yt cut qa [cut.json] [--beats 8,13] [--changed] [--gate] [--final] [--baseline] [--preview file.mp4]
+// yt cut qa [cut.json] [--beats 8,13] [--changed] [--gate] [--final [--full-scan]] [--baseline] [--preview file.mp4]
 //
 // A deterministic check of the rough cut for the glitches that are easy to see and tedious to find:
 // text cut off by a push-in, a camera that drifts, a flickering spotlight, stuck or empty shots,
@@ -42,10 +42,11 @@ import { readCut } from './lib/cut.mjs';
 import { readFx, privatePatterns, GLIDE_AT, GLIDE_DUR } from './lib/focus.mjs';
 import { ocrContentCache } from './lib/ocr.mjs';
 import { fmtSource, fmtTimeline, previewSpans, timelineStarts } from './lib/timeline.mjs';
-import { beatLoudness, readLoudness } from './lib/loudness.mjs';
+import { beatLoudness, integratedLufs, predictMix, readLoudness } from './lib/loudness.mjs';
 import * as xt from './lib/qa-extra.mjs';
 import { checkFocusProps, lateHighlights } from './lib/qa-focus.mjs';
-import { leakFrames, mergeRuns, scanLines, scanProps, textPatterns } from './lib/qa-leaks.mjs';
+import { finalLeakScan, leakScanSetup } from './lib/qa-final-scan.mjs';
+import { scanProps } from './lib/qa-leaks.mjs';
 import * as gl from './lib/qa-glyphs.mjs';
 import { isHf, lateElement, lateFootage, loudnessSteps, sameGraphic, shotStaggerSets } from './lib/qa-guards.mjs';
 import * as mk from './lib/qa-marks.mjs';
@@ -76,6 +77,7 @@ import { checkReplay } from './lib/qa-replay.mjs';
 import { checkSameMoment } from './lib/qa-same-moment.mjs';
 import { checkSpeedNotes } from './lib/qa-speed.mjs';
 import { checkChapterAhead } from './lib/qa-chapter-ahead.mjs';
+import { checkCutNames } from './lib/qa-cut-names.mjs';
 import { checkUnderlineRows, hexRgb, phraseLine, underlineBelow } from './lib/qa-underline.mjs';
 import { heightFlags } from './lib/qa-height.mjs';
 import { backdropFlags } from './lib/qa-backdrop.mjs';
@@ -367,57 +369,6 @@ function wordChecks(I, flag, byN) {
   for (const { beat, shot } of items) {
     const props = { ...(I.motion?.defaults?.[shot.composition] ?? {}), ...shot.props };
     for (const f of scanProps(props, scan)) flag(byN.get(beat), f.rule, 'error', `${f.where}, shot "${shot.name ?? shot.composition}"`, 0);
-  }
-}
-
-/** What the leak scan needs from the machine and the config: patterns (the user name, home folder and uid are read here, never stored), leak words, settings. */
-function leakScanSetup(config, root) {
-  const { username, homedir } = os.userInfo();
-  let leak = [];
-  try {
-    leak = px.parseLeakWords((leakWords(config, root) ?? []).join('\n'));
-  } catch {
-    /* the pixel pass says the leak-words file is unreadable */
-  }
-  return { patterns: textPatterns(config, { username, home: homedir, uid: process.getuid?.() ?? null }), leak, final: config.privacy?.finalScan ?? {} };
-}
-
-// the normal pass's rule for a kind it also finds, so the final scan does not say the same thing twice on a beat
-const NORMAL_RULE = { 'home path': ['privacy-account', 'privacy-path'], 'temp path': ['privacy-path', 'privacy-text'], 'leak word': ['privacy-leak'] };
-
-/**
- * The final leak scan (--final): every frame the picture changes in, read once, for what must never reach the upload.
- * Titles of app windows are looked for in footage beats only. Returns nothing; flags are added to the run.
- */
-async function finalLeakScan(I, flag, existing) {
-  const { beats, config } = I;
-  if (!fs.existsSync(I.previewFile)) return;
-  const scan = leakScanSetup(config, I.root);
-  const fin = scan.final;
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-leaks-'));
-  const t0 = Date.now();
-  try {
-    const frames = leakFrames(I.previewFile, tmp, fin.fps ?? 'all');
-    const lines = await readText(I, frames.map((f) => ({ file: f.file })));
-    const beatAt = (t) => beats.find((b) => t >= b.start - 1e-6 && t < b.end - 1e-6) ?? beats[beats.length - 1];
-    const perBeat = new Map();
-    for (const f of frames) {
-      const b = beatAt(f.t);
-      const picture = px.pictureLines(lines.get(f.file) ?? [], I.th.pixels);
-      const hits = scanLines(picture, { ...scan, titles: b.type === 'footage' });
-      if (!perBeat.has(b.n)) perBeat.set(b.n, []);
-      perBeat.get(b.n).push({ t: f.t, hits });
-    }
-    for (const [n, list] of perBeat) {
-      const b = beats.find((x) => x.n === n);
-      for (const run of mergeRuns(list, fin.gapSec ?? 0.25)) {
-        if (existing.some((e) => e.beat === n && (NORMAL_RULE[run.kind] ?? []).includes(e.rule))) continue;
-        flag(b, run.rule, 'error', `${run.where}, ${run.frames} frame${run.frames === 1 ? '' : 's'} from ${run.from.toFixed(2)} to ${run.to.toFixed(2)} s into the preview (final scan of ${frames.length} frames)`, run.from);
-      }
-    }
-    I.finalScan = { frames: frames.length, sec: +((Date.now() - t0) / 1000).toFixed(1) };
-  } finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
   }
 }
 
@@ -766,7 +717,10 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
     }
   };
   const loudnessChecks = () => {
-    const lufs = beatLoudness(readLoudness(preview), beats, { windowSec: config.loudness.windowSec });
+    const heard = readLoudness(preview);
+    const mix = predictMix(integratedLufs(heard), config);
+    if (mix) meta.mix = mix;
+    const lufs = beatLoudness(heard, beats, { windowSec: config.loudness.windowSec });
     meta.loudness = beats.map((b, i) => ({ beat: b.n, lufs: lufs[i] }));
     for (const s of loudnessSteps(lufs, config.loudness.maxStepLu ?? null)) {
       const b = beats[s.beat - 1];
@@ -930,6 +884,8 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
         const v = xt.stillVerdict(b, { ...st, t: st.t - b.start }, xt.heldOnScreen(b.held, samples), th);
         if (v) flag(b, 'still-picture', v.severity, v.evidence);
       }
+      // a name the video lists as cut, still on a designed shot (qa.cutNames)
+      if (b.type === 'graphic') for (const f of checkCutNames(samples.map((s) => ({ t: s.t, lines: px.pictureLines(s.lines, P) })), th.cutNames)) flag(b, f.rule, f.severity, f.evidence, f.t);
       // look rules on designed scenes (lib/qa-look.mjs): a move at constant speed
       if (gray && b.type === 'graphic' && b.len > 0) {
         for (const f of linearMoves(moveSpeeds(gray, Math.ceil(b.start * gray.fps), Math.floor(b.end * gray.fps), { cfg: th }), { cfg: th, t0: b.start })) flag(b, f.rule, f.severity, f.evidence, f.t);
@@ -1249,8 +1205,8 @@ export async function check(I) {
     if (musicSettings(I.config).draftSpeech) flag(beats[0], 'draft-speech-in-final', 'warn', `audio.music.draftSpeech is set (${musicSettings(I.config).draftSpeech}): the music ducks under that file, not the recorded voice; remove it once the voice is timed`, 0);
     // a stand-in shot or a leftover placeholder never reaches a final (not waivable)
     for (const p of standinProblems({ beats, shotFor: I.shotFor })) flag(p.beat, 'standin-in-final', 'error', p.evidence);
-    await finalLeakScan(I, flag, flags.slice());
-    if (I.finalScan) meta.finalScan = I.finalScan;
+    const scanned = await finalLeakScan(I, flag, flags.slice(), (items) => readText(I, items));
+    if (scanned) meta.finalScan = scanned;
   }
   try {
     await designedChecks(I, flag, pixels);
@@ -1377,6 +1333,12 @@ export async function qa(ctx, opts = {}) {
   return report(I, found);
 }
 
+/** The line about the final leak scan: what was read, what was not and why. */
+export function finalScanLine({ frames, sec, beatsRead, beatsReused, why }) {
+  const beats = (n) => `${n} beat${n === 1 ? '' : 's'}`;
+  return `  final leak scan: ${beats(beatsRead)} read, ${beats(beatsReused)} reused from a clean scan (${frames} frames read in ${sec} s)${why ? `; every beat was read: ${why}` : ''}`;
+}
+
 /** The CLI body: prints a short summary, returns true when there are no errors. */
 export async function runQa(ctx, opts = {}) {
   const t0 = Date.now();
@@ -1389,7 +1351,8 @@ export async function runQa(ctx, opts = {}) {
   const listWaivers = () => {
     for (const w of r.waiversChanged) console.log(`  waiver to re-check: ${w.where}: "${w.allow.join('", "')}" (${w.why}); ${w.reason}`);
   };
-  if (r.meta.finalScan) console.log(`  final leak scan: ${r.meta.finalScan.frames} frames read in ${r.meta.finalScan.sec} s`);
+  if (r.meta.mix) console.log(`  ${r.meta.mix.text}`);
+  if (r.meta.finalScan) console.log(finalScanLine(r.meta.finalScan));
   if (opts.gate) {
     // the gate before a Resolve import: just what blocks it
     for (const f of r.flags.filter((x) => x.severity === 'error')) console.log(`  ${f.where}: ${f.rule}: ${f.evidence}`);

@@ -10,7 +10,7 @@ import { isRecording } from '../../hooks/lib/context.mjs'
 import { expandHome } from '../core/lib/project.mjs'
 import { readCut } from './lib/cut.mjs'
 import { ffmpeg as pooled } from './lib/ffpool.mjs'
-import { ocrCache, ocrImages } from './lib/ocr.mjs'
+import { failedRead, ocrBoxes, ocrCache } from './lib/ocr.mjs'
 import { parseLeakWords, safeRanges } from './lib/safe-ranges.mjs'
 import { beatWhere, fmtSource, fmtTimeline, parseTime, timelineStarts } from './lib/timeline.mjs'
 import { judge, searchWindow } from './lib/verify.mjs'
@@ -27,20 +27,25 @@ function durationOf(file) {
   return d
 }
 
-/** OCR lines at each time in [from, to] by step, through the cache. */
+/** OCR lines at each time in [from, to] by step, through the cache. A frame the OCR could not read has no lines and unread: true, and is never kept. */
 export async function sampleText(media, from, to, step, { cache, languages, jobs, tmp, cacheDir }) {
   const times = []
   for (let t = from; t <= to + 1e-9; t += step) times.push(Math.round(t * 10) / 10)
+  const unread = new Set()
   if (times.some(t => cache.get(cache.key(media, t)) === undefined)) {
     const dir = fs.mkdtempSync(path.join(tmp, 'w-'))
     ffmpeg(['-ss', String(from), '-t', String(to - from + step), '-i', media, '-an', '-vf', `fps=1/${step},scale=1920:-2`, path.join(dir, '%05d.png')])
     const pngs = fs.readdirSync(dir).sort().map(f => path.join(dir, f)).slice(0, times.length)
-    const lines = await ocrImages(pngs, { jobs, languages, cacheDir })
-    pngs.forEach((p, k) => cache.set(cache.key(media, times[k]), lines.get(p)))
+    const boxes = await ocrBoxes(pngs, { jobs, languages, cacheDir })
+    pngs.forEach((p, k) => {
+      const lines = boxes.get(p)
+      if (failedRead(lines)) unread.add(times[k])
+      else cache.set(cache.key(media, times[k]), lines.map(l => l.text))
+    })
     cache.save()
     fs.rmSync(dir, { recursive: true, force: true })
   }
-  return times.map(t => ({ t, lines: cache.get(cache.key(media, t)) ?? [] }))
+  return times.map(t => ({ t, lines: cache.get(cache.key(media, t)) ?? [], ...(unread.has(t) ? { unread: true } : {}) }))
 }
 
 /**

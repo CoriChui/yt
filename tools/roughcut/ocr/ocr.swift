@@ -36,7 +36,10 @@ for path in args {
     r.recognitionLanguages = [lang]
     return r
   }
-  try? VNImageRequestHandler(cgImage: cg).perform([req] + extra)
+  // a failed pass must not look like a frame with no text
+  do { try VNImageRequestHandler(cgImage: cg).perform([req] + extra) } catch {
+    print("\(path)\tERROR: cannot read"); continue
+  }
   let other = extra.flatMap { r in
     (r.results ?? []).filter { o in hasNonLatinLetter(o.topCandidates(1).first?.string ?? "") }
   }

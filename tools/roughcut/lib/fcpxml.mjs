@@ -39,12 +39,14 @@ function markerText(b) {
  * (default: as far as its cues reach).
  * extras.clipSound (optional): [{ file, startFrame, durFrames, name }], a beat's own sound baked with the duck under the voice
  * (lib/clip-sound.mjs), connected on lane -5 to its beat, from 0. One asset per file, after the music assets.
+ * extras.masterGainDb (optional, default 0): dB added to every sound on the timeline (voice, cues, music, clip sound, beats' own sound), so
+ * the whole mix lands on its target without a fader in Resolve. A muted beat stays muted; 0 writes nothing.
  * A beat's overlay ({ src, atSec }, the kinetic type) is connected to that beat on its own lane above the picture (lane 1, or 2 over
  * the captions), named "Kinetic type", atSec into the beat, and cut at the beat's end. One asset per media key, after the clip sound
  * assets, so a cut without overlays keeps its ids; probes must hold each overlay's key.
  * Returns { xml, totalSec, problems }; a voice piece, cue, clip sound or music clip that starts after the last beat is named in problems.
  */
-export function buildFcpxml(cut, probes, overlay = null, voice = null, { cues = [], beatGains = {}, music = [], clipSound = [] } = {}) {
+export function buildFcpxml(cut, probes, overlay = null, voice = null, { cues = [], beatGains = {}, music = [], clipSound = [], masterGainDb = 0 } = {}) {
   const { fps } = cut;
   const lines = [];
   const res = [];
@@ -122,25 +124,34 @@ export function buildFcpxml(cut, probes, overlay = null, voice = null, { cues = 
     res.push(`      <media-rep kind="original-media" src="${esc(pathToFileURL(cut.media[key]).href)}"/>`);
     res.push('    </asset>');
   }
+  const db = (x) => `${Number(x.toFixed(2))}dB`;
+  // a connected sound: alone on its line, or holding the master gain
+  const sound = (open) => (masterGainDb ? [`${open}>`, `              <adjust-volume amount="${db(masterGainDb)}"/>`, '            </asset-clip>'] : [`${open}/>`]);
   // the voice pieces that start inside the element at [at, at + dur), connected in its own time
   const placed = new Set();
   const voiceLines = (at, dur, parentStart) =>
     (voice?.pieces ?? [])
       .filter((p) => p.startFrame >= at && p.startFrame < at + dur)
       .map((p) => (placed.add(p), p))
-      .map((p) => `            <asset-clip ref="${voiceId}" lane="-2" name="Voice beat ${p.beat}" offset="${rt(parentStart + p.startFrame - at, fps)}" start="${rt(p.srcFrame, fps)}" duration="${rt(p.durFrames, fps)}" audioRole="dialogue"/>`);
+      .flatMap((p) => sound(`            <asset-clip ref="${voiceId}" lane="-2" name="Voice beat ${p.beat}" offset="${rt(parentStart + p.startFrame - at, fps)}" start="${rt(p.srcFrame, fps)}" duration="${rt(p.durFrames, fps)}" audioRole="dialogue"`));
   const hung = new Set();
   const cueLines = (at, dur, parentStart) =>
     cues
       .filter((c) => c.startFrame >= at && c.startFrame < at + dur)
       .map((c) => (hung.add(c), c))
-      .map((c) => `            <asset-clip ref="${cueId[c.file]}" lane="-3" name="${esc(c.name)}" offset="${rt(parentStart + c.startFrame - at, fps)}" start="0s" duration="${rt(c.durFrames, fps)}" audioRole="effects"/>`);
+      .flatMap((c) => sound(`            <asset-clip ref="${cueId[c.file]}" lane="-3" name="${esc(c.name)}" offset="${rt(parentStart + c.startFrame - at, fps)}" start="0s" duration="${rt(c.durFrames, fps)}" audioRole="effects"`));
   const clipHung = new Set();
   const clipLines = (at, dur, parentStart) =>
     clipSound
       .filter((c) => c.startFrame >= at && c.startFrame < at + dur)
       .map((c) => (clipHung.add(c), c))
-      .map((c) => `            <asset-clip ref="${clipId[c.file]}" lane="-5" name="${esc(c.name)}" offset="${rt(parentStart + c.startFrame - at, fps)}" start="0s" duration="${rt(c.durFrames, fps)}" audioRole="effects"/>`);
+      .flatMap((c) => sound(`            <asset-clip ref="${clipId[c.file]}" lane="-5" name="${esc(c.name)}" offset="${rt(parentStart + c.startFrame - at, fps)}" start="0s" duration="${rt(c.durFrames, fps)}" audioRole="effects"`));
+  // a music keyframe is "-12dB" or a linear factor; the master gain goes into each in its own form
+  const raised = (v) => {
+    if (!masterGainDb) return v;
+    const m = /^(-?[\d.]+)dB$/.exec(v);
+    return m ? db(Number(m[1]) + masterGainDb) : String(Number((Number(v) * 10 ** (masterGainDb / 20)).toFixed(6)));
+  };
   const musicHung = new Set();
   const musicLines = (at, dur, parentStart) =>
     music
@@ -148,13 +159,13 @@ export function buildFcpxml(cut, probes, overlay = null, voice = null, { cues = 
       .flatMap((m) => {
         musicHung.add(m);
         const open = `            <asset-clip ref="${musicId[m.file]}" lane="${m.lane}" name="${esc(m.name)}" offset="${rt(parentStart + m.startFrame - at, fps)}" start="${rt(m.inFrame, fps)}" duration="${rt(m.durFrames, fps)}" audioRole="music"`;
-        if (!m.points?.length) return [`${open}/>`];
+        if (!m.points?.length) return sound(open);
         return [
           `${open}>`,
           '              <adjust-volume>',
           '                <param name="amount">',
           '                  <keyframeAnimation>',
-          ...m.points.map((p) => `                    <keyframe time="${rt(p.frame, fps)}" value="${esc(p.value)}" curve="linear"/>`),
+          ...m.points.map((p) => `                    <keyframe time="${rt(p.frame, fps)}" value="${esc(raised(p.value))}" curve="linear"/>`),
           '                  </keyframeAnimation>',
           '                </param>',
           '              </adjust-volume>',
@@ -192,7 +203,10 @@ export function buildFcpxml(cut, probes, overlay = null, voice = null, { cues = 
       spine.push(`          <asset-clip ref="${assetId[b.src]}" name="${esc([b.scene, b.label].filter(Boolean).join(' '))}" offset="${rt(offset, fps)}" start="${rt(start, fps)}" duration="${rt(dur, fps)}" tcFormat="NDF">`);
       // adjust-volume comes before connected clips and markers in the DTD; a muted beat never has a gain
       if (b.mute) spine.push('            <adjust-volume amount="-96dB"/>');
-      else if (beatGains[i]) spine.push(`            <adjust-volume amount="${Number(beatGains[i].toFixed(2))}dB"/>`);
+      else {
+        const gain = (beatGains[i] ?? 0) + (probes[b.src].audioChannels ? masterGainDb : 0);
+        if (gain) spine.push(`            <adjust-volume amount="${db(gain)}"/>`);
+      }
       if (offset === 0) spine.push(...overlayLine(start));
       spine.push(...beatOverlayLine(b, dur, start));
       spine.push(...voiceLines(offset, dur, start));
