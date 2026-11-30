@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import { RULES, applyWaivers, changedWaivers, checkWaivers, sourceSignature } from '../lib/qa-waivers.mjs';
+import { RULES, applyWaivers, changedWaivers, checkWaivers, sourceSignature, waivedErrorLines } from '../lib/qa-waivers.mjs';
 
 const beat = (n, allow = [], why = '', extra = {}) => ({ n, label: `b${n}`, allow, why, start: 0, tlStart: 0, ...extra });
 const flag = (b, rule, severity = 'error', t = 0) => ({ beat: b, rule, severity, t, evidence: rule });
@@ -83,4 +83,11 @@ test('waivers whose beat source changed since the last gate are listed', () => {
 test('an old waiver that names the retired hf-props note is accepted and does nothing', () => {
   assert.ok(!RULES.includes('hf-props'));
   assert.deepEqual(checkWaivers([{ n: 1, label: 'x', allow: ['hf-props'], why: 'old list' }]), []);
+});
+
+test('the owner sees every waived error with its reason, and no waived warning', () => {
+  const beats = [beat(1, ['floating-pane', 'pane-flicker'], 'the pane is the subject')];
+  const { waived } = applyWaivers([flag(1, 'floating-pane', 'error'), flag(1, 'pane-flicker', 'warn')], beats);
+  assert.deepEqual(waivedErrorLines(waived.map((f) => ({ ...f, where: 'beat 1 "b1" at 0:00.00' }))),
+    ['waived error: beat 1 "b1" at 0:00.00: floating-pane: floating-pane (reason: the pane is the subject)']);
 });

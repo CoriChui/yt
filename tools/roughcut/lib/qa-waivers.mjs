@@ -101,6 +101,11 @@ export function applyWaivers(flags, beats) {
   return { flags: kept.sort(order), waived: waived.sort(order) };
 }
 
+/** One line per waived error, for the owner: where, the rule, what it found and the reason given. Takes waived flags with `where`. */
+export function waivedErrorLines(waived) {
+  return waived.filter((f) => f.severity === 'error').map((f) => `waived error: ${f.where}: ${f.rule}: ${f.evidence} (reason: ${f.why})`);
+}
+
 /** What identifies a source file for the gate state: its size and modification time, null when it is gone. */
 export function sourceSignature(file) {
   try {

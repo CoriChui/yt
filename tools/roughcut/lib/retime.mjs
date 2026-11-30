@@ -23,13 +23,15 @@ export function atempo(speed) {
   return parts.join(',')
 }
 
-export function speedFile(dir, beat) {
-  const h = crypto.createHash('sha1').update(JSON.stringify(['speed', beat.src, beat.inSec, beat.durSec, beat.speed])).digest('hex').slice(0, 8)
+/** The retimed clip's file. Its name holds the recording's path, size and change time, so a recording that changed or a key that points at another file is cut again. */
+export function speedFile(dir, beat, src) {
+  const st = fs.statSync(src)
+  const h = crypto.createHash('sha1').update(JSON.stringify(['speed', path.resolve(src), st.size, st.mtimeMs, beat.inSec, beat.durSec, beat.speed])).digest('hex').slice(0, 8)
   return path.join(dir, `${beat.scene || 'beat'}-speed-${h}.mp4`)
 }
 
 export function renderSpeed(beat, src, dir) {
-  const out = speedFile(dir, beat)
+  const out = speedFile(dir, beat, src)
   if (fs.existsSync(out)) return out
   fs.mkdirSync(dir, { recursive: true })
   const fps = run('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=r_frame_rate', '-of', 'csv=p=0', src]).trim()

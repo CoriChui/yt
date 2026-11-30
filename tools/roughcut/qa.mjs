@@ -63,7 +63,7 @@ import { beatTextFromFrames, mergeBeatText, renderTranscript, textFile, timeline
 import { voiceFile } from './lib/voice-mix.mjs';
 import { PREVIEW_CLOCK, checkStamp, cutStampOf, oldClock, readStamp } from './lib/stamp.mjs';
 import { applySeverity, rulesKey } from './lib/qa-state.mjs';
-import { applyWaivers, changedWaivers, checkWaivers, sourceSignature } from './lib/qa-waivers.mjs';
+import { applyWaivers, changedWaivers, checkWaivers, sourceSignature, waivedErrorLines } from './lib/qa-waivers.mjs';
 import { measureStill } from './lib/still.mjs';
 import { checkSound, cuesOnPreview, soundRows } from './lib/qa-sound.mjs';
 import { checkCamera, checkCaptionZone, declaresCamera, fitMove, grayOfFile, linesInCaptionZone } from './lib/qa-camera.mjs';
@@ -1369,7 +1369,8 @@ export async function runQa(ctx, opts = {}) {
   const r = await qa(ctx, opts);
   const c = r.meta.counts;
   const secs = ((Date.now() - t0) / 1000).toFixed(0);
-  writeStepStats({ qa: { errors: c.error, warnings: c.warn, rules: errorsByRule(r.flags), mode: r.meta.mode } });
+  const waivedErrors = waivedErrorLines(r.waived);
+  writeStepStats({ qa: { errors: c.error, warnings: c.warn, rules: errorsByRule(r.flags), mode: r.meta.mode, waivedErrors } });
   console.log(`yt cut qa${opts.gate ? ' --gate' : ''}${opts.draft ? ' --draft' : ''}: ${c.error} errors, ${c.warn} warnings, ${c.info} notes, ${r.meta.waived} waived (${r.meta.mode}, ${secs} s)`);
   const listWaivers = () => {
     for (const w of r.waiversChanged) console.log(`  waiver to re-check: ${w.where}: "${w.allow.join('", "')}" (${w.why}); ${w.reason}`);
@@ -1378,6 +1379,7 @@ export async function runQa(ctx, opts = {}) {
   if (opts.gate) {
     // the gate before a Resolve import: just what blocks it
     for (const f of r.flags.filter((x) => x.severity === 'error')) console.log(`  ${f.where}: ${f.rule}: ${f.evidence}`);
+    for (const l of waivedErrors) console.log(`  ${l}`);
     listWaivers();
     console.log(r.ok ? '  gate open: no errors' : '  gate closed: fix the errors above (or waive a real exception in the cut list), rebuild the preview, run again');
     console.log(`  ${r.files.html}`);

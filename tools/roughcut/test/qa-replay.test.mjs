@@ -13,10 +13,9 @@ test('two beats that cover the same stretch of one recording overlap; other reco
   assert.deepEqual(r, [{ a: 1, b: 2, src: 'A', from: 3, to: 4 }]);
 });
 
-test('a beat at half speed covers twice its length of the source', () => {
-  const r = replayedRanges([beat(1, 'A', 0, 2, { speed: 0.5 }), beat(2, 'A', 0.5, 1)], 0.3);
-  assert.equal(r.length, 1);
-  assert.equal(r[0].to, 1);
+test('a beat covers its source length whatever its speed: back to back beats at another speed do not overlap', () => {
+  assert.deepEqual(replayedRanges([beat(1, 'A', 0, 2.4, { speed: 1.25 }), beat(2, 'A', 2.4, 2.4, { speed: 1.25 })], 0.3), []);
+  assert.deepEqual(replayedRanges([beat(1, 'A', 0, 2, { speed: 0.5 }), beat(2, 'A', 1.5, 1, { speed: 0.5 })], 0.3), [{ a: 1, b: 2, src: 'A', from: 1.5, to: 2 }]);
 });
 
 test('the later beat is flagged as a warning, naming both; a refrain is let through; the minimum comes from config', () => {
