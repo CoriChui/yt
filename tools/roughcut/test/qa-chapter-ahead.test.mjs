@@ -24,8 +24,8 @@ test('the right chapter, a voice that names the shown chapter, no voice, or no s
   assert.deepEqual(checkChapterAhead([beat(4, 25, 'polish')], { spans: {} }), []);
 });
 
-test('speed moves the middle of the range; the rule is registered so it can be waived', () => {
-  assert.equal(checkChapterAhead([beat(1, 17, 'polish', { speed: 2 })], th).length, 1);
-  assert.equal(checkChapterAhead([beat(1, 17, 'polish', { speed: 1 })], th).length, 0);
+test('a speed never moves the middle of the range (durSec is source time); the rule is registered so it can be waived', () => {
+  assert.equal(checkChapterAhead([beat(1, 17, 'polish', { speed: 2 })], th).length, 0);
+  assert.equal(checkChapterAhead([beat(1, 18.5, 'polish', { speed: 0.5 })], th).length, 1);
   assert.ok(RULES.includes('chapter-ahead'));
 });
