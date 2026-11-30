@@ -23,7 +23,7 @@ import { cutHash } from '../roughcut/lib/cut-hash.mjs';
 import { readCut } from '../roughcut/lib/cut.mjs';
 import { decisionsFrom, unreadDecisionLines } from '../roughcut/lib/coverage.mjs';
 import { paperEdit, paperFile } from '../roughcut/lib/paper.mjs';
-import { listConfig, listDir } from '../core/lib/short.mjs';
+import { listConfig, listDir, shortOf } from '../core/lib/short.mjs';
 import { motionListFor } from '../roughcut/lib/shot-beats.mjs';
 import { verifyDir } from '../roughcut/verify.mjs';
 import { fmtTimeline, timelineStarts } from '../roughcut/lib/timeline.mjs';
@@ -32,6 +32,8 @@ import { extractFrames, planFrames } from './lib/frames.mjs';
 import { builtPlan, builtPreview, builtTiles, chunk, sheetNames } from './lib/built.mjs';
 import { pickFont, sheetHtml, sheetPng } from './lib/sheet.mjs';
 import { timelinePage } from './lib/timeline-page.mjs';
+import { bankFile } from '../voice/lib/bank.mjs';
+import { draftGap } from '../voice/lib/draft.mjs';
 import { approvalStatus, approve, clearApproval, readSheetRecord, sheetRecordFile, writeSheetRecord } from './lib/approval.mjs';
 
 const argv = process.argv.slice(2);
@@ -118,6 +120,14 @@ function readVerify(cfg, cutFile) {
   try {
     const rows = JSON.parse(readFileSync(join(verifyDir(cfg, cutFile), 'report.json'), 'utf8'));
     return Array.isArray(rows) ? rows : null;
+  } catch {
+    return null;
+  }
+}
+// voice-draft.json, or null: the hint below only asks whether there is one, so a draft that cannot be read counts as none.
+function readVoiceDraft(dir) {
+  try {
+    return JSON.parse(readFileSync(join(dir, 'voice-draft.json'), 'utf8'));
   } catch {
     return null;
   }
@@ -216,6 +226,8 @@ try {
     console.log(`  page   ${html}`);
     console.log(`  sheet  ${png}`);
     console.log(`  paper  ${paper}`);
+    const gap = shortOf(file, root) ? null : draftGap(raw, config, readVoiceDraft(root), existsSync(bankFile(config)));
+    if (gap) console.log(gap);
   };
   buildPage();
   if (draft) {

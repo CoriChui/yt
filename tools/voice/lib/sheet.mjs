@@ -1,0 +1,77 @@
+// The sheet before the voice: per beat, what is on screen, the facts and the owner's messages. In lines mode it is the script
+// writer's input, with the room each beat has; in free mode it is a talking sheet, with prompts and no lines to read.
+// The facts come from voice-facts.json in the video folder: { "<beat label>": [{ id, text, source, kind? }] }.
+import { readCut } from '../../roughcut/lib/cut.mjs'
+import { fmtTimeline, timelineStarts } from '../../roughcut/lib/timeline.mjs'
+import { voiceRuns } from '../../roughcut/lib/voice-runs.mjs'
+
+/** Words a second that still sound like talk, not reading. */
+export const WORDS_PER_SEC = 2.3
+const PROMPTS = 3
+
+/**
+ * [{ beat, label, start, sec, maxWords, scene, note, voice, ownSound, covered, facts }]; throws on a beat with no label or a label
+ * used twice. A run-on line (voiceSpan) has the time of every beat it runs over; those beats are covered and take no line.
+ */
+export function sheetBeats(raw, config, facts) {
+  const seen = new Set()
+  ;(raw.beats ?? []).forEach((b, i) => {
+    if (!b?.label) throw new Error(`beat ${i + 1} has no label`)
+    if (seen.has(b.label)) throw new Error(`two beats are labelled "${b.label}": facts and drafts go by label, so rename one`)
+    seen.add(b.label)
+  })
+  const starts = timelineStarts(readCut(raw, { config }))
+  const runs = voiceRuns(raw.beats)
+  return raw.beats.map((b, i) => {
+    const covered = runs.owner[i] >= 0 && runs.owner[i] !== i
+    const end = runs.groupEnd[i] >= 0 ? runs.groupEnd[i] : i
+    const sec = starts[end].end - starts[i].start
+    return {
+      beat: i + 1, label: b.label, start: starts[i].start, sec, maxWords: Math.floor(sec * WORDS_PER_SEC + 1e-6),
+      scene: b.scene ?? '', note: b.note ?? '', voice: b.voice ?? '', ownSound: b.ownSound === true, covered, facts: facts[b.label] ?? [],
+    }
+  })
+}
+
+/** Problems the schema can't see: an id used twice, facts for a beat the cut does not have. */
+export function factProblems(facts, labels) {
+  const out = []
+  const ids = new Set()
+  for (const list of Object.values(facts)) for (const f of list) {
+    if (ids.has(f.id)) out.push(`fact id "${f.id}" is used twice`)
+    ids.add(f.id)
+  }
+  for (const l of Object.keys(facts)) if (!labels.includes(l)) out.push(`facts for "${l}", which is not a beat`)
+  return out
+}
+
+/** The owner's spoken sample: the quoted paragraph under "## The model" in the channel's voice.md, or null. */
+export function sampleFrom(voiceMd) {
+  const part = String(voiceMd ?? '').split(/^## The model\s*$/m)[1]?.split(/^## /m)[0]
+  return part?.match(/^"([\s\S]+?)"\s*$/m)?.[1] ?? null
+}
+
+const isOwner = (f) => f.kind === 'owner'
+
+export function sheetText(beats, { free = false, sample = null } = {}) {
+  const head = free
+    ? ['# Talking sheet', '', 'Talk over the picture in your own words. These are prompts, not lines to read.']
+    : ['# Voice sheet', '', 'The writer\'s input. Only these facts can be said. An owner fact is the owner\'s own message.']
+  if (sample && !free) head.push('', '## How the owner talks', '', sample)
+  const body = beats.map((b) => {
+    const room = free ? `${b.sec.toFixed(1)} s` : `${b.sec.toFixed(1)} s, up to ${b.maxWords} words`
+    const out = ['', `## ${fmtTimeline(b.start)} ${b.label} (${room})`, '']
+    if (b.scene || b.note) out.push(`On screen: ${[b.scene, b.note].filter(Boolean).join(', ')}`)
+    if (b.ownSound) return [...out, 'Plays its own sound: no voice here.']
+    if (b.covered) return [...out, 'The line before runs on over this beat.']
+    if (b.voice && !free) out.push(`Voice now: ${b.voice}`)
+    if (!b.facts.length) return [...out, 'no facts yet']
+    if (free) {
+      const all = [...b.facts.filter(isOwner), ...b.facts.filter((f) => !isOwner(f))].map((f) => (isOwner(f) ? `you wrote "${f.text}"` : f.text))
+      const rest = all.slice(PROMPTS)
+      return [...out, ...all.slice(0, PROMPTS).map((t) => `- say: ${t}`), ...(rest.length ? [`also: ${rest.join('; ')}`] : [])]
+    }
+    return [...out, ...b.facts.map((f) => (isOwner(f) ? `- owner, ${f.id}: "${f.text}" (${f.source})` : `- ${f.id}: ${f.text} (${f.source})`))]
+  })
+  return `${[...head, ...body.flat()].join('\n')}\n`
+}
