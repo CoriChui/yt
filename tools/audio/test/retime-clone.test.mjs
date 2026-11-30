@@ -36,6 +36,30 @@ test('cloneReadSpans: a line changed since the read keeps the transcript\'s span
 test('cloneReadSpans: no sidecar, a re-voiced reading, or a recording of another length changes nothing', () => {
   assert.deepEqual(cloneReadSpans(spans, null, { recordingSec: 10 }), spans)
   assert.deepEqual(cloneReadSpans(spans, { ...sidecar, mode: 'revoice' }, { recordingSec: 10 }), spans)
-  // a tempo-shaped copy is shorter than the reading the sidecar describes: its times no longer hold
-  assert.deepEqual(cloneReadSpans(spans, sidecar, { recordingSec: 9.2 }), spans)
+  // too far from any tempo step to be the same reading
+  assert.deepEqual(cloneReadSpans(spans, sidecar, { recordingSec: 4 }), spans)
+})
+
+// 20261123-223536-b38e: voice-pvc2.wav -> .fast.wav is the same reading at another tempo, so the sidecar's times scale with
+// it. The line starts the transcript heard prove it: a file trimmed or cut to another length does not line up when scaled.
+const long = { clone: true, mode: 'read', sec: 40, lines: [0, 10, 20, 30].map((start, k) => ({ n: k + 1, beat: k + 1, line: `Line ${k + 1}.`, start, end: start + 8 })) }
+const heardAt = (f) => long.lines.map((l) => ({ beat: l.beat, voice: l.line, from: f(l.start) - 0.1, to: f(l.end) - 0.2 }))
+
+test('cloneReadSpans: a tempo-shaped copy takes the sidecar\'s edges scaled to its length', () => {
+  const r = cloneReadSpans(heardAt((t) => t * 0.8), long, { recordingSec: 32 })
+  assert.deepEqual(r.map((s) => [s.from, s.to].map((x) => Number(x.toFixed(3)))), [[0, 6.4], [8, 14.4], [16, 22.4], [24, 30.4]])
+})
+
+test('cloneReadSpans: a copy of another length that was cut, not sped up, keeps the transcript\'s edges', () => {
+  // two seconds trimmed off the head: the starts sit 2 s early, not scaled
+  const trimmed = heardAt((t) => Math.max(0.2, t - 2))
+  assert.deepEqual(cloneReadSpans(trimmed, long, { recordingSec: 38 }), trimmed)
+  // one gap in the middle cut: half the lines move, half do not
+  const gap = heardAt((t) => (t >= 20 ? t - 2 : t))
+  assert.deepEqual(cloneReadSpans(gap, long, { recordingSec: 38 }), gap)
+})
+
+test('cloneReadSpans: too few heard lines to prove the tempo keeps the transcript\'s edges', () => {
+  const few = heardAt((t) => t * 0.8).map((s, k) => (k < 1 ? s : { ...s, from: null, to: null }))
+  assert.deepEqual(cloneReadSpans(few, long, { recordingSec: 32 }), few)
 })

@@ -28,7 +28,7 @@ import path from 'node:path';
 import { musicSettings } from '../audio/lib/music-library.mjs';
 import { sfxBed, toPreviewTime, voicePeakFor } from '../audio/lib/sfx.mjs';
 import { draftSpeechFile, draftSpeechLine, readDraftSpeech, speechOfPlan } from '../audio/lib/speech.mjs';
-import { clipDuck, clipEnvelope, clipSoundOn, duckedBeats, maskedPoints } from './lib/clip-sound.mjs';
+import { clipDuck, clipEnvelope, clipSoundOn, duckedBeats, maskedPoints, playsOwnFile, shapeCurve } from './lib/clip-sound.mjs';
 import { readCut } from './lib/cut.mjs';
 import { focusDir, pickFocus } from './focus.mjs';
 import { memeBeatGains } from './lib/meme-levels.mjs';
@@ -143,7 +143,9 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
     // the beat's overlay (kinetic type), drawn over the picture from atSec into the beat, as on its own track in the timeline
     const over = b.overlay ? { file: cut.media[b.overlay.src], at: b.overlay.atSec } : null;
     if (over && !fs.existsSync(over.file)) throw new Error(`${beatWhere(cut, i, starts)}: its overlay file is missing: ${over.file}`);
-    const key = segmentKey([src, fs.statSync(src).mtimeMs, inSec, readSec, speed, label, height, 'pad2', 'frames', frames, ...(short ? ['short', overlayKey, starts[i].start] : []), b.mute || picture ? 'mute' : '', ...(still ? ['loop'] : []), ...(memeGain ? ['meme', memeGain] : []), ...(portrait ? ['portrait', width, h] : []), ...(over ? ['overlay', over.file, fs.statSync(over.file).mtimeMs, over.at] : [])]);
+    // a Short's render and a draft's picture are silent; an ownSound beat keeps its own file's sound over them
+    const own = picture && playsOwnFile(cut, i) && fs.existsSync(cut.media[b.src]) && hasAudio(cut.media[b.src]) ? cut.media[b.src] : null;
+    const key = segmentKey([src, fs.statSync(src).mtimeMs, inSec, readSec, speed, label, height, 'pad2', 'frames', frames, ...(short ? ['short', overlayKey, starts[i].start] : []), b.mute || picture ? 'mute' : '', ...(own ? ['own', own, fs.statSync(own).mtimeMs, b.inSec, b.durSec, b.speed ?? 1] : []), ...(still ? ['loop'] : []), ...(memeGain ? ['meme', memeGain] : []), ...(portrait ? ['portrait', width, h] : []), ...(over ? ['overlay', over.file, fs.statSync(over.file).mtimeMs, over.at] : [])]);
     const part = path.join(parts, `${key}.mov`);
     if (!fs.existsSync(part)) {
       const v = `setpts=(PTS-STARTPTS)/${speed},scale=${width}:${h}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${width}:${h}:(ow-iw)/2:(oh-ih)/2:color=${pad},fps=${PREVIEW_FPS},tpad=stop_mode=clone:stop_duration=${len},trim=end_frame=${frames},format=yuv420p`;
@@ -151,7 +153,8 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
       // a draft's picture is silent: a render's own sound would play under the draft voice
       const audio = !picture && hasAudio(src) && !b.mute;
       const args = ['-v', 'error', ...(still ? ['-loop', '1', '-framerate', String(PREVIEW_FPS)] : []), '-ss', String(inSec), '-t', String(readSec), '-i', src];
-      if (!audio) args.push('-f', 'lavfi', '-t', String(len), '-i', 'anullsrc=r=48000:cl=stereo');
+      if (own) args.push('-ss', String(b.inSec), '-t', String(b.durSec), '-i', own);
+      else if (!audio) args.push('-f', 'lavfi', '-t', String(len), '-i', 'anullsrc=r=48000:cl=stereo');
       let inputs = audio ? 1 : 2;
       const ov = short && overlay ? (args.push('-ss', String(starts[i].start), '-t', String(readSec), '-i', overlay.file), inputs++) : null;
       const bo = over ? (args.push('-i', over.file), inputs++) : null;
@@ -162,7 +165,7 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
       ];
       const vgraph = !layers.length ? `[0:v]${v}${labelF}[v]`
         : [`[0:v]${v}[b0]`, ...layers.map((l, k) => `${l}[o${k}];[b${k}][o${k}]overlay=eof_action=pass:format=auto${k === layers.length - 1 ? `,format=yuv420p${labelF}[v]` : `[b${k + 1}]`}`)].join(';');
-      args.push('-filter_complex', `${vgraph};${audio ? `[0:a]${atempo(speed)},${memeGain ? `volume=${Number(memeGain.toFixed(2))}dB,` : ''}aresample=48000,aformat=channel_layouts=stereo,apad,atrim=end_sample=${samples}[a]` : `[1:a]apad,atrim=end_sample=${samples}[a]`}`, '-map', '[v]', '-map', '[a]');
+      args.push('-filter_complex', `${vgraph};${audio ? `[0:a]${atempo(speed)},${memeGain ? `volume=${Number(memeGain.toFixed(2))}dB,` : ''}aresample=48000,aformat=channel_layouts=stereo,apad,atrim=end_sample=${samples}[a]` : `[1:a]${own ? `asetpts=PTS-STARTPTS,${atempo(b.speed ?? 1)},aresample=48000,aformat=channel_layouts=stereo,` : ''}apad,atrim=end_sample=${samples}[a]`}`, '-map', '[v]', '-map', '[a]');
       args.push('-c:v', 'libx264', '-crf', '20', '-preset', 'veryfast', '-c:a', 'pcm_s16le', '-y', part);
       run(capThreads(args));
     }
@@ -202,6 +205,8 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
     const curve = clipEnvelope(speechNow(), t, clipDuck(config));
     clipPoints = maskedPoints(curve, spans, duckedBeats(cut.beats, spans, curve));
   }
+  // a beat's own gain and fades, whatever the voice does
+  const shape = shapeCurve(cut.beats, spans, clipDuck(config));
   let bed = null;
   if (withMusic && cut.music?.length) {
     const speech = speechNow();
@@ -213,12 +218,12 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
   // libraryCues false: the studio plays library cues itself, so this copy keeps only the meme sounds
   const bedCut = libraryCues ? cut : { ...cut, sfx: (cut.sfx ?? []).filter((c) => c.meme !== undefined) };
   const cues = sfxBed(bedCut, { config, voicePeak, timelineStarts: starts.map((s) => s.start), previewStarts, totalSec: t, out: path.join(parts, libraryCues ? 'sfx-bed.wav' : 'sfx-bed-nocues.wav') });
-  if (bed || cues || voice?.pieces.length) {
+  if (bed || cues || shape || voice?.pieces.length) {
     const joined = path.join(parts, 'joined.mov');
     run(['-v', 'error', '-f', 'concat', '-safe', '0', '-i', listTxt, '-c', 'copy', '-y', joined]);
     run(capThreads(voiceMixArgs({
       joined, voice: voice?.pieces.length ? voice.file : null, pieces: voice?.pieces ?? [], fps: cut.fps, previewStarts,
-      timelineStarts: starts.map((s) => s.startFrame), duckDb: config.audio?.duckDb ?? 0, out: dest, bed: bed?.file ?? null, sfx: cues?.file ?? null, clipPoints,
+      timelineStarts: starts.map((s) => s.startFrame), duckDb: config.audio?.duckDb ?? 0, out: dest, bed: bed?.file ?? null, sfx: cues?.file ?? null, clipPoints, shapePoints: shape,
     })));
   } else run(capThreads(['-v', 'error', '-f', 'concat', '-safe', '0', '-i', listTxt, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-y', dest]));
   // which cut list this was made from, and on which clock; yt cut qa refuses a preview whose stamp is not the cut list's now

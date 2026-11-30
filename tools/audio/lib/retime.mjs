@@ -48,18 +48,45 @@ export function voiceSpans(words, scriptParagraphs, beats) {
  * A reading the clone made from text (yt voice clone read) knows where each line starts and ends in the file: the
  * sidecar's lines. Those replace the transcript's guess, which put line edges up to a second early, so a piece lost its
  * last word and the next one began with it (gta6-style-city, 2026-11-23: the owner trimmed 19 clips by hand in Resolve).
- * A line whose text changed since the read keeps its transcript span. Nothing changes without a read sidecar, or when
- * the recording is not as long as the reading the sidecar describes (a tempo-shaped copy: its times no longer hold).
+ * A line whose text changed since the read keeps its transcript span. Nothing changes without a read sidecar.
+ * A copy of another length takes the edges scaled to it, and only when tempoRatio below shows it is the same reading at
+ * another tempo (voice-pvc2.wav -> .fast.wav, 20261123-223536-b38e); a trimmed or cut copy keeps the transcript's edges.
  */
 export function cloneReadSpans(spans, sidecar, { recordingSec, tolSec = 0.05 } = {}) {
   if (sidecar?.mode !== 'read' || !Array.isArray(sidecar.lines)) return spans;
-  if (!(Math.abs(recordingSec - sidecar.sec) <= tolSec)) return spans;
   const byBeat = new Map(sidecar.lines.map((l) => [l.beat, l]));
-  return spans.map((s) => {
+  const lineOf = (s) => {
     const l = byBeat.get(s.beat);
-    if (!l || oneLine(l.line) !== oneLine(s.voice) || !Number.isFinite(l.start) || !Number.isFinite(l.end)) return s;
-    return { ...s, from: l.start, to: l.end };
+    return l && oneLine(l.line) === oneLine(s.voice) && Number.isFinite(l.start) && Number.isFinite(l.end) ? l : null;
+  };
+  const same = Math.abs(recordingSec - sidecar.sec) <= tolSec;
+  const ratio = same ? 1 : tempoRatio(spans.map((s) => [s.from, lineOf(s)?.start]), recordingSec / sidecar.sec);
+  if (ratio === null) return spans;
+  return spans.map((s) => {
+    const l = lineOf(s);
+    return l ? { ...s, from: l.start * ratio, to: l.end * ratio } : s;
   });
+}
+
+const median = (xs) => {
+  const v = [...xs].sort((a, b) => a - b);
+  return v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2;
+};
+
+/**
+ * The length ratio when a copy is the reading at another tempo, else null. pairs: [heard start, sidecar start] per line.
+ * The scaled starts must sit within the transcript's own error (median 0.35 s, worst 1 s, at least 4 lines), and fit much
+ * better than the same starts moved by one amount, which is what a copy with its head trimmed looks like.
+ */
+function tempoRatio(pairs, ratio) {
+  if (!(ratio >= 0.5 && ratio <= 1.5) || Math.abs(ratio - 1) < 0.02) return null;
+  const p = pairs.filter(([h, x]) => Number.isFinite(h) && Number.isFinite(x));
+  if (p.length < 4) return null;
+  const scaled = p.map(([h, x]) => Math.abs(h - x * ratio));
+  const moved = p.map(([h, x]) => h - x);
+  const by = median(moved);
+  if (median(scaled) > 0.35 || Math.max(...scaled) > 1) return null;
+  return median(scaled) < 0.4 * median(moved.map((d) => Math.abs(d - by))) ? ratio : null;
 }
 
 /**

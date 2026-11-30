@@ -86,3 +86,13 @@ test('a relative media path resolves against the video root when the config know
   // no root known: the path stays as written, as before
   assert.equal(readCut(raw, {}).media.A, 'raw/clip.mp4');
 });
+
+test('gain, fadeIn and fadeOut set the level of a beat\'s own sound', () => {
+  const list = (o) => ({ media: { A: '/m/a.mp4' }, beats: [{ label: 'One', src: 'A', in: 0, dur: 2, ...o }] });
+  const b = readCut(list({ ownSound: true, gain: -18, fadeIn: 0.5, fadeOut: 1 })).beats[0];
+  assert.deepEqual([b.gain, b.fadeIn, b.fadeOut], [-18, 0.5, 1]);
+  assert.throws(() => readCut(list({ gain: 3 })), /gain must be dB from -60 to 0/);
+  assert.throws(() => readCut(list({ fadeIn: '1' })), /fadeIn must be seconds from 0 to 30/);
+  assert.throws(() => readCut(list({ gain: -6, mute: true })), /this beat is muted/);
+  assert.throws(() => readCut({ media: {}, beats: [{ label: 'P', placeholder: 2, fadeOut: 1 }] }), /a placeholder has none/);
+});

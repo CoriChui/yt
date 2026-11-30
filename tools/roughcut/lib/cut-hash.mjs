@@ -70,6 +70,8 @@ function seen(cut, b, motionShot) {
     // only once set, so cuts made before yt audio retime keep their fingerprint
     ...(b?.voiceAt !== undefined ? { voiceAt: b.voiceAt } : {}),
     ...(b?.ownSound === true ? { ownSound: true } : {}),
+    // the level of the beat's own sound; only once set, so older cuts keep their fingerprint
+    ...Object.fromEntries(['gain', 'fadeIn', 'fadeOut'].filter((k) => b?.[k] !== undefined).map((k) => [k, b[k]])),
     // the beat's overlay (kinetic type): its file and where it starts; only once set, so older cuts keep their fingerprint
     ...(b?.overlay ? { overlay: { src: mediaPath(cut, b.overlay.src) ?? `unknown ${b.overlay.src}`, at: b.overlay.at } } : {}),
     ...runOn(b),

@@ -85,7 +85,9 @@ import { checkApprovedVoice, draftFlags, highlightVoice, readCaptions } from './
 import { standinProblems } from './lib/qa-standin.mjs';
 import { checkDesignWords, checkIllustrations, checkQuoteSources, checkVoiceWords } from './lib/qa-words.mjs';
 import { voiceInputs, voicePlan } from './lib/voice-mix.mjs';
-import { cutsInSpeech, levelReader } from '../audio/lib/pauses.mjs';
+import { voiceRuns } from './lib/voice-runs.mjs';
+import { cutsInSpeech, levelReader, voiceSpacing } from '../audio/lib/pauses.mjs';
+import { JOIN_GAP_SEC } from '../audio/lib/retime.mjs';
 import { leakWords } from './verify.mjs';
 import { FF_THREADS, HEAVY_QOS } from '../core/lib/ffthreads.mjs';
 
@@ -233,7 +235,7 @@ export function bandOnScreen(samples, t, { th, frame } = {}) {
 }
 
 /** Rules whose flags belong to the cut as a whole; a --changed run works them out again instead of carrying them over. */
-const GLOBAL_RULES = new Set(['stale-preview', 'voice-cut', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'one-stagger', 'illustration-label', 'replayed-footage', 'same-moment-zoom', 'chapter-ahead', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'draft-speech-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
+const GLOBAL_RULES = new Set(['stale-preview', 'voice-cut', 'voice-overlap', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'one-stagger', 'illustration-label', 'replayed-footage', 'same-moment-zoom', 'chapter-ahead', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'draft-speech-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
 
 /**
  * The key of what a beat shows: the render's key, or for raw footage the clip, its cut and the recording
@@ -600,6 +602,18 @@ function voiceCutChecks(I, flag, byN) {
   }
   if (!plan?.pieces?.length) return;
   const fps = I.cut.fps;
+  // two lines over each other, or with no air between them (20261123-223536-7fdb)
+  const onTimeline = plan.pieces.map((p) => ({ beat: p.beat, start: p.startFrame / fps, end: (p.startFrame + p.durFrames) / fps, wordsFrom: p.toTimeline(p.from), wordsTo: p.toTimeline(p.to) }));
+  const runs = voiceRuns(I.raw.beats);
+  const minGapSec = I.config.audio?.joinGapSec ?? JOIN_GAP_SEC;
+  for (const x of voiceSpacing(onTimeline, { minGapSec, joined: (a, b) => runs.continues[b - 1] === a - 1, frameSec: 1.5 / fps })) {
+    const what = x.kind === 'words'
+      ? `the voice of beat ${x.beat} is still speaking ${x.sec.toFixed(2)} s into this line: two lines at once`
+      : x.kind === 'clips'
+        ? `the voice clip of beat ${x.beat} covers the first ${x.sec.toFixed(2)} s of this one on the timeline (no words on words)`
+        : `only ${x.sec.toFixed(2)} s between the last word of beat ${x.beat} and this line (audio.joinGapSec is ${minGapSec})`;
+    flag(byN.get(x.next) ?? I.beats[0], 'voice-overlap', x.severity, `${what}. Run yt audio retime --write, or move voiceAt`, x.t);
+  }
   const pieces = plan.pieces.map((p) => ({ beat: p.beat, srcSec: p.srcFrame / fps, endSec: (p.srcFrame + p.durFrames) / fps, t: p.startFrame / fps }));
   let level;
   try {

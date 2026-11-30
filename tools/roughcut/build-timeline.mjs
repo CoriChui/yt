@@ -18,10 +18,11 @@ import { limitedSfx, renderCueFiles, voicePeakFor } from '../audio/lib/sfx.mjs'
 import { draftSpeechLine, musicSpeech } from '../audio/lib/speech.mjs'
 import { writeStepStats } from '../core/lib/timings.mjs'
 import { LUT_NAME, lutFilesOf } from './lib/lut.mjs'
+import { recordAnchors } from '../audio/lib/music-follow.mjs'
 import { shortCaptionsJson } from '../audio/lib/chunks.mjs'
 import { shortOverlayProblem } from './lib/short-overlay.mjs'
 import { captionOverlay, shortCaptionOpts, shortCaptionOverlay } from './lib/captions.mjs'
-import { bakeClipSound, clipDuck, clipEnvelope, clipSoundOn, duckedBeats, pointsIn } from './lib/clip-sound.mjs'
+import { addCurves, bakeClipSound, clipDuck, clipEnvelope, clipSoundOn, duckedBeats, playsOwnFile, pointsIn, shapedBeat, shapePoints } from './lib/clip-sound.mjs'
 import { overruns, readCut } from './lib/cut.mjs'
 import { buildFcpxml, frames as toFrames } from './lib/fcpxml.mjs'
 import { validateFcpxml } from './lib/fcpxml-validate.mjs'
@@ -138,6 +139,8 @@ export function timelineMusic({ cut, beatSec, config, speech, out }) {
  * frames) and whose voice is heard at speech ([{ start, end }], timeline seconds). Each beat the envelope dips in gets its sound
  * as it plays (the retimed or focus file from its in-point) baked once to <out>/build/clip-sound, and plays its silent copy
  * (the one muted beats use). Baked whatever audio.music.resolveVolume says: keyframes are not built for clip sound yet.
+ * A beat's own gain and fades go into its baked file too. A beat with an ownClip (a Short's ownSound beat, whose render is
+ * silent) gets its own file's sound: ownClip { file, inSec, speed }.
  * Returns { cut, files: [{ file, startFrame, durFrames, name }] } for buildFcpxml's extras.clipSound, and writes the step's
  * timing (beats, rendered, cached, sec) for yt build.
  */
@@ -147,28 +150,36 @@ export function timelineClipSound({ cut, probes, beatSec, speech, config, out })
   const frameLens = cut.beats.map(b => Math.max(1, toFrames(b.durSec, fps)))
   const startFrames = frameLens.map((_, i) => frameLens.slice(0, i).reduce((a, b) => a + b, 0))
   const spans = startFrames.map((f, i) => ({ start: f / fps, end: f / fps + beatSec[i] }))
-  const curve = clipEnvelope(speech ?? [], spans.length ? spans.at(-1).end : 0, clipDuck(config))
-  const ducked = duckedBeats(cut.beats, spans, curve, i => (probes[cut.beats[i].src]?.audioChannels ?? 0) > 0)
+  const duck = clipDuck(config)
+  const curve = clipEnvelope(speech ?? [], spans.length ? spans.at(-1).end : 0, duck)
+  const hasSound = i => (probes[cut.beats[i].src]?.audioChannels ?? 0) > 0
+  const talked = new Set(duckedBeats(cut.beats, spans, curve, hasSound))
+  const baking = cut.beats.map((_, i) => i).filter(i => talked.has(i) || cut.beats[i].ownClip || (shapedBeat(cut.beats[i]) && hasSound(i)))
   const media = { ...cut.media }
   const beats = [...cut.beats]
   const files = []
   let rendered = 0
-  for (const i of ducked) {
+  for (const i of baking) {
     const b = cut.beats[i]
     const where = `beat ${i + 1}${b.label ? ` "${b.label}"` : ''} at ${fmtTimeline(spans[i].start)}`
     // from the frame the timeline clip starts on, for the beat's whole frames
-    const baked = bakeClipSound({ file: cut.media[b.src], inSec: toFrames(b.inSec, fps) / fps, durSec: beatSec[i], points: pointsIn(curve, spans[i].start, spans[i].end), outDir: path.join(out, 'build', 'clip-sound'), where })
+    const shape = shapePoints(b, beatSec[i], duck)
+    const points = !talked.has(i) ? shape : shapedBeat(b) ? addCurves(pointsIn(curve, spans[i].start, spans[i].end), shape) : pointsIn(curve, spans[i].start, spans[i].end)
+    const from = b.ownClip ?? { file: cut.media[b.src], inSec: b.inSec, speed: 1 }
+    const baked = bakeClipSound({ file: from.file, inSec: toFrames(from.inSec, fps) / fps, durSec: beatSec[i], speed: from.speed, points, outDir: path.join(out, 'build', 'clip-sound'), where })
     if (baked.rendered) rendered++
-    const key = `${b.src}~nosound`
-    if (!media[key]) {
-      media[key] = silentCopy(cut.media[b.src], path.join(out, 'silent'))
-      probes[key] ??= probe(media[key])
+    if (hasSound(i)) {
+      const key = `${b.src}~nosound`
+      if (!media[key]) {
+        media[key] = silentCopy(cut.media[b.src], path.join(out, 'silent'))
+        probes[key] ??= probe(media[key])
+      }
+      beats[i] = { ...b, src: key }
     }
-    beats[i] = { ...b, src: key }
     files.push({ file: baked.file, startFrame: startFrames[i], durFrames: frameLens[i], name: `Clip sound beat ${i + 1}` })
   }
   writeStepStats({ clipSound: { beats: files.length, rendered, cached: files.length - rendered, sec: +((Date.now() - t0) / 1000).toFixed(2) } })
-  return { cut: { ...cut, media, beats }, files }
+  return { cut: { ...cut, media, beats }, ducked: talked.size, files }
 }
 
 /**
@@ -259,7 +270,9 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
     const f = focus?.[`focus-${i}`]
     if (f) {
       focused++
-      return { ...b, kind: 'clip', src: `focus-${i}`, inSec: typeof f === 'string' ? 0 : f.inSec, durSec: b.durSec / (b.speed ?? 1), speed: 1 }
+      // a Short's render is silent: an ownSound beat keeps its own file's sound
+      const ownClip = typeof f !== 'string' && playsOwnFile(cut, i) && (probes[b.src]?.audioChannels ?? 0) > 0 ? { ownClip: { file: cut.media[b.src], inSec: b.inSec, speed: b.speed ?? 1 } } : {}
+      return { ...b, kind: 'clip', src: `focus-${i}`, inSec: typeof f === 'string' ? 0 : f.inSec, durSec: b.durSec / (b.speed ?? 1), speed: 1, ...ownClip }
     }
     if (b.kind !== 'clip' || (b.speed ?? 1) === 1) return b
     media[`speed-${i}`] = renderSpeed(b, cut.media[b.src], path.join(out, 'retimed'))
@@ -291,7 +304,9 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   const speech = cut.music?.length || ducking ? musicSpeech({ root, config, raw, read: cut, onDraft: f => console.log(draftSpeechLine(f)) }) : null
   const music = timelineMusic({ cut, beatSec, config, speech, out })
   // the clip's own sound under the voice: the same envelope, baked per beat on lane -5, the clip playing its silent copy
-  const clip = ducking ? timelineClipSound({ cut, probes, beatSec, speech, config, out }) : null
+  // without ducking (no voice, or audio.clipSound off) only the beats with a level of their own, or a sound the render lost, are baked
+  const levels = cut.beats.some(b => b.ownClip || (shapedBeat(b) && (probes[b.src]?.audioChannels ?? 0) > 0))
+  const clip = ducking || levels ? timelineClipSound({ cut, probes, beatSec, speech: ducking ? speech : [], config, out }) : null
   if (clip) cut = clip.cut
   if (clip?.files.length && music.mode === 'keyframes') music.notes.push('clip sound: keyframes are not built for clip sound yet; its level is baked into its own files')
   // an underVoice cue that stays too loud against the voice is named (the index has each track's loudness)
@@ -366,7 +381,8 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   if (draftBuild) console.log(`  draft timeline: yt export check and packaging refuse it; build without --draft for the one that ships`)
   console.log(`  timeline "${timelineName}", ${fmtTimeline(totalSec)} long: ${cut.beats.length - holes} clips, ${holes} placeholders${gaps ? ' (gaps)' : ` (slates, ${made} new)`}, ${sped} retimed${focus ? `, ${focused} with focus renders` : ''}`)
   if (music.clips.length) console.log(`  music: ${music.clips.length} cues, their own clips (${music.mode})`)
-  if (clip?.files.length) console.log(`  clip sound: ${clip.files.length} beats ducked under the voice (baked, ${clipDuck(config).depthDb} dB)`)
+  if (clip?.ducked) console.log(`  clip sound: ${clip.ducked} beats ducked under the voice (baked, ${clipDuck(config).depthDb} dB)`)
+  if (clip && clip.files.length > clip.ducked) console.log(`  clip sound: ${clip.files.length - clip.ducked} more beats baked with their own level or their own file's sound`)
   if (captions) console.log(`  captions: ${captions.file}${captions.fresh ? ' (new)' : ''} on track V2${shortJson ? ` (Short chunks, ${config.shorts.look.captions.engine})` : ''}`)
   if (overlays) console.log(`  kinetic type: ${overlays} overlays on track V${captions ? 3 : 2} ("Kinetic type")`)
   if (voice) console.log(`  voice: ${voice.file} (${voice.pieces.length} lines, its own audio track)`)
@@ -379,5 +395,7 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   else if (config.short) console.log(`  Resolve: yt build --resolve imports it into the project "${config.resolve.project ?? config.slug}" through the menu script; next-import.lua is left alone`)
   else console.log(`  Resolve: not the main cut, so its import file is ${path.basename(handoff)} (next-import.lua is left alone; copy it over to import this list)`)
   if (!outFile.startsWith(path.join(os.homedir(), 'Movies') + path.sep)) console.log('  Note: the App Store Resolve can only read ~/Movies; this file is outside it')
+  // which beats each music cue sits over now, so a later insert or move is noticed (yt audio music follow)
+  recordAnchors(raw, { config, file })
   return { fcpxml: outFile, timelineName, totalSec, handoff, report: path.join(out, 'resolve-report.txt'), markers: markers.length }
 }

@@ -483,9 +483,12 @@ function retime(ctx, argv) {
   try {
     spans = voiceSpans(words, (raw.beats ?? []).map((b) => b.voice ?? ''), raw.beats ?? []);
     // a reading the clone made from text knows each line's edges exactly (its sidecar); the transcript only guesses them
-    const exact = cloneReadSpans(spans, cloneSidecar(heardFrom.path), { recordingSec: mediaSeconds(heardFrom.path) });
+    const sidecar = cloneSidecar(heardFrom.path);
+    const recordingSec = mediaSeconds(heardFrom.path);
+    const exact = cloneReadSpans(spans, sidecar, { recordingSec });
     const moved = exact.filter((s, k) => s.from !== spans[k].from || s.to !== spans[k].to).length;
-    if (moved) console.log(`line edges from the clone reading's sidecar (${path.basename(sidecarFor(heardFrom.path))}): ${moved} of ${spans.length} lines`);
+    if (moved) console.log(`line edges from the clone reading's sidecar (${path.basename(sidecarFor(heardFrom.path))}): ${moved} of ${spans.length} lines${Math.abs(recordingSec - sidecar.sec) > 0.05 ? `, scaled to this copy's tempo (${recordingSec.toFixed(1)} s, the reading is ${sidecar.sec.toFixed(1)} s)` : ''}`);
+    else if (sidecar?.mode === 'read' && Math.abs(recordingSec - sidecar.sec) > 0.05) console.log(`note: the clone reading's sidecar (${path.basename(sidecarFor(heardFrom.path))}) was not used: this recording is ${recordingSec.toFixed(1)} s, the reading ${sidecar.sec.toFixed(1)} s, and its lines don't line up as one tempo change; the line edges are the transcript's`);
     spans = exact;
     plan = retimePlan(raw, spans, { lead: a.lead, tail: a.tail, config: ctx.config, sourceLen: sourceLengths(raw) });
   } catch (e) {

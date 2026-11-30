@@ -465,6 +465,21 @@
           "ownSound": {
             "type": "boolean"
           },
+          "gain": {
+            "type": "number",
+            "minimum": -60,
+            "maximum": 0
+          },
+          "fadeIn": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 30
+          },
+          "fadeOut": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 30
+          },
           "voiceSpan": {
             "type": "integer",
             "minimum": 1,

@@ -5,12 +5,14 @@
 // yt audio music find <words...> [--bpm 80-110] [--min-sec S] [--limit N]   search the index by title, mood and genre
 // yt audio music spots [cut.json] [--json]   the places music fits by default (intro, breaks, end), by beat and timeline time
 // yt audio music apply [cut.json | shorts/<name>/cut.json] [--write]   (a Short uses its own picks) show the studio's music picks by timeline time; --write adds the new SOURCES lines, then replaces music (and adds new media keys) in cut.json
+// yt audio music follow [cut.json | shorts/<name>/cut.json] [--write | --keep]   the cues whose beats moved since the last build, with the range they should have; --write moves them, --keep says they are right as they are
 // yt audio music stems <track id> [--from <bundle.zip|folder>] [--keep bass,instruments,melody] [--as <name>]
 //                                  file a track's Epidemic stems; --keep sums some of them into a new library entry (no drums, say)
 // yt audio music extend <track id> --sec S [--as <name>] [--epidemic]
 //                                  a version at least S long: one long stretch repeated from a matched bar; --epidemic prints the Epidemic edit steps instead
 //
 // The music library (config audio.music.library) is outside the repo. Subscription tracks never become house assets.
+import fs from 'node:fs';
 import path from 'node:path';
 
 import { expandHome } from '../core/lib/project.mjs';
@@ -20,12 +22,13 @@ import { addMusic, buildMusicIndex, convertMissing, convertReady, fileMusicDownl
 import { draftSpeechLine, musicSpeech } from './lib/speech.mjs';
 import { readCut } from '../roughcut/lib/cut.mjs';
 import { fmtTimeline } from '../roughcut/lib/timeline.mjs';
+import { followMusic, movedCues, movedLine, readAnchors, recordAnchors } from './lib/music-follow.mjs';
 import { applyMusicPicks, readMusicPicks } from './lib/music-picks.mjs';
 import { RECORDING } from './sfx.mjs';
 import { andList, filedStems, fileStems, makeFromStems, makeLonger } from './lib/music-make.mjs';
 import { fileSeconds } from '../roughcut/lib/music.mjs';
 
-const USAGE = 'usage: yt audio music add <file...> --id <uuid> --title "<title>" [--bpm N] [--moods a,b] [--genres a,b] [--edit-of <uuid> --target-sec S] | inbox | index | find <words...> [--bpm 80-110] [--min-sec S] [--limit N] | spots [cut.json] [--json] | apply [cut.json] [--write] | stems <track id> [--from <bundle>] [--keep a,b] [--as <name>] | extend <track id> --sec S [--as <name>] [--epidemic]';
+const USAGE = 'usage: yt audio music add <file...> --id <uuid> --title "<title>" [--bpm N] [--moods a,b] [--genres a,b] [--edit-of <uuid> --target-sec S] | inbox | index | find <words...> [--bpm 80-110] [--min-sec S] [--limit N] | spots [cut.json] [--json] | apply [cut.json] [--write] | follow [cut.json] [--write | --keep] | stems <track id> [--from <bundle>] [--keep a,b] [--as <name>] | extend <track id> --sec S [--as <name>] [--epidemic]';
 
 const refuseWhileRecording = (ctx, fail) => {
   if (isRecording(ctx.config, ctx.root)) fail(RECORDING);
@@ -220,6 +223,40 @@ export function music(ctx, argv, { fail, readCutFile }) {
     for (const c of r.kept ?? []) console.log(`Kept as it is (not in the studio picks): beat${c.to && c.to !== c.from ? `s ${c.from} to ${c.to}` : ` ${c.from}`}, ${c.src}`);
     if (!write) console.log('Nothing written. Run again with --write to apply.');
     else console.log('Written. Next: yt build. The new music SOURCES.md lines go in the next foundation commit.');
+    return undefined;
+  }
+  if (sub === 'follow') {
+    const write = rest.includes('--write');
+    const keep = rest.includes('--keep');
+    const pos = rest.filter((a) => a !== '--write' && a !== '--keep');
+    if (pos.length > 1 || pos.some((a) => a.startsWith('--')) || (write && keep)) fail('usage: yt audio music follow [cut.json] [--write | --keep]');
+    const { file, raw } = readCutFile(ctx, pos[0]);
+    let config;
+    try {
+      config = withList(ctx, file).config;
+    } catch (e) {
+      fail(e.message);
+    }
+    if (!raw.music?.length) return console.log(`${path.basename(file)} has no music cues.`);
+    const record = readAnchors(config, file);
+    if (!record && !keep) return console.log(`Nothing recorded yet for ${path.basename(file)}: yt cut timeline records which beats each cue sits over.`);
+    const moved = movedCues(raw, record);
+    if (keep) {
+      recordAnchors(raw, { config, file, keep: true });
+      return console.log(`Recorded ${raw.music.length} music cue(s) as they are now.`);
+    }
+    if (!moved.length) return console.log('Every music cue is on its beats.');
+    for (const m of moved) console.log(movedLine(m));
+    if (!write) {
+      console.log('Nothing written. Run again with --write to move them, or --keep when they are right as they are.');
+      return undefined;
+    }
+    const out = followMusic(raw, moved);
+    fs.writeFileSync(`${file}.part`, `${JSON.stringify(out, null, 2)}\n`);
+    fs.renameSync(`${file}.part`, file);
+    recordAnchors(out, { config, file });
+    const gone = moved.filter((m) => m.gone);
+    console.log(`Written: ${moved.length - gone.length} cue(s) moved.${gone.length ? ' Set the cues whose beats are gone by hand, or take them out.' : ''}`);
     return undefined;
   }
   if (sub === 'stems' || sub === 'extend') return make(ctx, sub, rest, { fail, lib, s });

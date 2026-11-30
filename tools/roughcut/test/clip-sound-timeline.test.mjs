@@ -170,3 +170,32 @@ test('with keyframes asked for and a passing probe, clip sound is still baked an
   assert.equal((r.out.match(/clip sound: keyframes are not built for clip sound yet/g) || []).length, 1, r.out);
   assert.match(r.out, /clip sound: 1 beats ducked under the voice \(baked, -12 dB\)/);
 });
+
+test('a beat with its own level is baked without a voice, and beats with none keep their own clip', { skip, timeout: 180000 }, () => {
+  const p = project({ beats: [BEATS[0], { label: 'Low', src: 'A', in: 3, dur: 3, ownSound: true, gain: -20, fadeIn: 0.5 }], voiced: false });
+  const r = p.build();
+  assert.match(element(r.xml, 'Low')[2], /lane="-5" name="Clip sound beat 2"/);
+  assert.match(assetName(r.xml, element(r.xml, 'Low')[1]), /^clip-nosound-/);
+  assert.equal(assetName(r.xml, element(r.xml, 'Quiet')[1]), 'clip.mp4');
+  assert.match(r.out, /clip sound: 1 more beats baked with their own level/);
+  assert.doesNotMatch(r.out, /ducked under the voice/);
+});
+
+test('a Short\'s ownSound beat keeps its own file\'s sound over the silent render, at its speed', { skip, timeout: 180000 }, () => {
+  const p = project({ beats: [
+    { label: 'Quiet', src: 'A', in: 0, dur: 2 },
+    { label: 'Own', src: 'A', in: 3, dur: 3, speed: 1.5, ownSound: true },
+    { label: 'Muted', src: 'A', in: 7, dur: 2, ownSound: true, mute: true },
+  ], voiced: false });
+  const render = path.join(p.dir, 'short.mp4');
+  ffFixture(['-f', 'lavfi', '-i', 'color=c=0x203020:s=320x180:r=30:d=8', '-pix_fmt', 'yuv420p', render]);
+  const r = p.build({ focus: { 'focus-0': { file: render, inSec: 0 }, 'focus-1': { file: render, inSec: 2 }, 'focus-2': { file: render, inSec: 4 } } });
+  const own = element(r.xml, 'Own');
+  assert.equal(assetName(r.xml, own[1]), 'short.mp4');
+  assert.match(own[2], /lane="-5" name="Clip sound beat 2"[^>]*duration="60\/30s"/);
+  assert.equal((r.xml.match(/lane="-5"/g) || []).length, 1, 'only the unmuted ownSound beat');
+  const wav = fs.readdirSync(path.join(p.movies, 'v', 'build', 'clip-sound'));
+  assert.equal(wav.length, 1);
+  const vol = spawnSync('ffmpeg', ['-v', 'info', '-nostats', '-i', path.join(p.movies, 'v', 'build', 'clip-sound', wav[0]), '-af', 'volumedetect', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
+  assert.ok(Number(/mean_volume:\s*(-?[\d.]+)/.exec(vol)[1]) > -40, vol);
+});

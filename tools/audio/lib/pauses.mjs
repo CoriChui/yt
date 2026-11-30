@@ -113,3 +113,26 @@ export function cutsInSpeech(pieces, levelDb, { speechDb = -40, edgeSec = 0.02, 
   }
   return out;
 }
+
+/**
+ * Voice pieces that sit on each other on the timeline: [{ beat, next, kind, severity, t, sec }], t the second piece's place.
+ * pieces: [{ beat, start, end, wordsFrom, wordsTo }] in timeline seconds (the clip, and its first and last word). 'words': both
+ * speak at once, an error. 'clips': a quiet head or tail covers the other clip. 'gap': less than minGapSec between the last
+ * word and the next first one, unless joined(a, b) says the two are halves of one sentence. frameSec: rounding allowed.
+ */
+export function voiceSpacing(pieces, { minGapSec = 0.1, joined = () => false, frameSec = 0.04 } = {}) {
+  const at = [...pieces].sort((a, b) => a.start - b.start);
+  const out = [];
+  const add = (a, b, kind, severity, t, sec) => out.push({ beat: a.beat, next: b.beat, kind, severity, t, sec });
+  at.forEach((b, k) => {
+    if (!k) return;
+    // against the piece that reaches furthest so far, so a long clip over several others is found for each
+    const a = at.slice(0, k).reduce((x, y) => (y.wordsTo > x.wordsTo ? y : x));
+    const words = a.wordsTo - b.wordsFrom;
+    if (words > frameSec) return add(a, b, 'words', 'error', b.wordsFrom, words);
+    const clips = a.end - b.start;
+    if (clips > frameSec) return add(a, b, 'clips', 'warn', b.start, clips);
+    if (-words < minGapSec - 1e-6 && !joined(a.beat, b.beat)) add(a, b, 'gap', 'warn', b.wordsFrom, Math.max(0, -words));
+  });
+  return out;
+}
