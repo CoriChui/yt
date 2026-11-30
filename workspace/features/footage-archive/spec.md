@@ -1,6 +1,6 @@
 # Footage archive: yt archive
 
-Owner, 2026-11-30: "send message to video editing session to include these footage clean up feature with all necessary information". 2026-12-01: "we will have a lot of projects, go from this perspective", then "Do as the other session did".
+Owner, 2026-11-30: "send message to video editing session to include these footage clean up feature with all necessary information". 2026-12-01: "we will have a lot of projects, go from this perspective", then "Do as the other session did", then on the first draft "Recordings are uploaded and removed from the disk" and, about naming unclear folders, "it should find it by itself".
 
 ## What and why
 
@@ -16,11 +16,22 @@ Goes to the bucket:
 - `cut.fcpxml`, `resolve-report.txt` (root and per Short), `resolve-readback/now.drp`
 - recordings that can't be made again
 
-Stays on disk: what the owner still works on (a list of paths, or a Short by name), and every recording. The rules say raw recordings are never deleted, so yt uploads them and leaves them.
+Stays on disk: what the owner still works on (a list of paths, or a Short by name).
 
-Deleted: the rest of the output folder, after the checks below. The video's own repo folder is never touched.
+Uploaded, checked by hash, then removed from the disk: recordings, and everything else that can't be shown to be rebuildable.
 
-Recordings are not always in `raw/` (one video keeps them in `run/`, another in `races/`). The tool can't tell by name. So `plan` lists every top-level folder with its size and marks those no tool is known to make. `clean` refuses until the owner has said what each marked folder is.
+Deleted with no upload: what the tool can show is rebuildable. The video's own repo folder is never touched.
+
+## How it tells them apart
+
+Nobody names folders. A file is taken as irreplaceable unless one of these says it can be made again:
+- it is in a place a yt tool writes and fills again from the video's lists: `preview`, `build`, `silent`, `retimed`, `storyboard`, and drafts under `motion` (the final renders a timeline uses go to the bucket anyway)
+- it is installed packages (`node_modules`) or a cache folder a tool names as its own
+- it is a numbered frame sequence, and the finished film made from it is beside it and will be in the bucket
+
+Measured on three folders (2026-12-01): the encoder tag is the same on recordings and renders, so it decides nothing. Recordings and the results of real runs sit in `run`, `races`, `replays` and `capture`, and one capture folder is 105,000 frames with no film, which the last rule rightly keeps. A wrong guess costs storage. It never loses a file.
+
+`plan` prints the label and the reason for each folder, so a wrong one can be seen before anything moves. The owner can still say `--keep` or `--rebuildable <folder>`.
 
 ## Commands
 
@@ -30,7 +41,7 @@ Recordings are not always in `raw/` (one video keeps them in `run/`, another in 
 - `yt archive status [--all]`: size on disk, in the bucket, and what can be freed, for this video or every one.
 - `yt archive restore [--short <name>]`: downloads to the original paths. Retries on a dropped connection, skips files already there with the same hash, and never overwrites a different file.
 
-`--keep <path>` and `--keep-short <name>` add to what stays. They are stored in the video's `video.json` (`archive.keep`), next to the folder answers (`archive.folders`: `recording` or `rebuildable`).
+`--keep <path>` and `--keep-short <name>` add to what stays. They are stored in the video's `video.json` (`archive`).
 
 ## Safety
 
@@ -40,7 +51,7 @@ Recordings are not always in `raw/` (one video keeps them in `run/`, another in 
 - a file planned for the bucket isn't there with the same hash, checked right then
 - the plan is older than any file in the folder, or its hash doesn't match
 - a keep path is missing, or the keep count isn't what the plan says
-- a file to delete is outside the output folder, is a link, or is a recording
+- a file to delete is outside the output folder or is a link, or is neither rebuildable nor in the bucket with the same hash
 
 It deletes from a list of paths in the plan, one by one, never with a pattern or a shell pipe. (A pipe of `find`, `grep` and `xargs` deleted 6 of 7 keep files by hand. They came back from the bucket.) After it, every keep path is checked again. The owner's words and the totals go in the scratchpad.
 
@@ -66,7 +77,7 @@ Where the list comes from each time (fcpxml reader, folder table), the plan file
 
 ## My calls
 
-- Recordings stay on disk after the upload. The other session had none to decide about.
-- A marked folder needs an answer once per video.
+- The shared rule "never delete raw recordings" gets one exception: `yt archive clean`, for a recording that is in the bucket with the same hash, on the owner's words for that video. An agent still never deletes one by hand.
+- Unsure means upload.
 - The other session's manual clean of gta6 is not redone.
 - `status --all` is read only and the nearest thing here to "many projects".
