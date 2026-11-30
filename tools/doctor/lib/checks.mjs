@@ -322,6 +322,18 @@ export function checkCapture(config, root, { exists = existsSync, hooksText = nu
   return ok('capture', `build: ${s.freeze.kind} freezes of ${paths.join(', ')}`)
 }
 
+// The flow (docs/how-to/follow-the-flow.md) needs its hooks. hooksText is hooks.json as text, or null when there is none.
+export function checkFlow(config, { hooksText = null } = {}) {
+  if (!config.flow) return ok('flow', 'off')
+  let hooks = {}
+  try { hooks = JSON.parse(hooksText ?? 'null')?.hooks ?? {} } catch { /* broken: nothing is wired */ }
+  const wired = (event, word) => (hooks[event] ?? []).some((h) => (h.hooks ?? []).some((x) => String(x.command ?? '').endsWith(` ${word}`)))
+  const need = [['SessionStart', 'session-start'], ['UserPromptSubmit', 'prompt'], ['PreToolUse', 'pre-agent'], ['SubagentStop', 'agent-stop'], ['Stop', 'stop']]
+  const missing = need.filter(([event, word]) => !wired(event, word)).map(([, word]) => word)
+  if (missing.length) return warn('flow', `on, and not wired: ${missing.join(', ')}`, 'run ./install again (it writes the hook wiring), then open a new session')
+  return ok('flow', config.flow.drive ? 'on, and it sends a session on' : 'on')
+}
+
 // The up-arrow guard is live: run() lists an interactive zsh's zshaddhistory hooks.
 export function checkNoRecall(run) {
   const fix = 'run ./install and say yes to the shell profile block, then open a new terminal'

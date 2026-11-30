@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// Guard hook entry: node hooks/guard.mjs <pre-bash|pre-write|session-start|prompt>.
+// Guard hook entry: node hooks/guard.mjs <pre-bash|pre-write|session-start|prompt|pre-agent|agent-stop|stop>.
 // Reads the hook's JSON from stdin. Prints nothing outside video folders and
 // this repo, so other projects are not touched. Inside a video folder an internal
 // error still denies a command that looks dangerous (see RISKY); a harmless one
 // goes through with a warning, so a parse bug in the guard never blocks plain work.
 // prompt (the UserPromptSubmit event) and the capture half of pre-write never block: see hooks/lib/capture.mjs.
+// pre-agent, agent-stop and stop are the flow's alone and never block on an error: see hooks/lib/flow-hooks.mjs.
 // Capture also follows a session that cds out of its video folder (hooks/lib/session-video.mjs).
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
@@ -12,10 +13,12 @@ import { dirname, join, resolve } from 'node:path'
 import { findProjectRoot } from '../tools/core/lib/project.mjs'
 import { capturePreWrite, capturePrompt } from './lib/capture.mjs'
 import { buildContext, videoRoot } from './lib/context.mjs'
+import { anyFlow } from './lib/flow-scan.mjs'
 import { tiedRoot, tieSession } from './lib/session-video.mjs'
 import { decidePreBash, decidePreWrite, sessionStartSummary, spinLoopDecision, visibleBrowserDecision, visibleBrowserWriteDecision } from './lib/decide.mjs'
 
 const event = process.argv[2]
+const FLOW_ONLY = ['pre-agent', 'agent-stop', 'stop']
 const MAX = 512 * 1024 * 1024
 
 function emit(result) {
@@ -55,6 +58,50 @@ function commitDiff({ dir, all, paths }) {
 // Words a command needs to do harm the guard exists to stop. Only used when the guard itself fails.
 const RISKY = /\bgit\s+(?:-\S+\s+)*(?:push|commit|reset|rebase|clean|filter-branch|update-ref|branch\s+-D|checkout\s+--|restore)\b|\brm\b|\bunlink\b|\btruncate\b|\bshred\b|\bdd\b|\bcurl\b|\bwget\b|\bscp\b|\brsync\b|\bupload|\bpublish|\bmv\b|\bxargs\b|\beval\b|\b(?:ba|z)?sh\s+-c\b|\bnode\s+-e\b|\bpython3?\b|\bperl\b|\bruby\b|\bffmpeg\b|\bsudo\b|>\s*\S|\byt\s+(?:upload|publish|post|release|render|build|draft|motion\s+render|voice|qa)\b|\brun-tests\b|\bhyperframes\b|\b(?:cp|tee|ln|chmod|chown|install|osascript)\b|\bfind\b[^|;&]*\s-(?:delete|exec|execdir|ok)\b/i
 
+// The flow's half of a hook (hooks/lib/flow-hooks.mjs). It loads the stage reader, so only where something can be said, and it
+// never stops a session or a prompt: an error is the fallback.
+async function flow(fn, fallback) {
+  try {
+    return fn(await import('./lib/flow-hooks.mjs'))
+  } catch {
+    return fallback
+  }
+}
+
+async function prompt(input, ctx) {
+  const lines = [capturePrompt(input, ctx), ctx?.config?.flow ? await flow((m) => m.flowPrompt(ctx, input), null) : null]
+  note('UserPromptSubmit', lines.filter(Boolean).join('\n'))
+}
+
+// The one flow hook that can hold a session, and only with flow.drive on. An error lets it stop and says so.
+async function stop(input, ctx) {
+  if (ctx.config.flow.drive !== true) return
+  let out
+  try {
+    if (process.env.YT_GUARD_FAIL_FOR_TEST) throw new Error('forced failure for the tests')
+    out = (await import('./lib/flow-hooks.mjs')).flowStop(ctx, input)
+  } catch (e) {
+    out = { systemMessage: `yt flow: the next step could not be read (${String(e.message).split('\n')[0]}), so nothing was sent on` }
+  }
+  if (out) process.stdout.write(JSON.stringify(out))
+}
+
+// A driven session's commands and edits keep its lease, so a long turn never loses it.
+async function renew(input, ctx) {
+  if (ctx?.config?.flow?.drive !== true) return
+  try { (await import('../tools/flow/lib/lease.mjs')).renewLease(ctx.root, String(input.session_id ?? '')) } catch {}
+}
+
+async function flowOnly(input, ctx) {
+  if (!ctx?.config?.flow) return
+  if (event === 'stop') return stop(input, ctx)
+  if (event === 'pre-agent') note('PreToolUse', await flow((m) => m.flowAgentStart(ctx, input), null))
+  else if (event === 'agent-stop') {
+    const systemMessage = await flow((m) => m.flowAgentStop(ctx, input), null)
+    if (systemMessage) process.stdout.write(JSON.stringify({ systemMessage }))
+  }
+}
+
 let input = null
 try {
   input = JSON.parse(readFileSync(0, 'utf8') || '{}')
@@ -72,17 +119,20 @@ try {
     const c = root ? buildContext({ cwd: root, env: process.env }) : null
     return c?.kind === 'video' ? { ...c, cwd: resolve(cwd) } : null
   }
-  if (ctx) {
+  if (event === 'pre-bash' || event === 'pre-write') await renew(input, captureCtx())
+  if (FLOW_ONLY.includes(event)) await flowOnly(input, captureCtx())
+  else if (ctx) {
     if (event === 'pre-bash' && process.env.YT_GUARD_FAIL_FOR_TEST) throw new Error('forced failure for the tests')
     if (event === 'pre-bash') emit(decidePreBash(input.tool_input?.command ?? '', ctx, commitDiff))
     else if (event === 'pre-write') {
       const verdict = decidePreWrite(file, ctx, input.tool_input)
       if (verdict.decision === 'allow') note('PreToolUse', capturePreWrite(file, captureCtx()))
       else emit(verdict)
-    } else if (event === 'prompt') note('UserPromptSubmit', capturePrompt(input, captureCtx()))
+    } else if (event === 'prompt') await prompt(input, captureCtx())
     else if (event === 'session-start' && ctx.kind === 'video') {
       const pad = join(ctx.root, 'scratchpad.md')
-      process.stdout.write(sessionStartSummary(ctx, existsSync(pad) ? readFileSync(pad, 'utf8') : ''))
+      const summary = sessionStartSummary(ctx, existsSync(pad) ? readFileSync(pad, 'utf8') : '')
+      process.stdout.write(ctx.config.flow ? await flow((m) => m.flowSessionStart(ctx, input, summary), summary) : summary)
     }
   }
   // outside any yt folder only loops that only spin (they load the whole machine, and every render on it) and visible browser windows (they take the
@@ -91,15 +141,15 @@ try {
     const command = input.tool_input?.command ?? ''
     const held = spinLoopDecision(command) ?? visibleBrowserDecision(command)
     if (held) emit(held)
-  } else if (event === 'prompt') note('UserPromptSubmit', capturePrompt(input, captureCtx()))
+  } else if (event === 'prompt') await prompt(input, captureCtx())
   else if (event === 'pre-write') {
     const held = visibleBrowserWriteDecision(input.tool_input)
     if (held) emit(held)
     else note('PreToolUse', capturePreWrite(file, captureCtx()))
-  }
+  } else if (event === 'session-start' && anyFlow(cwd)) process.stdout.write((await flow((m) => m.flowFolders(cwd), [])).join('\n'))
 } catch (e) {
-  // a prompt is never blocked
-  if (event === 'prompt') process.exit(0)
+  // a prompt is never blocked, and neither is an agent or the end of a turn
+  if (event === 'prompt' || FLOW_ONLY.includes(event)) process.exit(0)
   let inVideo = false
   try { inVideo = Boolean(videoRoot({ cwd: input?.cwd ?? process.cwd(), env: process.env })) } catch { inVideo = true }
   if (inVideo) {

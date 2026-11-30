@@ -105,6 +105,15 @@ export function lintDraft({ draft, beats, bank, opening }) {
     if (hole) add('placeholder', b.label, d.picked, `${hole[0]} still needs the owner's answer`)
   }
 
+  // an id names one line in the owner's records, so a new version never takes the id of a line they picked elsewhere
+  const pickedAt = new Map(draft.beats.filter((d) => d.picked !== undefined).map((d) => [d.picked, d.label]))
+  for (const d of draft.beats) {
+    for (const v of d.versions) {
+      const at = pickedAt.get(v.id)
+      if (at !== undefined && at !== d.label && v.id !== d.picked) add('old-pick-id', d.label, v.id, `"${v.id}" is the id of the line picked for "${at}"`)
+    }
+  }
+
   const drafted = new Set(draft.beats.map((d) => d.label))
   for (const b of beats) if (!b.ownSound && !b.covered && !drafted.has(b.label)) add('beat-missing', b.label, null, 'the draft has nothing for this beat')
 

@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 
 import { cutStampOf } from '../../roughcut/lib/stamp.mjs';
-import { newestExport } from './check.mjs';
+import { newestExport } from './newest.mjs';
 import { exportCheckFile, exportDir, exportRecordProblem, readRecord } from './records.mjs';
 
 /** { problem, record }: the export check's record against the cut list now and the export folder; problem is one line or null. */

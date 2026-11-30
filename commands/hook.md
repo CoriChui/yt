@@ -13,7 +13,7 @@ Run this in a video folder (one with `video.json`). Use check mode when the owne
 
 The tools never write a sentence. You write the candidates; `yt hook score` checks, ranks and reports them. The angle table in config is provisional and only orders the list. The bakeoff judges the sentences, and the owner picks.
 
-Read the channel's voice file first: `yt channel path voice` prints `voice.md` (a channel without one exits 1, and has no voice file to follow). Start from the owner's own words, spoken aloud, not from a template. Plan only the first line: one sentence that says the thing on screen, said until it sounds like the owner. `yt hook score` only warns, about a hello, a subscribe ask, "in this video", a sponsor mention or a very long opening; it never refuses.
+Read the channel's voice file first: `yt channel path voice` prints `voice.md` (a channel without one exits 1, and has no voice file to follow). Start from the owner's own words, spoken aloud, not from a template. The hook sentence is the claim being tested. The first line the viewer hears is a voice line like any other: the owner's own words, or the version they picked from the script writer (`/yt:script`), and one sentence that says the thing on screen. `yt hook score` only warns, about a hello, a subscribe ask, "in this video", a sponsor mention or a very long opening; it never refuses.
 
 Read the Hook section of `$(yt root)/skills/story-principles/creator-rules.md` first. Two rules matter most: no throat-clearing in the first 20 seconds (R15), and the first 10 seconds show the picture the thumbnail promised (R6).
 

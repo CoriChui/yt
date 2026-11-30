@@ -1,0 +1,31 @@
+{
+ "why": "motion-design-comparison as it stood on 2026-11-30: voice in, the storyboard approved for an earlier cut, the recording older than the last hook pick.",
+ "config": {
+  "slug": "motion-design-comparison",
+  "voice": {
+   "mode": "lines",
+   "file": "voice.wav"
+  },
+  "flow": {}
+ },
+ "files": {
+  "brief.md": "# Brief\n\n## The question\n\nWritten for this video.\n\n## Who it is for\n\nWritten for this video.\n\n## The goal\n\nWritten for this video.\n\n## The artifact\n\nWritten for this video.\n\n## Peaks\n\nWritten for this video.\n\n## The turn\n\n\n\n## What went wrong\n\nWritten for this video.\n\n## Proof and honesty\n\nWritten for this video.\n\n## Ending\n\nWritten for this video.\n\n## Music\n\nWritten for this video.\n\n## Packaging promise\n\nWritten for this video.\n",
+  "voice.wav": "not read",
+  "cut.json": "{\n \"beats\": [\n  {\n   \"scene\": \"Hook\",\n   \"label\": \"one prompt\",\n   \"placeholder\": 6,\n   \"note\": \"The prompt.\",\n   \"voice\": \"One line.\"\n  },\n  {\n   \"scene\": \"Hook\",\n   \"label\": \"four panes\",\n   \"placeholder\": 2,\n   \"note\": \"The panes.\"\n  }\n ]\n}",
+  "hook/candidates.json": "{\n \"rulesApplied\": {},\n \"candidates\": [\n  {\n   \"id\": \"h5\",\n   \"family\": \"result-show\",\n   \"sentence\": \"sentence h5\",\n   \"facts\": [\n    {\n     \"text\": \"a fact\",\n     \"ref\": \"o:mCjJKq2_JJU\"\n    }\n   ],\n   \"titles\": [\n    \"A title\"\n   ]\n  },\n  {\n   \"id\": \"f1\",\n   \"family\": \"result-show\",\n   \"sentence\": \"sentence f1\",\n   \"facts\": [\n    {\n     \"text\": \"a fact\",\n     \"ref\": \"planned:a shot\"\n    }\n   ],\n   \"titles\": [\n    \"A title\"\n   ]\n  }\n ]\n}",
+  "hook/candidates.md": "# scores\n",
+  "hook/pick.json": "{\n \"id\": \"f1\",\n \"family\": \"result-show\",\n \"sentence\": \"sentence f1\",\n \"words\": \"1\",\n \"at\": \"2026-11-15T09:53:14.596Z\"\n}",
+  "hook/outliers/outliers.md": "- 8x mCjJKq2_JJU\n",
+  "packaging/candidates.json": "{\n \"titles\": [\n  \"A\"\n ],\n \"thumbnails\": [\n  \"B\"\n ],\n \"pick\": {\n  \"title\": \"A\",\n  \"thumbnail\": \"B\",\n  \"words\": \"yes\",\n  \"date\": \"2026-11-29\"\n }\n}"
+ },
+ "approveOther": true,
+ "output": {
+  "state/rec.log": "2026-11-13T19:18:12.011Z rec: recording stopped, /x/a.mp4\n",
+  "audio/music-proposal.json": "{\n \"stamp\": \"old\",\n \"spots\": []\n}"
+ },
+ "times": {
+  "packaging/candidates.json": "2026-11-29T10:00:00Z",
+  "hook/pick.json": "2026-11-15T09:53:14Z",
+  "cut.json": "2026-11-30T11:45:00Z"
+ }
+}

@@ -78,3 +78,10 @@ test('a run-on line has the room of every beat it runs over, and those beats tak
   assert.deepEqual(b.map((x) => [x.maxWords, x.covered]), [[23, false], [11, true], [11, false]])
   assert.match(sheetText(b, {}), /The line before runs on over this beat/)
 })
+
+test('a fact whose beat is gone is not on the sheet', () => {
+  const c = cut([5])
+  const text = sheetText(sheetBeats(c, {}, { a: [fact('f1', 'it stays')], gone: [fact('f2', 'it left')] }), {})
+  assert.match(text, /it stays/)
+  assert.doesNotMatch(text, /it left/)
+})

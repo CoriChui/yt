@@ -33,6 +33,7 @@ import { builtPlan, builtPreview, builtTiles, chunk, sheetNames } from './lib/bu
 import { pickFont, sheetHtml, sheetPng } from './lib/sheet.mjs';
 import { timelinePage } from './lib/timeline-page.mjs';
 import { bankFile } from '../voice/lib/bank.mjs';
+import { storyboardInputsGate } from '../flow/lib/gates.mjs';
 import { draftGap } from '../voice/lib/draft.mjs';
 import { approvalStatus, approve, clearApproval, readSheetRecord, sheetRecordFile, writeSheetRecord } from './lib/approval.mjs';
 
@@ -91,6 +92,10 @@ try {
 const motion = motionListFor(file, root);
 if (sub === 'approve') {
   try {
+    if (!shortOf(file, root)) {
+      const gate = storyboardInputsGate(root, videoConfig);
+      if (!gate.ok) fail(`not approved yet. ${gate.message}`);
+    }
     const a = approve(approvals, raw, words, { config, motion: motion?.list ?? null, record: readSheetRecord(sheetRecordFile(config, file)) });
     console.log(`storyboard: approved cut ${a.hash.slice(0, 8)} with the owner's words "${words}"`);
     console.log('undo: yt storyboard approve --clear');

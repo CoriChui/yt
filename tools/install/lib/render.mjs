@@ -43,10 +43,14 @@ export function renderHooks({ nodePath, guardPath }) {
       PreToolUse: [
         { matcher: 'Bash', hooks: [cmd('pre-bash')] },
         { matcher: 'Write|Edit|MultiEdit', hooks: [cmd('pre-write')] },
+        { matcher: 'Agent|Task', hooks: [cmd('pre-agent')] },
       ],
       SessionStart: [{ hooks: [cmd('session-start')] }],
       // capture: logs the owner's prompt and closes the open requirement card (hooks/lib/capture.mjs)
       UserPromptSubmit: [{ hooks: [cmd('prompt')] }],
+      // the flow: which agent ran a step, and whether a step is left (hooks/lib/flow-hooks.mjs)
+      SubagentStop: [{ hooks: [cmd('agent-stop')] }],
+      Stop: [{ hooks: [cmd('stop')] }],
     },
   }, null, 2) + '\n'
 }

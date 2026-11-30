@@ -10,3 +10,5 @@ hook/outliers/outliers.json
 hook/outliers/outliers.md
 redact-terms.txt
 capture/prompts.jsonl
+flow/state.json
+flow/lease.json

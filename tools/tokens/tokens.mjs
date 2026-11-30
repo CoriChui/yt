@@ -19,7 +19,7 @@ export const cost = (t) => KEYS.reduce((s, k) => s + (t[k] ?? 0) * WEIGHTS[k], 0
 /** The runtime names a project's transcript folder after its absolute path, every character that is not a letter or digit turned into a dash. */
 export const projectSlug = (abs) => abs.replace(/[^A-Za-z0-9]/g, '-')
 
-const userFolder = (home) => path.join(home, `.${runtimeName()}`)
+export const userFolder = (home) => path.join(home, `.${runtimeName()}`)
 
 // API prices in US dollars per million tokens: [input, 5 minute cache write, 1 hour cache write, cache read, output].
 // Source: the vendor's official API pricing page, read 2026-11-23. Cache reads on Fable 5.1 and 5.2 are 0.025x input,
@@ -68,7 +68,7 @@ const MAX_LINE_BYTES = 64 << 20
 const HEAD_BYTES = 64 << 10
 
 /** Lines of a file as strings, read in chunks. A line over maxLineBytes (a huge tool result) is cut to its first 64 KB: nothing we need is in it, and it cannot be decoded whole. */
-function* lines(file, chunkBytes = CHUNK_BYTES, maxLineBytes = MAX_LINE_BYTES) {
+export function* lines(file, chunkBytes = CHUNK_BYTES, maxLineBytes = MAX_LINE_BYTES) {
   const fd = fs.openSync(file, 'r')
   const buf = Buffer.alloc(chunkBytes)
   let pending = []
