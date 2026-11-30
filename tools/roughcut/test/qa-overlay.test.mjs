@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import { boxesFromLog, checkOverlay, sampleOverlay } from '../lib/qa-overlay.mjs';
+import { boxesFromLog, checkOverlay, sampleOverlay, typeBoxInFrame } from '../lib/qa-overlay.mjs';
 import { RULES } from '../lib/qa-waivers.mjs';
 import { DEFAULT_QA } from '../lib/qa-config.mjs';
 
@@ -137,4 +137,88 @@ test('yt cut qa reads a beat overlay card: a card cut off at the edge is an erro
   assert.deepEqual(only(r, 'overlay-clipped').map((f) => [f.beat, f.severity]), [[2, 'error']]);
   assert.match(only(r, 'overlay-clipped')[0].evidence, /left/);
   assert.deepEqual(r.flags.filter((f) => f.beat === 1 && /^overlay-/.test(f.rule)), []);
+});
+
+// A scrim (a soft full-width gradient behind the type so it reads over footage) reaches the frame edges by design. The box
+// of everything visible then touches the edge although the type does not: the clipping and safe-area checks read the type's
+// own box (typeBox, from the sharp edges of the alpha plane), and fall back to the whole box when a sample has none.
+test('a scrim that reaches the frame edge is not clipping when the type itself sits inside the margins', () => {
+  const scrim = { x1: 0, x2: W - 1, y1: 250, y2: H - 1 };
+  const samples = Array(8).fill(null).map((_, i) => ({ t: i * 0.25, box: scrim, typeBox: mid }));
+  assert.deepEqual(checkOverlay({ ...base, samples }, th), []);
+});
+
+test('a card with only a scrim and no type edges raises no clipping flag', () => {
+  const scrim = { x1: 0, x2: W - 1, y1: 250, y2: H - 1 };
+  const samples = Array(8).fill(null).map((_, i) => ({ t: i * 0.25, box: scrim, typeBox: null }));
+  assert.deepEqual(checkOverlay({ ...base, samples }, th), []);
+});
+
+test('type that touches the edge is still clipped when the card also has a scrim', () => {
+  const scrim = { x1: 0, x2: W - 1, y1: 250, y2: H - 1 };
+  const edge = { x1: 0, x2: 400, y1: 200, y2: 300 };
+  const samples = Array(8).fill(null).map((_, i) => ({ t: i * 0.25, box: scrim, typeBox: edge }));
+  const f = checkOverlay({ ...base, samples }, th);
+  assert.deepEqual(rulesOf(f), ['overlay-clipped']);
+  assert.match(f[0].evidence, /left/);
+});
+
+test('boxesFromLog pairs the whole-card box with the type box when the log has two bbox filters', () => {
+  const log = [
+    '[Parsed_bbox_2 @ 0x1] n:0 pts:0 pts_time:0 x1:0 x2:999 y1:250 y2:499 w:1000 h:250',
+    '[Parsed_bbox_9 @ 0x2] n:0 pts:0 pts_time:0 x1:300 x2:699 y1:200 y2:299 w:400 h:100',
+    '[Parsed_bbox_2 @ 0x1] n:1 pts:1 pts_time:0.25 x1:0 x2:999 y1:250 y2:499 w:1000 h:250',
+    '[Parsed_bbox_9 @ 0x2] n:1 pts:1 pts_time:0.25',
+  ].join('\n');
+  assert.deepEqual(boxesFromLog(log), [
+    { t: 0, box: { x1: 0, x2: 999, y1: 250, y2: 499 }, typeBox: { x1: 300, x2: 699, y1: 200, y2: 299 } },
+    { t: 0.25, box: { x1: 0, x2: 999, y1: 250, y2: 499 }, typeBox: null },
+  ]);
+});
+
+test('yt cut qa reads a card with a full-width scrim: type inside the margins is clean, type cut at the edge is still an error', { skip: !has('ffmpeg') && 'no ffmpeg', timeout: 120000 }, async () => {
+  const { project, gate, only } = await import('./qa-rules-helpers.mjs');
+  const { ffFixture } = await import('../../core/test/ff-fixture.mjs');
+  const p = project();
+  // a bottom scrim, alpha 0 at mid height up to 200 at the bottom edge, and a white type box on top of it
+  const mk = (name, x) => {
+    const f = path.join(p.root, name);
+    ffFixture(['-f', 'lavfi', '-i', `color=c=black@0:s=320x180:r=10:d=2,format=rgba,geq=r=0:g=0:b=0:a='200*max(0\\,(Y-90)/90)',drawbox=x=${x}:y=110:w=120:h=25:color=white@1:t=fill:replace=1`, '-c:v', 'prores_ks', '-profile:v', '4444', '-pix_fmt', 'yuva444p10le', f]);
+    return f;
+  };
+  const raw = JSON.parse(fs.readFileSync(p.file, 'utf8'));
+  raw.media.OK = mk('scrim-ok.mov', 30);
+  raw.media.EDGE = mk('scrim-edge.mov', 0);
+  raw.beats[0].overlay = { src: 'OK', at: 0.5 };
+  raw.beats[1].overlay = { src: 'EDGE', at: 0.5 };
+  p.write(raw);
+  const r = await gate(p);
+  assert.deepEqual(only(r, 'overlay-clipped').map((f) => [f.beat, f.severity]), [[2, 'error']]);
+  assert.deepEqual(r.flags.filter((f) => f.beat === 1 && /^overlay-/.test(f.rule)), []);
+});
+
+test('typeBoxInFrame puts a box read from the cropped plane back in frame coordinates; a side on the crop edge reaches the frame edge', () => {
+  // frame 1000x500, band 10: the cropped plane is 980x480
+  assert.deepEqual(typeBoxInFrame({ x1: 290, x2: 689, y1: 190, y2: 289 }, 1000, 500, 10), { x1: 300, x2: 699, y1: 200, y2: 299 });
+  assert.deepEqual(typeBoxInFrame({ x1: 0, x2: 979, y1: 100, y2: 479 }, 1000, 500, 10), { x1: 0, x2: 999, y1: 110, y2: 499 });
+});
+
+test('a scrim that scales in a few pixels short of the frame edge is not type at the edge', { skip: !has('ffmpeg') && 'no ffmpeg', timeout: 60000 }, () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-qa-overlay-')));
+  const card = path.join(dir, 'inset.mov');
+  // 640x360, soft scrim ramp inset 3 px from every edge (as when a scrim scales in), type box well inside
+  const g = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', "color=c=black@0:s=640x360:r=10:d=1,format=rgba,geq=r=0:g=0:b=0:a='if(between(X\\,3\\,636)*between(Y\\,3\\,356)\\,200*max(0\\,(Y-180)/180)\\,0)',drawbox=x=60:y=250:w=240:h=40:color=white@1:t=fill:replace=1", '-c:v', 'prores_ks', '-profile:v', '4444', '-pix_fmt', 'yuva444p10le', card]);
+  assert.equal(g.status, 0, String(g.stderr));
+  const r = sampleOverlay(card, { fps: 10, alpha: 16 });
+  const s = r.samples.find((x) => x.box);
+  assert.ok(s.typeBox, 'type box');
+  assert.ok(s.typeBox.x1 >= 50 && s.typeBox.x2 <= 310 && s.typeBox.y1 >= 240 && s.typeBox.y2 <= 300, JSON.stringify(s.typeBox));
+});
+
+test('typeBoxInFrame: a side on the crop edge reaches the frame edge only when the whole-card box does too', () => {
+  // a label sliding out, 49 px short of the right edge of a 1000x500 frame, band 20: the plane crop ends at x=959
+  const whole = { x1: 700, x2: 950, y1: 40, y2: 90 };
+  assert.deepEqual(typeBoxInFrame({ x1: 690, x2: 959, y1: 30, y2: 69 }, 1000, 500, 20, whole), { x1: 710, x2: 950, y1: 50, y2: 89 });
+  // the whole box does reach the edge: the type is cut off
+  assert.deepEqual(typeBoxInFrame({ x1: 690, x2: 959, y1: 30, y2: 69 }, 1000, 500, 20, { ...whole, x2: 999 }), { x1: 710, x2: 999, y1: 50, y2: 89 });
 });
