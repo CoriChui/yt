@@ -44,7 +44,8 @@ describe('percentile', () => {
 
 describe('nicheStats', () => {
   it('counts small channels only between 1k and 10k subscribers, leaving hidden counts out', () => {
-    const s = nicheStats(fixture(), cfg, NOW);
+    // the plain winnerX count: a channel without smallWin (fair-bars.test.ts covers the bar)
+    const s = nicheStats(fixture(), { ...cfg, smallWin: undefined }, NOW);
     expect(s.n).toBe(20);
     expect(s.hiddenSubs).toBe(3);
     expect(s.small).toBe(12);

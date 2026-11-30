@@ -10,8 +10,9 @@ const CHECKED_FOR_CONFIDENCE = 3;
 /**
  * Likely views after 28 days (the middle half of small-channel videos in the niche) and a rough subscriber
  * range from the config's general rule. `checked`: how many past forecasts were compared with real results.
+ * `subject` is the idea's own words: a size note shows only when it names the note's word.
  */
-export function growthOutlook(stats: NicheStats, cfg: IdeaConfig, checked: number): Outlook {
+export function growthOutlook(stats: NicheStats, cfg: IdeaConfig, checked: number, subject = ''): Outlook {
   // a range from a handful of videos would be false precision
   const d = stats.thin ? null : stats.day28;
   const views = d ? { low: Math.round(d.p25), high: Math.round(d.p75) } : null;
@@ -36,6 +37,7 @@ export function growthOutlook(stats: NicheStats, cfg: IdeaConfig, checked: numbe
         ...(stats.thin ? [`too few small-channel videos for a range: ${stats.small}`] : []),
         ...(views ? [SAMPLE_BIAS_NOTE] : []),
         NEW_CHANNEL_NOTE,
+        ...(cfg.sizeNotes ?? []).filter((n) => subject.toLowerCase().split(/[^a-z0-9]+/).includes(n.word.toLowerCase())).map((n) => n.note),
         ...(low ? [LOW_CONFIDENCE_NOTE] : []),
       ],
     },
