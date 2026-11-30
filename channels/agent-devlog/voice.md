@@ -2,15 +2,27 @@
 
 This file loads after the channel rules, for every Agent Devlog video. It is about how the spoken words come to be. Read it before you write or judge any line the owner will say.
 
-The owner talks the way they would explain the work to a close friend: fluent, simple, with real interest. No script, no template. In their words (2026-11-18): "There are no rules of how the person speaks, it's just fluent, simple, as if explaining to your close friends the process with excitement and interest."
+There are two modes (`voice.mode` in `video.json`). Everything in this file is for both, except where a section says one.
 
-## How a voice track is made
+The owner talks the way they would explain the work to a close friend: fluent, simple, with real interest. In free mode there is no script and no template. In their words (2026-11-18): "There are no rules of how the person speaks, it's just fluent, simple, as if explaining to your close friends the process with excitement and interest."
+
+## Free mode: how a voice track is made
 
 - The owner talks over the footage, in one take or a few. They say what they see and what they think.
 - The take is transcribed. The edit cuts repeats, stalls and dead air, and nothing else. The owner's own phrases stay ("honestly", "I mean, look", "it's crazy").
 - Agents do not rewrite the owner's lines to a checklist, a style or a template. A line the owner said is the line. If one needs changing, the owner says it again.
 - The one planned part is the first line. It is one sentence that says the thing on screen. Say it aloud until it sounds like the owner, then record it. Do not write it to a template.
 - Everything else is the owner's talk, trimmed.
+
+## Lines mode: a draft the owner picks from
+
+A new rule from 2026-11-30, for lines mode only. The owner read scripts built four ways and picked the one that "searches the bank, makes templates, fills them", then said "approve the doc" to this change.
+
+- The `yt:script-writer` agent drafts two or three versions per beat. It makes templates from real spoken lines (`yt voice bank`) and fills them with the beat's facts (`voice-facts.json`). `docs/how-to/draft-the-voice.md` has the steps, `voice/moves.md` the moves.
+- The sample below still sets the rhythm and the words. A template bends to it.
+- Only listed facts. "I" needs the owner's own message. What only the owner knows stays in brackets until they answer.
+- No line reaches the cut without the owner's pick, in their words. After that, an agent doesn't rewrite it.
+- The owner reads the lines in the booth, or the clone reads them. A cloned line is marked `synthetic`.
 
 ## The model
 
@@ -32,7 +44,7 @@ Where this comes from (2026-11-23): the auto-captions of 22 outlier videos on AI
 
 ## In a build video
 
-- The voice is a free take (`yt voice free`, `docs/how-to/talk-over-the-picture.md`).
+- The voice is a free take (`yt voice free`, `docs/how-to/talk-over-the-picture.md`) when `voice.mode` is `free`. With no mode set, it's lines.
 - The owner is not a native speaker and not an emotional talker. Never plan the voice around live or acted emotion. The reactions come from the owner's typed words to the agents (on the record, with times, on the capture cards), the picture, the game's own sound and the cut's timing. A calm short verdict is fine. The voice bakeoff that settled this is in the nes-rebuild ep2 folder, `bakeoffs/2026-11-26-voice-capture.md` (free take over a hybrid and a live voice).
 - The same sound from one session to the next: normal volume with the mic close (ep1 sounded muffled from mic distance). Never push louder; `yt audio level` and `yt audio loudness --fix` set the level. Don't force the pronunciation: redo the one line, not the take. Same mic spot, chair and gain, and one sitting per video.
 - Follow-up, untested: `yt voice clone revoice` with the channel's clone would make every session sound the same. `docs/how-to/clone-the-voice.md` covers `read` and the booth's `revoice` only, not a free take. It needs a test of 3 or 4 lines first. Any cloned line is marked `synthetic`.
