@@ -55,6 +55,21 @@ function commitDiff({ dir, all, paths }) {
 // Words a command needs to do harm the guard exists to stop. Only used when the guard itself fails.
 const RISKY = /\bgit\s+(?:-\S+\s+)*(?:push|commit|reset|rebase|clean|filter-branch|update-ref|branch\s+-D|checkout\s+--|restore)\b|\brm\b|\bunlink\b|\btruncate\b|\bshred\b|\bdd\b|\bcurl\b|\bwget\b|\bscp\b|\brsync\b|\bupload|\bpublish|\bmv\b|\bxargs\b|\beval\b|\b(?:ba|z)?sh\s+-c\b|\bnode\s+-e\b|\bpython3?\b|\bperl\b|\bruby\b|\bffmpeg\b|\bsudo\b|>\s*\S|\byt\s+(?:upload|publish|post|release|render|build|draft|motion\s+render|voice|qa)\b|\brun-tests\b|\bhyperframes\b|\b(?:cp|tee|ln|chmod|chown|install|osascript)\b|\bfind\b[^|;&]*\s-(?:delete|exec|execdir|ok)\b/i
 
+// The flow's half of a hook (hooks/lib/flow-hooks.mjs). It loads the stage reader, so only where something can be said, and it
+// never stops a session or a prompt: an error is the fallback.
+async function flow(fn, fallback) {
+  try {
+    return fn(await import('./lib/flow-hooks.mjs'))
+  } catch {
+    return fallback
+  }
+}
+
+async function prompt(input, ctx) {
+  const lines = [capturePrompt(input, ctx), ctx?.config?.flow ? await flow((m) => m.flowPrompt(ctx, input), null) : null]
+  note('UserPromptSubmit', lines.filter(Boolean).join('\n'))
+}
+
 let input = null
 try {
   input = JSON.parse(readFileSync(0, 'utf8') || '{}')
@@ -79,10 +94,11 @@ try {
       const verdict = decidePreWrite(file, ctx, input.tool_input)
       if (verdict.decision === 'allow') note('PreToolUse', capturePreWrite(file, captureCtx()))
       else emit(verdict)
-    } else if (event === 'prompt') note('UserPromptSubmit', capturePrompt(input, captureCtx()))
+    } else if (event === 'prompt') await prompt(input, captureCtx())
     else if (event === 'session-start' && ctx.kind === 'video') {
       const pad = join(ctx.root, 'scratchpad.md')
-      process.stdout.write(sessionStartSummary(ctx, existsSync(pad) ? readFileSync(pad, 'utf8') : ''))
+      const summary = sessionStartSummary(ctx, existsSync(pad) ? readFileSync(pad, 'utf8') : '')
+      process.stdout.write(ctx.config.flow ? await flow((m) => m.flowSessionStart(ctx, input, summary), summary) : summary)
     }
   }
   // outside any yt folder only loops that only spin (they load the whole machine, and every render on it) and visible browser windows (they take the
@@ -91,12 +107,12 @@ try {
     const command = input.tool_input?.command ?? ''
     const held = spinLoopDecision(command) ?? visibleBrowserDecision(command)
     if (held) emit(held)
-  } else if (event === 'prompt') note('UserPromptSubmit', capturePrompt(input, captureCtx()))
+  } else if (event === 'prompt') await prompt(input, captureCtx())
   else if (event === 'pre-write') {
     const held = visibleBrowserWriteDecision(input.tool_input)
     if (held) emit(held)
     else note('PreToolUse', capturePreWrite(file, captureCtx()))
-  }
+  } else if (event === 'session-start') process.stdout.write((await flow((m) => m.flowFolders(cwd), [])).join('\n'))
 } catch (e) {
   // a prompt is never blocked
   if (event === 'prompt') process.exit(0)
