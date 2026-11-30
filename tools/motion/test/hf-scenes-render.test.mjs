@@ -126,3 +126,12 @@ test('Bars renders a still on HyperFrames from neutral props, and its text keeps
     { name: 'bars', composition: 'Bars', engine: 'hyperframes', props: { seconds: 3, heading: 'Minutes and dollars', columns: [{ max: 100, unit: 'min' }, { max: 40, prefix: '$' }], rows: [{ label: 'One', tone: 'accent', values: [34, 8.7] }, { label: 'Two', tone: 'match', values: [96, 15.9] }, { label: 'Three', tone: 'fail', values: [46, 9.2] }] } },
   ])
 })
+
+test('MinuteGrid renders a still on HyperFrames from neutral props and a picture, and keeps off the frame edges', { skip, timeout: 300000 }, async () => {
+  await stillsKeepOffEdges(dir => {
+    const png = path.join(dir, 'pic.png')
+    fs.writeFileSync(png, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64'))
+    const row = (label, minutes, extra = {}) => ({ label, minutes, tokens: 8.1, frame: `file:${png}`, ...extra })
+    return [{ name: 'minute-grid', composition: 'MinuteGrid', engine: 'hyperframes', props: { seconds: 5, heading: 'How long it took', rows: [row('One', 34), row('Two', 96.1, { note: 'incl. failed runs' }), row('Three', 107.9)] } }]
+  })
+})
