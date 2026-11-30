@@ -7,10 +7,6 @@
     "A": "~/Movies/yt/sample/fixtures/clip-a.mp4",
     "C": "~/Movies/yt/sample/fixtures/card.mp4"
   },
-  "mediaDates": {
-    "A": "2026-11-11",
-    "C": "2026-11-11"
-  },
   "story": {
     "artifact": "a terminal countdown timer",
     "use": "it counts down and rings",

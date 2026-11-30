@@ -64,7 +64,6 @@
     }
   },
   "verify": { "searchSec": 20, "stepSec": 1, "sweepStepSec": 1, "jobs": 4 },
-  "footage": { "namePatterns": ["(?<y>\\d{4})-(?<m>\\d{2})-(?<d>\\d{2})[ _T]\\d{2}[-:.]\\d{2}", "(?<y>\\d{4})(?<m>\\d{2})(?<d>\\d{2})[_-]\\d{6}"] },
   "honesty": {
     "laterWords": ["later", "re-ran", "re-run", "demo"],
     "previewWords": ["end result", "ends up", "finished", "by the end", "at the end"],

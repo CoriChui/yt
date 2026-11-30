@@ -11,7 +11,7 @@ import { shortOf } from '../../core/lib/short.mjs'
 import { readCut } from './cut.mjs'
 import { portraitTextProblems } from '../../motion/lib/portrait.mjs'
 import { NO_STYLE, styleProblems } from '../../motion/lib/short-style.mjs'
-import { probeCreation } from './footage-dates.mjs'
+import { probeCreation } from './creation-time.mjs'
 import { rawPlacer } from './lint.mjs'
 import { mediaOutside, outsideText } from './qa-shorts.mjs'
 import { labelProblems } from '../../motion/lib/short-label.mjs'
@@ -121,7 +121,7 @@ function momentOf(stamp) {
 
 /**
  * When each panel of a stack beat really starts: its recording's creation_time plus its in, as Dates; null when the
- * recording has no time of day. Also the two files. probe(file) returns the creation_time text (footage-dates.mjs).
+ * recording has no time of day. Also the two files. probe(file) returns the creation_time text (creation-time.mjs).
  */
 export function stackTimes(raw, beat, { probe = probeCreation, root = '.' } = {}) {
   const file = (key) => (raw.media?.[key] === undefined ? null : path.resolve(root, expandHome(String(raw.media[key]))))
