@@ -103,7 +103,8 @@ export function factProblems(candidate, { evidenceRefs, outlierIds, momentIds, m
 function textProblems(c) {
   const out = []
   for (const [where, text] of [['sentence', c.sentence], ['first20', c.first20], ...(c.titles ?? []).map((t, i) => [`title ${i + 1}`, t])]) {
-    if (findBannedWord(text ?? '').length) out.push(`${c.id}: the ${where} names the agent runtime; outward text must not`)
+    // Hook candidates live in a video folder, where the product name is fine (owner, 2026-11-23).
+    if (findBannedWord(text ?? '', { allowVendorName: true }).length) out.push(`${c.id}: the ${where} names the agent runtime; outward text must not`)
     if (findEmDashes(text ?? '').length) out.push(`${c.id}: the ${where} has an em-dash; use a comma, parentheses or two sentences`)
   }
   return out

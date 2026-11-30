@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { loadConfig } from '../../core/lib/project.mjs'
 import { validate } from '../../core/lib/validate.mjs'
-import { runtimeName } from '../../core/lib/foundation.mjs'
+import { runtimeName, rtPaths } from '../../core/lib/foundation.mjs'
 import {
   FAMILIES, dropVerdict, factProblems, isAiHeadline, isMethodQuestion, localAngleStats, pitchRefs, scoreCandidates, verdictFor,
 } from '../lib/score.mjs'
@@ -145,11 +145,13 @@ test('local angle stats use only tagged rows that exist', () => {
   assert.equal(rows.find(r => r.family === 'how-to').local, null)
 })
 
-test('an em-dash or the runtime word in outward text is a problem', () => {
+test('an em-dash or the instructions file name in outward text is a problem; the product name is fine', () => {
   const dash = allFamilies({ mystery: { ...cand('c1', 'mystery', 'Why did it ring?'), titles: ['It Rang — Twice', 'Two Rings'] } })
   assert.match(scoreCandidates(dash, { table }).problems.join('\n'), /em-dash/)
   const word = allFamilies({ mystery: cand('c1', 'mystery', `Why did ${runtimeName()} ring?`) })
-  assert.match(scoreCandidates(word, { table }).problems.join('\n'), /c1/)
+  assert.doesNotMatch(scoreCandidates(word, { table }).problems.join('\n'), /runtime/)
+  const file = allFamilies({ mystery: cand('c1', 'mystery', `Why did ${rtPaths().instructionsFileName} ring?`) })
+  assert.match(scoreCandidates(file, { table }).problems.join('\n'), /c1: the sentence names/)
 })
 
 test('the table is complete', () => {
