@@ -97,7 +97,7 @@ function tile(b) {
   const words = el('input', { type: 'text', placeholder: 'optional' });
   const n = el('span', { className: 'msg' });
   const undo = el('button', { type: 'button', textContent: 'Take it back' });
-  const mine = el('div', { className: 'mine' }, el('label', {}, 'Your line (edit it here)', line), el('label', {}, 'Why, in your words', words), el('div', { className: 'row' }, undo, n, msg));
+  const mine = el('div', { className: 'mine' }, el('label', {}, 'Your line (edit it here)', line), el('label', {}, 'Why, in your words', words), el('div', { className: 'row' }, undo, n));
   const buttons = b.versions.map((v) => {
     const t = el('span', {}, v.text);
     for (const w of v.warnings) t.append(el('small', { className: 'w', textContent: w }));
@@ -106,7 +106,8 @@ function tile(b) {
     body.append(btn);
     return btn;
   });
-  body.append(mine);
+  // outside the box above: a refused first pick leaves that box hidden
+  body.append(mine, msg);
   let cur = b;
   let want = 0;
   function show() {

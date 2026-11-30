@@ -27,7 +27,12 @@ export function safeRanges({ duration, step, samples = [], leakWords = [], froze
     const [from, to] = clip(s.t - step / 2, s.t + step / 2)
     return { from, to, why: `leak word "${w}"` }
   }))
-  const unsafe = [...merge(leaks), ...merge(frozen.map(f => ({ ...f, why: 'frozen' }))), ...merge(choppy.map(c => ({ ...c, why: 'choppy' })))]
+  // a frame nobody could read may hold anything
+  const blind = samples.filter(s => s.unread).map(s => {
+    const [from, to] = clip(s.t - step / 2, s.t + step / 2)
+    return { from, to, why: 'text not read' }
+  })
+  const unsafe = [...merge(leaks), ...merge(blind), ...merge(frozen.map(f => ({ ...f, why: 'frozen' }))), ...merge(choppy.map(c => ({ ...c, why: 'choppy' })))]
     .sort((a, b) => a.from - b.from || a.to - b.to)
   const safe = []
   let at = 0

@@ -144,6 +144,19 @@ test('yt cut verify --sweep writes safe ranges and lint warns about a beat that 
   assert.match(lint.stdout, /beat 2 "Timer" at 0:02\.0 .*crosses/)
 })
 
+test('a frame the OCR could not read is unsafe in the sweep, is not kept, and is read again', { skip: spawnSync('ffmpeg', ['-version']).status !== 0 }, () => {
+  const { dir, out } = videoWithClip()
+  const blind = join(dir, 'blind.mjs')
+  writeFileSync(blind, "#!/usr/bin/env node\nfor (const f of process.argv.slice(2).filter((a) => a.endsWith('.png'))) console.log(f + (/0*3\\.png$/.test(f) ? '\\tERROR: cannot read' : '\\tok\\t0.1,0.1,0.5,0.05'))\n", { mode: 0o755 })
+  const unsafe = () => JSON.parse(readFileSync(join(out, 'verify', 'safe-ranges.json'), 'utf8')).A.unsafe.filter(u => u.why !== 'frozen')
+  const r = cut(dir, ['verify', '--sweep'], { YT_OCR_BIN: blind })
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.deepEqual([...new Set(unsafe().map(u => u.why))], ['text not read'])
+  assert.ok(!/cannot read/.test(readFileSync(join(out, 'verify', 'ocr-cache.json'), 'utf8')))
+  assert.equal(cut(dir, ['verify', '--sweep']).status, 0)
+  assert.deepEqual(unsafe(), [], 'the next run read it')
+})
+
 test('yt cut verify --sweep refuses while recording', { skip: spawnSync('ffmpeg', ['-version']).status !== 0 }, () => {
   const { dir, out } = videoWithClip()
   mkdirSync(join(out, 'state'), { recursive: true })
