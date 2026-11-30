@@ -58,8 +58,6 @@ const RISKY = /\bgit\s+(?:-\S+\s+)*(?:push|commit|reset|rebase|clean|filter-bran
 let input = null
 try {
   input = JSON.parse(readFileSync(0, 'utf8') || '{}')
-  // TEMP-DEBUG-PROMPT: remove before commit
-  if (event === 'prompt') try { (await import('node:fs')).appendFileSync('/private/tmp/claude-501/-Users-konstantintsoy-Desktop-web-youtube-nes-rebuild/76fb1696-c0a0-4c82-9440-81c71859cde5/scratchpad/prompt-hook-debug.jsonl', JSON.stringify({ at: new Date().toISOString(), cwd: input.cwd, sid: input.session_id, keys: Object.keys(input), head: String(input.prompt ?? '').slice(0, 60), env: { YT_PROJECT: process.env.YT_PROJECT, YT_SESSIONS: process.env.YT_SESSIONS } }) + '\n') } catch {}
   const cwd = input.cwd ?? process.cwd()
   const file = input.tool_input?.file_path
   const ctx = buildContext({ cwd, env: process.env })

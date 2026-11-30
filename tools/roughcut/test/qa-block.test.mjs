@@ -100,7 +100,7 @@ test('shorts-block-over-ui: a line of the block covering a declared footage box 
   const box = { x: 68, y: 700, w: 818, h: 200, what: 'the prompt box' }
   const mk = (blockPiece, mode = {}) => {
     const sh = { composition: 'Short', props: { beats: { 1: { type: [{ text: 'ONE PROMPT', at: 0 }], ...(blockPiece ? { block: blockPiece } : {}) } } } }
-    return shortBlockPlan({ short: sh, beats: beats.slice(0, 1), words: say('I gave Claude one prompt and watch what happens next here', 0.2), config: block({ order: 'spoken', ...mode }) })
+    return shortBlockPlan({ short: sh, beats: beats.slice(0, 1), words: say('I gave Robots one prompt and watch what happens next here', 0.2), config: block({ order: 'spoken', ...mode }) })
   }
   // the block starts at 460: its second row (y 600 to 734) is over a box from 700
   const [f] = checkBlockOverUi(mk({ avoid: [box] }))
@@ -120,7 +120,7 @@ test('shorts-block-over-ui: a panel label of a stack frame counts as UI; the blo
   const mk = (top) => shortBlockPlan({
     short: { composition: 'Short', props: { beats: { 1: { type: [{ text: 'ONE PROMPT', at: 0 }], block: { top } } } } },
     beats: beats.slice(0, 1),
-    words: say('I gave Claude one prompt and watch what happens next here', 0.2),
+    words: say('I gave Robots one prompt and watch what happens next here', 0.2),
     labels: { 1: [label] },
     config: block({ order: 'spoken' }),
   })

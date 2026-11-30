@@ -337,7 +337,7 @@ test('a command that opens a visible browser window is denied, in a video folder
     `node -e "chromium.launch({ channel: 'chrome', ${HL}: true })"`, 'npx playwright test', 'agent-browser open http://localhost:5199',
     `rg -n "${HL}: false" .`, `grep -rn "${HL}=False" src`, `${OPEN} video/ep2/world/reels/x.mp4`,
     '"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --screenshot http://x',
-    '~/.claude/scripts/comet-cli snapshot', 'git log --oneline -3',
+    '~/scripts/comet-cli snapshot', 'git log --oneline -3',
   ]
   for (const c of ok) assert.equal(decidePreBash(c, ctx()).decision, 'allow', c)
 })

@@ -156,13 +156,13 @@ test('bar false (or bar { on: false }) draws no bar; the default keeps it', () =
 
 test('order spoken: no key phrase line, the spoken words in spoken order, each line of a chunk at its first word, punch words from the type lines', () => {
   const beat = { beat: 1, start: 0, end: 4, key: [{ text: 'ONE PROMPT', at: 0.8, accent: ['one'] }, { text: 'GTA 6-STYLE', at: 2.1, accent: ['6-style'] }] }
-  const words = say('I gave Claude one prompt and waited')
+  const words = say('I gave Robots one prompt and waited')
   const mk = (t) => textOf({ text: { mode: 'block', ...t } })
   const run = (t, b = beat, w = words) => blockPlan({ beats: [b], words: w, text: mk(t), safe })[0]
   const p = run({ order: 'spoken', accent: 'marked' })
   assert.deepEqual(p.keys, [], 'no key phrase line')
   // every spoken word, in the order it is said
-  assert.equal(p.chunks.flatMap((c) => c.words.map((w) => w.text)).join(' '), 'I GAVE CLAUDE ONE PROMPT AND WAITED')
+  assert.equal(p.chunks.flatMap((c) => c.words.map((w) => w.text)).join(' '), 'I GAVE ROBOTS ONE PROMPT AND WAITED')
   assert.deepEqual(p.chunks.flatMap((c) => c.lines.map((l) => l.text)).join(' ').split(' '), p.chunks.flatMap((c) => c.words.map((w) => w.text)))
   // lines start at the top and go down, one pitch each; the chunk starts at the first row
   p.chunks.forEach((c) => c.lines.forEach((l, i) => assert.equal(l.y, mk({}).top + i * p.pitch)))
@@ -193,7 +193,7 @@ test('order spoken: no key phrase line, the spoken words in spoken order, each l
 test('a beat\'s block piece: top replaces text.top, avoid comes back on the beat and nothing changes without it', () => {
   const key = [{ text: 'ONE PROMPT', at: 0, accent: ['one'] }]
   const timing = [{ beat: 1, start: 0, dur: 4 }]
-  const words = say('I gave Claude one prompt')
+  const words = say('I gave Robots one prompt')
   const mk = (beats) => blockPlan({ beats: blockBeats(timing, beats), words, text: textOf({ text: { mode: 'block', order: 'spoken' } }), safe })[0]
   const plain = mk({ 1: { type: key } })
   assert.equal(plain.chunks[0].lines[0].y, 460)
