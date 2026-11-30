@@ -20,6 +20,7 @@ import { readMusic } from '../../roughcut/lib/music.mjs';
 import { cutStampOf } from '../../roughcut/lib/stamp.mjs';
 import { fmtTimeline, timelineStarts } from '../../roughcut/lib/timeline.mjs';
 import { loadMusicIndex, musicLibrary, musicSourceLine, musicSources } from './music-library.mjs';
+import { recordAnchors } from './music-follow.mjs';
 import { addSourceLines, localDate } from './sfx-picks.mjs';
 
 export const MUSIC_PICKS_VERSION = 1;
@@ -311,5 +312,6 @@ export function applyMusicPicks({ config, root, cutFile, raw, picks, index = loa
   if (newKeys.length) out.media = { ...(raw.media ?? {}), ...Object.fromEntries(newKeys.map((k) => [k.key, k.path])) };
   fs.writeFileSync(`${cutFile}.part`, `${JSON.stringify(out, null, 2)}\n`);
   fs.renameSync(`${cutFile}.part`, cutFile);
+  recordAnchors(out, { config, file: cutFile });
   return { lines, newKeys, sourceLines, kept: extras };
 }

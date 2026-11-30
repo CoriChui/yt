@@ -30,6 +30,35 @@ const videoRow = (v) => ({
 })
 const videoLine = (r) => `${r.id} | ${r.privacy}${r.publishAt ? ` (scheduled ${r.publishAt})` : ''} | ${r.views} views | ${r.likes} likes | ${r.comments} comments | ${r.title}`
 
+/** What the Data API says about a video's processing and limits; the owner's login sees processingDetails. */
+const processingOf = (v) => {
+  const p = v.processingDetails ?? {}
+  const s = v.status ?? {}
+  const blocked = v.contentDetails?.regionRestriction?.blocked
+  const allowed = v.contentDetails?.regionRestriction?.allowed
+  return {
+    upload: s.uploadStatus ?? null, uploadReason: s.failureReason ?? s.rejectionReason ?? null,
+    status: p.processingStatus ?? null, failure: p.processingFailureReason ?? null,
+    parts: p.processingProgress ? { done: n(p.processingProgress.partsProcessed), total: n(p.processingProgress.partsTotal) } : null,
+    blocked: blocked ?? null, allowed: allowed ?? null,
+    synthetic: s.containsSyntheticMedia ?? null, madeForKids: s.selfDeclaredMadeForKids ?? s.madeForKids ?? null,
+  }
+}
+const yesNo = (b) => (b ? 'yes' : 'no')
+const countries = (l) => `${l.length} ${l.length === 1 ? 'country' : 'countries'}`
+function processingLine(p) {
+  const out = []
+  if (p.upload) out.push(`upload: ${p.upload}${p.uploadReason ? ` (${p.uploadReason})` : ''}`)
+  if (p.status) out.push(`processing: ${p.status}${p.failure ? ` (${p.failure})` : p.status === 'processing' && p.parts ? ` (${p.parts.done} of ${p.parts.total} parts)` : ''}`)
+  else out.push('processing: not reported')
+  if (p.blocked?.length) out.push(`blocked in ${countries(p.blocked)}`)
+  if (p.allowed) out.push(`allowed only in ${countries(p.allowed)}`)
+  if (p.synthetic !== null) out.push(`altered or synthetic: ${yesNo(p.synthetic)}`)
+  if (p.madeForKids !== null) out.push(`made for kids: ${yesNo(p.madeForKids)}`)
+  return out.join(' | ')
+}
+const CLAIMS_NOTE = 'The API does not show Content ID claims or the upload copyright check: look at the video\'s Checks and Copyright in YouTube Studio.'
+
 /** One video's record (snippet, status, statistics), or an error naming the id. */
 export async function getVideo(c, id, part = 'snippet,status,statistics') {
   const d = await c.data('videos.list', 'videos', { params: { part, id } })
@@ -41,8 +70,9 @@ export async function getVideo(c, id, part = 'snippet,status,statistics') {
 /** One video, or every upload of the channel (the newest 50) when id is not given. */
 export async function stats(c, id) {
   if (id) {
-    const r = videoRow(await getVideo(c, id))
-    return { lines: [videoLine(r)], data: { videos: [r] } }
+    const v = await getVideo(c, id, 'snippet,status,statistics,contentDetails,processingDetails')
+    const r = { ...videoRow(v), processing: processingOf(v) }
+    return { lines: [videoLine(r), processingLine(r.processing), CLAIMS_NOTE], data: { videos: [r] } }
   }
   const ch = await c.data('channels.list', 'channels', { params: { part: 'contentDetails', mine: 'true' } })
   const uploads = ch.items?.[0]?.contentDetails?.relatedPlaylists?.uploads
@@ -149,13 +179,21 @@ async function syncReports(c, job, dir) {
 
 export const REACH_TYPE = 'channel_reach_basic_a1'
 
+// insightTrafficSourceType in Studio's words; one not listed here is shown as YouTube sends it
+const TRAFFIC = {
+  ADVERTISING: 'YouTube advertising', ANNOTATION: 'Annotations', CAMPAIGN_CARD: 'Campaign cards', END_SCREEN: 'End screens', EXT_URL: 'External',
+  HASHTAGS: 'Hashtag pages', LIVE_REDIRECT: 'Live redirect', NOTIFICATION: 'Notifications', NO_LINK_EMBEDDED: 'Embedded players', NO_LINK_OTHER: 'Direct or unknown',
+  PLAYLIST: 'Playlists', PRODUCT_PAGE: 'Product pages', PROMOTED: 'YouTube promotion', RELATED_VIDEO: 'Suggested videos', SHORTS: 'Shorts feed',
+  SOUND_PAGE: 'Sound pages', SUBSCRIBER: 'Browse features', YT_CHANNEL: 'Channel pages', YT_OTHER_PAGE: 'Other YouTube features', YT_SEARCH: 'YouTube search', VIDEO_REMIXES: 'Video remixes',
+}
+
 /** Where the video's views came from (Analytics), and its impressions and click rate (the reach report files). */
 export async function reach(c, id, { today = todayUtc(), cacheDir }) {
   const { title, from } = await window(c, id, today)
   const traffic = rowsOf(await c.analytics({ ids: 'channel==MINE', startDate: from, endDate: today, filters: `video==${id}`, dimensions: 'insightTrafficSourceType', metrics: 'views,estimatedMinutesWatched', sort: '-views' }))
     .map((r) => ({ source: r.insightTrafficSourceType, views: n(r.views), minutes: n(r.estimatedMinutesWatched) }))
   const lines = [`${title} (${id}), ${from} to ${today}`]
-  lines.push(traffic.length ? `traffic: ${traffic.map((t) => `${t.source} ${t.views} views`).join(', ')}` : 'traffic: no data yet (Analytics runs 2 to 3 days late)')
+  lines.push(traffic.length ? `traffic: ${traffic.map((t) => `${TRAFFIC[t.source] ?? t.source} ${t.views} views`).join(', ')}` : 'traffic: no data yet (Analytics runs 2 to 3 days late)')
   let reachData = null
   const job = (await allJobs(c)).find((j) => j.reportTypeId === REACH_TYPE)
   if (!job) lines.push(`no reach job, so no impressions: run yt youtube reports create ${REACH_TYPE}`)

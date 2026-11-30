@@ -11,6 +11,11 @@ weights:
   feasibility: { weight: 10, kind: judge, reason: "a video made badly in a week loses viewers" }
 smallChannel: { min: 1000, max: 10000, reason: "under 1k inflates ratios; over 10k is not our size" }
 winnerX:      { value: 3, reason: "3x the channel's usual views counts as a breakout" }
+smallWin:     { minX: 10, minViews: 10000, sleepyMedian: 500, reason: "about 1 in 5 ordinary uploads on a 1k to 10k channel beats 3x (83k uploads, 3,471 channels, found through our searches), 7% beat 10x; the views floor drops channels with almost no baseline. Wins on channels usually under 500 views are only named. Owner approved 2026-11-30" }
+sizeNotes:
+  - word: horror
+    note: "horror builds on channels under 100 subscribers: median 157 views, best tenth 923, none of 51 reached 10k"
+    reason: "measured 2026-11-30 from upload lists found by horror searches; only 11 of the 51 were not surfaced by search (median 156). Horror only, a note and never a score. Owner approved 2026-11-30"
 thin:         { minSmall: 12, cap: 60, reason: "fewer small-channel videos than this is too little to judge" }
 tieGap:       { value: 5, reason: "judges and data vary by about this much" }
 trendDays:    { value: 14, reason: "signals older than two weeks are not a trend" }

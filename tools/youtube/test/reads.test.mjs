@@ -34,10 +34,31 @@ test('whoami with no channel says which account to log in with', async () => {
   await assert.rejects(whoami(c), /no channel.*Agent Devlog/)
 })
 
+test('stats of one video says where its processing is and what stops it', async () => {
+  const parts = []
+  const one = (extra) => client({ [`${D}videos`]: (url) => { parts.push(q(url).part); return json(200, { items: [{ ...VIDEO('v1', 'One', 'private'), ...extra, status: { ...VIDEO('v1', 'One', 'private').status, ...extra.status } }] }) } }).c
+  const busy = await stats(one({ status: { uploadStatus: 'uploaded' }, processingDetails: { processingStatus: 'processing', processingProgress: { partsTotal: '10', partsProcessed: '4' } } }), 'v1')
+  assert.match(busy.lines[1], /processing: processing \(4 of 10 parts\)/)
+  assert.match(parts[0], /processingDetails/)
+  assert.match(parts[0], /contentDetails/)
+  const done = await stats(one({ status: { uploadStatus: 'processed', containsSyntheticMedia: true, selfDeclaredMadeForKids: false }, processingDetails: { processingStatus: 'succeeded' }, contentDetails: { definition: 'hd', regionRestriction: { blocked: ['DE', 'US'] } } }), 'v1')
+  assert.match(done.lines[1], /processing: succeeded/)
+  assert.match(done.lines[1], /blocked in 2 countries/)
+  assert.match(done.lines[1], /altered or synthetic: yes/)
+  assert.match(done.lines[1], /made for kids: no/)
+  assert.match(done.lines[2], /Content ID/)
+  assert.equal(done.data.videos[0].processing.status, 'succeeded')
+  const bad = await stats(one({ status: { uploadStatus: 'rejected', rejectionReason: 'copyright' } }), 'v1')
+  assert.match(bad.lines[1], /upload: rejected \(copyright\)/)
+  const failed = await stats(one({ status: { uploadStatus: 'failed', failureReason: 'codec' }, processingDetails: { processingStatus: 'failed', processingFailureReason: 'transcodeFailed' } }), 'v1')
+  assert.match(failed.lines[1], /upload: failed \(codec\)/)
+  assert.match(failed.lines[1], /processing: failed \(transcodeFailed\)/)
+})
+
 test('stats of one video, and of every upload when no id is given', async () => {
   const { c } = client({ [`${D}videos`]: () => json(200, { items: [VIDEO('v1', 'One', 'unlisted')] }) })
   const one = await stats(c, 'v1')
-  assert.deepEqual(one.lines, ['v1 | unlisted | 120 views | 9 likes | 3 comments | One'])
+  assert.equal(one.lines[0], 'v1 | unlisted | 120 views | 9 likes | 3 comments | One')
   const all = client({
     [`${D}channels`]: () => json(200, { items: [CHANNEL] }),
     [`${D}playlistItems`]: (url) => { assert.equal(q(url).playlistId, 'UUx'); return json(200, { items: [{ contentDetails: { videoId: 'v1' } }, { contentDetails: { videoId: 'v2' } }] }) },
@@ -96,7 +117,8 @@ test('reach gives traffic sources, and impressions with the click rate from the 
   }
   const { c, fetch } = client(routes)
   const r = await reach(c, 'v1', { today: '2026-11-18', cacheDir })
-  assert.ok(r.lines.some((l) => /YT_SEARCH 50 views/.test(l)))
+  assert.ok(r.lines.some((l) => /YouTube search 50 views, Browse features 20 views/.test(l)))
+  assert.equal(r.data.traffic[1].source, 'SUBSCRIBER')
   assert.ok(r.lines.some((l) => /2000 impressions.*6\.0% click rate/.test(l)), r.lines.join('\n'))
   assert.equal(r.data.reach.impressions, 2000)
   // a second run reads the cached report file instead of downloading it again

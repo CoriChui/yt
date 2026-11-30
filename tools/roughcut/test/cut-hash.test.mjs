@@ -131,3 +131,8 @@ test('a section that makes a shot print the 06 rules changes that beat, and noth
   // a section starting earlier makes the same shot the first of it: the same rules, the same fingerprint
   assert.deepEqual(beatHashes(cut({ 0: 'one' }), { motion })[1], ruled[1])
 })
+
+test('the level of a beat\'s own sound is in the fingerprint once set', () => {
+  const h = cutHash(sample)
+  for (const key of ['gain', 'fadeIn', 'fadeOut']) assert.notEqual(cutHash(edit((c) => { c.beats[1][key] = key === 'gain' ? -6 : 1 })), h, key)
+})

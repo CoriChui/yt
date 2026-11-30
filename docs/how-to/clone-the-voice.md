@@ -125,6 +125,8 @@ yt voice clone mark            # lists the cloned beats with no mark
 yt voice clone mark --write    # adds synthetic: "a line in the owner's cloned voice"
 ```
 
+`yt audio retime` takes a text reading's line edges from this sidecar. A copy of the same length (louder, a click fixed) uses them as they are. A copy at another tempo uses them scaled, when the heard line starts show it is one tempo change (2% or more, at least 4 lines). A trimmed or cut copy keeps the transcript's edges, and retime says so.
+
 A beat counts as cloned when the sidecar next to `voice.file` (the part of the name before the first dot, plus `.json`)
 names it, by beat number and label. Editing the line afterwards does not make it un-cloned: lint says the text changed and
 asks you to re-run the clone or confirm with `mark --write`. `yt cut lint`, and so `yt build`, stops on a cloned beat with no mark, with no waiver, and on a mark

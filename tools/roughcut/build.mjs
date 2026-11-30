@@ -21,6 +21,8 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { isRecording } from '../../hooks/lib/context.mjs'
 import { markTimelineImported } from '../export/lib/records.mjs'
+import { momentsNote } from '../moments/lib/stale.mjs'
+import { statePaths } from '../rec/lib/state.mjs'
 import { storyboardGate } from '../storyboard/lib/approval.mjs'
 import { ConfigError, expandHome, loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { defaultList, listConfig, listDir } from '../core/lib/short.mjs'
@@ -30,6 +32,7 @@ import { ONCE_IMPORT, importFileName } from './lib/resolve.mjs'
 import { installedScriptText, scriptStateOf } from './lib/resolve-task.mjs'
 import { motionListFor } from './lib/shot-beats.mjs'
 import { cutStampOf } from './lib/stamp.mjs'
+import { verifyDir } from './verify.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const YT = path.join(here, '..', 'yt', 'yt.mjs')
@@ -48,7 +51,9 @@ export function buildSteps(cutFile, { config, root, final = false, draft = false
     { name: 'story', argv: y('story', cutFile) },
     { name: 'coverage', argv: y('coverage', cutFile) },
   ]
-  if (verify) steps.push({ name: 'verify', argv: y('verify', cutFile) })
+  // the story check reads the text verify found on screen; with no report yet (a first build, a run that stopped), verify goes first
+  const report = config.paths?.output && path.join(verifyDir(config, cutFile), 'report.json')
+  if (verify) steps.splice(report && !fs.existsSync(report) ? 1 : steps.length, 0, { name: 'verify', argv: y('verify', cutFile) })
   const honesty = { name: 'honesty', argv: y('honesty', cutFile, ...d) }
   const focus = { name: 'focus', argv: y('focus', cutFile, ...(final ? ['--final'] : [])) }
   // a portrait cut (a Short) checks its lines against the vertical renders, so they are made first
@@ -106,6 +111,8 @@ export function detailLines(row) {
   if (d.clipSound?.beats) out.push(`${row.name}: clip sound ${sec(d.clipSound.sec)}, ${d.clipSound.rendered} rendered, ${d.clipSound.cached} cached`)
   if (d.qa?.phases) out.push(`${row.name}: ${Object.entries(d.qa.phases).filter(([, v]) => typeof v === 'number').map(([k, v]) => `${k} ${sec(v)}`).join(', ')}`)
   else if (d.qa) out.push(`${row.name}: ${d.qa.errors} errors, ${d.qa.warnings} warnings${d.qa.mode ? ` (${d.qa.mode})` : ''}`)
+  // the owner reads these: an error that was waived, with its reason
+  for (const l of d.qa?.waivedErrors ?? []) out.push(`${row.name}: ${l}`)
   return out
 }
 
@@ -289,6 +296,8 @@ export async function build({ root, config, file }, opts = {}) {
     }
     if (gate.message) console.log(`yt build: note: ${gate.message}`)
   }
+  const unmined = momentsNote(root, statePaths(config, root).dir)
+  if (unmined) console.log(`yt build: note: ${unmined}`)
   const label = path.basename(file, '.json')
   const logDir = path.join(config.paths.output, 'build')
   const handoffName = importFileName(file, root)

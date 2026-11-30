@@ -34,9 +34,13 @@ export interface IdeaInput {
   searches: string[];
   /** the main topic, for the crowding check and the signal match */
   topic: string;
+  /** up to 2 searches naming the idea's mechanic in other people's words, for the rival search (the package title is always searched) */
+  rivalSearches?: string[];
   effortDays: number;
   trendLifeDays: number;
   /** the rough package at the idea pick (R1, R4): what a stranger sees, and why it should work; evidence gathered before this was asked for has none */
+  /** what the viewer sees first and how much of the video is a terminal (asked for, never scored); older evidence has none */
+  watch?: { first15s: string; terminalShare: string };
   package: { promise: string; title: string; thumbnail: string; outlierWhy: string; twist: string };
   /** the add-pitches fields except scores */
   pitch: Record<string, unknown>;
@@ -49,6 +53,10 @@ export interface NicheStats {
   winners: number;
   smallWinners: number;
   breakoutShare: number | null;
+  /** the bar smallWinners was counted with; absent in evidence from before there was one (then it is winnerX) */
+  smallWin?: { minX: number; minViews: number };
+  /** wins on channels whose usual views are very low: a channel that was asleep, not proof of demand */
+  sleepyWins?: number;
   thin: boolean;
   day28: { p25: number; p50: number; p75: number } | null;
   viewsPerDay: number | null;
@@ -119,6 +127,10 @@ export interface Judge {
   impact: JudgePart;
   feasibility: JudgePart & { pass: boolean };
   stranger: Stranger;
+  /** ids of the signals that really are about this idea; needed when the evidence lists any */
+  matches?: string[];
+  /** urls of the videos that are the same idea; needed when the evidence lists any rivals */
+  rivals?: string[];
   grades: { entertaining: number; useful: number; trendy: number };
   rulesOk: boolean;
   /** the Idea rule ids (creator-rules.md) the scorer applied; required when rulesOk is true */
@@ -140,8 +152,11 @@ export interface Evidence {
   idea: IdeaInput;
   sample: NicheVideo[];
   stats: NicheStats | null;
+  /** the rivals the scorer confirmed (scored.json only; null until then). Before match rule 3: recent topic videos that matched on words */
   made: RecentVideo[] | null;
-  /** how many recent videos on the topic the crowding check looked at (made keeps the ones about the idea) */
+  /** the 12-month search on the idea's own words, every video found; null when not searched. Absent before match rule 3 */
+  rivalsChecked?: RecentVideo[] | null;
+  /** how many videos the crowding check looked at */
   madeChecked: number | null;
   /** every suggestion YouTube gave for the idea's searches (each is a q: ref) */
   suggestions: string[] | null;
@@ -165,7 +180,7 @@ export interface ScoredIdea {
   pitchId: string | null;
   saved: string;
   /** links to alternative reports, when this idea has them */
-  alternatives?: { title: string; report: string; total: number; family?: string }[];
+  alternatives?: { title: string; report: string; total: number; family?: string; /** code points this alternative shares with the main idea */ sharedPoints?: number }[];
   /** Idea rules the pitch itself misses, found by code (R1, R4, R35, R41) */
   ruleWarnings?: { rule: string; message: string }[];
   /** hook/pick.json exists for the video; until then the titles are placeholders */

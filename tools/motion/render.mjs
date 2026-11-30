@@ -61,26 +61,47 @@ const fail = m => { throw new MotionError(m) }
 const assetName = (key, ext) => `_assets/${crypto.createHash('sha1').update(key).digest('hex').slice(0, 12)}${ext}`
 const link = (src, dest) => {
   // a hard link where possible (same disk, no copy)
-  try { fs.linkSync(src, dest) } catch { fs.copyFileSync(src, dest) }
+  try { fs.linkSync(src, dest) } catch {
+    fs.copyFileSync(src, dest)
+    // a copy keeps the source's change time, so linkFresh can tell it is still the same file
+    const st = fs.statSync(src)
+    fs.utimesSync(dest, st.atime, st.mtime)
+  }
+}
+// dest shows src as it is now: a source replaced by a new file is linked again. The name stays, so a shot's key only
+// changes by its media's size and time (cache.mjs assetSignature).
+const linkFresh = (src, dest) => {
+  const b = fs.statSync(dest, { throwIfNoEntry: false })
+  if (b) {
+    const a = fs.statSync(src)
+    if ((a.ino === b.ino && a.dev === b.dev) || (a.size === b.size && Math.abs(a.mtimeMs - b.mtimeMs) < 1)) return
+  }
+  // moved into place, so another run never sees the name missing
+  const part = `${dest}.${process.pid}.part`
+  fs.rmSync(part, { force: true })
+  link(src, part)
+  fs.renameSync(part, dest)
 }
 
-function makeMedia(rel) {
+export function makeMedia(rel, dir = publicDir) {
   function media(value) {
     if (value.startsWith('file:')) {
       const src = rel(value.slice(5))
       if (!fs.existsSync(src)) fail(`missing file ${src}`)
       const name = assetName(src, path.extname(src))
-      const dest = path.join(publicDir, name)
-      if (!fs.existsSync(dest)) link(src, dest)
+      linkFresh(src, path.join(dir, name))
       return name
     }
     if (value.startsWith('dir:')) {
       const src = rel(value.slice(4))
       if (!fs.existsSync(src)) fail(`missing folder ${src}`)
       const name = assetName(src, '')
-      const dest = path.join(publicDir, name)
+      const dest = path.join(dir, name)
       fs.mkdirSync(dest, { recursive: true })
-      for (const f of fs.readdirSync(src)) if (!fs.existsSync(path.join(dest, f))) link(path.join(src, f), path.join(dest, f))
+      const now = fs.readdirSync(src)
+      // a frame the folder no longer holds must not stay in the shot
+      for (const f of fs.readdirSync(dest)) if (!now.includes(f) && !f.endsWith('.part')) fs.rmSync(path.join(dest, f), { recursive: true, force: true })
+      for (const f of now) linkFresh(path.join(src, f), path.join(dest, f))
       return name
     }
     if (value.startsWith('frame:')) {
@@ -90,7 +111,7 @@ function makeMedia(rel) {
       if (!fs.existsSync(src)) fail(`missing video ${src}`)
       // the source's change time is part of the key, so a re-rendered video never serves a stale still
       const name = assetName(`${src}@${sec}@${fs.statSync(src).mtimeMs}`, '.png')
-      const dest = path.join(publicDir, name)
+      const dest = path.join(dir, name)
       if (!fs.existsSync(dest)) {
         const r = spawnSync('ffmpeg', ['-v', 'error', '-ss', String(sec), '-i', src, '-frames:v', '1', '-y', dest], { encoding: 'utf8' })
         if (r.status !== 0) fail(`frame from ${src} at ${sec}: ${r.stderr.trim()}`)

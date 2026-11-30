@@ -7,7 +7,7 @@
 // yt audio clicks <voice> [words.json] [--fix]     short clicks alone in the silence, under no word; --fix writes <stem>.declick.wav
 // yt audio mixcheck <export.mp4|wav> [--json]     the finished export as a whole: loudness, true peak, range, loudest 3 s, long silences, clipping,
 //                                                  and the cut's music: cues, cues under the voice, subscription tracks and their condition
-// yt audio transcribe <voice> [--glossary file]    words.json, srt and txt from whisper.cpp (audio.model)
+// yt audio transcribe <voice> [--glossary file] [--out folder]    words.json, srt and txt from whisper.cpp (audio.model)
 // yt audio script-check <words.json> [script.txt]  what was said against the script (default voiceover.txt)
 // yt audio script [cut.json]                      voiceover.txt (what the owner reads) and the cue sheet
 // yt audio retime <words.json> [--write]          each beat timed to its line in the recording; --write applies it
@@ -57,7 +57,7 @@ import { tightenPlan, measureMovement } from './lib/tighten.mjs';
 import { cloneReadSpans, loadTiming, matchSpans, pausesOf, retimePlan, timingFile, voicePieces, voiceSpans } from './lib/retime.mjs';
 import { driftWarnings, joinDrift } from './lib/pauses.mjs';
 import { sidecarFor } from '../voice/lib/clone.mjs';
-import { readSource, sha256File, sourceFile, writeSource } from './lib/source.mjs';
+import { isRecording as sameRecording, readSource, sha256File, sourceFile, writeSource } from './lib/source.mjs';
 import { protect } from '../rec/lib/protect.mjs';
 import { voiceFile } from '../roughcut/lib/voice-mix.mjs';
 import { readCut } from '../roughcut/lib/cut.mjs';
@@ -78,7 +78,7 @@ import { shotView } from '../roughcut/lib/shot-view.mjs';
 import { ocrCache } from '../roughcut/lib/ocr.mjs';
 import { sampleText } from '../roughcut/verify.mjs';
 
-const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | shape <file> [--tempo X] [--lift Y] [--pace pace.json] | level <file> | calibrate <voice> <words.json> | loudness <file> [--fix] | clicks <voice> [words.json] [--fix] | mixcheck <export> [--json] | transcribe <voice> [--glossary file] | script-check <words.json> [script.txt] | retime <words.json> [cut.json] [--write] | tighten [cut.json] [--write] | captions [words.json] [cut.json] | picture [cut.json] [--draft] | times [cut.json] [--draft] | sfx list|check [cut.json]|index|inbox|find <words...> [--limit N]|apply [cut.json] [--write]|studio [cut.json] [--port N] | music add|inbox|index|find|spots [cut.json] [--json]|apply [cut.json] [--write]|stems <id> [--from <bundle>] [--keep a,b]|extend <id> --sec S';
+const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | shape <file> [--tempo X] [--lift Y] [--pace pace.json] | level <file> | calibrate <voice> <words.json> | loudness <file> [--fix] | clicks <voice> [words.json] [--fix] | mixcheck <export> [--json] | transcribe <voice> [--glossary file] [--out folder] | script-check <words.json> [script.txt] | retime <words.json> [cut.json] [--write] | tighten [cut.json] [--write] | captions [words.json] [cut.json] | picture [cut.json] [--draft] | times [cut.json] [--draft] | sfx list|check [cut.json]|index|inbox|find <words...> [--limit N]|apply [cut.json] [--write]|studio [cut.json] [--port N] | music add|inbox|index|find|spots [cut.json] [--json]|apply [cut.json] [--write]|stems <id> [--from <bundle>] [--keep a,b]|extend <id> --sec S';
 
 function fail(msg) {
   console.error(`yt audio: ${msg}`);
@@ -165,7 +165,10 @@ function ffmpegInto(out, args) {
 function output(ctx, name, from = null) {
   if (!ctx.config.paths?.output) fail('no output folder: video.json needs a slug (or paths.output)');
   const short = from && !ctx.config.short ? shortOfFile(from, { root: ctx.root, output: ctx.config.paths.output }) : null;
-  const dir = audioDir(short ? listCtx(ctx, short).config : ctx.config);
+  return outputIn(ctx, audioDir(short ? listCtx(ctx, short).config : ctx.config), name, from);
+}
+
+function outputIn(ctx, dir, name, from = null) {
   const file = path.join(dir, name);
   const bad = outputProblem(file, ctx);
   if (bad) fail(bad);
@@ -292,8 +295,8 @@ function mixMusic(ctx) {
 }
 
 function transcribe(ctx, argv) {
-  const { pos, opt } = parseArgs(argv, { glossary: 'val' });
-  if (pos.length !== 1) fail('usage: yt audio transcribe <voice> [--glossary file]');
+  const { pos, opt } = parseArgs(argv, { glossary: 'val', out: 'val' });
+  if (pos.length !== 1) fail('usage: yt audio transcribe <voice> [--glossary file] [--out folder]');
   input(ctx, pos[0]);
   const model = modelPath(ctx.config.audio, ctx.root);
   const m = checkWhisperModel(model, fs.existsSync);
@@ -302,7 +305,12 @@ function transcribe(ctx, argv) {
   let terms = [];
   if (opt.glossary) terms = parseGlossary(fs.readFileSync(input(ctx, opt.glossary), 'utf8'));
   const name = stem(src);
-  const files = { words: output(ctx, `${name}.words.json`, src), srt: output(ctx, `${name}.srt`, src), txt: output(ctx, `${name}.txt`, src) };
+  const to = (n) => (opt.out ? outputIn(ctx, path.resolve(ctx.root, expandHome(opt.out)), n, src) : output(ctx, n, src));
+  const files = { words: to(`${name}.words.json`), srt: to(`${name}.srt`), txt: to(`${name}.txt`) };
+  // another recording with the same name: its words are kept (a scratch copy of a Short's voice.wav took the video's words file)
+  const note = fs.existsSync(files.words) ? readSource(files.words) : null;
+  const had = note?.path;
+  if (had && path.resolve(had) !== path.resolve(src) && fs.existsSync(had) && !sameRecording(note, src)) fail(`${files.words} holds the words of ${had}, another recording with the same name; pass --out <folder> to write these somewhere else`);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-audio-'));
   try {
     const wav = path.join(tmp, 'voice.wav');
@@ -475,9 +483,12 @@ function retime(ctx, argv) {
   try {
     spans = voiceSpans(words, (raw.beats ?? []).map((b) => b.voice ?? ''), raw.beats ?? []);
     // a reading the clone made from text knows each line's edges exactly (its sidecar); the transcript only guesses them
-    const exact = cloneReadSpans(spans, cloneSidecar(heardFrom.path), { recordingSec: mediaSeconds(heardFrom.path) });
+    const sidecar = cloneSidecar(heardFrom.path);
+    const recordingSec = mediaSeconds(heardFrom.path);
+    const exact = cloneReadSpans(spans, sidecar, { recordingSec });
     const moved = exact.filter((s, k) => s.from !== spans[k].from || s.to !== spans[k].to).length;
-    if (moved) console.log(`line edges from the clone reading's sidecar (${path.basename(sidecarFor(heardFrom.path))}): ${moved} of ${spans.length} lines`);
+    if (moved) console.log(`line edges from the clone reading's sidecar (${path.basename(sidecarFor(heardFrom.path))}): ${moved} of ${spans.length} lines${Math.abs(recordingSec - sidecar.sec) > 0.05 ? `, scaled to this copy's tempo (${recordingSec.toFixed(1)} s, the reading is ${sidecar.sec.toFixed(1)} s)` : ''}`);
+    else if (sidecar?.mode === 'read' && Math.abs(recordingSec - sidecar.sec) > 0.05) console.log(`note: the clone reading's sidecar (${path.basename(sidecarFor(heardFrom.path))}) was not used: this recording is ${recordingSec.toFixed(1)} s, the reading ${sidecar.sec.toFixed(1)} s, and its lines don't line up as one tempo change; the line edges are the transcript's`);
     spans = exact;
     plan = retimePlan(raw, spans, { lead: a.lead, tail: a.tail, config: ctx.config, sourceLen: sourceLengths(raw) });
   } catch (e) {

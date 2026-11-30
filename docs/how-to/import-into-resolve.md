@@ -37,6 +37,8 @@ The free edition of Resolve does not take scripts from outside, which is why thi
 
 The artifact's own sound plays low under the voice, in Resolve the same as in the preview. For every clip beat the voice reaches, `yt cut timeline` renders the beat's sound once with the music's duck curve (12 dB down, `audio.duckDb`, with the music's lead, attack and release) to `<output>/build/clip-sound/<file>-<hash>.wav`. The picture clip then plays a copy with no sound, and the baked file sits under it on its own track, named `Clip sound beat N`, starting at the beat's start. The build prints one line, `clip sound: 14 beats ducked under the voice (baked, -12 dB)`. Code: `tools/roughcut/lib/clip-sound.mjs`.
 
+A beat with its own `gain`, `fadeIn` or `fadeOut` (docs/reference/cut-list.md) is baked the same way with that level, even when there is no voice or `audio.clipSound.enabled` is false. A Short's render is silent, so an unmuted `ownSound` beat of a Short gets its own file's sound baked under it.
+
 A beat the voice never reaches keeps its own sound as before. So do muted beats, `ownSound` beats, meme beats (they already sit under the voice by their own rule) and clips with no sound.
 
 The clip sound is its own clip, so trimming the picture does not trim it. Trim it with the clip, or change the cut list and rebuild: a rebuild lays it out again. It moves with its clip when you move the clip. `audio.clipSound.enabled: false` in video.json turns this off and gives the old timeline, with the clip's sound at full level under the voice.

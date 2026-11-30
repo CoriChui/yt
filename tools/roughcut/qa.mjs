@@ -28,6 +28,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { draftVoiceProblems } from '../core/lib/draft-voice.mjs';
+import { musicSettings } from '../audio/lib/music-library.mjs';
 import { expandHome } from '../core/lib/project.mjs';
 import { errorsByRule, writeStepStats } from '../core/lib/timings.mjs';
 import { beatShotItems } from '../core/lib/beat-shots.mjs';
@@ -62,7 +63,7 @@ import { beatTextFromFrames, mergeBeatText, renderTranscript, textFile, timeline
 import { voiceFile } from './lib/voice-mix.mjs';
 import { PREVIEW_CLOCK, checkStamp, cutStampOf, oldClock, readStamp } from './lib/stamp.mjs';
 import { applySeverity, rulesKey } from './lib/qa-state.mjs';
-import { applyWaivers, changedWaivers, checkWaivers, sourceSignature } from './lib/qa-waivers.mjs';
+import { applyWaivers, changedWaivers, checkWaivers, sourceSignature, waivedErrorLines } from './lib/qa-waivers.mjs';
 import { measureStill } from './lib/still.mjs';
 import { checkSound, cuesOnPreview, soundRows } from './lib/qa-sound.mjs';
 import { checkCamera, checkCaptionZone, declaresCamera, fitMove, grayOfFile, linesInCaptionZone } from './lib/qa-camera.mjs';
@@ -74,6 +75,7 @@ import { checkHeadingOverlap } from './lib/qa-heading.mjs';
 import { checkReplay } from './lib/qa-replay.mjs';
 import { checkSameMoment } from './lib/qa-same-moment.mjs';
 import { checkSpeedNotes } from './lib/qa-speed.mjs';
+import { checkChapterAhead } from './lib/qa-chapter-ahead.mjs';
 import { checkUnderlineRows, hexRgb, phraseLine, underlineBelow } from './lib/qa-underline.mjs';
 import { heightFlags } from './lib/qa-height.mjs';
 import { backdropFlags } from './lib/qa-backdrop.mjs';
@@ -83,7 +85,9 @@ import { checkApprovedVoice, draftFlags, highlightVoice, readCaptions } from './
 import { standinProblems } from './lib/qa-standin.mjs';
 import { checkDesignWords, checkIllustrations, checkQuoteSources, checkVoiceWords } from './lib/qa-words.mjs';
 import { voiceInputs, voicePlan } from './lib/voice-mix.mjs';
-import { cutsInSpeech, levelReader } from '../audio/lib/pauses.mjs';
+import { voiceRuns } from './lib/voice-runs.mjs';
+import { cutsInSpeech, levelReader, voiceSpacing } from '../audio/lib/pauses.mjs';
+import { JOIN_GAP_SEC } from '../audio/lib/retime.mjs';
 import { leakWords } from './verify.mjs';
 import { FF_THREADS, HEAVY_QOS } from '../core/lib/ffthreads.mjs';
 
@@ -231,7 +235,7 @@ export function bandOnScreen(samples, t, { th, frame } = {}) {
 }
 
 /** Rules whose flags belong to the cut as a whole; a --changed run works them out again instead of carrying them over. */
-const GLOBAL_RULES = new Set(['stale-preview', 'voice-cut', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'one-stagger', 'illustration-label', 'replayed-footage', 'same-moment-zoom', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
+const GLOBAL_RULES = new Set(['stale-preview', 'voice-cut', 'voice-overlap', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'one-stagger', 'illustration-label', 'replayed-footage', 'same-moment-zoom', 'chapter-ahead', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'draft-speech-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
 
 /**
  * The key of what a beat shows: the render's key, or for raw footage the clip, its cut and the recording
@@ -338,7 +342,7 @@ function overlayChecks(I, flag) {
     }
     let card;
     try {
-      card = sampleOverlay(file, { fps: I.th.overlay.fps, alpha: I.th.overlay.alpha });
+      card = sampleOverlay(file, { fps: I.th.overlay.fps, alpha: I.th.overlay.alpha, typeContrast: I.th.overlay.typeContrast, typeBlurShare: I.th.overlay.typeBlurShare, typeBandShare: I.th.overlay.typeBandShare });
     } catch (e) {
       flag(b, 'overlay-blank', 'error', `the overlay card could not be read: ${e.message}`);
       continue;
@@ -598,6 +602,18 @@ function voiceCutChecks(I, flag, byN) {
   }
   if (!plan?.pieces?.length) return;
   const fps = I.cut.fps;
+  // two lines over each other, or with no air between them (20261123-223536-7fdb)
+  const onTimeline = plan.pieces.map((p) => ({ beat: p.beat, start: p.startFrame / fps, end: (p.startFrame + p.durFrames) / fps, wordsFrom: p.toTimeline(p.from), wordsTo: p.toTimeline(p.to) }));
+  const runs = voiceRuns(I.raw.beats);
+  const minGapSec = I.config.audio?.joinGapSec ?? JOIN_GAP_SEC;
+  for (const x of voiceSpacing(onTimeline, { minGapSec, joined: (a, b) => runs.continues[b - 1] === a - 1, frameSec: 1.5 / fps })) {
+    const what = x.kind === 'words'
+      ? `the voice of beat ${x.beat} is still speaking ${x.sec.toFixed(2)} s into this line: two lines at once`
+      : x.kind === 'clips'
+        ? `the voice clip of beat ${x.beat} covers the first ${x.sec.toFixed(2)} s of this one on the timeline (no words on words)`
+        : `only ${x.sec.toFixed(2)} s between the last word of beat ${x.beat} and this line (audio.joinGapSec is ${minGapSec})`;
+    flag(byN.get(x.next) ?? I.beats[0], 'voice-overlap', x.severity, `${what}. Run yt audio retime --write, or move voiceAt`, x.t);
+  }
   const pieces = plan.pieces.map((p) => ({ beat: p.beat, srcSec: p.srcFrame / fps, endSec: (p.srcFrame + p.durFrames) / fps, t: p.startFrame / fps }));
   let level;
   try {
@@ -635,6 +651,8 @@ function cutChecks(I, flag, byN) {
   for (const f of checkSameMoment(framed, I.th.sameMoment)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   // a speed that tighten or retime set, past the limits: a note
   for (const f of checkSpeedNotes(beats, I.th.speedNote)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+  // the picture shows a later chapter of its film than the voice names
+  for (const f of checkChapterAhead(beats.map((b) => ({ n: b.n, src: b.src, inSec: b.b?.inSec, durSec: b.b?.durSec, voice: b.voice })), I.th.chapterAhead)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   // layout from the data (off until config names a scene or a source)
   const shotItems = (motion?.shots ?? []).flatMap((shot) => {
     const n = [...shotsByBeat([shot], beats, I.raw?.media).keys()][0];
@@ -1227,6 +1245,8 @@ export async function check(I) {
     // a draft voice never reaches a final (not waivable); both preview names, since either can be the one the gate reads
     const previews = [...new Set([I.previewFile, path.join(I.config.paths.output, 'preview', `${I.cutBase}.mp4`), path.join(I.config.paths.output, 'preview', `${I.cutBase}-focus.mp4`)])];
     for (const evidence of draftVoiceProblems({ config: I.config, root: I.root, raw: I.raw, previews })) flag(beats[0], 'draft-voice-in-final', 'error', evidence, 0);
+    // music ducking under a draft speech file is not the recorded voice: a warning, so a final never has it silently
+    if (musicSettings(I.config).draftSpeech) flag(beats[0], 'draft-speech-in-final', 'warn', `audio.music.draftSpeech is set (${musicSettings(I.config).draftSpeech}): the music ducks under that file, not the recorded voice; remove it once the voice is timed`, 0);
     // a stand-in shot or a leftover placeholder never reaches a final (not waivable)
     for (const p of standinProblems({ beats, shotFor: I.shotFor })) flag(p.beat, 'standin-in-final', 'error', p.evidence);
     await finalLeakScan(I, flag, flags.slice());
@@ -1363,7 +1383,8 @@ export async function runQa(ctx, opts = {}) {
   const r = await qa(ctx, opts);
   const c = r.meta.counts;
   const secs = ((Date.now() - t0) / 1000).toFixed(0);
-  writeStepStats({ qa: { errors: c.error, warnings: c.warn, rules: errorsByRule(r.flags), mode: r.meta.mode } });
+  const waivedErrors = waivedErrorLines(r.waived);
+  writeStepStats({ qa: { errors: c.error, warnings: c.warn, rules: errorsByRule(r.flags), mode: r.meta.mode, waivedErrors } });
   console.log(`yt cut qa${opts.gate ? ' --gate' : ''}${opts.draft ? ' --draft' : ''}: ${c.error} errors, ${c.warn} warnings, ${c.info} notes, ${r.meta.waived} waived (${r.meta.mode}, ${secs} s)`);
   const listWaivers = () => {
     for (const w of r.waiversChanged) console.log(`  waiver to re-check: ${w.where}: "${w.allow.join('", "')}" (${w.why}); ${w.reason}`);
@@ -1372,6 +1393,7 @@ export async function runQa(ctx, opts = {}) {
   if (opts.gate) {
     // the gate before a Resolve import: just what blocks it
     for (const f of r.flags.filter((x) => x.severity === 'error')) console.log(`  ${f.where}: ${f.rule}: ${f.evidence}`);
+    for (const l of waivedErrors) console.log(`  ${l}`);
     listWaivers();
     console.log(r.ok ? '  gate open: no errors' : '  gate closed: fix the errors above (or waive a real exception in the cut list), rebuild the preview, run again');
     console.log(`  ${r.files.html}`);

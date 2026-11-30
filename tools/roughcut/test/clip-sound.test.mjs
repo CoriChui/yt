@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { dbAt } from '../../audio/lib/music-duck.mjs';
 import { loadConfig } from '../../core/lib/project.mjs';
 import { validate } from '../../core/lib/validate.mjs';
-import { clipDuck, clipEnvelope, clipSoundOn, duckedBeats, maskedPoints, pointsIn } from '../lib/clip-sound.mjs';
+import { addCurves, clipDuck, clipEnvelope, clipSoundOn, duckedBeats, maskedPoints, playsOwnFile, pointsIn, shapeCurve, shapedBeat, shapePoints } from '../lib/clip-sound.mjs';
 import { voiceMixArgs } from '../lib/voice-mix.mjs';
 
 const { config } = loadConfig(null);
@@ -112,4 +112,43 @@ test('voiceMixArgs leaves the clips untouched when the curve is flat, and keeps 
   assert.match(flat[flat.indexOf('-filter_complex') + 1], /^\[0:a\]anull\[art\]/);
   const old = voiceMixArgs(base);
   assert.match(old[old.indexOf('-filter_complex') + 1], /^\[0:a\]volume=-12dB:enable=/);
+});
+
+test('a beat with a gain and fades has its own level; the others stay at 0 dB right up to the join', () => {
+  const beats = [clip(), clip({ ownSound: true, gain: -18, fadeIn: 0.5, fadeOut: 1 }), clip()];
+  const curve = shapeCurve(beats, spans.slice(0, 3), duck);
+  near(dbAt(curve, 1.999), 0, 'before the shaped beat');
+  near(dbAt(curve, 2.75), -18, 'inside it');
+  assert.ok(dbAt(curve, 2.1) < -30, 'the fade in');
+  assert.ok(dbAt(curve, 3.95) < -50, 'the fade out');
+  near(dbAt(curve, 4.01), 0, 'after it');
+  assert.equal(shapeCurve([clip(), clip()], spans.slice(0, 2), duck), null, 'no beat sets one');
+  assert.equal(shapedBeat(clip({ gain: -6, mute: true })), false);
+  assert.equal(shapedBeat(clip({ gain: -6, meme: 'm' })), false);
+  assert.equal(shapedBeat(clip({ gain: 0 })), false);
+  assert.ok(shapePoints(clip({ gain: -60, fadeIn: 1 }), 2, duck).every((p) => p.db <= -60 + 1e-9), 'a fade never starts above the level');
+});
+
+test('a level under the voice comes on top of the duck', () => {
+  const dip = clipEnvelope([{ start: 0.5, end: 1.5 }], 2, duck);
+  const sum = addCurves(dip, shapePoints(clip({ gain: -6 }), 2, duck));
+  near(dbAt(sum, 1), -18, 'the duck and the gain');
+  near(dbAt(sum, 0), -6, 'the gain alone');
+});
+
+test('the preview mixes the beats own levels before the duck, with or without a voice', () => {
+  const shape = shapeCurve([clip({ gain: -9 })], [{ start: 0, end: 2 }], duck);
+  const g = (o) => { const a = voiceMixArgs({ joined: 'j', pieces: [], fps: 30, previewStarts: [0], timelineStarts: [0], duckDb: -12, out: 'o', ...o }); return a[a.indexOf('-filter_complex') + 1]; };
+  assert.match(g({ shapePoints: shape }), /volume=eval=frame/);
+  assert.ok(!/volume/.test(g({}).split('[art]')[0]));
+});
+
+test('an ownSound beat plays its own file over a silent render, unless muted or already a music cue', () => {
+  const b = clip({ ownSound: true });
+  assert.equal(playsOwnFile({ beats: [b] }, 0), true);
+  assert.equal(playsOwnFile({ beats: [clip()] }, 0), false);
+  assert.equal(playsOwnFile({ beats: [{ ...b, mute: true }] }, 0), false);
+  assert.equal(playsOwnFile({ beats: [b], music: [{ src: 'A', from: 1 }] }, 0), false);
+  assert.equal(playsOwnFile({ beats: [b], music: [{ src: 'B', from: 1 }] }, 0), true);
+  assert.equal(playsOwnFile({ beats: [clip(), b], music: [{ src: 'A', from: 1 }] }, 1), true, 'a cue on another beat');
 });

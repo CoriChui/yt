@@ -1,10 +1,11 @@
 // When the items of a HyperFrames shot start, from the scene's own schedule (each scene's `itemTimes`), so QA reads the same
-// times the page plays. Card and Lines (lines), Bars (rows), Deck (cards) and Notes (pages) have items that can start without an `at` of
+// times the page plays. Card and Lines (lines), Bars and MinuteGrid (rows), Deck (cards) and Notes (pages) have items that can start without an `at` of
 // their own. Words that the voice places are listed too: every word of a Quote, and the voice-timed words of a Lines, so a
 // word said late is found. Every other shot's reveal times are its `at` props. The 06 devices' own times (F marks, leader values,
 // the owner's cursor) come as `devices`, { text, at, group? }: marks of one F row share a group.
 import { deviceItems as barsDevices, itemTimes as bars } from '../hf/Bars/scene.mjs'
 import { deviceItems as cardDevices, itemTimes as card } from '../hf/Card/scene.mjs'
+import { deviceItems as minuteGridDevices, itemTimes as minuteGrid } from '../hf/MinuteGrid/scene.mjs'
 import { itemTimes as deck } from '../hf/Deck/scene.mjs'
 import { deviceItems as linesDevices, itemTimes as lines, voiceWords } from '../hf/Lines/scene.mjs'
 import { itemTimes as notes } from '../hf/Notes/scene.mjs'
@@ -14,6 +15,7 @@ const SCENES = {
   Bars: { key: 'rows', times: bars, devices: barsDevices },
   Card: { key: 'lines', times: card, devices: cardDevices },
   Lines: { key: 'lines', times: lines, words: voiceWords, devices: linesDevices },
+  MinuteGrid: { key: 'rows', times: minuteGrid, devices: minuteGridDevices },
   Deck: { key: 'cards', times: deck },
   Notes: { key: 'pages', times: notes },
   Quote: { key: null, words: (props, tokens) => quotePlan(props, tokens).words, devices: quoteDevices },

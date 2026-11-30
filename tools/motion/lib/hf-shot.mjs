@@ -140,6 +140,15 @@ function guard() {
 }
 
 /**
+ * A shot's length on whole frames. The engine counts frames with ceil, so a length just over a frame edge (10.5006 s at
+ * 30 fps) would come back one frame longer than the round() the profile asks for. Any other length is left as it is.
+ */
+export function wholeFrameSec(seconds, fps) {
+  const n = Math.max(1, Math.round(seconds * fps))
+  return Math.ceil(seconds * fps - 1e-6) > n ? n / fps : seconds
+}
+
+/**
  * Renders one HyperFrames job to t.file: a video, or with `still` one PNG of frame t.frame. t is a render.mjs job
  * ({ shot, comp, props, file, frame }). Throws a MotionError that starts with the shot's name. `run` stands in for
  * spawnSync in the engine calls (tests).
@@ -147,7 +156,7 @@ function guard() {
 export async function renderHfShot({ t, still, profile, hfDir, publicDir, workers = null, run = spawnSync }) {
   const fps = t.props.format.fps
   const frame = { ...hfFrame(t.props.format, profile), fps }
-  const seconds = t.props.seconds
+  const seconds = wholeFrameSec(t.props.seconds, fps)
   guard()
   // a video job holds the shared render lock from here: a scene's build may decode footage (ffmpeg), which is as heavy as the render.
   // renderProject takes it again below and finds it held. A still is one frame and takes none.

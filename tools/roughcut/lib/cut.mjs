@@ -102,6 +102,13 @@ export function readCut(cut, { config = null, root = configRoot(config) } = {}) 
       if (typeof b.ownSound !== 'boolean') problems.push(`${where}: ownSound must be true or false`);
       else if (b.ownSound) base.ownSound = true;
     }
+    // gain (dB), fadeIn and fadeOut (timeline seconds): the level of the beat's own sound (lib/clip-sound.mjs)
+    for (const [key, min, max, unit] of [['gain', -60, 0, 'dB'], ['fadeIn', 0, 30, 'seconds'], ['fadeOut', 0, 30, 'seconds']]) {
+      if (b?.[key] === undefined) continue;
+      if (!(typeof b[key] === 'number' && b[key] >= min && b[key] <= max)) problems.push(`${where}: ${key} must be ${unit} from ${min} to ${max}`);
+      else if (b.mute === true || b.meme !== undefined || b.placeholder !== undefined) problems.push(`${where}: ${key} shapes the beat's own sound, and ${b.mute === true ? 'this beat is muted' : b.meme !== undefined ? "a meme's level is set by audio.meme" : 'a placeholder has none'}`);
+      else base[key] = b[key];
+    }
     // a run-on line (lib/voice-runs.mjs): its time runs on over the next voiceSpan beats, or it continues the line before
     if (Number.isInteger(b?.voiceSpan)) base.voiceSpan = b.voiceSpan;
     if (b?.voiceContinues === true) base.voiceContinues = true;

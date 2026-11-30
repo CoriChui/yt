@@ -137,13 +137,15 @@ export function placeMusic(cues, beatsSec, fileSec, { tags = null, dynamicDefaul
  * One cue's ffmpeg chain: from its in-point for its length, 48 kHz stereo, then the level from the envelope (the fades,
  * the gain and the ducking are all in the points), then delayed to its start. points: musicEnvelope's points for this
  * cue, in timeline seconds. The one place the curve is applied, shared with the Resolve render.
+ * The times are counted again after the delay: ffmpeg 8.1 keeps the old ones for a cue with an in-point, and bedFilter's
+ * atrim then drops the delay (the cue played at 0 s).
  */
 export function musicChain(p, points) {
   const ms = Math.round(p.startSec * 1000);
   return (
     `atrim=start=${p.inSec.toFixed(3)}:duration=${p.durSec.toFixed(3)},asetpts=PTS-STARTPTS,` +
     `aresample=48000,aformat=channel_layouts=stereo,` +
-    `${envelopeVolume(points, p.startSec)},adelay=${ms}|${ms}`
+    `${envelopeVolume(points, p.startSec)},adelay=${ms}|${ms},asetpts=N/SR/TB`
   );
 }
 

@@ -102,6 +102,7 @@ test('stop ends the recording, the watchdog and caffeinate, and removes recordin
   const r = await stop({ ...c, obs })
   assert.ok(sent.includes('StopRecord'))
   assert.match(r.lines.join('\n'), /stopped, \/m\/2026-11-09 10-00-00\.mp4/)
+  assert.match(r.lines.at(-1), /run \/yt:moments/)
   assert.deepEqual(c.killed, [4242])
   assert.equal(c.caf.stopped, 1)
   assert.equal(existsSync(join(c.state, 'recording.json')), false)

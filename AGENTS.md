@@ -34,7 +34,7 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 
 ## Nothing public without the owner
 
-- Agents never upload, publish, post, release or push. The owner does. An agent may prepare files. [hook: uploads denied, git push asks]
+- Agents never upload or publish a video, post, release or push. The owner does. An agent may prepare files. Once a video is up, an agent may change its details (title, description, thumbnail, captions) and the channel's description and banner with `yt youtube ... --yes` (owner, 2026-11-29: "i want auto yes and full programmatic managing"). Making a video public still needs the owner's yes for that video. [hook: uploads denied, git push asks]
 - Ask before every commit and every push, every time, showing the message and the files. A yes for one commit does not cover the next.
 - Never delete or overwrite raw recordings or casts. [hook: raw folders]
 - Never use a destructive action without asking: history rewrites, deleting recordings or renders, force pushes. Never touch the owner's live terminal sessions or panes.

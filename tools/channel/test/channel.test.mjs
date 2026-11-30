@@ -152,3 +152,23 @@ test('yt channel report maps a recorded path under the old ideas folder to where
   assert.equal(capture(['report', oldPath], { home: h, ...only([]) }).out.trim(), oldPath)
   assert.equal(capture(['report'], { home: h }).code, 1)
 })
+
+// 20261124-185503-d84b: an empty video folder has no video.json to name its channel
+test('--channel names the channel where no video.json does', () => {
+  assert.match(capture(['--channel', 'story']).out, /^story  /)
+  assert.match(capture(['path', 'rules', '--channel', 'story']).out, /channels\/story\/rules\.md\n$/)
+  assert.match(capture(['--channel', 'story', 'path', 'profile']).out, /story/)
+  assert.match(capture([]).out, /^agent-devlog  /)
+})
+
+test('--channel: an unknown id, a missing id, and a video folder of another channel are errors', () => {
+  const bad = capture(['--channel', 'nope'])
+  assert.equal(bad.code, 1)
+  assert.match(bad.err, /nope/)
+  assert.equal(capture(['--channel']).code, 1)
+  const cwd = videoFolder('story')
+  assert.match(capture(['--channel', 'story'], { cwd }).out, /^story  /)
+  const other = capture(['--channel', 'agent-devlog'], { cwd })
+  assert.equal(other.code, 1)
+  assert.match(other.err, /this video folder is for story/)
+})
