@@ -37,6 +37,7 @@ export const TOOLS = {
   packaging: 'packaging/packaging.mjs',
   pitch: 'init/pitch.mjs',
   rec: 'rec/rec.mjs',
+  reels: 'reels/reels.mjs',
   replay: 'capture/replay.mjs',
   root: 'core/root.mjs',
   scout: { exec: 'scout/bin/scout' },
