@@ -23,6 +23,7 @@ import { suggestFor } from './hooks/suggest.js';
 import { searchRecent } from './yt/recent.js';
 import { recordPick } from './idea/ledger.js';
 import { compareIdeas, gatherIdea, scoreIdea } from './idea/run.js';
+import { WAITING } from './idea/score.js';
 import type { IdeaInput } from './idea/types.js';
 import { writeBrief } from './idea/brief.js';
 import { loadIdeaConfig } from './idea/config.js';
@@ -159,7 +160,7 @@ async function session(): Promise<boolean> {
         throw new Error(`cannot read ${file}: ${e instanceof Error ? e.message : String(e)}`);
       }
       const e = await gatherIdea(input as IdeaInput, { now, cheap: has('--cheap') });
-      for (const p of e.parts) console.log(`  ${p.label}: ${p.failed ? `failed: ${p.failed}` : p.score}`);
+      for (const p of e.parts) console.log(`  ${p.label}: ${p.failed ? `${p.failed.startsWith(WAITING) ? '' : 'failed: '}${p.failed}` : p.score}`);
       console.log(`folder: ${e.dir}`);
     });
     return true;

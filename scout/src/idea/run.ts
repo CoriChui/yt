@@ -6,7 +6,7 @@ import { suggestFor } from '../hooks/suggest.js';
 import { addPitches } from '../session/add.js';
 import { packagingOutlier } from '../session/outliers.js';
 import { recentBreakouts } from '../session/sweep.js';
-import { searchRecent, type RecentVideo } from '../yt/recent.js';
+import { searchRivals, type RecentVideo } from '../yt/recent.js';
 import { BRIEF_FILE, writeBrief } from './brief.js';
 import { aiHeadlineException, hookPicked, hookTable, opensWithAi, pitchTitles, pitchWarnings, ruleSection } from './rules.js';
 import { currentReportPath, legacyIdeasDir, loadIdeaConfig, type IdeaConfig } from './config.js';
@@ -14,9 +14,9 @@ import { appendLedger, configVersion, ledgerFile, readLedger } from './ledger.js
 import { growthOutlook } from './outlook.js';
 import { renderCompare, renderReport } from './report.js';
 import { runSample, type FinderRun } from './sample.js';
-import { codeParts, judgeParts, overall, readJudge, refProblem, verdictOf } from './score.js';
+import { codeParts, confirmed, confirmProblem, judgeParts, overall, readJudge, refProblem, verdictOf } from './score.js';
 import { currentEvents } from '../events/events.js';
-import { aboutMade, ideaTerms, MATCH_RULE, matchSignals, suggestedAs } from './signals.js';
+import { ideaTerms, MATCH_RULE, matchSignals, specificTerms, suggestedAs } from './signals.js';
 import { nicheStats } from './stats.js';
 import type { Evidence, IdeaInput, NicheVideo, ScoredIdea } from './types.js';
 
@@ -64,8 +64,8 @@ export interface GatherOptions {
   now: Date;
   cheap?: boolean;
   run?: FinderRun;
-  /** The made-it search. `source` is this gather run's quota_log tag. */
-  made?: (topic: string, now: Date, source?: string) => Promise<RecentVideo[]>;
+  /** The rival search. `source` is this gather run's quota_log tag. */
+  rivals?: (queries: string[], now: Date, source?: string) => Promise<RecentVideo[]>;
   suggest?: (topic: string, now: Date) => Promise<string[]>;
   cfg?: IdeaConfig;
   log?: (line: string) => void;
@@ -77,6 +77,8 @@ function checkIdea(idea: IdeaInput): void {
   if (!idea || !filled(idea.title)) throw new Error('the idea needs a title');
   if (!filled(idea.slug) || !filled(idea.topic) || !idea.pitch || typeof idea.pitch !== 'object') throw new Error('the idea needs a slug, a topic and a pitch');
   if (!Array.isArray(idea.searches) || idea.searches.length < 3 || idea.searches.length > 4) throw new Error('the idea needs 3 or 4 searches');
+  const rs: unknown = idea.rivalSearches;
+  if (rs !== undefined && (!Array.isArray(rs) || rs.length > 2 || !rs.every(filled))) throw new Error('rivalSearches is a list of at most 2 searches');
   if (!(idea.effortDays > 0) || !(idea.trendLifeDays > 0)) throw new Error('the idea needs effortDays and trendLifeDays above 0');
   const p = idea.package;
   if (!p || typeof p !== 'object' || !(['promise', 'title', 'thumbnail', 'outlierWhy', 'twist'] as const).every((k) => filled(p[k]))) {
@@ -98,8 +100,8 @@ export async function gatherIdea(idea: IdeaInput, o: GatherOptions): Promise<Evi
   }
   log(`about ${n} to ${n * 3} minutes: ${n} searches, 1 to 3 minutes each${o.cheap ? ' (quick pass)' : ''}`);
   const failures: Record<string, string> = {};
-  const terms = ideaTerms(`${idea.title} ${idea.topic}`, cfg);
-  const topicTerms = ideaTerms(idea.topic, cfg);
+  const terms = ideaTerms(`${idea.title} ${idea.package.title} ${idea.topic}`, cfg);
+  const specific = specificTerms(terms, idea.topic, idea.searches, cfg);
 
   log('searching: the outlier finder, every result');
   // every API call of this run carries one tag, so the sweep can keep back what a single gather spends
@@ -129,30 +131,29 @@ export async function gatherIdea(idea: IdeaInput, o: GatherOptions): Promise<Evi
     failures.suggest = msg(e);
   }
 
-  let made: RecentVideo[] | null = null;
-  let madeChecked: number | null = null;
+  let rivalsChecked: RecentVideo[] | null = null;
   if (!o.cheap) {
-    log('who made it in the last 30 days');
+    log('rivals from the last 12 months');
     try {
-      // the 50 most viewed recent videos on the topic (one search costs the same for 5 or 50); only the ones about this idea count
-      const recent = await (o.made ?? ((t, now, src) => searchRecent(t, now, 50, src)))(idea.topic, o.now, source);
-      madeChecked = recent.length;
-      made = recent.filter((m) => aboutMade(terms, topicTerms, m.title));
+      // the idea's own words, not the topic: the topic search only says who works in the niche
+      const queries = [idea.package.title, ...(idea.rivalSearches ?? [])];
+      rivalsChecked = await (o.rivals ?? searchRivals)(queries, o.now, source);
+      log(`  ${rivalsChecked.length} videos for the scorer to check`);
     } catch (e) {
       failures.made = msg(e);
     }
   }
 
-  const signals = matchSignals(terms, o.now, cfg, currentEvents(o.now));
+  const signals = matchSignals(terms, specific, o.now, cfg, currentEvents(o.now));
   // the stats and the outlook come from the finder's fair sample only; the sweep's breakouts are picked winners
   const stats = sample.error && !sample.videos.length ? null : nicheStats(sample.videos, cfg, o.now);
   const fromSweep = sweepSample(idea.searches, sample.videos, o.now, cfg);
   if (fromSweep.length) log(`  ${fromSweep.length} breakouts from the sweep, found by ${[...new Set(fromSweep.flatMap((v) => v.queries))].map((q) => `"${q}"`).join(', ')}`);
   const evidence: Evidence = {
-    version: 1, matchRule: MATCH_RULE, at: o.now.toISOString(), dir, cheap: !!o.cheap, idea, sample: [...sample.videos, ...fromSweep], stats, made, madeChecked, suggestions, typed, signals,
+    version: 1, matchRule: MATCH_RULE, at: o.now.toISOString(), dir, cheap: !!o.cheap, idea, sample: [...sample.videos, ...fromSweep], stats, made: null, rivalsChecked, madeChecked: rivalsChecked?.length ?? null, suggestions, typed, signals,
     parts: [], outlook: growthOutlook(stats ?? nicheStats([], cfg, o.now), cfg, 0), failures,
   };
-  evidence.parts = computedParts(evidence, cfg);
+  evidence.parts = computedParts(evidence, cfg, true);
   writeFileSync(join(dir, 'evidence.json'), `${JSON.stringify(evidence, null, 2)}\n`);
   log(`evidence: ${join(dir, 'evidence.json')}`);
   log(`judge brief: ${writeBrief(dir, cfg)}`);
@@ -162,11 +163,11 @@ export async function gatherIdea(idea: IdeaInput, o: GatherOptions): Promise<Evi
 const readJson = (file: string): unknown => JSON.parse(readFileSync(file, 'utf8'));
 
 /** The code parts from the stored data. idea-score computes them again, so a hand edit of evidence.json can't change them. */
-function computedParts(e: Evidence, cfg: IdeaConfig) {
+function computedParts(e: Evidence, cfg: IdeaConfig, unconfirmed = false) {
   return codeParts({
     stats: e.stats, made: e.made, madeChecked: e.madeChecked ?? null, typed: e.typed ? e.typed.map((t) => t.suggestion) : null,
     searches: e.idea.searches.length, signals: e.signals,
-    effortDays: e.idea.effortDays, trendLifeDays: e.idea.trendLifeDays, failures: e.failures ?? {}, oldMatchRule: e.matchRule !== MATCH_RULE,
+    effortDays: e.idea.effortDays, trendLifeDays: e.idea.trendLifeDays, failures: e.failures ?? {}, oldMatchRule: e.matchRule !== MATCH_RULE, unconfirmed,
   }, cfg);
 }
 
@@ -217,7 +218,7 @@ export function scoreIdea(dir: string, now: Date, o: { cfg?: IdeaConfig; ledger?
   const jFile = join(dir, 'judge.json');
   if (!existsSync(jFile)) return `judge.json is missing in ${dir}: run yt scout idea-brief ${dir}, give the scorer judge-brief.md and evidence.json, and have it write judge.json`;
   if (!existsSync(join(dir, BRIEF_FILE))) return `${BRIEF_FILE} is missing in ${dir}: run yt scout idea-brief ${dir} and have the scorer judge from it`;
-  const evidence = readJson(evFile) as Evidence;
+  const gathered = readJson(evFile) as Evidence;
   let raw: unknown;
   try {
     raw = readJson(jFile);
@@ -226,8 +227,13 @@ export function scoreIdea(dir: string, now: Date, o: { cfg?: IdeaConfig; ledger?
   }
   const judge = readJudge(raw, cfg);
   if (typeof judge === 'string') return `judge.json: ${judge}`;
-  const badRef = refProblem(judge, evidence);
+  const badRef = refProblem(judge, gathered);
   if (badRef) return `judge.json: ${badRef}`;
+  // evidence from before match rule 3 has no candidates to confirm: its parts fail as the old rule
+  const current = gathered.matchRule === MATCH_RULE;
+  const badConfirm = current ? confirmProblem(judge, gathered) : null;
+  if (badConfirm) return `judge.json: ${badConfirm}`;
+  const evidence = current ? confirmed(judge, gathered) : gathered;
   const alts = alternatives(dir);
   if (typeof alts === 'string') return alts;
 

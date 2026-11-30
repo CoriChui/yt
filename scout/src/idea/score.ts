@@ -39,7 +39,12 @@ export interface CodeInput {
   failures: Record<string, string>;
   /** the evidence was matched with the old rule: what depends on matching cannot be trusted */
   oldMatchRule?: boolean;
+  /** the scorer has not confirmed the signals and rivals yet (idea-gather), so nothing that depends on them has a score */
+  unconfirmed?: boolean;
 }
+
+/** How a part reads at gather time, before the scorer has said which matches and rivals are real. */
+export const WAITING = 'waiting for the scorer to confirm';
 
 /** The parts the code computes from data (at least 60 of the 100 points). */
 export function codeParts(i: CodeInput, cfg: IdeaConfig): Part[] {
@@ -69,14 +74,19 @@ export function codeParts(i: CodeInput, cfg: IdeaConfig): Part[] {
 
   // competition is the share of the checked videos that are not about the idea; a short list is no basis for a share
   const checked = i.madeChecked ?? null;
+  const made = i.made ?? [];
   const oldRule = 'gathered with the old match rule: run idea-gather again';
-  const tooFew = i.made && (i.oldMatchRule ? oldRule : checked === null ? 'the number of videos checked is not in the evidence: run idea-gather again' : checked < cfg.minChecked.value ? `too few checked (${checked})` : undefined);
-  const competition = i.made
-    ? mk('competition', checked ? clamp(100 * (1 - i.made.length / checked)) : 0,
+  const tooFewChecked = (n: number) => n < cfg.minChecked.value;
+  const tooFew = i.oldMatchRule ? oldRule : checked === null ? 'the number of videos checked is not in the evidence: run idea-gather again' : tooFewChecked(checked) ? `too few checked (${checked})` : undefined;
+  const pending = WAITING;
+  const competition = i.unconfirmed && checked !== null && !i.oldMatchRule && !tooFewChecked(checked)
+    ? mk('competition', null, `${checked} videos from the last 12 months to check`, [], `${pending} the rivals`)
+    : i.made || ((i.unconfirmed || i.oldMatchRule) && checked !== null)
+    ? mk('competition', checked ? clamp(100 * (1 - made.length / checked)) : 0,
         checked !== null
-          ? `${i.made.length} of the ${checked} most-viewed recent videos on the topic are about this idea`
-          : `${i.made.length} made in the last 30 days`,
-        i.made.map((m) => m.url), tooFew || undefined)
+          ? `${made.length} of the ${checked} closest videos from the last 12 months are the same idea`
+          : `${made.length} videos found`,
+        made.map((m) => m.url), tooFew)
     : mk('competition', null, 'not checked', [], i.failures.made ?? 'not checked in the quick pass');
 
   const ends = i.trendLifeDays < i.effortDays + cfg.buildBufferDays.value;
@@ -86,6 +96,7 @@ export function codeParts(i: CodeInput, cfg: IdeaConfig): Part[] {
   const ageD = w?.newest ? (Date.parse(w.asOf) - Date.parse(w.newest)) / 86400_000 : 0;
   const ageDays = Math.floor(ageD);
   const noSignalData = i.oldMatchRule ? oldRule
+    : i.unconfirmed && recent.length ? `${pending} ${recent.length} signal${recent.length === 1 ? '' : 's'}`
     : !w ? 'no signal window in the evidence: run idea-gather again'
     : w.total === 0
       // the scout had collected nothing in the window: that is missing data, never a quiet 0
@@ -118,7 +129,7 @@ const isPart = (v: unknown): v is JudgePart => {
   return !!p && typeof p.score === 'number' && p.score >= 0 && p.score <= 100 && typeof p.why === 'string'
     && Array.isArray(p.refs) && p.refs.length > 0 && p.refs.every((r) => typeof r === 'string' && r.trim() !== '');
 };
-const REF_HELP = 'cite o:<video id>, q:<suggestion or search>, c:<ask id>, a signal id or url, a made-video url, an idea field (effortDays), stats.<field>, outlook or channel.md';
+const REF_HELP = 'cite o:<video id>, q:<suggestion or search>, c:<ask id>, a signal id or url, a rival url, an idea field (effortDays), stats.<field>, outlook or channel.md';
 
 /** The first judge ref that points at nothing in the evidence, as the reason to refuse; null when all are real. */
 export function refProblem(j: Judge, e: Evidence): string | null {
@@ -130,7 +141,7 @@ export function refProblem(j: Judge, e: Evidence): string | null {
   for (const a of e.signals?.asks ?? []) known.add(`c:${a.id}`);
   for (const ev of e.signals?.events ?? []) known.add(ev.id);
   for (const r of e.signals?.recent ?? []) known.add(r.id).add(r.url);
-  for (const m of e.made ?? []) known.add(m.url);
+  for (const m of [...(e.made ?? []), ...(e.rivalsChecked ?? [])]) known.add(m.url);
   for (const k of Object.keys(e.idea ?? {})) known.add(k);
   for (const k of Object.keys(e.stats ?? {})) known.add(`stats.${k}`);
   for (const key of ['packaging', 'impact', 'feasibility'] as const) {
@@ -143,6 +154,33 @@ export function refProblem(j: Judge, e: Evidence): string | null {
     if (bad !== undefined) return `stranger.${key} ref "${bad}" is not in the evidence: ${REF_HELP}`;
   }
   return null;
+}
+
+/**
+ * What is wrong with the scorer's `matches` and `rivals`, null when they are fine. Each list is needed when the evidence
+ * has something to confirm (an empty list says none is), and may only name what the evidence lists.
+ */
+export function confirmProblem(j: Judge, e: Evidence): string | null {
+  const check = (name: 'matches' | 'rivals', known: string[], what: string): string | null => {
+    const list: unknown = j[name];
+    if (list === undefined) return known.length ? `${name} is missing: list the ${what} that really are this idea, or [] for none` : null;
+    if (!Array.isArray(list) || !list.every((x) => typeof x === 'string')) return `${name} must be a list of ${what}`;
+    const bad = list.find((x) => !known.includes(x));
+    return bad === undefined ? null : `${name} names "${bad}", which is not one of the ${what} in the evidence`;
+  };
+  return check('matches', (e.signals?.recent ?? []).map((r) => r.id), 'signal ids')
+    ?? check('rivals', (e.rivalsChecked ?? []).map((m) => m.url), 'rival urls');
+}
+
+/** The evidence with only the signals and rivals the scorer confirmed. */
+export function confirmed(j: Judge, e: Evidence): Evidence {
+  const matches = new Set(j.matches ?? []);
+  const rivals = new Set(j.rivals ?? []);
+  return {
+    ...e,
+    made: e.rivalsChecked ? e.rivalsChecked.filter((m) => rivals.has(m.url)) : null,
+    signals: { ...e.signals, recent: e.signals.recent.filter((r) => matches.has(r.id)) },
+  };
 }
 
 const text = (v: unknown) => typeof v === 'string' && v.trim() !== '';

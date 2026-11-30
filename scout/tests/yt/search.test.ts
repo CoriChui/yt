@@ -57,6 +57,15 @@ describe('searchVideos: yt-dlp first', () => {
     expect(month.mock.calls[0][1].at(-1)).toContain('sp=CAMSBAgEEAE%3D');
   });
 
+  it('a relevance search keeps the order YouTube gave and still drops what is older than the window', async () => {
+    const spawn = vi.fn<Spawn>(() => ok(entries('a', 'b', 'c')));
+    vi.mocked(ytGet).mockImplementation(videosReply(
+      info('a', 100, '2026-11-18T00:00:00Z'), info('b', 900, '2025-01-01T00:00:00Z'), info('c', 500, '2026-01-15T00:00:00Z')) as never);
+    const hits = await searchVideos('q', { max: 25, window: { days: 365, sp: 'EgQIBRAB' }, relevance: true, now: NOW }, { spawn, log });
+    expect(spawn.mock.calls[0][1].at(-1)).toContain('sp=EgQIBRAB');
+    expect(hits.map((h) => h.id)).toEqual(['a', 'c']);
+  });
+
   it('fills 50 ids to a unit', async () => {
     const ids = Array.from({ length: 120 }, (_, i) => `v${i}`);
     const spawn = vi.fn<Spawn>(() => ok(entries(...ids)));
