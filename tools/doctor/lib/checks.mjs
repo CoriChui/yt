@@ -282,6 +282,14 @@ export function checkDraftVoice(config, root) {
   return { ...fail('draft voice', message, 'set voice.file in video.json to the recorded voice (a draft voice is for the storyboard draft only)'), ok: false, message }
 }
 
+// audio.music.draftSpeech makes the music duck under a hand-made draft voice's spans, not the recorded voice. A warning, never a
+// failure: fine for drafts, wrong for a final. Gone once the recorded voice is timed.
+export function checkDraftSpeech(config) {
+  const f = musicSettings(config).draftSpeech
+  if (!f) return ok('draft speech', 'audio.music.draftSpeech is not set')
+  return warn('draft speech', `audio.music.draftSpeech is set (${f}): the music ducks under that file when no voice is timed, not under the recorded voice`, 'remove audio.music.draftSpeech from video.json once the recorded voice is timed (yt audio retime)')
+}
+
 // The capture switch (docs/how-to/capture-a-build.md). final: off, nothing to check. build: the tracked paths must be
 // set and there, a static kind needs its build command, and the prompt hook must be wired (hooks.json from ./install)
 // or no card ever opens. hooksText is hooks.json as text, or null when there is none.

@@ -524,3 +524,12 @@ test('the installed Resolve import script: current is ok, an old or missing copy
   assert.equal(none.level, 'warn')
   assert.match(none.fix, /yt cut install-resolve, then restart Resolve/)
 })
+
+test('checkDraftSpeech warns (never fails) when audio.music.draftSpeech is set', async () => {
+  const { checkDraftSpeech } = await import('../lib/checks.mjs')
+  assert.equal(checkDraftSpeech({ audio: { music: {} } }).level, 'ok')
+  const w = checkDraftSpeech({ audio: { music: { draftSpeech: 'draft-speech.json' } } })
+  assert.equal(w.level, 'warn')
+  assert.match(w.detail, /not under the recorded voice/)
+  assert.ok(w.fix)
+})

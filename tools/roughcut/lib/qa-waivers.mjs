@@ -41,10 +41,14 @@ export const RULES = [
   'replayed-footage', 'same-moment-zoom',
   // a speed that yt audio tighten or retime set (a note)
   'speed-note',
+  // the picture shows a later chapter of its film than the voice names
+  'chapter-ahead',
   // words
   'banned-design-word', 'banned-voice-word', 'illustration-label', 'quote-source',
   // a draft voice in a final (never waivable)
   'draft-voice-in-final',
+  // music that ducks under a draft speech file in a final (a warning)
+  'draft-speech-in-final',
   // a stand-in or a placeholder in a final (never waivable)
   'standin-in-final',
   // a Short: only original recordings; a line in the owner's clone is marked synthetic (never waivable)

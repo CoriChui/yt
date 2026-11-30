@@ -34,7 +34,7 @@ import { readCut } from '../roughcut/lib/cut.mjs';
 import { fileSeconds, readMusic } from '../roughcut/lib/music.mjs';
 import { loadMusicIndex, musicLibrary, musicSettings, rankMusic } from './lib/music-library.mjs';
 import { MUSIC_PICKS_VERSION, diffMusic, musicPicksPath, normMusicCue, readMusicPicks, seedMusicPicks, writeMusicPicks } from './lib/music-picks.mjs';
-import { speechOf } from './lib/speech.mjs';
+import { draftSpeechLine, musicSpeech } from './lib/speech.mjs';
 import { cutStampOf } from '../roughcut/lib/stamp.mjs';
 import { fmtTimeline, parseTime, previewSpans, timelineStarts } from '../roughcut/lib/timeline.mjs';
 import { voiceFile } from '../roughcut/lib/voice-mix.mjs';
@@ -565,7 +565,7 @@ export async function startStudio(ctx, opts = {}) {
   };
   let speech = null;
   try {
-    speech = speechOf({ root, config, raw, read: cut });
+    speech = musicSpeech({ root, config, raw, read: cut, onDraft: (f) => log(`yt audio sfx studio: ${draftSpeechLine(f)}`) });
   } catch (e) {
     log(`yt audio sfx studio: ${e.message}; the music does not duck in the studio until then`);
   }

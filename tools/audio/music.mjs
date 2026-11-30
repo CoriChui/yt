@@ -17,7 +17,7 @@ import { expandHome } from '../core/lib/project.mjs';
 import { withList } from '../core/lib/short.mjs';
 import { isRecording } from '../../hooks/lib/context.mjs';
 import { addMusic, buildMusicIndex, convertMissing, convertReady, fileMusicDownloads, loadMusicIndex, musicLibrary, musicSettings, musicSpots, rankMusic, writeMusicIndex } from './lib/music-library.mjs';
-import { speechOf } from './lib/speech.mjs';
+import { draftSpeechLine, musicSpeech } from './lib/speech.mjs';
 import { readCut } from '../roughcut/lib/cut.mjs';
 import { fmtTimeline } from '../roughcut/lib/timeline.mjs';
 import { applyMusicPicks, readMusicPicks } from './lib/music-picks.mjs';
@@ -166,18 +166,20 @@ export function music(ctx, argv, { fail, readCutFile }) {
     // the timed voice when there is one; before it is timed, every beat with a voice line counts as speech
     let speech = null;
     let note = null;
-    if (ctx.config.voice?.file) {
+    let draftNote = null;
+    if (ctx.config.voice?.file || ctx.config.audio?.music?.draftSpeech) {
       try {
-        speech = speechOf({ root: ctx.root, config: ctx.config, raw, read });
+        speech = musicSpeech({ root: ctx.root, config: ctx.config, raw, read, onDraft: (f) => { draftNote = draftSpeechLine(f); } });
       } catch (e) {
         if (!/not timed yet/.test(e.message)) note = `the voice timing could not be read, so every beat with a voice line counts as speech: ${e.message}`;
       }
     }
     const voicedBeats = (raw.beats ?? []).map((b, i) => (typeof b?.voice === 'string' && b.voice.trim() ? i + 1 : null)).filter(Boolean);
     const spots = musicSpots(read, { speech, voicedBeats, breakSec: s.breakSec });
-    const voice = speech ? 'timed voice' : 'voice lines';
+    const voice = speech ? (draftNote ? 'draft speech' : 'timed voice') : 'voice lines';
     if (json) return console.log(JSON.stringify({ cut: file, voice, breakSec: s.breakSec, spots }, null, 2));
     if (note) console.log(`warning: ${note}`);
+    if (draftNote) console.log(draftNote);
     console.log(`${spots.length} spot(s) for music in ${path.basename(file)}, from the ${voice} (a break is ${s.breakSec} s or more, or a scene change):`);
     for (const p of spots) {
       const beats = p.from === p.to ? `beat ${p.from}` : `beats ${p.from} to ${p.to}`;

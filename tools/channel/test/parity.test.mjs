@@ -91,7 +91,14 @@ function normalize(config, foundation) {
     delete c.shorts.why?.kit
   }
   // the same-moment zoom check's thresholds are a QA key added on purpose (qa-same-moment.mjs)
-  if (c.qa) delete c.qa.sameMoment
+  if (c.qa) {
+    delete c.qa.sameMoment
+    // type over footage (qa-overlay.mjs) and chapters spoken before their marker (qa-chapter-ahead.mjs), also added on purpose
+    delete c.qa.chapterAhead
+    for (const k of ['typeContrast', 'typeBlurShare', 'typeBandShare']) delete c.qa.overlay?.[k]
+  }
+  // a music cue's duck under a draft voice, off (null) by default
+  delete c.audio?.music?.draftSpeech
   // a final import queues a render job, a new resolve key on purpose; its why text and the master preset's changed with it
   if (c.resolve) {
     delete c.resolve.renderQueue
@@ -161,7 +168,7 @@ test('the only keys the branch adds to the default channel config are channel an
     }
   }
   walk(old, now, '')
-  const allowed = ['capture', 'channel', 'packaging.short', 'preview.voice.engine', 'preview.voice.guideVoice', 'qa.sameMoment', 'resolve.renderQueue', 'resolve.why.renderQueue', 'shorts.kit.captionSlot', 'voice.free', 'voice.mode', 'youtube']
+  const allowed = ['audio.music.draftSpeech', 'capture', 'channel', 'packaging.short', 'preview.voice.engine', 'preview.voice.guideVoice', 'qa.chapterAhead', 'qa.overlay.typeBandShare', 'qa.overlay.typeBlurShare', 'qa.overlay.typeContrast', 'qa.sameMoment', 'resolve.renderQueue', 'resolve.why.renderQueue', 'shorts.kit.captionSlot', 'voice.free', 'voice.mode', 'youtube']
   assert.deepEqual(added.filter((k) => !allowed.includes(k)), [])
   assert.deepEqual(Object.keys(now.youtube).sort(), ['projectQuota', 'why'])
 })

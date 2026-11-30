@@ -27,7 +27,7 @@ import path from 'node:path';
 
 import { musicSettings } from '../audio/lib/music-library.mjs';
 import { sfxBed, toPreviewTime, voicePeakFor } from '../audio/lib/sfx.mjs';
-import { speechOfPlan } from '../audio/lib/speech.mjs';
+import { draftSpeechFile, draftSpeechLine, readDraftSpeech, speechOfPlan } from '../audio/lib/speech.mjs';
 import { clipDuck, clipEnvelope, clipSoundOn, duckedBeats, maskedPoints } from './lib/clip-sound.mjs';
 import { readCut } from './lib/cut.mjs';
 import { focusDir, pickFocus } from './focus.mjs';
@@ -183,12 +183,19 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
   // the music ducks around the voice's words (the same envelope as the studio and Resolve); a draft voice has no words yet,
   // so each of its pieces counts as one stretch of speech. musicBed false: no bed at all (the studio plays the music itself).
   const tl = starts.map((s) => s.start);
+  // no voice at all: the draft spans of audio.music.draftSpeech (timeline seconds), moved onto the preview's clock like a timed voice
+  const draftPreviewSpeech = () => {
+    const f = draftSpeechFile({ root: root ?? path.dirname(listFile), config });
+    if (!f) return null;
+    console.log(draftSpeechLine(f));
+    return readDraftSpeech(f).map((x) => ({ start: toPreviewTime(x.start, tl, previewStarts), end: toPreviewTime(x.end, tl, previewStarts) }));
+  };
   let heard;
   const speechNow = () => (heard ??= voiceOverride
     ? piecePlaces(voice?.pieces ?? [], { fps: cut.fps, previewStarts, timelineStarts: starts.map((s) => s.startFrame) }).map((p) => ({ start: p.at, end: p.at + p.dur }))
     : voice
       ? speechOfPlan({ config, plan: voice }).map((x) => ({ start: toPreviewTime(x.start, tl, previewStarts), end: toPreviewTime(x.end, tl, previewStarts) }))
-      : null);
+      : draftPreviewSpeech());
   // the clip sound follows the same envelope over the same words, on the beats the timeline ducks (lib/clip-sound.mjs)
   let clipPoints = null;
   if (voice?.pieces.length && clipSoundOn(config)) {
