@@ -256,3 +256,37 @@ test('a guard failure still denies a risky command', () => {
     assert.match(r.stdout, /"deny"/, command)
   }
 })
+
+// a bad key is dropped and named, the valid keys (here the owner's own upload permission) stay in force
+test('an unknown key in video.json is dropped and named, and the valid keys still apply', () => {
+  const dir = videoWith(JSON.stringify({
+    slug: 'v', title: 'V', pitch: { id: 'abcdef12' },
+    guard: { denyCommands: ['\\bbutler\\s+push\\b'] },
+    shorts: { notAKeyYet: true },
+    recording: { futureKnob: 1 },
+  }))
+  const upload = 'curl -T a.mp4 https://www.googleapis.com/upload/youtube/v3/videos'
+  assert.doesNotMatch(run('pre-bash', { cwd: dir, tool_input: { command: upload } }).stdout, /"deny"/)
+  assert.equal(decision(run('pre-bash', { cwd: dir, tool_input: { command: 'butler push x y' } })), 'deny')
+  const text = run('session-start', { cwd: dir }).stdout
+  assert.match(text, /dropped/)
+  assert.match(text, /futureKnob/)
+  assert.match(text, /notAKeyYet/)
+})
+
+test('a wrong-typed key is dropped alone, the rest of video.json stays', () => {
+  const dir = videoWith(JSON.stringify({
+    slug: 'v', title: 'V', pitch: { id: 'abcdef12' },
+    guard: { denyCommands: ['\\bbutler\\s+push\\b'], askCommands: 'git push' },
+  }))
+  const upload = 'curl -T a.mp4 https://www.googleapis.com/upload/youtube/v3/videos'
+  assert.doesNotMatch(run('pre-bash', { cwd: dir, tool_input: { command: upload } }).stdout, /"deny"/)
+  assert.match(run('session-start', { cwd: dir }).stdout, /\/guard\/askCommands/)
+})
+
+test('bad JSON still falls back to the defaults and says so', () => {
+  const dir = videoWith('{ not json')
+  const upload = 'curl -T a.mp4 https://www.googleapis.com/upload/youtube/v3/videos'
+  assert.equal(decision(run('pre-bash', { cwd: dir, tool_input: { command: upload } })), 'deny')
+  assert.match(run('session-start', { cwd: dir }).stdout, /not valid JSON.*defaults used/)
+})
