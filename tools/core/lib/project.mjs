@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { FOUNDATION_ROOT } from './foundation.mjs'
-import { validate } from './validate.mjs'
+import { validate, validateIssues } from './validate.mjs'
 import { ChannelError, DEFAULT_CHANNEL, channelId, loadChannelLayer } from './channel.mjs'
 
 export function findProjectRoot(startDir) {
@@ -66,22 +66,75 @@ function expandPaths(config, home) {
   return { ...config, paths, scout, channel }
 }
 
-function badRegexes(config) {
+function badRegexIssues(config) {
   const out = []
   for (const key of ['denyCommands', 'askCommands', 'heavyCommands']) {
-    for (const [i, p] of (config.guard?.[key] ?? []).entries()) {
-      try { new RegExp(p) } catch (e) { out.push(`/guard/${key}/${i} is not a valid pattern: ${e.message}`) }
+    for (const [i, p] of (Array.isArray(config.guard?.[key]) ? config.guard[key] : []).entries()) {
+      try { new RegExp(p) } catch (e) { out.push({ path: `/guard/${key}/${i}`, message: `/guard/${key}/${i} is not a valid pattern: ${e.message}` }) }
     }
   }
-  const hook = [...(config.hook?.methodPatterns ?? []).map((p, i) => [`/hook/methodPatterns/${i}`, p])]
+  const hook = [...(Array.isArray(config.hook?.methodPatterns) ? config.hook.methodPatterns : []).map((p, i) => [`/hook/methodPatterns/${i}`, p])]
   if (typeof config.hook?.aiHeadline?.pattern === 'string') hook.push(['/hook/aiHeadline/pattern', config.hook.aiHeadline.pattern])
-  for (const [name, scene] of Object.entries(config.recording?.scenes ?? {})) {
+  for (const [name, scene] of Object.entries(config.recording?.scenes && typeof config.recording.scenes === 'object' ? config.recording.scenes : {})) {
     if (typeof scene?.window === 'string') hook.push([`/recording/scenes/${name}/window`, scene.window])
   }
   for (const [where, p] of hook) {
-    try { new RegExp(p, 'i') } catch (e) { out.push(`${where} is not a valid pattern: ${e.message}`) }
+    try { new RegExp(p, 'i') } catch (e) { out.push({ path: where, message: `${where} is not a valid pattern: ${e.message}` }) }
   }
   return out
+}
+
+const badRegexes = config => badRegexIssues(config).map(i => i.message)
+
+/** Removes the value a JSON pointer names. An array element takes its whole list with it (dropping one would shift the others). Returns the pointer that went, or null. */
+function dropPointer(obj, path) {
+  const segs = path.split('/').slice(1).map(s => s.replace(/~1/g, '/').replace(/~0/g, '~'))
+  while (segs.length && /^\d+$/.test(segs[segs.length - 1])) segs.pop()
+  if (!segs.length) return null
+  let at = obj
+  for (const s of segs.slice(0, -1)) {
+    if (!at || typeof at !== 'object' || !(s in at)) return null
+    at = at[s]
+  }
+  const last = segs[segs.length - 1]
+  if (!at || typeof at !== 'object' || !(last in at)) return null
+  delete at[last]
+  return '/' + segs.map(s => s.replace(/~/g, '~0').replace(/\//g, '~1')).join('/')
+}
+
+/**
+ * failSoft: drops each key that fails the schema or holds a bad pattern, and keeps the rest. Each drop is named in `errors`
+ * with its path and the reason. A missing required key is reported and left (nothing to drop). Problems with no key to
+ * drop (the file itself is the wrong type) come back as `stuck`, and the caller falls back to the defaults.
+ */
+function dropBadKeys(local, file) {
+  const errors = []
+  const dropped = new Set()
+  const reported = new Set()
+  for (let pass = 0; pass < 20; pass++) {
+    const issues = [
+      ...validateIssues('video', local),
+      ...(local && typeof local === 'object' && !Array.isArray(local) ? badRegexIssues(local) : []),
+    ]
+    if (!issues.length) break
+    let progress = false
+    for (const i of issues) {
+      const msg = i.message.replace(/^video\.json: /, `${file}: `)
+      if (i.key) {
+        if (!reported.has(msg)) { reported.add(msg); errors.push(msg) }
+        continue
+      }
+      const gone = local && typeof local === 'object' ? dropPointer(local, i.path) : null
+      // nothing to drop: an earlier problem of this pass took the key already (two bad patterns in one list), or the file
+      // itself is wrong. What is still bad after the last pass decides.
+      if (!gone) { if (!reported.has(msg)) { reported.add(msg); errors.push(msg) } continue }
+      progress = true
+      if (!dropped.has(gone)) { dropped.add(gone); errors.push(`${msg} (dropped ${gone})`) }
+    }
+    if (!progress) break
+  }
+  const left = [...validateIssues('video', local).filter(i => !i.key), ...(local && typeof local === 'object' && !Array.isArray(local) ? badRegexIssues(local) : [])]
+  return { errors, stuck: left.length > 0, value: local }
 }
 
 /** A video.json that is not valid JSON or fails the schema. `errors` lists each problem with the file's path. */
@@ -98,8 +151,9 @@ export class ConfigError extends Error {
 // lenient, and gets the defaults with the problems listed.
 // The defaults carry the default channel block when that layer loads, so a lenient caller sees the same shape as on success.
 // If the default channel's own file is broken too, `channel` is null.
-function refuse(errors, { defaults, home, lenient, foundationRoot }) {
+function refuse(errors, { defaults, home, lenient, failSoft = false, foundationRoot }) {
   if (!lenient) throw new ConfigError(errors)
+  if (failSoft) errors = errors.map(e => `${e} (defaults used)`)
   const r = layerChannel(defaults, DEFAULT_CHANNEL, foundationRoot)
   return { config: expandPaths(r.errors.length ? { ...defaults, channel: null } : r.merged, home), errors }
 }
@@ -131,11 +185,11 @@ function layerChannel(base, id, foundationRoot) {
  * the schema is never merged, so a wrong type can't switch a guard off: it throws a ConfigError, or with `lenient` the defaults
  * come back alone with the problems in `errors`. root null: the defaults.
  */
-export function loadConfig(root, { home = homedir(), lenient = false, foundationRoot = FOUNDATION_ROOT } = {}) {
+export function loadConfig(root, { home = homedir(), lenient = false, failSoft = false, foundationRoot = FOUNDATION_ROOT } = {}) {
   const defaults = readDefaults()
   if (root === null) {
     const r = layerChannel(defaults, DEFAULT_CHANNEL, foundationRoot)
-    if (r.errors.length) return refuse(r.errors, { defaults, home, lenient, foundationRoot })
+    if (r.errors.length) return refuse(r.errors, { defaults, home, lenient, failSoft, foundationRoot })
     return { config: expandPaths(r.merged, home), errors: [] }
   }
   const file = join(root, 'video.json')
@@ -143,22 +197,27 @@ export function loadConfig(root, { home = homedir(), lenient = false, foundation
   try {
     local = JSON.parse(readFileSync(file, 'utf8'))
   } catch (e) {
-    return refuse([`${file}: ${e.message}`], { defaults, home, lenient, foundationRoot })
+    return refuse([`${file}: not valid JSON: ${e.message}`], { defaults, home, lenient, failSoft, foundationRoot })
   }
-  const errors = [
+  let errors = [
     ...validate('video', local).map(m => m.replace(/^video\.json: /, `${file}: `)),
     ...(local && typeof local === 'object' ? badRegexes(local).map(m => `${file}: ${m}`) : []),
   ]
-  if (errors.length) return refuse(errors, { defaults, home, lenient, foundationRoot })
+  if (errors.length && lenient && failSoft) {
+    const soft = dropBadKeys(structuredClone(local), file)
+    if (soft.stuck) return refuse(errors, { defaults, home, lenient, failSoft, foundationRoot })
+    local = soft.value
+    errors = soft.errors
+  } else if (errors.length) return refuse(errors, { defaults, home, lenient, failSoft, foundationRoot })
   let id
   try {
     id = channelId(local, { foundationRoot })
   } catch (e) {
     if (!(e instanceof ChannelError)) throw e
-    return refuse([`${file}: ${e.message}`], { defaults, home, lenient, foundationRoot })
+    return refuse([`${file}: ${e.message}`], { defaults, home, lenient, failSoft, foundationRoot })
   }
   const layered = layerChannel(defaults, id, foundationRoot)
-  if (layered.errors.length) return refuse(layered.errors, { defaults, home, lenient, foundationRoot })
+  if (layered.errors.length) return refuse(layered.errors, { defaults, home, lenient, failSoft, foundationRoot })
   // The video's `channel` is the id string, already resolved above: it must not overwrite the channel block.
   const { channel: _id, ...own } = widenCapture(local)
   const merged = deepMerge(layered.merged, own)

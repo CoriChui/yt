@@ -103,7 +103,7 @@ function withoutPaths(command) {
 
 function withWarning(result, ctx) {
   if (result.decision === 'allow' || !ctx.configErrors?.length) return result
-  return { ...result, reason: `${result.reason} (config problem, defaults used: ${ctx.configErrors[0]})` }
+  return { ...result, reason: `${result.reason} (video.json problem: ${ctx.configErrors[0]}${ctx.configErrors.length > 1 ? `, and ${ctx.configErrors.length - 1} more` : ''})` }
 }
 
 // The HyperFrames engine may only render and snapshot (and print its version, and save the telemetry opt-out).
@@ -496,7 +496,7 @@ export function decidePreWrite(filePath, ctx, toolInput) {
 export function sessionStartSummary(ctx, scratchpadText) {
   const c = ctx.config
   const lines = [`yt video: ${c.slug ?? '(no slug)'}, "${c.title ?? ''}", pitch ${c.pitch?.id ?? '(none)'}`]
-  for (const e of ctx.configErrors ?? []) lines.push(`config problem (defaults used): ${e}`)
+  for (const e of ctx.configErrors ?? []) lines.push(`video.json problem: ${e}`)
   const open = (scratchpadText ?? '').split('\n').filter(l => /^\s*- \[ \]/.test(l)).map(l => l.replace(/^\s*- \[ \]\s*/, ''))
   if (open.length) {
     lines.push('Open scratchpad items:')

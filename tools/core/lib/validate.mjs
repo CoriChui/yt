@@ -33,6 +33,18 @@ function validator(name) {
 const extra = e => (e.keyword === 'additionalProperties' ? `: ${e.params.additionalProperty}` : '')
 const messages = (check, file) => check.errors.map(e => `${file}: ${e.instancePath ? `${e.instancePath} ` : ''}${e.message}${extra(e)}`)
 
+/** Like validate, but each problem is { path, key, message }: `path` is the JSON pointer of the value at fault ('' for the file itself), `key` the missing key of a `required` problem. */
+export function validateIssues(schemaName, obj) {
+  const check = validator(schemaName)
+  if (check(obj)) return []
+  const file = FILES[schemaName] ?? `${schemaName}.json`
+  return check.errors.map(e => ({
+    path: e.keyword === 'additionalProperties' ? `${e.instancePath}/${e.params.additionalProperty}` : e.instancePath,
+    key: e.keyword === 'required' ? e.params.missingProperty : null,
+    message: `${file}: ${e.instancePath ? `${e.instancePath} ` : ''}${e.message}${extra(e)}`,
+  }))
+}
+
 export function validate(schemaName, obj) {
   const check = validator(schemaName)
   if (check(obj)) return []
