@@ -102,7 +102,7 @@ This is the script writer rule the owner confirmed with "yes go": every agent-wr
 
 Counted by `yt tokens` in its weighted units, main session and helpers, from the first flow-started step. Two whole videos used 253M (motion-design-comparison) and 792M (gta6).
 
-The owner gave no number. **Open for the owner**, with a default of 10M between two of their messages and 100M for the whole video. Above either the flow stops, says what it spent and asks. In `video.json` as `flow.cap`. Only steps the flow started count, between `yt flow start` and `end`, helpers included, across all of the video's sessions and the foundation worktrees they open. At motion-design-comparison's pace (253M in 51 active hours) 10M is about two hours of work; at gta6's it is about one.
+The owner gave no number. **Open for the owner**, with a default of 10M between two of their messages and 100M for the whole video. Above either the flow stops, says what it spent and asks. In `video.json` as `flow.cap`. Only steps the flow started count, between `yt flow start` and `end`, helpers included, across all of the video's sessions and the foundation worktrees they open. At motion-design-comparison's pace (253M in 51 active hours) 10M is about two hours of work; at gta6's it is about one. 100M is under half of what the cheaper of those two videos used, so a whole video driven by the flow would likely reach it and ask.
 
 ## The beat check gets its own agent
 
@@ -145,7 +145,7 @@ A daemon or a headless runner, a dashboard, anything that presses a button in Re
 
 ## Approaches
 
-- A, write it into the skills and rules only. Cheapest, but skills already say the next step and they go unused. Two helper agents were never called in three projects.
+- A, write it into the skills and rules only. Cheapest, but skills already say the next step and they go unused. The moments-miner was never called in gta6 or motion-design-comparison (audits relayed earlier).
 - B, a stage reader run by the hooks, with a Stop hook last. **Picked**, offered with the order "reader and session start first, Stop hook last".
 - C, a headless runner that starts sessions itself. Most automatic, but it spends with nobody near, and it can't ask.
 
