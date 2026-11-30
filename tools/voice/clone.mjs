@@ -9,6 +9,8 @@
 // yt voice clone mark [cut.json] [--write]
 //   Lists every beat whose line is in the clone (the sidecar of voice.file) and has no `synthetic`; --write adds it.
 //   A Short's voice.file is its own shorts/<name>/voice.wav, so its sidecar is shorts/<name>/voice.json.
+// yt voice clone pronunciation [--dry-run]
+//   Makes the channel's pronunciation dictionary at the voice service match voice.clone.pronunciation (read does this on its own).
 // Only the owner's clone (voice.clone.voiceId, from config only). The key is read from the Keychain at call time and
 // never printed. --dry-run says what would be sent and sends nothing. Read and revoice refuse while OBS records.
 // See docs/how-to/clone-the-voice.md.
@@ -20,11 +22,12 @@ import { expandHome, loadConfigOrExit, resolveProjectRoot } from '../core/lib/pr
 import { boothLines } from './lib/booth-lines.mjs'
 import { defaultList, listConfig } from '../core/lib/short.mjs'
 import { decodeFile, parseBeats, runRead, runRevoice, sidecarFor } from './lib/clone.mjs'
+import { syncDictionary } from './lib/clone-pronunciation.mjs'
 import { cloneConfig, vendorClient } from './lib/clone-vendor.mjs'
 import { clonedLines, markCloned, SYNTHETIC_CLONE, unmarkedCloned } from './lib/clone-mark.mjs'
 import { rawPlacer } from '../roughcut/lib/lint.mjs'
 
-export const USAGE = 'usage: yt voice clone read [cut.json] [--beats 3,7-9] [--dry-run] | yt voice clone revoice [file] [--dry-run] | yt voice clone mark [cut.json] [--write]'
+export const USAGE = 'usage: yt voice clone read [cut.json] [--beats 3,7-9] [--dry-run] | yt voice clone revoice [file] [--dry-run] | yt voice clone mark [cut.json] [--write] | yt voice clone pronunciation [--dry-run]'
 const RECORDING = 'OBS is recording; run it after yt rec stop'
 
 const fail = (msg) => {
@@ -199,7 +202,30 @@ function mark(args) {
   console.log(`marked ${plural(idx.length, 'beat')} synthetic in ${cutFile}: ${idx.map((i) => where(i)).join('; ')}`)
 }
 
-const COMMANDS = { read, revoice, mark }
+/** yt voice clone pronunciation [--dry-run]: makes the channel's dictionary match voice.clone.pronunciation (and the video's additions). */
+async function pronunciation(args) {
+  const { opt } = parseArgs(args, [], ['--dry-run'])
+  const { config } = project()
+  const cfg = cloneConfig(config)
+  if (!cfg.pronunciation.length) {
+    console.log('no pronunciation rules (voice.clone.pronunciation is empty): nothing to send')
+    return
+  }
+  for (const r of cfg.pronunciation) console.log(`  ${r.word} -> ${r.alias !== undefined ? `say "${r.alias}"` : `/${r.phoneme}/ (${r.alphabet})`}`)
+  if (opt['--dry-run']) {
+    console.log(`dry run: dictionary ${cfg.pronunciationName} would be made to match these ${cfg.pronunciation.length} rules; nothing was sent`)
+    return
+  }
+  let d
+  try {
+    d = await syncDictionary({ client: vendorClient({ keychain: cfg.keychain }), cfg, log: (m) => console.log(m) })
+  } catch (e) {
+    fail(e.message)
+  }
+  console.log(`dictionary ${d.name}: ${d.action}, version ${d.versionId}`)
+}
+
+const COMMANDS = { read, revoice, mark, pronunciation }
 
 export async function runClone(args) {
   const [cmd, ...rest] = args

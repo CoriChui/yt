@@ -4,6 +4,7 @@
 // logged or written, and no error message carries it.
 import { keychainSecret } from '../../core/lib/keychain.mjs'
 import { expandHome } from '../../core/lib/project.mjs'
+import { mergePronunciation } from './clone-pronunciation.mjs'
 
 const API = 'https://api.elevenlabs.io/v1'
 
@@ -18,6 +19,8 @@ export function cloneConfig(config) {
     revoice: { model: c.revoice?.model, settings: c.revoice?.settings ?? {}, maxGainDb: c.revoice?.maxGainDb ?? 12, seeds: c.revoice?.seeds ?? {} },
     cache: expandHome(c.cache ?? '~/Library/Caches/yt/voice/clone'),
     format: c.format ?? 'wav_48000',
+    pronunciation: mergePronunciation(c.pronunciation, c.pronunciationAdd),
+    pronunciationName: `yt-${config.channel?.id ?? 'default'}`,
   }
 }
 
@@ -74,6 +77,20 @@ export function vendorClient({ keychain, fetch = globalThis.fetch, secret = keyc
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       })
       return Buffer.from(await r.arrayBuffer())
+    },
+    /** A new pronunciation dictionary from rules (as the service takes them): { id, version_id, version_rules_num }. */
+    async createDictionary(name, rules) {
+      const r = await call('/pronunciation-dictionaries/add-from-rules', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, rules }),
+      })
+      return r.json()
+    },
+    /** Replaces all rules of a dictionary and makes a new version: { id, version_id, version_rules_num }. */
+    async setRules(id, rules) {
+      const r = await call(`/pronunciation-dictionaries/${encodeURIComponent(id)}/set-rules`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rules }),
+      })
+      return r.json()
     },
     /** Speech to speech on one piece of the owner's reading (a WAV file's bytes). A seed asks for another take of it. */
     async revoice(id, wav, { model, settings, seed }, format) {
