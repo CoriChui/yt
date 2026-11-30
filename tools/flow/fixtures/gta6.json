@@ -1,0 +1,24 @@
+{
+ "why": "gta6 as it stood on 2026-11-30: a planned cut of placeholders with an approved storyboard, nothing recorded.",
+ "config": {
+  "slug": "gta6-style-city",
+  "candidatesRequired": true,
+  "flow": {}
+ },
+ "files": {
+  "brief.md": "# Story brief: {{title}}\n\nOne screen. The owner approves it before any edit work. Four of these are the spine: the question, the goal, the turn\nand the payoff (the ending). They are questions to answer, not fixed slots. A late idea is checked against them: if it\nchanges one, it is a large change and the owner decides whether it is a new story or the next episode.\n\n## The question\n\nThe one sentence a stranger gets, about the result, not the method. It comes from the hook bakeoff.\n\n## Who it is for\n\nOne line: who watches and what they get. Start from the lane sentence in the channel profile (`yt channel path profile`) (R41).\n\n## The goal\n\nWhat the owner wanted, in their own words from the record. Said by 0:30.\n\n## The artifact\n\nWhat gets built and what using it looks like. On screen by 0:20, 30% or more of the runtime, and the last thing we see.\n\n## Peaks\n\nThree to five, each a real moment from the record, of at least two kinds (reveal, fail, twist, difference, joke, quote).\n\n## The turn\n\nThe moment the story changes direction: what we thought, what really happened. From the record. Rewrite it when a late\nidea changes it, and note the change in the scratchpad.\n\n## What went wrong\n\nTold flat, in a sentence each.\n\n## Proof and honesty\n\nThe one proof beat and the one honesty line.\n\n## Ending\n\nThe payoff: the answer to the question. The artifact in use, one short close, then a wordless tail.\n\n## Music\n\nWhere the owner wants music, in their words. By default music plays only where nobody speaks: the intro, the breaks, the end (`yt audio music spots`). Name each place music should play under the voice, by beat or scene, and say how it should feel. Write \"none\" for a video with no music. `/yt:music` reads this section.\n\n## Packaging promise\n\nTitle and thumbnail idea the cut has to deliver.\n",
+  "cut.json": "{\n \"beats\": [\n  {\n   \"scene\": \"Hook\",\n   \"label\": \"finished city flyover\",\n   \"placeholder\": 7,\n   \"note\": \"The finished city from above.\",\n   \"shows\": \"artifact\",\n   \"voice\": \"One line.\"\n  },\n  {\n   \"scene\": \"Hook\",\n   \"label\": \"street level\",\n   \"placeholder\": 8,\n   \"note\": \"Towers and palms.\",\n   \"shows\": \"artifact\",\n   \"voice\": \"Another line.\"\n  },\n  {\n   \"scene\": \"Build\",\n   \"label\": \"the first try\",\n   \"placeholder\": 6,\n   \"note\": \"The first run.\"\n  }\n ]\n}",
+  "hook/candidates.json": "{\n \"rulesApplied\": {},\n \"candidates\": [\n  {\n   \"id\": \"gone\",\n   \"skipped\": \"same as another\"\n  },\n  {\n   \"id\": \"owner-first-line\",\n   \"family\": \"result-show\",\n   \"sentence\": \"sentence owner-first-line\",\n   \"facts\": [\n    {\n     \"text\": \"a fact\",\n     \"ref\": \"planned:the finished city\"\n    },\n    {\n     \"text\": \"a fact\",\n     \"ref\": \"o:t5oKy3pvcj8\"\n    }\n   ],\n   \"titles\": [\n    \"A title\"\n   ]\n  }\n ]\n}",
+  "hook/candidates.md": "# scores\n",
+  "hook/pick.json": "{\n \"id\": \"owner-first-line\",\n \"family\": \"result-show\",\n \"sentence\": \"sentence owner-first-line\",\n \"words\": \"take version 2\",\n \"at\": \"2026-11-18T13:26:31.152Z\"\n}",
+  "hook/outliers/outliers.md": "- 30x t5oKy3pvcj8\n",
+  "packaging/candidates.json": "{\n \"titles\": [\n  \"A\"\n ],\n \"thumbnails\": [\n  \"B\"\n ],\n \"pick\": {\n  \"title\": \"A\",\n  \"thumbnail\": \"B\",\n  \"words\": \"yes\",\n  \"date\": \"2026-11-19\"\n }\n}"
+ },
+ "approve": true,
+ "output": {},
+ "times": {
+  "packaging/candidates.json": "2026-11-19T10:00:00Z",
+  "hook/pick.json": "2026-11-18T13:26:31Z",
+  "cut.json": "2026-11-18T14:50:00Z"
+ }
+}

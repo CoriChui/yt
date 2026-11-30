@@ -387,5 +387,6 @@
   },
   "memes": { "density": "medium", "media": "both", "bans": [], "maxBelowVoiceDb": 6, "soundMaxSec": 2, "vault": "~/MemeVault" },
   "capture": { "mode": "build", "freeze": { "kind": "copy", "paths": [], "exclude": ["node_modules", ".git"], "build": null, "serve": null }, "replay": { "port": 5299 } },
+  "flow": null,
   "doctor": { "binaries": ["ffmpeg", "ffprobe", "yt-dlp", "whisper-cli", "asciinema", "agg", "zellij", "just", "sqlite3", "xmllint", "swiftc", "deno"] }
 }

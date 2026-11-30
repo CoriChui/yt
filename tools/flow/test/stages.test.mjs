@@ -1,0 +1,319 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { mkdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { DEFAULT_CAP, flowOf } from '../lib/config.mjs'
+import { beatsSource } from '../lib/inputs.mjs'
+import { blankSections, flowStages, nextStep } from '../lib/stages.mjs'
+import { fixture, folder } from './lib/folder.mjs'
+
+const TEMPLATE = readFileSync(new URL('../../../templates/project/brief.md', import.meta.url), 'utf8')
+const BRIEF = TEMPLATE.split(/^## /m).slice(1).map((p) => `## ${p.split('\n')[0]}\n\nWritten.\n`).join('\n')
+const CUT = { beats: [{ scene: 'A', label: 'one', placeholder: 4, note: 'n1' }, { scene: 'A', label: 'two', placeholder: 4, note: 'n2' }] }
+const PICK = { id: 'a', family: 'result-show', sentence: 's', words: 'a', at: '2026-11-20T10:00:00.000Z' }
+const CANDS = { candidates: [{ id: 'a', sentence: 's', facts: [{ text: 'f', ref: 'planned:x' }] }] }
+const states = (list) => Object.fromEntries(list.map((s) => [s.id, s.state]))
+
+test('flow is off without the key, and its caps have defaults', () => {
+  assert.equal(flowOf({}), null)
+  assert.equal(flowOf({ flow: null }), null)
+  assert.equal(flowOf({ flow: [] }), null)
+  assert.deepEqual(flowOf({ flow: {} }), { beats: null, drive: false, cap: DEFAULT_CAP })
+  assert.deepEqual(flowOf({ flow: { beats: 'b.json', drive: true, cap: { between: 5 } } }), { beats: 'b.json', drive: true, cap: { between: 5, video: DEFAULT_CAP.video } })
+  assert.equal(flowStages({ root: '/nope', config: {} }), null)
+})
+
+test('ep2: the next step is the candidates, the brief draft does not count, and the voice mode is the owner\'s', (t) => {
+  const f = fixture(t, 'ep2')
+  const s = f.stages()
+  assert.deepEqual(states(s), {
+    start: 'done', hook: 'done', candidates: 'stale', brief: 'missing', data: 'missing', draft: 'owner', lines: 'owner', record: 'owner',
+    moments: 'missing', cut: 'missing', storyboard: 'missing', voice: 'owner', sound: 'missing', build: 'missing', readings: 'owner',
+  })
+  assert.deepEqual(s.map((x) => x.id).slice(4, 9), ['data', 'draft', 'lines', 'record', 'moments'])
+  assert.equal(nextStep(s).id, 'candidates')
+  assert.match(nextStep(s).why, /by time$/)
+  const by = Object.fromEntries(s.map((x) => [x.id, x]))
+  assert.match(by.brief.why, /The question/)
+  assert.match(by.draft.why, /voice\.mode is free/)
+  assert.match(by.draft.how, /nobody switches it/)
+  assert.equal(by.draft.by, 'owner')
+})
+
+test('gta6: the storyboard is approved, the brief is next', (t) => {
+  const s = fixture(t, 'gta6').stages()
+  assert.deepEqual(states(s), {
+    start: 'done', hook: 'done', candidates: 'done', brief: 'missing', data: 'missing', record: 'owner', moments: 'missing', cut: 'done',
+    draft: 'missing', lines: 'owner', storyboard: 'done', voice: 'owner', sound: 'missing', build: 'missing', readings: 'owner',
+  })
+  assert.equal(nextStep(s).id, 'brief')
+  assert.equal(s.find((x) => x.id === 'storyboard').doneAt, Date.parse('2026-11-30T12:00:00.000Z'))
+})
+
+test('motion-design-comparison: voice in, the storyboard stale, the turn of the brief blank', (t) => {
+  const s = fixture(t, 'mdc').stages()
+  assert.deepEqual(states(s), {
+    start: 'done', hook: 'done', candidates: 'done', brief: 'missing', data: 'missing', record: 'owner', moments: 'missing', cut: 'done',
+    draft: 'missing', lines: 'owner', storyboard: 'stale', voice: 'done', sound: 'missing', build: 'missing', readings: 'owner',
+  })
+  assert.match(s.find((x) => x.id === 'brief').why, /not filled: The turn$/)
+  assert.match(s.find((x) => x.id === 'storyboard').why, /changed since the owner approved it: beat 1/)
+})
+
+test('baseline: what had no evidence is skipped, what had is taken as it is until it changes', (t) => {
+  const f = fixture(t, 'mdc')
+  const first = f.stages()
+  const baseline = { skipped: ['brief', 'data', 'record', 'moments', 'draft', 'lines'], accepted: Object.fromEntries(first.map((x) => [x.id, x.hash])) }
+  const s = f.stages({ baseline })
+  assert.equal(nextStep(s).id, 'build')
+  assert.equal(s.find((x) => x.id === 'storyboard').state, 'done')
+  f.put('cut.json', { beats: [...CUT.beats] })
+  assert.equal(f.stage('storyboard', { baseline }).state, 'stale')
+})
+
+test('hook: no candidates, no pick, a pick that is gone', (t) => {
+  const f = folder(t)
+  assert.deepEqual([f.stage('hook').state, f.stage('hook').by], ['missing', 'agent'])
+  f.put('hook/candidates.json', CANDS)
+  assert.equal(f.stage('hook').state, 'missing')
+  f.put('hook/candidates.md', 'x')
+  assert.deepEqual([f.stage('hook').state, f.stage('hook').by], ['owner', 'owner'])
+  f.put('hook/pick.json', PICK)
+  assert.equal(f.stage('hook').state, 'done')
+  f.put('hook/candidates.json', { candidates: [{ id: 'b', facts: [] }, { id: 'a', skipped: 'no' }] })
+  assert.deepEqual([f.stage('hook').state, f.stage('hook').by], ['stale', 'owner'])
+})
+
+test('candidates: missing, waiting for the pick, stale by time, and settled by a recorded run', (t) => {
+  const f = folder(t, { files: { 'hook/candidates.json': JSON.stringify(CANDS), 'hook/candidates.md': 'x' } })
+  f.put('hook/pick.json', PICK, '2026-11-20T10:00:00Z')
+  assert.equal(f.stage('candidates').state, 'missing')
+  f.put('packaging/candidates.json', { pick: null })
+  assert.equal(f.stage('candidates').state, 'owner')
+  f.put('packaging/candidates.json', { pick: { title: 't' } }, '2026-11-19T10:00:00Z')
+  const old = f.stage('candidates')
+  assert.equal(old.state, 'stale')
+  assert.match(old.why, /by time$/)
+  const ran = { runs: [{ stage: 'candidates', hash: old.hash, start: '2026-11-21T00:00:00Z', end: '2026-11-21T00:10:00Z', ok: true }] }
+  assert.equal(f.stage('candidates', { state: ran }).state, 'done')
+  f.put('packaging/candidates.json', { pick: { title: 't' } }, '2026-11-22T10:00:00Z')
+  f.put('hook/pick.json', { ...PICK, id: 'a', sentence: 'other' }, '2026-11-23T10:00:00Z')
+  assert.equal(f.stage('candidates', { state: ran }).state, 'stale')
+})
+
+test('brief: the template is blank, a filled one is done, one blank section is named', (t) => {
+  assert.ok(blankSections(TEMPLATE).length > 5)
+  assert.deepEqual(blankSections(BRIEF), [])
+  const f = folder(t, { files: { 'brief.md': TEMPLATE, 'brief-draft.md': BRIEF } })
+  assert.equal(f.stage('brief').state, 'missing')
+  f.put('brief.md', BRIEF)
+  assert.equal(f.stage('brief').state, 'done')
+  f.put('brief.md', BRIEF.replace('## Music\n\nWritten.', '## Music\n\n'))
+  assert.match(f.stage('brief').why, /not filled: Music$/)
+})
+
+test('data: no outliers, a reference no file has, references spread over two searches', (t) => {
+  const f = folder(t, { files: { 'hook/candidates.json': JSON.stringify({ candidates: [{ id: 'a', facts: [{ ref: 'o:AAAAAAAAAAA' }, { ref: 'o:BBBBBBBBBBB' }] }] }), 'hook/pick.json': JSON.stringify(PICK) } })
+  assert.match(f.stage('data').why, /no outliers\.md/)
+  f.put('hook/outliers/outliers.md', 'AAAAAAAAAAA')
+  assert.match(f.stage('data').why, /BBBBBBBBBBB/)
+  f.put('hook/outliers-2/outliers.md', 'BBBBBBBBBBB')
+  assert.equal(f.stage('data').state, 'done')
+})
+
+test('data before the recording: the beats are checked, and checked again when they change', (t) => {
+  const f = folder(t, { config: { flow: { beats: 'plan.json' } }, files: { 'hook/outliers/outliers.md': 'x', 'plan.json': JSON.stringify({ beats: [{ title: 'P1', change: 'c' }] }) } })
+  assert.match(f.stage('data').why, /not checked/)
+  const hash = beatsSource(f.root, f.config).hash
+  f.put('flow/data-check.json', { beats: hash, sources: [], findings: [] })
+  assert.match(f.stage('data').why, /no sources/)
+  f.put('flow/data-check.json', { beats: hash, sources: ['https://x'], findings: [{ level: 'wrong', claim: 'c' }] })
+  assert.match(f.stage('data').why, /1 wrong claim /)
+  f.put('flow/data-check.json', { beats: hash, sources: ['https://x'], findings: [{ level: 'wrong', settled: true }, { level: 'note' }] })
+  assert.equal(f.stage('data').state, 'done')
+  f.put('plan.json', { beats: [{ title: 'P1', change: 'other' }] })
+  assert.equal(f.stage('data').state, 'stale')
+})
+
+test('after the recording: moments, the hook check and the cut', (t) => {
+  const f = folder(t, { config: { flow: { beats: 'plan.json' } }, files: { 'hook/outliers/outliers.md': 'x', 'plan.json': JSON.stringify([{ title: 'P1' }]), 'cut.json': JSON.stringify(CUT), 'hook/candidates.json': JSON.stringify(CANDS) } })
+  f.put('hook/pick.json', PICK, '2026-11-20T10:00:00Z')
+  f.recordedAt('2026-11-20T09:00:00.000Z')
+  assert.deepEqual([f.stage('record').state, f.stage('record').why], ['owner', 'the last recording is older than the plan'])
+  f.recordedAt('2026-11-21T10:00:00.000Z')
+  assert.equal(f.stage('record').state, 'done')
+  assert.equal(f.stage('cut').state, 'missing')
+  assert.deepEqual([f.stage('moments').state, f.stage('moments').by], ['missing', 'agent'])
+  f.put('moments/moments.json', [], '2026-11-21T09:00:00Z')
+  assert.equal(f.stage('moments').state, 'stale')
+  f.put('moments/moments.json', [], '2026-11-21T11:00:00Z')
+  assert.match(f.stage('moments').why, /hook was not checked/)
+  f.put('hook/check.json', { pickKept: true }, '2026-11-21T12:00:00Z')
+  assert.equal(f.stage('moments').state, 'done')
+  assert.equal(f.stage('data').state, 'done')
+  f.put('cut.json', CUT, '2026-11-22T12:00:00Z')
+  assert.equal(f.stage('cut').state, 'done')
+  assert.equal(beatsSource(f.root, f.config).kind, 'cut')
+  assert.equal(f.stage('data').state, 'stale', 'the beats are newer than the check')
+  f.put('hook/check.json', { pickKept: false }, '2026-11-23T12:00:00Z')
+  assert.equal(f.stage('data').state, 'owner')
+  // picking the hook again after the moments are mined does not undo the recording
+  f.put('hook/pick.json', { ...PICK, at: '2026-11-24T10:00:00.000Z' }, '2026-11-24T10:00:00Z')
+  assert.equal(f.stage('record').state, 'done')
+})
+
+test('draft in lines mode: facts, then a draft, with every mismatch named', (t) => {
+  const f = folder(t, { files: { 'cut.json': JSON.stringify(CUT) } })
+  assert.match(f.stage('draft').why, /no voice-facts\.json/)
+  f.put('voice-facts.json', { one: [{ id: 'f1', text: 't' }], gone: [{ id: 'f2', text: 't' }] }, '2026-11-20T00:00:00Z')
+  const s = f.stage('draft')
+  assert.equal(s.state, 'missing')
+  assert.match(s.why, /facts with no beat: "gone"/)
+  assert.match(s.why, /beats with no facts: "two"/)
+  f.put('voice-facts.json', { one: [{ id: 'f1', text: 't' }], two: [{ id: 'f2', text: 't' }] }, '2026-11-20T00:00:00Z')
+  f.put('voice-draft.json', { beats: [{ label: 'one', versions: [] }, { label: 'old', versions: [] }] }, '2026-11-20T01:00:00Z')
+  assert.match(f.stage('draft').why, /a beat that is gone: "old"; no draft: "two"/)
+  f.put('voice-draft.json', { beats: [{ label: 'one', versions: [] }, { label: 'two', versions: [] }] }, '2026-11-20T01:00:00Z')
+  assert.equal(f.stage('draft').state, 'done')
+  assert.match(f.stage('lines').why, /2 of 2 lines not picked/)
+  f.put('voice-draft.json', { beats: [{ label: 'one', versions: [], picked: 'v1' }, { label: 'two', versions: [], edited: 'x' }] }, '2026-11-20T02:00:00Z')
+  assert.equal(f.stage('lines').state, 'done')
+  // the picked lines go into the cut: not a new draft
+  f.put('cut.json', { beats: CUT.beats.map((b) => ({ ...b, voice: 'a line' })) }, '2026-11-25T00:00:00Z')
+  assert.equal(f.stage('draft').state, 'done')
+  // a fact changed
+  f.put('voice-facts.json', { one: [{ id: 'f1', text: 'new' }], two: [{ id: 'f2', text: 't' }] }, '2026-11-26T00:00:00Z')
+  assert.equal(f.stage('draft').state, 'stale')
+})
+
+test('a beat another line runs over, and one with its own sound, take no line', (t) => {
+  const f = folder(t, { files: { 'cut.json': JSON.stringify({ beats: [{ label: 'one', placeholder: 4, voice: 'x', voiceSpan: 1 }, { label: 'two', placeholder: 4 }, { label: 'three', placeholder: 4, ownSound: true }, { label: 'four', placeholder: 4 }] }) } })
+  f.put('voice-facts.json', { one: [{ id: 'f1', text: 't' }] })
+  assert.match(f.stage('draft').why, /beats with no facts: "four"$/)
+})
+
+test('draft in free mode: the talking sheet, and written lines are the owner\'s to settle', (t) => {
+  const f = folder(t, { config: { voice: { mode: 'free' } }, files: { 'cut.json': JSON.stringify(CUT) } })
+  assert.equal(f.stage('draft').how, 'yt voice sheet')
+  f.out('audio/voice-sheet.md', 'x', '2026-11-21T00:00:00Z')
+  assert.equal(f.stage('draft').state, 'done')
+  assert.equal(f.stage('lines').state, 'done')
+  f.put('cut.json', CUT, '2026-11-22T00:00:00Z')
+  assert.equal(f.stage('draft').state, 'stale')
+  f.put('voice-draft.json', { beats: [] })
+  const s = f.stage('draft')
+  assert.deepEqual([s.state, s.by], ['owner', 'owner'])
+  assert.match(s.why, /voice-draft\.json/)
+})
+
+test('planned beats whose voice is only the owner\'s or none are no conflict in free mode', (t) => {
+  const f = folder(t, { config: { voice: { mode: 'free' }, flow: { beats: 'p.json' } }, files: { 'p.json': JSON.stringify([{ title: 'a', voice: 'owner' }, { title: 'b', voice: 'no' }]) } })
+  assert.equal(f.stage('draft').how, 'yt voice sheet')
+  assert.ok(f.stages().findIndex((s) => s.id === 'draft') > f.stages().findIndex((s) => s.id === 'cut'))
+})
+
+test('storyboard: no sheet, a sheet without the yes, approved, changed', (t) => {
+  const f = folder(t, { files: { 'cut.json': JSON.stringify(CUT) } })
+  assert.equal(f.stage('storyboard').state, 'missing')
+  f.out('storyboard/cut-storyboard.json', { hash: f.hash(CUT), at: '2026-11-20T00:00:00Z' })
+  assert.deepEqual([f.stage('storyboard').state, f.stage('storyboard').by], ['owner', 'owner'])
+  f.approve(CUT)
+  assert.equal(f.stage('storyboard').state, 'done')
+  f.put('cut.json', { beats: [{ ...CUT.beats[0], placeholder: 5 }, CUT.beats[1]] })
+  assert.equal(f.stage('storyboard').state, 'stale')
+})
+
+test('sound: no proposal, a stale one, waiting for picks, and a cut that already has it', (t) => {
+  const f = folder(t, { files: { 'cut.json': JSON.stringify(CUT) } })
+  assert.match(f.stage('sound').why, /no music proposal; no effects proposal/)
+  f.out('audio/music-proposal.json', { stamp: 'old' })
+  f.out('audio/sfx-proposal.json', { stamp: f.hash(CUT) })
+  assert.deepEqual([f.stage('sound').state], ['stale'])
+  f.out('audio/music-proposal.json', { stamp: f.hash(CUT) })
+  const s = f.stage('sound')
+  assert.equal(s.state, 'owner')
+  assert.match(s.why, /the music; the owner picks the effects/)
+  f.out('audio/sfx-picks.json', { version: 2, base: [], proposed: [{ at: '0:01', src: 'x' }] })
+  assert.match(f.stage('sound').why, /effects picks are not in the cut/)
+  assert.match(f.stage('sound').how, /sfx apply --write/)
+})
+
+test('build: none, built for another cut, red, draft, waiting for Resolve, the final watch, shipped', (t) => {
+  const f = folder(t, { files: { 'cut.json': JSON.stringify(CUT) } })
+  const rec = { timelineName: 'T1', fps: 60, cutHash: f.hash(CUT), builtAt: '2026-11-30T10:00:00Z', imported: true, importedAt: '2026-11-30T10:05:00Z' }
+  assert.equal(f.stage('build').state, 'missing')
+  f.out('build/last-timeline.json', { ...rec, cutHash: 'other' })
+  assert.equal(f.stage('build').state, 'stale')
+  f.out('build/last-timeline.json', rec)
+  f.out('build/timings.jsonl', `${JSON.stringify({ kind: 'build', cut: 'cut', ok: false, steps: [{ name: 'lint', ok: true }, { name: 'qa', ok: false }] })}\n`)
+  assert.match(f.stage('build').why, /stopped at qa/)
+  f.out('build/timings.jsonl', `${JSON.stringify({ kind: 'build', cut: 'cut', ok: true })}\n${JSON.stringify({ kind: 'build', cut: 'short-1', ok: false })}\nhalf`)
+  f.out('build/last-timeline.json', { ...rec, draft: true })
+  assert.match(f.stage('build').why, /draft/)
+  f.out('build/last-timeline.json', { ...rec, imported: false })
+  assert.match(f.stage('build').why, /not in Resolve/)
+  f.out('build/last-timeline.json', rec)
+  const s = f.stage('build')
+  assert.deepEqual([s.state, s.by], ['owner', 'owner'])
+  assert.match(s.why, /"T1"/)
+  f.put('measure/shipped.json', { videoId: 'x', at: '2026-11-30T20:00:00Z' })
+  assert.deepEqual([f.stage('build').state, f.stage('build').doneAt], ['done', Date.parse('2026-11-30T20:00:00Z')])
+})
+
+test('readings: nothing before the upload, then each when due', (t) => {
+  const f = folder(t)
+  assert.equal(f.stage('readings').state, 'owner')
+  f.put('measure/shipped.json', { videoId: 'x', publishedAt: '2026-11-28T00:00:00Z' })
+  assert.equal(f.stage('readings', { now: Date.parse('2026-11-29T00:00:00Z') }).state, 'done')
+  const due = f.stage('readings', { now: Date.parse('2026-11-30T00:00:00Z') })
+  assert.deepEqual([due.state, due.by], ['missing', 'agent'])
+  assert.match(due.how, /yt:analyst/)
+  f.put('measure/48h.json', {})
+  assert.equal(f.stage('readings', { now: Date.parse('2026-12-01T00:00:00Z') }).state, 'done')
+  assert.match(f.stage('readings', { now: Date.parse('2026-12-06T00:00:00Z') }).why, /7d/)
+})
+
+test('a wrong effort fails the stage, so do two failed runs on the same inputs, and the owner\'s word clears both', (t) => {
+  const f = folder(t)
+  const hash = f.stage('hook').hash
+  const run = (ok, h = hash) => ({ stage: 'hook', hash: h, start: 'x', end: '2026-11-30T00:00:00Z', ok, why: 'no file' })
+  assert.equal(f.stage('hook', { state: { runs: [run(false)] } }).state, 'missing')
+  assert.equal(f.stage('hook', { state: { runs: [run(false, 'other'), run(false)] } }).state, 'missing')
+  const bad = f.stage('hook', { state: { runs: [run(false), run(false)] } })
+  assert.deepEqual([bad.state, bad.by], ['failed', 'owner'])
+  assert.match(bad.why, /no file/)
+  assert.equal(f.stage('hook', { state: { mismatch: { hook: { line: 'ran at xhigh' } } } }).state, 'failed')
+  assert.equal(f.stage('hook', { state: { runs: [run(false), run(false)], accepted: { hook: { hash } } } }).state, 'done')
+})
+
+test('a broken file makes its stage the owner\'s and nothing throws', (t) => {
+  const f = folder(t, { config: { flow: { beats: 'plan.json' } } })
+  for (const [p, id] of [['hook/pick.json', 'hook'], ['packaging/candidates.json', 'candidates'], ['plan.json', 'cut'], ['voice-facts.json', 'draft']]) {
+    f.put('plan.json', [{ title: 'a' }])
+    f.put(p, '{ half')
+    const s = f.stage(id)
+    assert.deepEqual([s.state, s.by], ['owner', 'owner'], id)
+    assert.match(s.why, new RegExp(p.split('/').at(-1).replace('.', '\\.')), id)
+    f.put(p, p === 'plan.json' ? [{ title: 'a' }] : {})
+  }
+  f.out('build/last-timeline.json', '{')
+  f.put('cut.json', CUT)
+  f.config.flow = {}
+  assert.equal(f.stage('build').state, 'owner')
+  f.put('hook/candidates.json', '[')
+  assert.equal(f.stages().length, 15)
+})
+
+test('odd shapes in the files do not throw: arrays where an object is expected, a folder where a file is', (t) => {
+  const f = folder(t, { config: { flow: {} } })
+  for (const p of ['hook/pick.json', 'hook/candidates.json', 'packaging/candidates.json', 'cut.json', 'voice-facts.json', 'voice-draft.json', 'measure/shipped.json', 'flow/data-check.json']) {
+    for (const v of ['null', '[]', '"x"', '3', '{"beats":{}}', '{"candidates":{}}']) {
+      f.put(p, v)
+      assert.equal(f.stages().length, 15, `${p} = ${v}`)
+    }
+  }
+  mkdirSync(join(f.root, 'moments', 'moments.json'), { recursive: true })
+  assert.equal(f.stages().length, 15)
+  assert.equal(f.stages({ state: { runs: 'x' }, baseline: 3 }).length, 15)
+})

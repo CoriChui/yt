@@ -1,0 +1,362 @@
+// The stage reader: where a video stands, read from the files that are already there. No model, no writing, no process.
+// Each stage is { id, title, state, why, by, how, evidence, hash, doneAt }: state is done, stale, missing, failed, owner or
+// skipped; by is who acts next (agent or owner); hash is the fingerprint of what the stage was made from.
+// state (flow/state.json) and baseline (flow/baseline.json) come from lib/state.mjs; both may be empty.
+import { existsSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+
+import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs'
+import { isFree, readFreeMap } from '../../core/lib/free-voice.mjs'
+import { expandHome } from '../../core/lib/project.mjs'
+import { currentExport } from '../../export/lib/current.mjs'
+import { lastTimelineFile, readImportReport, readRecord, timelinePending } from '../../export/lib/records.mjs'
+import { LABELS, WINDOW_HOURS } from '../../measure/lib/retention.mjs'
+import { approvalStatus, readSheetRecord, sheetRecordFile } from '../../storyboard/lib/approval.mjs'
+import { beatHashes } from '../../roughcut/lib/cut-hash.mjs'
+import { motionListFor } from '../../roughcut/lib/shot-beats.mjs'
+import { flowOf } from './config.mjs'
+import { beatsSource, lastBuild, mtime, outliersText, outputOf, readJson, readPick, readText, recordedAt, recordedPlan, sha, stampOf } from './inputs.mjs'
+
+export const TITLES = {
+  start: 'start', hook: 'hook', candidates: 'title and thumbnail', brief: 'story brief', data: 'data check', record: 'recording',
+  moments: 'moments', cut: 'cut', draft: 'voice draft', lines: 'voice lines', storyboard: 'storyboard', voice: 'voice', sound: 'music and effects',
+  build: 'build and final watch', readings: 'readings',
+}
+/** The stages after which the owner clears the session (docs/how-to/follow-the-flow.md). */
+export const BOUNDARIES = ['storyboard', 'build']
+
+const ORDER = ['start', 'hook', 'candidates', 'brief', 'data', 'record', 'moments', 'cut', 'draft', 'lines', 'storyboard', 'voice', 'sound', 'build', 'readings']
+const DONE = new Set(['done', 'skipped'])
+
+const done = (why, more = {}) => ({ state: 'done', why, by: 'agent', how: '', evidence: true, ...more })
+const missing = (why, how, more = {}) => ({ state: 'missing', why, by: 'agent', how, evidence: false, ...more })
+const stale = (why, how, more = {}) => ({ state: 'stale', why, by: 'agent', how, evidence: true, ...more })
+const owner = (why, how, more = {}) => ({ state: 'owner', why, by: 'owner', how, evidence: false, ...more })
+
+const arr = (v) => (Array.isArray(v) ? v : [])
+const list = (names, max = 4) => names.slice(0, max).map((n) => `"${n}"`).join(', ') + (names.length > max ? ` and ${names.length - max} more` : '')
+
+/** The last run of a stage that ended well, or null. */
+const goodRun = (state, id) => arr(state?.runs).filter((r) => r.stage === id && r.end && r.ok).at(-1) ?? null
+
+/** Why out is older than what it was made from, or null. A recorded run with the same inputs is proof; with no run, file times. */
+function staleWhy({ state, id, hash, out, inputs, what }) {
+  const run = goodRun(state, id)
+  if (run?.hash === hash) return null
+  const newest = Math.max(0, ...inputs.map(mtime))
+  if (run) return mtime(out) > Date.parse(run.end) && mtime(out) >= newest ? null : `${what} changed since`
+  return mtime(out) < newest ? `${what} changed since, by time` : null
+}
+
+/** The sections of a brief, { heading: body }. */
+export function briefSections(text) {
+  const out = {}
+  for (const part of String(text ?? '').split(/^## /m).slice(1)) {
+    const at = part.indexOf('\n')
+    out[(at < 0 ? part : part.slice(0, at)).trim()] = (at < 0 ? '' : part.slice(at)).replace(/\s+/g, ' ').trim()
+  }
+  return out
+}
+
+/** The template's sections a brief has not filled: missing, empty or still the template's own words. */
+export function blankSections(text, template = readFileSync(join(FOUNDATION_ROOT, 'templates', 'project', 'brief.md'), 'utf8')) {
+  const have = briefSections(text)
+  return Object.entries(briefSections(template)).filter(([h, body]) => !have[h] || have[h] === body).map(([h]) => h)
+}
+
+/** The outliers the picked hook's facts point at, as ids. */
+const outlierRefs = (candidate) => arr(candidate?.facts).map((f) => /^o:(.+)$/.exec(String(f?.ref ?? ''))?.[1]).filter(Boolean)
+
+const READ = {
+  start(c) {
+    return c.config?.slug ? done('video.json is there') : missing('video.json has no slug', '/yt:start')
+  },
+
+  hook(c) {
+    const how = '/yt:hook'
+    const doc = readJson(join(c.root, 'hook', 'candidates.json'))
+    const live = arr(doc?.candidates).filter((x) => !x.skipped)
+    const pick = c.pick
+    if (!pick) {
+      if (!live.length) return missing('no hook candidates', how)
+      if (!existsSync(join(c.root, 'hook', 'candidates.md'))) return missing('the hook candidates are not scored', 'yt hook score', { evidence: true })
+      return owner('the owner picks the hook', 'show every candidate in full with its score, then yt hook pick', { evidence: true })
+    }
+    const hit = live.find((x) => x.id === pick.id)
+    if (!hit) return { ...stale(`the picked hook "${pick.id}" is not among the candidates any more`, 'show the candidates and pick again with yt hook pick'), by: 'owner' }
+    return done(`picked: ${pick.id}`)
+  },
+
+  candidates(c) {
+    const file = join(c.root, 'packaging', 'candidates.json')
+    const how = 'write packaging/candidates.json (docs/how-to/write-packaging-candidates.md)'
+    const doc = readJson(file)
+    if (!doc) return missing('no title and thumbnail candidates', how)
+    if (!doc.pick) return owner('the owner picks the title and the thumbnail', 'show every candidate in full, then write the pick with the owner\'s words', { evidence: true })
+    const why = staleWhy({ ...c, id: 'candidates', hash: c.hash, out: file, inputs: [join(c.root, 'hook', 'pick.json')], what: 'the hook pick' })
+    return why ? stale(why, how) : done('picked')
+  },
+
+  brief(c) {
+    const text = readText(join(c.root, 'brief.md'))
+    const blank = blankSections(text)
+    const how = 'write brief.md from the record; the owner sees it with the storyboard'
+    if (blank.length) return missing(`not filled: ${blank.slice(0, 5).join(', ')}${blank.length > 5 ? ` and ${blank.length - 5} more` : ''}`, how, { evidence: false })
+    return done('every section is filled')
+  },
+
+  data(c) {
+    const text = outliersText(c.root)
+    if (!text) return missing('no outliers.md in any hook/outliers folder', 'yt outliers search, then /yt:hook')
+    const doc = readJson(join(c.root, 'hook', 'candidates.json'))
+    const gone = outlierRefs(arr(doc?.candidates).find((x) => x.id === c.pick?.id)).filter((id) => !text.includes(id))
+    if (gone.length) return missing(`the picked hook points at outliers that are in no outliers.md: ${gone.slice(0, 4).join(', ')}`, 'yt outliers search, then /yt:hook', { evidence: true })
+    if (!c.beats.beats.length) return done('the outliers are there; no beats to check yet')
+    if (c.recorded) {
+      const moments = join(c.root, 'moments', 'moments.json')
+      if (mtime(moments) < c.recorded) return done('the outliers are there; the hook is checked again after the moments')
+      const file = join(c.root, 'hook', 'check.json')
+      const how = 'yt hook check, with yt flow start data before it and yt flow end data after it'
+      if (!existsSync(file)) return missing('the hook was not checked against what was recorded', how, { evidence: false })
+      const why = staleWhy({ ...c, id: 'data', hash: c.hash, out: file, inputs: [join(c.root, 'hook', 'pick.json'), moments, c.beats.file], what: 'the hook pick, the moments or the beats' })
+      if (why) return stale(why, how)
+      if (readJson(file)?.pickKept === false) return owner('the picked hook no longer holds against the recording', 'show the owner hook/check.md and pick again', { evidence: true })
+      return done('the hook was checked against the recording')
+    }
+    const how = 'the yt:beat-checker agent; it writes flow/data-check.json'
+    const check = readJson(join(c.root, 'flow', 'data-check.json'))
+    if (!check) return missing('the beats were not checked against the data', how, { evidence: false })
+    if (check.beats !== c.beats.hash) return stale('the beats changed since the data check', how)
+    if (!Array.isArray(check.sources) || !check.sources.length) return stale('the data check names no sources', how)
+    const open = arr(check.findings).filter((f) => f?.settled !== true && f?.level === 'wrong')
+    if (open.length) return stale(`the data check found ${open.length} wrong claim${open.length > 1 ? 's' : ''} in the beats; fix the beats and check again`, 'fix the beats, then the yt:beat-checker agent')
+    return done('the beats were checked against the data')
+  },
+
+  record(c) {
+    if (c.recorded) return done('recorded')
+    const shown = c.beats.kind === 'planned' ? 'show the owner the planned storyboard and the brief first; ' : ''
+    return owner(c.stop ? 'the last recording is older than the plan' : 'nothing is recorded yet', `${shown}/yt:record-prep, then the owner records`)
+  },
+
+  moments(c) {
+    const file = join(c.root, 'moments', 'moments.json')
+    const how = 'the yt:moments-miner agent, then yt hook check'
+    if (!c.stop) return missing('nothing is recorded yet', how)
+    if (!existsSync(file)) return missing('the recording is not mined', how)
+    if (mtime(file) < c.stop) return stale('a recording stopped after the moments were mined', how)
+    if (mtime(join(c.root, 'hook', 'check.json')) < mtime(file)) return stale('the hook was not checked since the moments were mined', 'yt hook check')
+    return done('mined, and the hook checked since')
+  },
+
+  cut(c) {
+    const how = '/yt:paper-edit (the yt:editor agent writes cut.json)'
+    if (c.beats.kind === 'cut') return done(`${c.beats.beats.length} beats`)
+    return missing(c.beats.kind === 'planned' ? 'the beats are planned, there is no cut of the recording yet' : 'cut.json has no beats', how)
+  },
+
+  draft(c) {
+    const { beats } = c.beats
+    const factsFile = join(c.root, 'voice-facts.json')
+    const draftFile = join(c.root, 'voice-draft.json')
+    if (c.conflict) return owner(c.conflict, 'ask the owner which voice mode this video has; nobody switches it for them', { evidence: true })
+    if (!beats.length) return missing('no beats to write lines for', '/yt:paper-edit')
+    const facts = readJson(factsFile)
+    if (isFree(c.config)) {
+      const sheet = join(c.output ?? c.root, 'audio', 'voice-sheet.md')
+      if (!existsSync(sheet)) return missing('no talking sheet', 'yt voice sheet')
+      const why = staleWhy({ ...c, id: 'draft', hash: c.hash, out: sheet, inputs: [factsFile, ...(c.beats.kind === 'cut' ? [c.beats.file] : [])], what: 'the beats or the facts' })
+      return why ? stale(why, 'yt voice sheet') : done('the talking sheet is there')
+    }
+    const how = 'the yt:script-writer agent (docs/how-to/draft-the-voice.md)'
+    const labels = beats.map((b) => b.label)
+    if (!facts || typeof facts !== 'object' || !Object.keys(facts).length) return missing('no voice-facts.json, so nothing a line may say', 'write voice-facts.json from the record (docs/how-to/draft-the-voice.md), then the yt:script-writer agent')
+    const orphan = Object.keys(facts).filter((l) => !labels.includes(l))
+    const bare = beats.filter((b) => !b.quiet && !arr(facts[b.label]).length).map((b) => b.label)
+    const about = [orphan.length ? `facts with no beat: ${list(orphan)}` : '', bare.length ? `beats with no facts: ${list(bare)}` : ''].filter(Boolean).join('; ')
+    const say = (t) => (about ? `${t}; ${about}` : t)
+    const draft = readJson(draftFile)
+    if (!draft) return missing(say('no voice draft'), how)
+    const drafted = arr(draft.beats).map((b) => b.label)
+    const gone = drafted.filter((l) => !labels.includes(l))
+    const bareDraft = beats.filter((b) => !b.quiet && !drafted.includes(b.label)).map((b) => b.label)
+    if (gone.length || bareDraft.length) {
+      const bits = [gone.length ? `drafted for a beat that is gone: ${list(gone)}` : '', bareDraft.length ? `no draft: ${list(bareDraft)}` : ''].filter(Boolean)
+      return stale(say(bits.join('; ')), how)
+    }
+    const why = staleWhy({ ...c, id: 'draft', hash: c.hash, out: draftFile, inputs: [factsFile], what: 'the facts or the beats' })
+    return why ? stale(say(why), how) : done(say('every beat is drafted'))
+  },
+
+  lines(c) {
+    if (c.conflict) return owner('the voice mode is not settled', 'ask the owner which voice mode this video has')
+    if (isFree(c.config)) return done('a talked-over video has no lines to pick')
+    const draft = readJson(join(c.root, 'voice-draft.json'))
+    if (!arr(draft?.beats).length) return owner('no lines to pick yet', '')
+    const open = arr(draft.beats).filter((b) => b.picked === undefined && b.edited === undefined).map((b) => b.label)
+    if (open.length) return owner(`${open.length} of ${draft.beats.length} lines not picked: ${list(open, 3)}`, 'yt voice pick, and give the owner the page link', { evidence: true })
+    return done('every line is picked')
+  },
+
+  storyboard(c) {
+    const how = 'yt storyboard'
+    if (c.beats.kind !== 'cut') return missing('no cut to make a storyboard of', how)
+    const s = approvalStatus(c.root, c.beats.raw, { config: c.config, motion: c.motion })
+    if (s.state === 'broken') return missing('the cut list has problems', 'yt cut lint', { evidence: Boolean(s.approval) })
+    if (s.state === 'approved') return done('approved', { doneAt: Date.parse(s.approval.at) })
+    const evidence = Boolean(s.approval)
+    const sheet = c.output ? readSheetRecord(sheetRecordFile(c.config, c.beats.file)) : null
+    if (sheet?.hash !== c.beats.stamp) return { ...missing(evidence ? `the cut changed since the owner approved it: ${s.changed.slice(0, 3).join(', ')}${s.changed.length > 3 ? ` and ${s.changed.length - 3} more` : ''}` : 'no storyboard for this cut', how), state: evidence ? 'stale' : 'missing', evidence }
+    return owner(evidence ? 'the storyboard changed since the owner\'s yes' : 'the owner has not approved the storyboard', 'show it with the brief, then yt storyboard approve --words "<their words>"', { evidence })
+  },
+
+  voice(c) {
+    if (isFree(c.config)) return readFreeMap(c.config) ? done('the take is in') : owner('the owner talks over the picture', 'docs/how-to/talk-over-the-picture.md')
+    const f = c.config?.voice?.file
+    if (f) {
+      const file = resolve(c.root, expandHome(f))
+      return existsSync(file) ? done('the voice is in') : owner(`voice.file is not on disk: ${file}`, '/yt:voiceover', { evidence: true })
+    }
+    return owner('no voice yet: the owner records it, or says yes to the clone', '/yt:voiceover')
+  },
+
+  sound(c) {
+    const how = 'the yt:sound-designer agent'
+    if (c.beats.kind !== 'cut' || !c.output) return missing('no cut to place sound in', how)
+    const raw = c.beats.raw
+    const audio = join(c.output, 'audio')
+    const have = { music: arr(raw.music).length > 0, effects: arr(raw.sfx).length > 0 }
+    const musicPicks = readJson(join(audio, 'music-picks.json'))
+    const parts = [
+      { what: 'music', file: join(audio, 'music-proposal.json'), picks: musicPicks, cut: raw.music, apply: 'yt audio music apply --write', studio: 'yt audio sfx studio' },
+      { what: 'effects', file: join(audio, 'sfx-proposal.json'), picks: readJson(join(audio, 'sfx-picks.json')), cut: raw.sfx, apply: 'yt audio sfx apply --write', studio: 'yt audio sfx studio' },
+    ].map((p) => {
+      const proposal = readJson(p.file)
+      if (!proposal) return have[p.what] ? done(`${p.what} in the cut`) : missing(`no ${p.what} proposal`, how)
+      if (!freshStamp(proposal.stamp, c, musicPicks) && goodRun(c.state, 'sound')?.hash !== c.hash) return stale(`the ${p.what} proposal was made for an earlier cut`, how)
+      const added = arr(p.picks?.proposed).some((x) => !Number.isInteger(x?.base))
+      if (added && JSON.stringify(p.picks.base ?? []) === JSON.stringify(p.cut ?? [])) return missing(`the ${p.what} picks are not in the cut`, p.apply, { evidence: true })
+      return have[p.what] ? done(`${p.what} in the cut`) : owner(`the owner picks the ${p.what}`, `${p.studio}, and give the owner the page link`, { evidence: true })
+    })
+    const evidence = parts.some((p) => p.evidence)
+    const rank = ['missing', 'stale', 'owner', 'done']
+    const worst = rank.map((s) => parts.filter((p) => p.state === s)).find((x) => x.length)
+    return { ...worst[0], why: worst.map((p) => p.why).join('; '), evidence }
+  },
+
+  build(c) {
+    const how = '/yt:build'
+    if (existsSync(join(c.root, 'measure', 'shipped.json'))) return done('uploaded', { doneAt: Date.parse(readJson(join(c.root, 'measure', 'shipped.json'))?.at ?? '') || null })
+    if (c.beats.kind !== 'cut' || !c.output) return missing('no cut to build', how)
+    const rec = readRecord(lastTimelineFile(c.config))
+    if (!rec) return missing('no built timeline', how)
+    const built = lastBuild(c.output)
+    if (rec.cutHash !== c.beats.stamp) return stale('the cut changed since the last build', how)
+    if (built && built.ok === false) return missing(`the last build stopped at ${arr(built.steps).filter((s) => s.ok === false).map((s) => s.name).join(', ') || 'a step'}`, how, { evidence: true })
+    if (rec.draft) return missing('the last build was a draft', how, { evidence: true })
+    if (timelinePending(rec, readImportReport(rec))) return missing(`"${rec.timelineName}" is built and not in Resolve yet`, 'yt build --resolve', { evidence: true })
+    if (!currentExport({ root: c.root, config: c.config, raw: c.beats.raw, file: c.beats.file }).problem) return done('watched and exported', { doneAt: Date.parse(rec.importedAt ?? rec.builtAt ?? '') || null })
+    return owner(`the owner watches "${rec.timelineName}" in Resolve and exports it`, 'tell the owner the timeline to open; then yt export check', { evidence: true })
+  },
+
+  readings(c) {
+    const shipped = readJson(join(c.root, 'measure', 'shipped.json'))
+    if (!shipped) return owner('not uploaded; the upload is the owner\'s', 'after the upload: yt shipped <video id>')
+    const from = Date.parse(shipped.publishedAt ?? shipped.at ?? '')
+    if (!Number.isFinite(from)) return owner('measure/shipped.json has no date', 'yt shipped again', { evidence: true })
+    for (const label of LABELS) {
+      if (existsSync(join(c.root, 'measure', `${label}.json`))) continue
+      const due = from + WINDOW_HOURS[label] * 3600e3
+      if (c.now >= due) return missing(`the ${label} reading is due`, 'the yt:analyst agent', { evidence: true })
+      return done(`the ${label} reading is due ${new Date(due).toISOString().slice(0, 16).replace('T', ' ')} UTC`)
+    }
+    return done('both readings are in')
+  },
+}
+
+/** A sound proposal is for this cut when its stamp fits it as it is, or as it was before the music picks went in. */
+function freshStamp(stamp, c, musicPicks) {
+  if (typeof stamp !== 'string' || !stamp) return false
+  const { raw } = c.beats
+  const forms = [raw, { ...raw, music: [] }, ...(Array.isArray(musicPicks?.base) ? [{ ...raw, music: musicPicks.base }] : [])]
+  return forms.some((r) => stampOf(r, c) === stamp)
+}
+
+/** What each stage was made from, as one hash. */
+function hashes(c) {
+  const text = c.beats.beats.map((b) => [b.label, b.text])
+  const facts = readText(join(c.root, 'voice-facts.json'))
+  let beatsOnly = c.beats.hash
+  if (c.beats.kind === 'cut') try { beatsOnly = sha(beatHashes(c.beats.raw, { motion: c.motion })) } catch { /* a broken cut: its whole hash */ }
+  const pick = c.pick ? [c.pick.id, c.pick.sentence] : null
+  const v = c.config?.voice?.file
+  const vf = v ? resolve(c.root, expandHome(v)) : null
+  return {
+    start: sha(c.config?.slug), hook: sha([c.config?.pitch?.id ?? null, sha(outliersText(c.root))]), candidates: sha(pick), brief: sha(pick),
+    data: sha([pick, c.recorded ? text : c.beats.hash]), record: sha(pick), moments: sha(c.stop), cut: sha([c.stop, sha(readText(join(c.root, 'moments', 'moments.json')))]),
+    draft: sha([facts, text]), lines: sha(readText(join(c.root, 'voice-draft.json'))), storyboard: c.beats.stamp ?? c.beats.hash,
+    voice: sha([v ?? null, sha(readText(join(c.root, 'voice-draft.json')))]), sound: beatsOnly, build: sha([c.beats.stamp, vf, vf ? mtime(vf) : 0]), readings: sha(readText(join(c.root, 'measure', 'shipped.json'))),
+  }
+}
+
+/** Free mode with written lines: the owner settles it. Null when there is no conflict. */
+function voiceConflict(c) {
+  if (!isFree(c.config)) return null
+  const files = ['voice-draft.json', 'voice-facts.json'].filter((f) => existsSync(join(c.root, f)))
+  const lines = c.beats.kind === 'planned' && c.beats.beats.some((b) => b.voice)
+  if (!files.length && !lines) return null
+  const what = [...files, ...(lines ? ['voice lines in the planned beats'] : [])].join(' and ')
+  return `voice.mode is free, which has no written lines, and the folder has ${what}`
+}
+
+const asOf = (stage, why) => ({ ...stage, state: 'failed', by: 'owner', why })
+
+/** The stages that need the owner after two failed tries or a run at the wrong effort; skipped and accepted ones from the baseline. */
+function applyState(stage, { state, baseline }) {
+  if ((baseline?.skipped ?? []).includes(stage.id) && !stage.evidence && !DONE.has(stage.state)) return { ...stage, state: 'skipped', why: 'before the flow was switched on' }
+  if (!DONE.has(stage.state) && state?.accepted?.[stage.id]?.hash === stage.hash) return { ...stage, state: 'done', why: `the owner accepted it as it is (${stage.why})` }
+  if (['stale', 'missing'].includes(stage.state) && stage.evidence && baseline?.accepted?.[stage.id] === stage.hash) return { ...stage, state: 'done', why: `as it was when accepted (${stage.why})` }
+  const m = state?.mismatch?.[stage.id]
+  if (m) return asOf(stage, m.line ?? 'it ran at the wrong effort')
+  const runs = arr(state?.runs).filter((r) => r.stage === stage.id && r.end)
+  const last = runs.at(-1)
+  const bad = runs.filter((r) => !r.ok && r.hash === stage.hash)
+  if (!DONE.has(stage.state) && stage.by === 'agent' && last && !last.ok && bad.length >= 2) return asOf(stage, `tried twice with the same inputs and not done: ${last.why ?? stage.why}`)
+  return stage
+}
+
+/** Every stage in order. Never throws: a file that cannot be read makes its stage the owner's, with the file named. */
+export function readStages({ root, config, state = null, baseline = null, now = Date.now() }) {
+  const c = { root, config, state, now, output: outputOf(root, config), stop: recordedAt(root, config), recorded: recordedPlan(root, config) }
+  const bad = {}
+  const safe = (id, fn, other) => {
+    try { return fn() } catch (e) { bad[id] = e.message; return other }
+  }
+  c.pick = safe('hook', () => readPick(root), null)
+  c.beats = safe('cut', () => beatsSource(root, config), { kind: 'none', file: join(root, 'cut.json'), raw: null, beats: [], hash: sha(''), stamp: null })
+  c.motion = c.beats.kind === 'cut' ? safe('cut', () => motionListFor(c.beats.file, root)?.list ?? null, null) : null
+  c.conflict = voiceConflict(c)
+  const all = hashes(c)
+  let order = ORDER
+  if (c.beats.kind === 'planned' && (!isFree(config) || c.conflict)) {
+    const rest = ORDER.filter((id) => id !== 'draft' && id !== 'lines')
+    rest.splice(rest.indexOf('record'), 0, 'draft', 'lines')
+    order = rest
+  }
+  return order.map((id) => {
+    let s
+    try {
+      s = bad[id] ? owner(bad[id], 'fix the file') : READ[id]({ ...c, hash: all[id] })
+    } catch (e) {
+      s = owner(e.message, 'fix the file')
+    }
+    const stage = { id, title: TITLES[id], doneAt: null, ...s, hash: all[id] }
+    return applyState(stage, { state, baseline })
+  })
+}
+
+/** The first stage with something left, or null. */
+export const nextStep = (stages) => stages.find((s) => !DONE.has(s.state)) ?? null
+
+/** readStages for a folder whose config is loaded, or null when the flow is off there. */
+export const flowStages = (args) => (flowOf(args.config) ? readStages(args) : null)
