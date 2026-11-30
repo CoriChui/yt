@@ -10,6 +10,10 @@ export interface IdeaConfig {
   weights: Record<PartKey, { weight: number; kind: 'code' | 'judge'; reason: string }>;
   smallChannel: { min: number; max: number; reason: string };
   winnerX: { value: number; reason: string };
+  /** What counts as a win in "Small channels win"; absent means winnerX and no views floor. A win on a channel whose usual views are under sleepyMedian is named on the report. */
+  smallWin?: { minX: number; minViews: number; sleepyMedian: number; reason: string };
+  /** Measured views for channels far below the outlook's size, shown as a note when the idea names the word. Never a score. */
+  sizeNotes?: { word: string; note: string; reason: string }[];
   thin: { minSmall: number; cap: number; reason: string };
   tieGap: { value: number; reason: string };
   trendDays: { value: number; reason: string };
@@ -76,6 +80,12 @@ export function loadIdeaConfig(file = defaultIdeaConfig(), home = homedir(), cha
     if (!hasReason(w)) throw new Error(`${file}: weights.${k} has no reason`);
   }
   for (const k of NEEDS_REASON) if (!hasReason(c[k])) throw new Error(`${file}: ${k} has no reason`);
+  const sw = c.smallWin;
+  if (sw !== undefined) {
+    if (!hasReason(sw)) throw new Error(`${file}: smallWin has no reason`);
+    for (const key of ['minX', 'minViews', 'sleepyMedian'] as const) if (typeof sw[key] !== 'number') throw new Error(`${file}: smallWin.${key} is missing`);
+  }
+  for (const n of c.sizeNotes ?? []) if (!n.word || !n.note || !hasReason(n)) throw new Error(`${file}: every sizeNotes entry needs a word, a note and a reason`);
   const checks = c.stranger.checks;
   if (checks !== undefined) {
     if (!Array.isArray(checks) || checks.length === 0 || checks.some((x) => !ALL_STRANGER_KEYS.includes(x))) {

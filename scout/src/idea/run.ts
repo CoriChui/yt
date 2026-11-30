@@ -17,8 +17,8 @@ import { runSample, type FinderRun } from './sample.js';
 import { codeParts, confirmed, confirmProblem, judgeParts, overall, readJudge, refProblem, verdictOf } from './score.js';
 import { currentEvents } from '../events/events.js';
 import { ideaTerms, MATCH_RULE, matchSignals, specificTerms, suggestedAs } from './signals.js';
-import { nicheStats } from './stats.js';
-import type { Evidence, IdeaInput, NicheVideo, ScoredIdea } from './types.js';
+import { nicheStats, smallWins } from './stats.js';
+import type { Evidence, IdeaInput, NicheVideo, Part, ScoredIdea } from './types.js';
 
 /**
  * The two phases of /yt:idea around the scorer agent: idea-gather collects the evidence and computes the code
@@ -99,6 +99,7 @@ export async function gatherIdea(idea: IdeaInput, o: GatherOptions): Promise<Evi
     log('the old judge.json judged earlier evidence: moved to judge.old.json, run the scorer again');
   }
   log(`about ${n} to ${n * 3} minutes: ${n} searches, 1 to 3 minutes each${o.cheap ? ' (quick pass)' : ''}`);
+  if (!idea.watch?.first15s || !idea.watch?.terminalShare) log('note: the idea has no watch lines (first15s, terminalShare): say what the viewer sees in the first 15 seconds and how much is a terminal');
   const failures: Record<string, string> = {};
   const terms = ideaTerms(`${idea.title} ${idea.package.title} ${idea.topic}`, cfg);
   const specific = specificTerms(terms, idea.topic, idea.searches, cfg);
@@ -151,7 +152,7 @@ export async function gatherIdea(idea: IdeaInput, o: GatherOptions): Promise<Evi
   if (fromSweep.length) log(`  ${fromSweep.length} breakouts from the sweep, found by ${[...new Set(fromSweep.flatMap((v) => v.queries))].map((q) => `"${q}"`).join(', ')}`);
   const evidence: Evidence = {
     version: 1, matchRule: MATCH_RULE, at: o.now.toISOString(), dir, cheap: !!o.cheap, idea, sample: [...sample.videos, ...fromSweep], stats, made: null, rivalsChecked, madeChecked: rivalsChecked?.length ?? null, suggestions, typed, signals,
-    parts: [], outlook: growthOutlook(stats ?? nicheStats([], cfg, o.now), cfg, 0), failures,
+    parts: [], outlook: growthOutlook(stats ?? nicheStats([], cfg, o.now), cfg, 0, subjectOf(idea)), failures,
   };
   evidence.parts = computedParts(evidence, cfg, true);
   writeFileSync(join(dir, 'evidence.json'), `${JSON.stringify(evidence, null, 2)}\n`);
@@ -161,6 +162,8 @@ export async function gatherIdea(idea: IdeaInput, o: GatherOptions): Promise<Evi
 }
 
 const readJson = (file: string): unknown => JSON.parse(readFileSync(file, 'utf8'));
+
+const subjectOf = (i: IdeaInput): string => `${i.title} ${i.topic}`;
 
 /** The code parts from the stored data. idea-score computes them again, so a hand edit of evidence.json can't change them. */
 function computedParts(e: Evidence, cfg: IdeaConfig, unconfirmed = false) {
@@ -176,7 +179,7 @@ function computedParts(e: Evidence, cfg: IdeaConfig, unconfirmed = false) {
  * relative path is read from the idea's folder) and the hook family each one is built on. A listed folder that is not
  * scored, a missing family, fewer than two families, or a title that opens with AI as the headline (R35) is a reason to refuse.
  */
-function alternatives(dir: string): ScoredIdea['alternatives'] | string {
+function alternatives(dir: string, main: () => Part[]): ScoredIdea['alternatives'] | string {
   const file = join(dir, 'alternatives.json');
   if (!existsSync(file)) return undefined;
   let list: unknown;
@@ -197,6 +200,7 @@ function alternatives(dir: string): ScoredIdea['alternatives'] | string {
   const families = new Set(entries.map((x) => x.family).filter(Boolean));
   if (needFamily && families.size < 2) return `alternatives.json: the alternatives span ${families.size} hook family (${[...families].join(', ') || 'none'}); they need at least two different families`;
   const aiRule = ruleSection('Idea').rules.some((r) => r.id === 'R35') && !aiHeadlineException();
+  const mine = new Map(main().map((p) => [p.key, p]));
   const out: NonNullable<ScoredIdea['alternatives']> = [];
   for (const x of entries) {
     const alt = resolve(dir, x.dir);
@@ -205,7 +209,9 @@ function alternatives(dir: string): ScoredIdea['alternatives'] | string {
     const s = readJson(f) as ScoredIdea;
     const ai = aiRule ? pitchTitles(s.evidence.idea).find((t) => opensWithAi(t.title)) : undefined;
     if (ai) return `alternatives.json lists ${x.dir}, whose ${ai.field} "${ai.title}" opens with AI as the headline (R35): ride the known thing, not the AI`;
-    out.push({ title: s.evidence.idea.title, report: join(alt, 'report.html'), total: s.total, ...(x.family ? { family: x.family } : {}) });
+    // the weight of the code parts both got from the same data: those points can't rank one over the other
+    const sharedPoints = s.parts.filter((p) => p.kind === 'code' && p.score !== null && mine.get(p.key)?.score === p.score).reduce((n, p) => n + p.weight, 0);
+    out.push({ title: s.evidence.idea.title, report: join(alt, 'report.html'), total: s.total, ...(x.family ? { family: x.family } : {}), sharedPoints });
   }
   return out;
 }
@@ -234,13 +240,16 @@ export function scoreIdea(dir: string, now: Date, o: { cfg?: IdeaConfig; ledger?
   const badConfirm = current ? confirmProblem(judge, gathered) : null;
   if (badConfirm) return `judge.json: ${badConfirm}`;
   const evidence = current ? confirmed(judge, gathered) : gathered;
-  const alts = alternatives(dir);
-  if (typeof alts === 'string') return alts;
 
   // the folder is where it is now (alternatives start from a copy), and the numbers come from the data, not from the file
   evidence.dir = dir;
+  // counted again from the sample, so an older idea is held to today's bar
+  const own = (evidence.sample ?? []).filter((v) => !v.from);
+  if (evidence.stats && own.length) evidence.stats = { ...evidence.stats, ...smallWins(own, cfg) };
   evidence.parts = computedParts(evidence, cfg);
-  evidence.outlook = growthOutlook(evidence.stats ?? nicheStats([], cfg, now), cfg, 0);
+  const alts = alternatives(dir, () => evidence.parts);
+  if (typeof alts === 'string') return alts;
+  evidence.outlook = growthOutlook(evidence.stats ?? nicheStats([], cfg, now), cfg, 0, subjectOf(evidence.idea));
   const sampleFailed = evidence.failures?.sample;
   const parts = [...evidence.parts, ...judgeParts(judge, cfg)];
   const { total, partial, capped } = overall(parts, evidence.stats, cfg);

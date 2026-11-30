@@ -39,6 +39,8 @@ export interface IdeaInput {
   effortDays: number;
   trendLifeDays: number;
   /** the rough package at the idea pick (R1, R4): what a stranger sees, and why it should work; evidence gathered before this was asked for has none */
+  /** what the viewer sees first and how much of the video is a terminal (asked for, never scored); older evidence has none */
+  watch?: { first15s: string; terminalShare: string };
   package: { promise: string; title: string; thumbnail: string; outlierWhy: string; twist: string };
   /** the add-pitches fields except scores */
   pitch: Record<string, unknown>;
@@ -51,6 +53,10 @@ export interface NicheStats {
   winners: number;
   smallWinners: number;
   breakoutShare: number | null;
+  /** the bar smallWinners was counted with; absent in evidence from before there was one (then it is winnerX) */
+  smallWin?: { minX: number; minViews: number };
+  /** wins on channels whose usual views are very low: a channel that was asleep, not proof of demand */
+  sleepyWins?: number;
   thin: boolean;
   day28: { p25: number; p50: number; p75: number } | null;
   viewsPerDay: number | null;
@@ -174,7 +180,7 @@ export interface ScoredIdea {
   pitchId: string | null;
   saved: string;
   /** links to alternative reports, when this idea has them */
-  alternatives?: { title: string; report: string; total: number; family?: string }[];
+  alternatives?: { title: string; report: string; total: number; family?: string; /** code points this alternative shares with the main idea */ sharedPoints?: number }[];
   /** Idea rules the pitch itself misses, found by code (R1, R4, R35, R41) */
   ruleWarnings?: { rule: string; message: string }[];
   /** hook/pick.json exists for the video; until then the titles are placeholders */
