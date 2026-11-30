@@ -294,6 +294,13 @@ test('yt youtube writes are allowed for agents (owner 2026-11-29: "i want auto y
   }
 })
 
+test('yt archive clean asks in any folder; the other archive commands do not', () => {
+  for (const kind of ['video', 'other']) {
+    for (const c of ['yt archive clean --yes "ok"', '/a/b/bin/yt archive clean', 'cd ~/x && yt archive clean --yes ok', 'node /r/tools/archive/archive.mjs clean --yes ok', "bash -c 'yt archive clean --yes ok'"]) assert.equal(decidePreBash(c, ctx({ kind })).decision, 'ask', `${kind}: ${c}`)
+    for (const c of ['yt archive plan', 'yt archive status --all', 'yt archive push', 'grep -rn "archive clean" docs', 'git commit -m "yt archive clean checks the bucket"']) assert.equal(decidePreBash(c, ctx({ kind })).decision, 'allow', `${kind}: ${c}`)
+  }
+})
+
 test('a Private upload asks the owner every time, in any folder; its preview and a public upload do not change (owner 2026-11-30)', () => {
   for (const kind of ['video', 'foundation', 'none']) {
     for (const c of ['yt youtube upload-private --yes', 'cd ~/x && yt youtube upload-private shorts/a/cut.json --yes', 'yt youtube upload-private --preview; yt youtube upload-private', 'node /r/tools/youtube/youtube.mjs upload-private --again', "bash -c 'yt youtube --channel story upload-private --yes'"]) {

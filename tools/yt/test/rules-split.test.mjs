@@ -71,6 +71,8 @@ const ADDED = [
 
 // Original bullets the owner changed later: the original, then its wording now. Changed on purpose, never by accident.
 const CHANGED = new Map([
+  // 2026-12-01, owner on yt archive: "Recordings are uploaded and removed from the disk"
+  ["- Never delete or overwrite raw recordings or casts. [hook: raw folders]", "- Never delete or overwrite raw recordings or casts. The one exception is `yt archive clean` on the owner's words for that video: it removes a recording only after it is in the bucket with the same hash (owner, 2026-12-01: \"Recordings are uploaded and removed from the disk\"). Never by hand, and casts in the repo stay. [hook: raw folders]"],
   // 2026-11-30, owner on the automatic flow: "only picks, storyboard and final watch"; 2026-12-01 "go ahead with your picks" (brief and storyboard are one stop)
   ["- Owner gates, in order: the idea pick, the hook, the story brief, the storyboard, each art or creative call, the packaging, the upload. Nothing moves past a gate without a named yes.", "- Owner gates, in order: the idea pick, the hook, the story brief, the storyboard, each art or creative call, the packaging, the upload. The story brief is shown with the storyboard as one stop, and one yes covers both. Nothing moves past a gate without a named yes."],
   // 2026-11-29, owner on yt youtube writes run by agents: "i want auto yes and full programmatic managing"
