@@ -19,10 +19,12 @@ function scoreCritic(expect, out) {
   return { pass: false, why: `none of ${expect.beats.map((l) => `"${l}"`).join(', ')} is among the ${expect.within} lowest scores or in leaves` }
 }
 
+// Seconds on the timeline: source seconds over the beat's speed, so a beat that is only sped up counts as shorter.
 const length = (b) => {
-  if (Number.isFinite(Number(b.dur)) && b.dur !== '' && b.dur !== null) return Number(b.dur)
+  const speed = Number(b.speed) > 0 ? Number(b.speed) : 1
+  if (Number.isFinite(Number(b.dur)) && b.dur !== '' && b.dur !== null) return Number(b.dur) / speed
   const [i, o] = [Number(b.in), Number(b.out)]
-  return Number.isFinite(i) && Number.isFinite(o) ? o - i : null
+  return Number.isFinite(i) && Number.isFinite(o) ? (o - i) / speed : null
 }
 const sameBeat = (a, b) => isDeepStrictEqual(a, b)
 
