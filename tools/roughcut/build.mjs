@@ -106,6 +106,8 @@ export function detailLines(row) {
   if (d.clipSound?.beats) out.push(`${row.name}: clip sound ${sec(d.clipSound.sec)}, ${d.clipSound.rendered} rendered, ${d.clipSound.cached} cached`)
   if (d.qa?.phases) out.push(`${row.name}: ${Object.entries(d.qa.phases).filter(([, v]) => typeof v === 'number').map(([k, v]) => `${k} ${sec(v)}`).join(', ')}`)
   else if (d.qa) out.push(`${row.name}: ${d.qa.errors} errors, ${d.qa.warnings} warnings${d.qa.mode ? ` (${d.qa.mode})` : ''}`)
+  // the owner reads these: an error that was waived, with its reason
+  for (const l of d.qa?.waivedErrors ?? []) out.push(`${row.name}: ${l}`)
   return out
 }
 

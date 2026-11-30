@@ -228,6 +228,7 @@ test('detailLines: the story step reports its warning count', () => {
 test('detailLines: a step without detail has none, and a qa step without phases shows its counts', () => {
   assert.deepEqual(detailLines({ name: 'story', ok: true, sec: 1 }), [])
   assert.deepEqual(detailLines({ name: 'qa', detail: { qa: { errors: 0, warnings: 4, mode: 'changed' } } }), ['qa: 0 errors, 4 warnings (changed)'])
+  assert.deepEqual(detailLines({ name: 'qa', detail: { qa: { errors: 0, warnings: 0, mode: 'gate', waivedErrors: ['waived error: x'] } } }), ['qa: 0 errors, 0 warnings (gate)', 'qa: waived error: x'])
   assert.match(summaryText([{ name: 'story', ok: true, sec: 1 }], 1, true), /story +ok +1\.0 s\n +total +ok +1\.0 s/)
 })
 

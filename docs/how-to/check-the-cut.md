@@ -100,6 +100,7 @@ The rules, from `tools/roughcut/lib/qa-waivers.mjs`:
 - A name must be a known rule or a family. A family is the part of a rule before its dash, so `"spot"` waives `spot-flicker`, `spot-jump`, `spot-short`, `spot-boxes`, `spot-slide` and `spot-text`. An unknown name is an error.
 - Privacy rules (`privacy`, `privacy-account`, `privacy-path`, `privacy-leak`, `privacy-text`) cannot be waived. Fix what is on screen.
 - A cut that really is in the footage, such as a command printing its result in the middle of a beat, is waived with `in-beat-jump`.
+- Every waived error goes to the owner with its reason. `yt cut qa --gate` and the end of `yt build` print one `waived error:` line for each, and the QA agent's report repeats them.
 - On a gate, the report lists waivers whose beat's source file changed since the last gate, because the reason may no longer hold.
 
 Waive a real exception. Do not ignore the gate.
