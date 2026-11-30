@@ -15,10 +15,10 @@ const write = (f, v) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs
 
 // ---- the case file
 
-test('the checked-in case file is valid and has 13 routing and 4 response cases', () => {
+test('the checked-in case file is valid and has 14 routing and 4 response cases', () => {
   const { cases, problems } = readCases()
   assert.deepEqual(problems, [])
-  assert.equal(cases.routing.length, 13)
+  assert.equal(cases.routing.length, 14)
   assert.equal(cases.responses.length, 4)
 })
 

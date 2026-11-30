@@ -1,0 +1,43 @@
+# Draft the voice before recording
+
+There are two ways to make the voice. `voice.mode` in `video.json` says which: `lines` (or nothing) is a script the owner picks from, `free` is talk over the finished picture.
+
+## Both modes: the facts
+
+`voice-facts.json` in the video folder says what may be said, per beat label:
+
+```json
+{ "the jump fails": [
+  { "id": "f1", "text": "the hero fell through the floor", "source": "scratchpad 14:02" },
+  { "id": "f2", "text": "it's broken anyway", "source": "capture/prompts.jsonl", "kind": "owner" } ] }
+```
+
+`kind: owner` is the owner's own message, word for word. `yt voice sheet` writes `<output>/audio/voice-sheet.md` and names the beats with no facts. Beat labels must be unique.
+
+## Free mode
+
+The sheet is a talking sheet: what is on screen and up to three prompts per beat, the owner's own messages first, then the other facts on one line. Nothing on it is a line to read. Then record with `yt voice free record` (`talk-over-the-picture.md`).
+
+## Lines mode
+
+1. `/yt:script` (or the storyboard's own hint, "N beats have no voice draft") sends the `yt:script-writer` agent.
+2. The agent reads the whole phrase bank with `yt voice bank --part N`, makes templates from real lines told in the same situation, fills them with the facts and writes `voice-draft.json` (`schema/voice-draft.schema.json`): 2 or 3 versions a beat.
+3. `yt voice lint` warns. It never refuses.
+4. The owner picks, with their words. `edited` holds the line after their edit.
+5. A fresh editor puts the picked lines in `cut.json`. Then `yt voice approve`, `yt voice claims`, and the recording: the booth (`record-the-voice.md`) or the clone (`clone-the-voice.md`).
+
+## What lint looks for
+
+- `copied-words`, `copied-sentence`: 8 words in a row, or a whole sentence of two words or more, from one bank quote, also when commas set it off.
+- `unknown-bank`, `bank-not-read`, `bank-missing`: a key that isn't there, a part whose code wasn't handed back, no bank on this Mac.
+- `no-fact`, `unknown-fact`: nothing backs the line, or the fact is not this beat's.
+- `too-fast`: over 2.3 words a second of the beat (a run-on line has the time of all its beats).
+- `opener`: "look", "okay" or "well" opens more than two sentences in ten beats, in the picked lines or in one version letter.
+- `time-word`, `stock`, `em-dash`, and `placeholder` on a picked line.
+- `beat-gone`, `beat-missing`: the cut changed since the draft.
+
+It can't hear whether a line is true or funny. Read every line against its facts.
+
+## The bank
+
+Real lines said in other people's videos, with the situation each was said in. It's not in this repo, because the quotes name vendors: it lives at `<outputBase>/channels/<channel id>/voice/bank.json`, or where `voice.bank` in `video.json` points. `yt voice bank` lists the situations, `--situation <name>` prints one. The moves and word counts are in `channels/agent-devlog/voice/moves.md`. A channel with no bank has no writer.

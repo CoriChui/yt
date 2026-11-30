@@ -23,6 +23,9 @@
 // yt voice build-listener
 // Builds the speech listener the booth uses (swiftc, once, into voice.booth.listen). The booth builds it itself when it is missing.
 // See docs/how-to/record-the-voice.md.
+// yt voice bank [--part N | --situation <name>] | sheet [cut.json] | lint [voice-draft.json]
+// Before a recording: the phrase bank, the sheet (the script writer's in lines mode, a talking sheet in free mode) and the
+// warnings about a voice draft. See draft.mjs and docs/how-to/draft-the-voice.md.
 // yt voice clone read|revoice|mark: the owner's cloned voice (clone.mjs, docs/how-to/clone-the-voice.md).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -182,4 +185,7 @@ else if (sub === 'booth') await booth(rest)
 else if (sub === 'build-listener') buildListenerCmd()
 else if (sub === 'free') await (await import('./free.mjs')).runFree(rest)
 else if (sub === 'clone') await (await import('./clone.mjs')).runClone(rest)
-else fail('usage: yt voice approve [--base cut.json] [--changes file.json] [--out file.json] | yt voice claims [--cut cut.json] | yt voice booth [cut.json] [--port N] | yt voice assemble [--allow-missing] | yt voice build-listener | yt voice free record|trims|approve|reject|build|retime|status | yt voice clone read|revoice|mark')
+else if (sub === 'bank') (await import('./draft.mjs')).runBank(rest)
+else if (sub === 'sheet') (await import('./draft.mjs')).runSheet(rest)
+else if (sub === 'lint') (await import('./draft.mjs')).runLint(rest)
+else fail('usage: yt voice approve [--base cut.json] [--changes file.json] [--out file.json] | yt voice claims [--cut cut.json] | yt voice booth [cut.json] [--port N] | yt voice assemble [--allow-missing] | yt voice build-listener | yt voice free record|trims|approve|reject|build|retime|status | yt voice clone read|revoice|mark | yt voice bank [--part N | --situation <name>] | yt voice sheet [cut.json] | yt voice lint [voice-draft.json]')

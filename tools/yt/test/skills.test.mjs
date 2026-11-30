@@ -74,7 +74,7 @@ for (const { kind, name, where, text } of [...skills, ...commands]) {
 
 // The sort (workspace/features/command-skills/spec.md): a procedure loads on its own, an owner gate is typed.
 const GATES = ['idea', 'hook', 'candidates', 'packaging', 'memes', 'verdict', 'shipped']
-const PROCEDURES = ['build', 'paper-edit', 'moments', 'record-prep', 'voiceover', 'music', 'sfx', 'shorts', 'start', 'after-publish']
+const PROCEDURES = ['build', 'paper-edit', 'moments', 'record-prep', 'script', 'voiceover', 'music', 'sfx', 'shorts', 'start', 'after-publish']
 
 test('the owner gates are commands and the procedures and knowledge are skills', () => {
   const cmds = commands.map(c => c.name).sort()
@@ -94,7 +94,7 @@ for (const n of PROCEDURES) {
 }
 
 const agentsDir = join(FOUNDATION_ROOT, 'agents')
-for (const name of ['editor', 'video-qa', 'critic', 'motion-designer', 'sound-designer', 'analyst', 'moments-miner']) {
+for (const name of ['editor', 'video-qa', 'critic', 'motion-designer', 'sound-designer', 'analyst', 'moments-miner', 'script-writer']) {
   test(`agents/${name} has a name and a description and no hooks or permission fields`, () => {
     const text = readFileSync(join(agentsDir, `${name}.md`), 'utf8')
     const fm = frontmatter(text)
@@ -143,6 +143,19 @@ test('music and sfx launch the sound-designer agent and never pick', () => {
   assert.match(a, /Never write `cut\.json`/)
 })
 
+test('the script writer writes the draft and never the cut, and never picks', () => {
+  const a = readFileSync(join(agentsDir, 'script-writer.md'), 'utf8')
+  assert.match(a, /Never write `cut\.json`/)
+  assert.match(a, /voice-draft\.json/)
+  assert.match(a, /yt voice bank --part/)
+  const fm = frontmatter(a)
+  assert.equal(fm.model, 'opus')
+  assert.equal(fm.effort, 'high')
+  const t = skills.find(s => s.name === 'script').text
+  assert.match(t, /yt voice sheet/)
+  assert.match(t, /free/)
+})
+
 test('after-publish hands the reading to the analyst agent and never edits config itself', () => {
   const t = skills.find(s => s.name === 'after-publish').text
   assert.match(t, /analyst agent/)
@@ -157,6 +170,7 @@ const AGENT_OWNS = {
   music: 'sound-designer',
   sfx: 'sound-designer',
   moments: 'moments-miner',
+  script: 'script-writer',
   'after-publish': 'analyst',
   'motion-craft': 'motion-designer',
   '3d': 'motion-designer',

@@ -1,0 +1,44 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "voice-draft.json",
+  "description": "The script writer's draft: per beat two or three versions of the line (none for a beat left silent on purpose), each with its template, the phrase bank entry it came from and the facts it uses. The owner picks; a pick carries the owner's own words. yt voice lint checks it. Nothing here reaches cut.json by itself.",
+  "type": "object",
+  "required": ["version", "bankRead", "beats"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "const": 1 },
+    "bankRead": { "description": "The code at the end of every part of the bank that was read (yt voice bank --part N).", "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "beats": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["label", "versions"],
+        "additionalProperties": false,
+        "dependencies": { "picked": ["words"], "words": ["picked"], "edited": ["picked"] },
+        "properties": {
+          "label": { "type": "string", "minLength": 1 },
+          "versions": {
+            "anyOf": [{ "type": "array", "maxItems": 0 }, { "type": "array", "minItems": 2, "maxItems": 3, "items": { "$ref": "#/definitions/version" } }]
+          },
+          "picked": { "type": "string", "minLength": 1 },
+          "edited": { "description": "The picked line after the owner's edit.", "type": "string", "minLength": 1 },
+          "words": { "description": "What the owner said when they picked it, in their own words.", "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "version": {
+      "type": "object",
+      "required": ["id", "text", "template", "bank", "facts"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[0-9]+[abc]$" },
+        "text": { "type": "string", "minLength": 1 },
+        "template": { "type": "string", "minLength": 1 },
+        "bank": { "type": "string", "minLength": 1 },
+        "facts": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+      }
+    }
+  }
+}

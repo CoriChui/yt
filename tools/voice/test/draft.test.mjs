@@ -1,0 +1,154 @@
+// The lint of a voice draft: what it warns about, and what it leaves alone. Warnings only; the owner picks.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import { validate } from '../../core/lib/validate.mjs'
+import { draftProblems, lintDraft } from '../lib/draft.mjs'
+import { bankParts } from '../lib/bank.mjs'
+
+const OPENING = { bannedPhrases: ["it's worth noting"], bannedPatterns: [] }
+const QUOTE = 'Why is your crafting table at the bottom? Oh boy. Very strategic.'
+const facts = [{ id: 'f1', text: 'it broke', source: 's' }, { id: 'f2', text: 'x', source: 's' }, { id: 'f3', text: 'y', source: 's' }]
+const beat = (label, i = 0, sec = 20) => ({ beat: i + 1, label, start: i * sec, sec, maxWords: Math.floor(sec * 2.3), ownSound: false, covered: false, voice: '', facts })
+const version = (id, text, o = {}) => ({ id, text, template: 't', bank: 'b001', facts: ['f1'], ...o })
+
+// a one-beat, 20 s draft with two versions; only version a is under test
+function one(text, o = {}) {
+  const bank = o.bank === null ? null : [{ key: 'b001', situation: 'x', quote: o.quote ?? QUOTE }]
+  const bankRead = o.bankRead ?? (bank ? bankParts(bank).map((p) => p.code) : [])
+  const a = version('1a', text, { ...(o.facts ? { facts: o.facts } : {}), ...(o.key ? { bank: o.key } : {}) })
+  return {
+    draft: { version: 1, bankRead, beats: [{ label: o.label ?? 'a', versions: [a, version('1b', 'The flap is gone.')], ...(o.picked ? { picked: '1a', words: 'yes' } : {}), ...(o.edited ? { edited: o.edited } : {}) }] },
+    beats: [beat('a')], bank, opening: OPENING,
+  }
+}
+const run = (text, o = {}) => lintDraft(one(text, o)).map((w) => w.id)
+function many(n, text) {
+  const beats = Array.from({ length: n }, (_, i) => beat(`l${i}`, i))
+  return { beats, bank: [{ key: 'b001', situation: 'x', quote: QUOTE }], opening: OPENING, draft: { version: 1, bankRead: bankParts([{ key: 'b001', situation: 'x', quote: QUOTE }]).map((p) => p.code), beats: beats.map((b, i) => ({ label: b.label, versions: [version(`${i + 1}a`, text(i)), version(`${i + 1}b`, 'The flap is gone.')] })) } }
+}
+
+test('a clean line has no warnings', () => assert.deepEqual(run('It broke, and the flap is gone.'), []))
+
+test('a short sentence lifted from the bank', () => assert.ok(run('Only down. Very strategic.').includes('copied-sentence')))
+
+test('a comma does not hide a lifted sentence', () => {
+  assert.ok(run('Only down, very strategic.').includes('copied-sentence'))
+  assert.ok(!run('Only down, very strategic move.').includes('copied-sentence'))
+})
+
+test('one common word as a sentence is not a copy', () => assert.deepEqual(run('Right. It broke.', { quote: 'Right. And then it went.' }), []))
+
+test('eight words in a row from one quote', () => {
+  assert.ok(run('so why is your crafting table at the bottom', {}).includes('copied-words'))
+  assert.ok(!run('why is your crafting table at the top', {}).includes('copied-words'))
+})
+
+test('curly quotes and case do not hide a copy', () => assert.ok(run('DON’T stop me now I am going home, again', { quote: "don't stop me now i am going home" }).includes('copied-words')))
+
+test('a bank key that does not exist', () => assert.ok(run('It broke.', { key: 'b999' }).includes('unknown-bank')))
+
+test('a line with no fact', () => assert.ok(run('It broke.', { facts: [] }).includes('no-fact')))
+
+test('a fact id that is not on the beat', () => assert.ok(run('It broke.', { facts: ['f9'] }).includes('unknown-fact')))
+
+test('47 words in 20 s is too fast, 46 is not', () => {
+  assert.ok(run(Array(47).fill('a').join(' ')).includes('too-fast'))
+  assert.ok(!run(Array(46).fill('a').join(' ')).includes('too-fast'))
+})
+
+test('the third look in ten beats, and not the second', () => {
+  const openers = (n) => lintDraft(many(10, (i) => (i < n ? 'And look at it.' : 'It broke.'))).filter((w) => w.id === 'opener').length
+  assert.equal(openers(3), 1)
+  assert.equal(openers(2), 0)
+})
+
+test('openers are counted in the lines the owner picked or edited, across letters', () => {
+  const d = many(6, () => 'It broke.')
+  d.draft.beats.forEach((b, i) => {
+    const v = b.versions[i % 2]
+    v.text = 'Look at it.'
+    Object.assign(b, { picked: v.id, words: 'yes' })
+  })
+  d.draft.beats.forEach((b, i) => { if (i > 1 && i % 2) b.versions[1].text = 'It broke.' })
+  d.draft.beats.forEach((b, i) => { if (i > 1 && i % 2) b.edited = 'Look at it.' })
+  const found = lintDraft(d).filter((w) => w.id === 'opener')
+  assert.deepEqual(found.map((w) => w.beat), ['l2', 'l3', 'l4', 'l5'])
+})
+
+test('three looks further apart than ten beats are fine', () => assert.equal(lintDraft(many(21, (i) => (i % 10 === 0 ? 'Look at it.' : 'It broke.'))).filter((w) => w.id === 'opener').length, 0))
+
+test('time words and clock times', () => {
+  for (const t of ['It took a week.', 'Three hours later it broke.', 'At 21:45 it broke.', 'Yesterday it broke.', 'By 9 pm it broke.']) assert.ok(run(t).includes('time-word'), t)
+  assert.ok(!run('It is daylight in there.').includes('time-word'))
+})
+
+test('a stock phrase and an em-dash', () => {
+  assert.ok(run("It's worth noting it broke.").includes('stock'))
+  assert.ok(run('It broke — again.').includes('em-dash'))
+})
+
+test('a placeholder warns only once it is picked', () => {
+  assert.ok(!run('We dropped it because [why].').includes('placeholder'))
+  assert.ok(run('We dropped it because [why].', { picked: true }).includes('placeholder'))
+})
+
+test('an owner edit is what gets checked for a placeholder, and it is free of the copy and fact checks', () => {
+  assert.ok(!run('We dropped it because [why].', { picked: true, edited: 'We dropped it.' }).includes('placeholder'))
+  assert.ok(!run('It broke.', { picked: true, edited: 'Very strategic.' }).includes('copied-sentence'))
+})
+
+test('a part code that was not handed back', () => assert.ok(run('It broke.', { bankRead: [] }).includes('bank-not-read')))
+
+test('no bank still lints the rest', () => {
+  assert.deepEqual(run('It broke.', { bank: null }), ['bank-missing'])
+  assert.deepEqual(run('It took a week.', { bank: null }).sort(), ['bank-missing', 'time-word'])
+})
+
+test('a beat the cut no longer has, and a beat the draft lacks', () => assert.deepEqual(run('It broke.', { label: 'old' }).sort(), ['beat-gone', 'beat-missing']))
+
+test('own-sound and covered beats, and beats left silent on purpose, are not missing', () => {
+  const d = one('It broke.')
+  d.beats.push({ ...beat('b', 1), ownSound: true }, { ...beat('c', 2), covered: true }, beat('d', 3))
+  d.draft.beats.push({ label: 'd', versions: [] })
+  assert.deepEqual(lintDraft(d), [])
+})
+
+test('every warning names its beat and version', () => {
+  const [w] = lintDraft(one('It took a week.'))
+  assert.deepEqual([w.beat, w.version, w.id], ['a', '1a', 'time-word'])
+  assert.match(w.detail, /week/)
+})
+
+test('the schema takes a good draft and refuses a pick without the owner\'s words', () => {
+  assert.deepEqual(validate('voice-draft', one('It broke.').draft), [])
+  assert.deepEqual(validate('voice-draft', one('It broke.', { picked: true }).draft), [])
+  const d = one('It broke.', { picked: true }).draft
+  delete d.beats[0].words
+  assert.ok(validate('voice-draft', d).length)
+  const single = one('It broke.').draft
+  single.beats[0].versions.pop()
+  assert.ok(validate('voice-draft', single).length)
+})
+
+test('a pick that is not one of the versions, and a label twice, are problems', () => {
+  const d = one('It broke.', { picked: true }).draft
+  d.beats[0].picked = '9z'
+  assert.deepEqual(draftProblems(d), ['beat "a": picked "9z" is not one of its versions'])
+  const twice = one('It broke.').draft
+  twice.beats.push(structuredClone(twice.beats[0]))
+  assert.ok(draftProblems(twice).includes('two beats are labelled "a"'))
+})
+
+test('a version id may come back on another beat, not on its own', () => {
+  const d = one('It broke.').draft
+  d.beats.push({ label: 'b', versions: structuredClone(d.beats[0].versions) })
+  assert.deepEqual(draftProblems(d), [])
+  d.beats[1].versions[1].id = '1a'
+  assert.deepEqual(draftProblems(d), ['beat "b": version id "1a" is used twice'])
+})
+
+test('the facts schema takes a good file and refuses a fact with no source', () => {
+  assert.deepEqual(validate('voice-facts', { a: [{ id: 'f1', text: 'x', source: 's', kind: 'owner' }] }), [])
+  assert.ok(validate('voice-facts', { a: [{ id: 'f1', text: 'x' }] }).length)
+})
