@@ -34,6 +34,8 @@ export interface IdeaInput {
   searches: string[];
   /** the main topic, for the crowding check and the signal match */
   topic: string;
+  /** up to 2 searches naming the idea's mechanic in other people's words, for the rival search (the package title is always searched) */
+  rivalSearches?: string[];
   effortDays: number;
   trendLifeDays: number;
   /** the rough package at the idea pick (R1, R4): what a stranger sees, and why it should work; evidence gathered before this was asked for has none */
@@ -119,6 +121,10 @@ export interface Judge {
   impact: JudgePart;
   feasibility: JudgePart & { pass: boolean };
   stranger: Stranger;
+  /** ids of the signals that really are about this idea; needed when the evidence lists any */
+  matches?: string[];
+  /** urls of the videos that are the same idea; needed when the evidence lists any rivals */
+  rivals?: string[];
   grades: { entertaining: number; useful: number; trendy: number };
   rulesOk: boolean;
   /** the Idea rule ids (creator-rules.md) the scorer applied; required when rulesOk is true */
@@ -140,8 +146,11 @@ export interface Evidence {
   idea: IdeaInput;
   sample: NicheVideo[];
   stats: NicheStats | null;
+  /** the rivals the scorer confirmed (scored.json only; null until then). Before match rule 3: recent topic videos that matched on words */
   made: RecentVideo[] | null;
-  /** how many recent videos on the topic the crowding check looked at (made keeps the ones about the idea) */
+  /** the 12-month search on the idea's own words, every video found; null when not searched. Absent before match rule 3 */
+  rivalsChecked?: RecentVideo[] | null;
+  /** how many videos the crowding check looked at */
   madeChecked: number | null;
   /** every suggestion YouTube gave for the idea's searches (each is a q: ref) */
   suggestions: string[] | null;

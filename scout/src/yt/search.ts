@@ -25,9 +25,11 @@ export type Window = { days: number; sp: string };
 
 export interface SearchOpts {
   max: number;
-  /** Only videos uploaded within the window, most viewed first. Without it the order is YouTube's relevance. */
+  /** Only videos uploaded within the window, most viewed first unless `relevance`. Without it the order is YouTube's relevance. */
   window?: Window;
   now?: Date;
+  /** With a window: keep YouTube's relevance order instead of most viewed first. */
+  relevance?: boolean;
   /** Tags the API calls in quota_log, so a run can count its own units. */
   source?: string;
 }
@@ -109,7 +111,7 @@ async function fill(hits: SearchHit[], source?: string): Promise<void> {
 async function apiHits(q: string, opts: SearchOpts, now: Date): Promise<SearchHit[]> {
   const params: Record<string, string | number> = { part: 'id', type: 'video', maxResults: opts.max, q };
   if (opts.window) {
-    params.order = 'viewCount';
+    params.order = opts.relevance ? 'relevance' : 'viewCount';
     params.publishedAfter = new Date(now.getTime() - opts.window.days * 86400_000).toISOString();
   }
   const data = await ytGet<{ items?: Array<{ id?: { videoId?: string } }> }>('search', params, { source: opts.source });
@@ -131,7 +133,7 @@ export async function searchVideos(q: string, opts: SearchOpts, deps: SearchDeps
   if (opts.window) {
     const from = now.getTime() - opts.window.days * 86400_000;
     hits = hits.filter((h) => h.publishedAt === null || new Date(h.publishedAt).getTime() >= from);
-    hits.sort((a, b) => (b.views ?? -1) - (a.views ?? -1));
+    if (!opts.relevance) hits.sort((a, b) => (b.views ?? -1) - (a.views ?? -1));
   }
   return hits;
 }

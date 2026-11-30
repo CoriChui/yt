@@ -11,6 +11,7 @@ import { compareIdeas, gatherIdea, ideaDir, scoreIdea } from '../../src/idea/run
 import { getState, setState } from '../../src/db.js';
 import { pacificDay } from '../../src/time.js';
 import { runSweep } from '../../src/session/sweep.js';
+import { upsertSignal } from '../../src/hooks/types.js';
 import type { FinderRun } from '../../src/idea/sample.js';
 import type { IdeaInput } from '../../src/idea/types.js';
 
@@ -34,7 +35,7 @@ const finder = async (cfgPath: string) => {
   const c = JSON.parse(readFileSync(cfgPath, 'utf8')) as { out: string };
   writeFileSync(join(c.out, 'outliers.json'), JSON.stringify(Array.from({ length: 14 }, (_, i) => row(i, 1000 * (i + 1), 2000))));
 };
-const stubs = { run: finder, made: async () => [{ url: 'u', title: 'A timer from a one-page spec', channel: 'X', views: 3000 }], suggest: async () => ['ai build app from scratch'] };
+const stubs = { run: finder, rivals: async () => [{ url: 'u', title: 'A timer from a one-page spec', channel: 'X', views: 3000 }], suggest: async () => ['ai build app from scratch'] };
 const judge = {
   stranger: {
     line: 'Three AIs build the same game. One cheats.',
@@ -42,6 +43,7 @@ const judge = {
   },
   packaging: { score: 70, why: 'stands apart', refs: ['o:v1'] }, impact: { score: 60, why: 'opens a series', refs: ['channel.md'] },
   feasibility: { score: 85, why: 'four days', refs: ['effortDays'], pass: true }, grades: { entertaining: 4, useful: 3, trendy: 4 },
+  matches: [], rivals: ['u'],
   rulesOk: true, rulesApplied: ['R1', 'R4', 'R35', 'R41'], strong: 'small channels win', risk: 'a small build', better: 'one prompt only',
 };
 
@@ -85,27 +87,47 @@ describe('gatherIdea', () => {
     expect(existsSync(join(e.dir, 'evidence.json'))).toBe(true);
     expect(e.parts.map((p) => p.key)).toEqual(['demand', 'breakout', 'competition', 'trend', 'influence']);
     expect(e.sample.length).toBe(14);
-    expect(e.made?.length).toBe(1);
+    expect(e.made).toBeNull();
+    expect(e.rivalsChecked?.length).toBe(1);
+    expect(e.matchRule).toBe(3);
     expect(e.outlook.views).not.toBeNull();
     expect(e.failures).toEqual({});
   });
-  it('counts only made videos about the same idea', async () => {
-    const made = async () => [
-      { url: 'u1', title: 'A timer from a spec on one page', channel: 'A', views: 3000 },
-      { url: 'u2', title: 'Building real-time animation with a big model', channel: 'B', views: 19000000 },
-    ];
-    const e = await gatherIdea(idea(), { now: NOW, cfg, ...stubs, made, log: () => {} });
-    expect(e.made?.map((m) => m.url)).toEqual(['u1']);
+  const twenty = Array.from({ length: 20 }, (_, i) => ({ url: `r${i}`, title: `Video ${i}`, channel: 'A', views: 100 * i }));
+  it('searches rivals by the package title and the idea\'s own rival searches, and keeps every video for the scorer', async () => {
+    const asked: string[][] = [];
+    const rivals = async (q: string[]) => { asked.push(q); return twenty; };
+    const e = await gatherIdea(idea({ rivalSearches: ['one prompt timer'] }), { now: NOW, cfg, ...stubs, rivals, log: () => {} });
+    expect(asked).toEqual([['I gave an agent one page', 'one prompt timer']]);
+    expect(e.rivalsChecked).toHaveLength(20);
+    const c = e.parts.find((p) => p.key === 'competition')!;
+    expect(c.score).toBeNull();
+    expect(c.failed).toBe('waiting for the scorer to confirm the rivals');
+    const brief = readFileSync(join(e.dir, 'judge-brief.md'), 'utf8');
+    expect(brief).toContain('`r19` Video 19');
   });
-  it('does not count videos that only share the search topic words, and records the match rule', async () => {
-    const made = async () => [
-      { url: 'u1', title: 'An agent builds a timer app in one day', channel: 'A', views: 3000 },
-      { url: 'u2', title: 'Timer for beginners', channel: 'B', views: 9000 },
-      { url: 'u3', title: 'Building a spec timer with one page', channel: 'C', views: 900 },
-    ];
-    const e = await gatherIdea(idea(), { now: NOW, cfg, ...stubs, made, log: () => {} });
-    expect(e.made?.map((m) => m.url)).toEqual(['u3']);
-    expect(e.matchRule).toBe(2);
+  it('refuses more than 2 rival searches', async () => {
+    await expect(gatherIdea(idea({ rivalSearches: ['a', 'b', 'c'] }), { now: NOW, cfg, ...stubs, log: () => {} })).rejects.toThrow('at most 2');
+  });
+  it('counts only the rivals and signals the scorer confirmed', async () => {
+    for (const [id, title] of [['hn:1', 'A timer from one page spec'], ['hn:2', 'One page about spec sheets']]) {
+      upsertSignal({ id, source: 'hn', url: id, title, score: 100 }, NOW);
+    }
+    const e = await gatherIdea(idea(), { now: NOW, cfg, ...stubs, rivals: async () => twenty, log: () => {} });
+    expect(e.signals.recent.map((r) => r.id).sort()).toEqual(['hn:1', 'hn:2']);
+    const score = (over: object) => {
+      writeFileSync(join(e.dir, 'judge.json'), JSON.stringify({ ...judge, matches: [], rivals: [], ...over }));
+      return scoreIdea(e.dir, NOW, { cfg, ledger, save: false });
+    };
+    const value = (s: ReturnType<typeof score>, k: string) => (typeof s === 'string' ? s : s.parts.find((p) => p.key === k)?.score);
+    const none = score({});
+    expect([value(none, 'competition'), value(none, 'trend'), value(none, 'influence')]).toEqual([100, 0, 0]);
+    const some = score({ matches: ['hn:1'], rivals: ['r1', 'r2'] });
+    expect([value(some, 'competition'), value(some, 'trend'), value(some, 'influence')]).toEqual([90, 20, 20]);
+    expect(score({ matches: undefined })).toMatch(/^judge\.json: matches is missing/);
+    expect(score({ rivals: undefined })).toMatch(/^judge\.json: rivals is missing/);
+    expect(score({ rivals: ['nope'] })).toMatch(/rivals names "nope", which is not one of/);
+    expect(score({ matches: ['hn:9'] })).toMatch(/matches names "hn:9"/);
   });
   it('rescoring evidence gathered with the old rule fails the parts that depend on it', async () => {
     const e = await gatherIdea(idea(), { now: NOW, cfg, ...stubs, log: () => {} });
@@ -117,9 +139,9 @@ describe('gatherIdea', () => {
     if (typeof s === 'string') throw new Error(s);
     for (const k of ['competition', 'trend', 'influence']) expect(s.parts.find((p) => p.key === k)?.failed).toMatch(/old match rule/);
   });
-  it('the quick pass skips the made search without calling it a failure', async () => {
-    const e = await gatherIdea(idea(), { now: NOW, cfg, ...stubs, cheap: true, made: async () => { throw new Error('should not run'); }, log: () => {} });
-    expect(e.made).toBeNull();
+  it('the quick pass skips the rival search without calling it a failure', async () => {
+    const e = await gatherIdea(idea(), { now: NOW, cfg, ...stubs, cheap: true, rivals: async () => { throw new Error('should not run'); }, log: () => {} });
+    expect(e.rivalsChecked).toBeNull();
     expect(e.failures).toEqual({});
     expect(e.parts.find((p) => p.key === 'competition')?.failed).toBe('not checked in the quick pass');
   });
@@ -134,19 +156,12 @@ describe('gatherIdea', () => {
     await gatherIdea(idea(), { now: NOW, cfg, ...stubs, log: (l) => lines.push(l) });
     expect(lines[0]).toMatch(/about 3 to 9 minutes/);
   });
-  it('records how many recent videos the crowding check looked at', async () => {
-    const made = async () => [
-      { url: 'u1', title: 'An agent builds a timer app in one day', channel: 'A', views: 3000 },
-      { url: 'u2', title: 'Unrelated', channel: 'B', views: 9 },
-    ];
-    expect((await gatherIdea(idea(), { now: NOW, cfg, ...stubs, made, log: () => {} })).madeChecked).toBe(2);
-  });
-  it('tags the finder and made-it calls with one source per gather run, so the sweep reserve can count each run', async () => {
+  it('tags the finder and rival calls with one source per gather run, so the sweep reserve can count each run', async () => {
     const seen: Array<string | undefined> = [];
     const run = async (p: string, opts?: { source?: string }) => { seen.push(opts?.source); await finder(p); };
-    const made = async (_t: string, _n: Date, source?: string) => { seen.push(source); return []; };
-    await gatherIdea(idea(), { now: NOW, cfg, ...stubs, run, made, log: () => {} });
-    await gatherIdea(idea(), { now: NOW, cfg, ...stubs, run, made, log: () => {} });
+    const rivals = async (_q: string[], _n: Date, source?: string) => { seen.push(source); return []; };
+    await gatherIdea(idea(), { now: NOW, cfg, ...stubs, run, rivals, log: () => {} });
+    await gatherIdea(idea(), { now: NOW, cfg, ...stubs, run, rivals, log: () => {} });
     expect(seen).toHaveLength(4);
     expect(seen[0]).toMatch(/^gather:/);
     expect(seen[1]).toBe(seen[0]);

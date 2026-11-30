@@ -111,7 +111,7 @@ function header(s: ScoredIdea): string {
     s.hookTested ? '' : `<span class="flag">${esc(HOOK_UNTESTED_SHORT)}</span>`,
     ...(s.ruleWarnings ?? []).map((w) => `<span class="flag">${esc(w.rule)}: ${esc(w.message)}</span>`),
   ].join(' ');
-  const meta = `Checked ${dateOf(e.at)} · ${e.idea.searches.length} searches · ${e.sample.filter((v) => !v.from).length} videos in the sample${e.made ? ` · ${e.made.length} made in 30 days` : ''}`;
+  const meta = `Checked ${dateOf(e.at)} · ${e.idea.searches.length} searches · ${e.sample.filter((v) => !v.from).length} videos in the sample${e.made ? ` · ${e.made.length} made in ${madeSpan(e)}` : ''}`;
   return `<div class="head"><div><div class="kicker">Idea report</div><h1>${esc(e.idea.title)}</h1><div class="meta">${esc(meta)}</div>${flags}</div>
 <div class="scorebox">${dropped ? '' : ring(s.total)}<div class="verdict ${s.verdict.word}"><div class="word">${VERDICT_WORD[s.verdict.word]}</div>
 <p>${dropped ? `dropped: ${esc(s.judge.ruleBroken)}` : esc(s.verdict.reason)}</p></div></div></div>`;
@@ -135,6 +135,9 @@ ${o.views ? `<div class="lbl">Where small channels in this niche land, middle ha
 <div class="notes">${o.confidence.notes.map((n) => esc(n.charAt(0).toUpperCase() + n.slice(1))).join('. ')}. Based on ${o.confidence.n} small-channel videos; ${o.confidence.checked} of your forecasts checked so far.${hiddenLine}</div></div>`;
 }
 
+/** How far back the crowding check looked: evidence from before the 12-month rival search looked at 30 days. */
+const madeSpan = (e: ScoredIdea['evidence']): string => (e.rivalsChecked === undefined ? '30 days' : '12 months');
+
 function topStats(s: ScoredIdea, cfg: IdeaConfig): string {
   const st = s.evidence.stats;
   const made = s.evidence.made;
@@ -144,7 +147,7 @@ function topStats(s: ScoredIdea, cfg: IdeaConfig): string {
 ${stat('Beat their usual views', fmt(st?.winners ?? null), `videos at ${cfg.winnerX.value}x+ their channel's usual views`)}
 ${stat('Won by small channels', st ? `${st.smallWinners}<small>/ ${st.small}</small>` : 'not known', `channels of ${fmt(cfg.smallChannel.min)} to ${fmt(cfg.smallChannel.max)} subscribers`)}
 ${stat('Views per day, typical', fmt(st?.viewsPerDay ?? null), 'among the videos that beat their usual views')}
-${stat('Made in the last 30 days', made ? String(made.length) : 'not checked', made ? 'fewer means more room' : 'skipped in the quick pass')}
+${stat(`Made in the last ${madeSpan(s.evidence)}`, made ? String(made.length) : 'not checked', made ? 'fewer means more room' : 'skipped in the quick pass')}
 </div><div class="sub">
 ${chip('Typical day-28 views', fmt(st?.day28?.p50 ?? null))}${chip('Likes per 1k views', fmt(st?.likesPer1k ?? null))}
 ${chip('Comments per 1k views', fmt(st?.commentsPer1k ?? null))}${chip('Typical length', st?.lengthMin != null ? `${Math.round(st.lengthMin)} min` : 'not known')}
@@ -197,9 +200,9 @@ function details(s: ScoredIdea): string {
   const typed = new Set((e.typed ?? []).map((t) => t.search));
   const demand = `<div class="card"><h2>Demand <em>searches YouTube suggests are marked</em></h2><div class="kv">${e.idea.searches.map((q) => `<span>${esc(q)}${typed.has(q) ? ' · <b>suggested</b>' : ''}</span><b class="num">${e.sample.filter((v) => !v.from && v.queries.includes(q)).length} videos</b>`).join('')}</div>
 <div class="tags">${(e.suggestions ?? []).slice(0, 12).map((q) => `<span class="tag">${esc(q)}</span>`).join('') || `<span class="meta">${e.suggestions === null ? 'search suggestions not known' : 'no search suggestions'}</span>`}</div></div>`;
-  const made = `<div class="card"><h2>Who already made it <em>last 30 days</em></h2>${e.made === null
+  const made = `<div class="card"><h2>Who already made it <em>last ${madeSpan(e)}</em></h2>${e.made === null
     ? `<p class="meta">${esc(e.failures.made ? `failed: ${e.failures.made}` : 'not checked in the quick pass')}</p>`
-    : e.made.length ? `<div class="kv">${e.made.map((m) => `<span>${esc(m.title)} · ${esc(m.channel)}</span><b class="num">${fmt(m.views)}</b>`).join('')}</div>` : '<p class="meta">Nobody in the last 30 days.</p>'}</div>`;
+    : e.made.length ? `<div class="kv">${e.made.map((m) => `<span>${esc(m.title)} · ${esc(m.channel)}</span><b class="num">${fmt(m.views)}</b>`).join('')}</div>` : `<p class="meta">Nobody in the last ${madeSpan(e)}.</p>`}</div>`;
   const asks = e.signals.asks.slice(0, 3);
   const impact = `<div class="card"><h2>Impact</h2><p>${esc(s.judge.impact.why)}</p>${asks.length ? `<div class="kv">${asks.map((a) => `<span>"${esc(a.text)}"</span><b class="num">${a.likes} likes</b>`).join('')}</div>` : '<p class="meta">No viewer asks matched yet.</p>'}</div>`;
   const feas = `<div class="card"><h2>Can you make it <em>${s.judge.feasibility.pass ? 'passes' : 'does not pass'}</em></h2><p>${esc(s.judge.feasibility.why)}</p></div>`;
@@ -266,7 +269,7 @@ export function renderCompare(list: ScoredIdea[], cfg: IdeaConfig): string {
     ['Beat their usual views', (s) => st(s)?.winners ?? null, (s) => fmt(st(s)?.winners ?? null), 'max'],
     ['Won by small channels', (s) => st(s)?.smallWinners ?? null, (s) => (st(s) ? `${st(s)!.smallWinners} of ${st(s)!.small}` : 'not known'), 'max'],
     ['Views per day, typical', (s) => st(s)?.viewsPerDay ?? null, (s) => fmt(st(s)?.viewsPerDay ?? null), 'max'],
-    ['Made in the last 30 days', (s) => s.evidence.made?.length ?? null, (s) => (s.evidence.made ? String(s.evidence.made.length) : 'not checked'), 'min'],
+    ['Already made it', (s) => s.evidence.made?.length ?? null, (s) => (s.evidence.made ? String(s.evidence.made.length) : 'not checked'), 'min'],
     ['Likes per 1k views', (s) => st(s)?.likesPer1k ?? null, (s) => fmt(st(s)?.likesPer1k ?? null), 'max'],
     ['Typical length', () => null, (s) => (st(s)?.lengthMin != null ? `${Math.round(st(s)!.lengthMin!)} min` : 'not known'), null],
   ];
