@@ -7,6 +7,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadConfig } from '../../core/lib/project.mjs'
 import { buildSteps, detailLines, finalLine, readHandoff, runBuild, summaryLine, summaryText, tail } from '../build.mjs'
+import { verifyDir } from '../verify.mjs'
 import { judgeReport, manualSteps, parseReport, runResolve } from '../lib/resolve-click.mjs'
 
 const { config } = loadConfig(null)
@@ -21,6 +22,19 @@ test('a round runs every check in the spec order, honesty after verify so it has
   assert.deepEqual(args(steps, 'timeline'), ['cut', 'timeline', '/v/cut.json', '--focus'])
   assert.deepEqual(args(steps, 'preview'), ['cut', 'preview', '/v/cut.json', '--focus'])
   assert.deepEqual(args(steps, 'qa'), ['cut', 'qa', '/v/cut.json', '--changed', '--gate'])
+})
+
+test('with no verify report yet, verify runs before story, which reads the text it found on screen', () => {
+  const root = tmp()
+  const c = { ...config, paths: { ...config.paths, output: path.join(root, 'out') } }
+  const cutFile = path.join(root, 'cut.json')
+  fs.writeFileSync(cutFile, '{}')
+  const first = () => names(buildSteps(cutFile, { config: c, root })).slice(0, 4)
+  assert.deepEqual(first(), ['lint', 'verify', 'story', 'coverage'])
+  const dir = verifyDir(c, cutFile)
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(path.join(dir, 'report.json'), '[]')
+  assert.deepEqual(first(), ['lint', 'story', 'coverage', 'verify'])
 })
 
 test('options: finals, a full gate, no verify, and the Resolve import last', () => {

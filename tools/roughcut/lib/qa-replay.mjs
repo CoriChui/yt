@@ -1,5 +1,5 @@
 // replayed-footage: the same source frames must not play in two beats (a replay reads as a repeated shot).
-// Beats: { n, src, inSec, durSec, speed, refrain }. A refrain beat repeats on purpose. The minimum overlap is qa.replay.minSec.
+// Beats: { n, src, inSec, durSec, refrain }; durSec is source time, so a speed change never alters the range. A refrain beat repeats on purpose. The minimum overlap is qa.replay.minSec.
 import { DEFAULT_QA } from './qa-config.mjs';
 
 /** Overlaps of source ranges per recording. Returns [{ a, b, src, from, to }], a before b. */
@@ -7,8 +7,7 @@ export function replayedRanges(beats, minSec = DEFAULT_QA.replay.minSec) {
   const by = new Map();
   for (const b of beats) {
     if (!b.src || b.inSec === undefined || b.inSec === null || !(b.durSec > 0)) continue;
-    const span = b.durSec * (b.speed ?? 1);
-    by.set(b.src, [...(by.get(b.src) ?? []), { n: b.n, from: b.inSec, to: b.inSec + span }]);
+    by.set(b.src, [...(by.get(b.src) ?? []), { n: b.n, from: b.inSec, to: b.inSec + b.durSec }]);
   }
   const out = [];
   for (const [src, list] of by) {

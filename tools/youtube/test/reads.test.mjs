@@ -96,7 +96,8 @@ test('reach gives traffic sources, and impressions with the click rate from the 
   }
   const { c, fetch } = client(routes)
   const r = await reach(c, 'v1', { today: '2026-11-18', cacheDir })
-  assert.ok(r.lines.some((l) => /YT_SEARCH 50 views/.test(l)))
+  assert.ok(r.lines.some((l) => /YouTube search 50 views, Browse features 20 views/.test(l)))
+  assert.equal(r.data.traffic[1].source, 'SUBSCRIBER')
   assert.ok(r.lines.some((l) => /2000 impressions.*6\.0% click rate/.test(l)), r.lines.join('\n'))
   assert.equal(r.data.reach.impressions, 2000)
   // a second run reads the cached report file instead of downloading it again

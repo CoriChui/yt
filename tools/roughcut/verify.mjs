@@ -78,8 +78,11 @@ export async function runVerify({ root, config, file, raw }, { only = null, writ
   try {
     if (sweep) return await runSweep({ root, config, cut, cache, languages, tmp })
     const outDir = verifyDir(config, file)
-    fs.rmSync(outDir, { recursive: true, force: true })
-    fs.mkdirSync(outDir, { recursive: true })
+    // written next to the last report and put in its place at the end: a run that stops half way leaves the last report,
+    // which the story check reads
+    const work = `${outDir}.part`
+    fs.rmSync(work, { recursive: true, force: true })
+    fs.mkdirSync(work, { recursive: true })
     const results = []
     const proofs = []
     for (const [i, b] of cut.beats.entries()) {
@@ -92,9 +95,10 @@ export async function runVerify({ root, config, file, raw }, { only = null, writ
       const verdict = judge(b, samples)
       const inClip = samples.filter(s => s.t >= b.inSec - 1e-9 && s.t <= b.inSec + b.durSec + 1e-9)
       const at = verdict.found?.[0]?.first ?? b.inSec + Math.min(1, b.durSec / 2)
-      const proof = path.join(outDir, `${String(i + 1).padStart(2, '0')}-${b.scene || 'beat'}.jpg`)
+      const proofName = `${String(i + 1).padStart(2, '0')}-${b.scene || 'beat'}.jpg`
+      const proof = path.join(outDir, proofName)
       // written below, all at once through the ffmpeg pool (the one-frame seeks into big recordings are most of the time here)
-      proofs.push(pooled(['-nostdin', '-v', 'error', '-y', '-ss', String(at), '-i', media, '-frames:v', '1', '-vf', 'scale=1280:-2', '-q:v', '4', proof]))
+      proofs.push(pooled(['-nostdin', '-v', 'error', '-y', '-ss', String(at), '-i', media, '-frames:v', '1', '-vf', 'scale=1280:-2', '-q:v', '4', path.join(work, proofName)]))
       const r = {
         beat: i + 1, scene: b.scene, label: b.label, src: b.src, timeline: fmtTimeline(starts[i].start), source: fmtSource(b.inSec), dur: b.durSec,
         ...verdict, suggestIn: verdict.suggestIn === undefined ? undefined : fmtSource(verdict.suggestIn), suggestInSec: verdict.suggestIn,
@@ -105,7 +109,9 @@ export async function runVerify({ root, config, file, raw }, { only = null, writ
       console.log(`  ${beatWhere(cut, i, starts)}  ${r.status}${extra}`)
     }
     for (const r of await Promise.all(proofs)) if (r.error || r.status !== 0) throw new Error(`ffmpeg: ${(r.stderr || String(r.error)).trim()}`)
-    fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify(results, null, 2) + '\n')
+    fs.writeFileSync(path.join(work, 'report.json'), JSON.stringify(results, null, 2) + '\n')
+    fs.rmSync(outDir, { recursive: true, force: true })
+    fs.renameSync(work, outDir)
     const count = s => results.filter(r => r.status === s).length
     console.log(`yt cut verify: ${count('ok')} ok, ${count('moved')} moved, ${count('missing')} missing, ${count('unchecked')} unchecked (no text named)`)
     console.log(`  proof frames and report.json in ${outDir}`)
