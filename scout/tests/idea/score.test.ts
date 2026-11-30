@@ -4,13 +4,14 @@ import { freshDb } from '../helpers.js';
 import { getDb } from '../../src/db.js';
 import { upsertSignal } from '../../src/hooks/types.js';
 import { loadIdeaConfig } from '../../src/idea/config.js';
-import { aboutMade, ideaTerms, matchSignals } from '../../src/idea/signals.js';
+import { aboutIdea, ideaTerms, matchSignals as match, specificTerms } from '../../src/idea/signals.js';
 import { codeParts, judgeParts, overall, readJudge as readJudgeWith, refProblem, strangerFail, strangerKeys, tieGroups, verdictOf } from '../../src/idea/score.js';
 import { suggestedAs } from '../../src/idea/signals.js';
 import type { Evidence, Judge, NicheStats, Part, SignalMatch } from '../../src/idea/types.js';
 
 const cfg = loadIdeaConfig();
 const readJudge = (raw: unknown, c = cfg) => readJudgeWith(raw, c);
+const matchSignals = (terms: string[], now: Date, c: typeof cfg, up?: Parameters<typeof match>[4]) => match(terms, terms, now, c, up);
 const NOW = new Date('2026-11-10T12:00:00Z');
 const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86400_000);
 
@@ -50,14 +51,27 @@ describe('matching rule', () => {
     expect(ideaTerms('Best free video generator boxes', cfg)).toEqual(['boxe']);
   });
   it('a plural in the title matches the singular in the idea', () => {
-    expect(aboutMade(ideaTerms('timer worlds', cfg), [], 'Timers and a world')).toBe(true);
+    const t = ideaTerms('timer worlds', cfg);
+    expect(aboutIdea(t, t, 'Timers and a world')).toBe(true);
   });
-  it('a video that only shares the search topic words is not about the idea', () => {
-    const topic = ideaTerms('ai motion graphics tools', cfg);
+  it('a title that only shares the topic words is not about the idea', () => {
     const terms = ideaTerms('An AI agent makes a motion design showreel ai motion graphics tools', cfg);
-    expect(aboutMade(terms, topic, 'Motion graphics tutorial for beginners')).toBe(false);
-    expect(aboutMade(terms, topic, 'Motion design showreel in 2026')).toBe(true);
-    expect(aboutMade(terms, topic, 'Showreel only')).toBe(false);
+    const specific = specificTerms(terms, 'ai motion graphics tools', [], cfg);
+    expect(aboutIdea(terms, specific, 'Motion graphics tutorial for beginners')).toBe(false);
+    expect(aboutIdea(terms, specific, 'Motion design showreel in 2026')).toBe(true);
+    expect(aboutIdea(terms, specific, 'Showreel only')).toBe(false);
+  });
+  // the real case that scored 100 and 74 on unrelated news
+  it('everyday and niche words do not match the voice horror game to unrelated news', () => {
+    const topic = 'i made a horror game';
+    const searches = ['i made a horror game', 'horror game devlog', 'horror game that uses your microphone', 'unreal engine horror game'];
+    const terms = ideaTerms(`A horror game in Unreal where the monster calls you with your own recorded words I Made a Horror Game Where Your Own Voice Hunts You ${topic}`, cfg);
+    const specific = specificTerms(terms, topic, searches, cfg);
+    for (const w of ['horror', 'game', 'own', 'where', 'made']) expect(specific).not.toContain(w);
+    for (const t of ['Foltyn Has His Own HORROR GAME..', 'Show HN: I built a game where you are an LLM\'s subagent', 'We made it so every custom character gets their own unique zombie version!', 'A port of the game to your own console']) {
+      expect(aboutIdea(terms, specific, t), t).toBe(false);
+    }
+    expect(aboutIdea(terms, specific, 'A monster that learns your voice')).toBe(true);
   });
 });
 
@@ -210,7 +224,7 @@ describe('codeParts', () => {
   });
   it('says how many recent videos were checked for competition', () => {
     const c = part(codeParts({ ...base, made: [], madeChecked: 50 }, cfg), 'competition');
-    expect(c.why).toBe('0 of the 50 most-viewed recent videos on the topic are about this idea');
+    expect(c.why).toBe('0 of the 50 closest videos from the last 12 months are the same idea');
   });
   it('unknown suggestions are said, not counted as none', () => {
     expect(part(codeParts({ ...base, typed: null }, cfg), 'demand').why).toMatch(/search suggestions not known/);
