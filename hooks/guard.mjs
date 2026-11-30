@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// Guard hook entry: node hooks/guard.mjs <pre-bash|pre-write|session-start|prompt>.
+// Guard hook entry: node hooks/guard.mjs <pre-bash|pre-write|session-start|prompt|pre-agent|agent-stop|stop>.
 // Reads the hook's JSON from stdin. Prints nothing outside video folders and
 // this repo, so other projects are not touched. Inside a video folder an internal
 // error still denies a command that looks dangerous (see RISKY); a harmless one
 // goes through with a warning, so a parse bug in the guard never blocks plain work.
 // prompt (the UserPromptSubmit event) and the capture half of pre-write never block: see hooks/lib/capture.mjs.
+// pre-agent, agent-stop and stop are the flow's alone and never block on an error: see hooks/lib/flow-hooks.mjs.
 // Capture also follows a session that cds out of its video folder (hooks/lib/session-video.mjs).
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
@@ -16,6 +17,7 @@ import { tiedRoot, tieSession } from './lib/session-video.mjs'
 import { decidePreBash, decidePreWrite, sessionStartSummary, spinLoopDecision, visibleBrowserDecision, visibleBrowserWriteDecision } from './lib/decide.mjs'
 
 const event = process.argv[2]
+const FLOW_ONLY = ['pre-agent', 'agent-stop', 'stop']
 const MAX = 512 * 1024 * 1024
 
 function emit(result) {
@@ -70,6 +72,15 @@ async function prompt(input, ctx) {
   note('UserPromptSubmit', lines.filter(Boolean).join('\n'))
 }
 
+async function flowOnly(input, ctx) {
+  if (!ctx?.config?.flow) return
+  if (event === 'pre-agent') note('PreToolUse', await flow((m) => m.flowAgentStart(ctx, input), null))
+  else if (event === 'agent-stop') {
+    const systemMessage = await flow((m) => m.flowAgentStop(ctx, input), null)
+    if (systemMessage) process.stdout.write(JSON.stringify({ systemMessage }))
+  }
+}
+
 let input = null
 try {
   input = JSON.parse(readFileSync(0, 'utf8') || '{}')
@@ -87,7 +98,8 @@ try {
     const c = root ? buildContext({ cwd: root, env: process.env }) : null
     return c?.kind === 'video' ? { ...c, cwd: resolve(cwd) } : null
   }
-  if (ctx) {
+  if (FLOW_ONLY.includes(event)) await flowOnly(input, captureCtx())
+  else if (ctx) {
     if (event === 'pre-bash' && process.env.YT_GUARD_FAIL_FOR_TEST) throw new Error('forced failure for the tests')
     if (event === 'pre-bash') emit(decidePreBash(input.tool_input?.command ?? '', ctx, commitDiff))
     else if (event === 'pre-write') {
@@ -114,8 +126,8 @@ try {
     else note('PreToolUse', capturePreWrite(file, captureCtx()))
   } else if (event === 'session-start') process.stdout.write((await flow((m) => m.flowFolders(cwd), [])).join('\n'))
 } catch (e) {
-  // a prompt is never blocked
-  if (event === 'prompt') process.exit(0)
+  // a prompt is never blocked, and neither is an agent or the end of a turn
+  if (event === 'prompt' || FLOW_ONLY.includes(event)) process.exit(0)
   let inVideo = false
   try { inVideo = Boolean(videoRoot({ cwd: input?.cwd ?? process.cwd(), env: process.env })) } catch { inVideo = true }
   if (inVideo) {

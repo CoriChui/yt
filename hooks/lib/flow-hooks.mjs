@@ -5,7 +5,9 @@ import { existsSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
 
+import { addLogRow } from '../../tools/capture/lib/flow.mjs'
 import { loadConfig } from '../../tools/core/lib/project.mjs'
+import { startNote, stopCheck } from '../../tools/flow/lib/agent-files.mjs'
 import { flowOf } from '../../tools/flow/lib/config.mjs'
 import { beatsSource } from '../../tools/flow/lib/inputs.mjs'
 import { overCap, totalsOf } from '../../tools/flow/lib/spend.mjs'
@@ -114,4 +116,26 @@ function folderLine(top, root, now) {
   } catch {
     return null
   }
+}
+
+/** The line for an agent about to start, or null. */
+export const flowAgentStart = (ctx, input) => (on(ctx) ? startNote(input?.tool_input) : null)
+
+/** A finished agent against its file: the line to show, or null. A wrong one is logged and marks its stage; a right one clears it. */
+export function flowAgentStop(ctx, input, { now = Date.now() } = {}) {
+  if (!on(ctx)) return null
+  const { root } = ctx
+  const found = stopCheck(input)
+  if (!found) return null
+  const { stage, ok, line } = found
+  if (stage && ok !== null) {
+    writeState(root, (s) => {
+      if (ok) delete s.mismatch[stage]
+      else s.mismatch[stage] = { line, at: new Date(now).toISOString() }
+    })
+  }
+  if (!line) return null
+  if (ok === false) addLogRow(root, { what: `agent: ${line}`, fix: stage ? 'run it again as its own type, or accept it' : '', note: '' })
+  const next = ok === false && stage ? ` The ${stage} stage counts as failed until it runs again, or the owner accepts it (yt flow accept ${stage}).` : ''
+  return `yt flow: ${line}.${next}`
 }
