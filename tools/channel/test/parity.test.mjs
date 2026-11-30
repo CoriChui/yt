@@ -100,6 +100,8 @@ function normalize(config, foundation) {
     delete c.qa.sameMoment
     // type over footage (qa-overlay.mjs) and chapters spoken before their marker (qa-chapter-ahead.mjs), also added on purpose
     delete c.qa.chapterAhead
+    // the names a video lists as cut (qa-cut-names.mjs), also added on purpose
+    delete c.qa.cutNames
     for (const k of ['typeContrast', 'typeBlurShare', 'typeBandShare']) delete c.qa.overlay?.[k]
   }
   // a music cue's duck under a draft voice, off (null) by default
@@ -179,7 +181,7 @@ test('the only keys the branch adds to the default channel config are channel an
     }
   }
   walk(old, now, '')
-  const allowed = ['audio.music.draftSpeech', 'capture', 'channel', 'packaging.short', 'preview.voice.engine', 'preview.voice.guideVoice', 'qa.chapterAhead', 'qa.overlay.typeBandShare', 'qa.overlay.typeBlurShare', 'qa.overlay.typeContrast', 'qa.sameMoment', 'resolve.renderQueue', 'resolve.why.renderQueue', 'shorts.kit.captionSlot', 'audio.masterGainDb', 'voice.clone.chain', 'voice.clone.pronunciation', 'voice.clone.why.chain', 'voice.clone.why.pronunciation', 'voice.free', 'voice.mode', 'youtube']
+  const allowed = ['audio.music.draftSpeech', 'capture', 'channel', 'packaging.short', 'preview.voice.engine', 'preview.voice.guideVoice', 'qa.chapterAhead', 'qa.cutNames', 'qa.overlay.typeBandShare', 'qa.overlay.typeBlurShare', 'qa.overlay.typeContrast', 'qa.sameMoment', 'resolve.renderQueue', 'resolve.why.renderQueue', 'shorts.kit.captionSlot', 'audio.masterGainDb', 'voice.clone.chain', 'voice.clone.pronunciation', 'voice.clone.why.chain', 'voice.clone.why.pronunciation', 'voice.free', 'voice.mode', 'youtube']
   assert.deepEqual(added.filter((k) => !allowed.includes(k)), [])
   assert.deepEqual(Object.keys(now.youtube).sort(), ['projectQuota', 'why'])
 })

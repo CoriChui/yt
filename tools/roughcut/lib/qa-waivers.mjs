@@ -43,6 +43,8 @@ export const RULES = [
   'speed-note',
   // the picture shows a later chapter of its film than the voice names
   'chapter-ahead',
+  // a designed shot still shows a name the video lists as cut
+  'cut-name-on-screen',
   // words
   'banned-design-word', 'banned-voice-word', 'illustration-label', 'quote-source',
   // a draft voice in a final (never waivable)

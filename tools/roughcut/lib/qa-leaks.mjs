@@ -187,15 +187,16 @@ export function mergeRuns(frames, gap) {
  * The frames of the preview to read: [{ file, t }], t in preview seconds. fps is a number (a frame every 1/fps s) or
  * "all": every frame the picture changed in. mpdecimate drops a frame only when no block of it differs from the last
  * kept one by more than a few pixels of text, so a new line of text always keeps its frame, and a still picture costs one.
+ * from and to (seconds, to null for the end of the file) read one stretch; its first frame is always kept.
  */
-export function leakFrames(video, dir, fps = 10) {
+export function leakFrames(video, dir, fps = 10, { from = 0, to = null } = {}) {
   fs.mkdirSync(dir, { recursive: true });
   const all = fps === 'all';
   const vf = all ? 'mpdecimate,showinfo' : `fps=${fps},showinfo`;
-  const r = spawnSync('ffmpeg', ['-nostdin', '-hide_banner', '-nostats', '-i', video, '-an', '-vf', vf, '-fps_mode', 'vfr', '-q:v', '3', '-y', path.join(dir, '%06d.jpg')], { encoding: 'utf8', maxBuffer: 1024 * 1024 * 512 });
+  const r = spawnSync('ffmpeg', ['-nostdin', '-hide_banner', '-nostats', ...(from > 0 ? ['-ss', from.toFixed(6)] : []), ...(to === null ? [] : ['-t', (to - from).toFixed(6)]), '-i', video, '-an', '-vf', vf, '-fps_mode', 'vfr', '-q:v', '3', '-y', path.join(dir, '%06d.jpg')], { encoding: 'utf8', maxBuffer: 1024 * 1024 * 512 });
   if (r.error) throw new Error(`ffmpeg not found: ${r.error.message}`);
   if (r.status !== 0) throw new Error(`ffmpeg failed: ${String(r.stderr).trim().split('\n').slice(-3).join('\n')}`);
   const times = [...String(r.stderr).matchAll(/Parsed_showinfo.*?pts_time:([\d.]+)/g)].map((m) => Number(m[1]));
   const files = fs.readdirSync(dir).filter((f) => f.endsWith('.jpg')).sort();
-  return files.map((f, i) => ({ file: path.join(dir, f), t: times[i] ?? i / (all ? 30 : fps) }));
+  return files.map((f, i) => ({ file: path.join(dir, f), t: from + (times[i] ?? i / (all ? 30 : fps)) }));
 }
