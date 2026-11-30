@@ -1,6 +1,6 @@
 # Why the Agent Devlog voice sounds the way it does
 
-Background reading for `channels/agent-devlog/voice.md`. The voice file is short on purpose: the owner talks naturally, the edit trims, only the first line is planned, and the checks only warn. This page keeps the research that came before, and what changed after it.
+Background reading for `channels/agent-devlog/voice.md`. The voice file is short on purpose. In free mode the owner talks naturally, the edit trims and only the first line is planned. In lines mode the owner picks from a draft. In both the checks only warn. This page keeps the research that came before, and what changed after it.
 
 ## What changed on 2026-11-18
 
@@ -10,7 +10,22 @@ A bakeoff on the first 60 s of 34 real transcripts (24 from 9 top creators, 10 n
 
 So the checks in `channels/agent-devlog/config.json` under `speech.opening` are warnings: a greeting, a subscribe ask, "in this video", a sponsor mention, and an opening past `longSec`. The question-first, reaction-word and word-cap checks are gone. A stock phrase after the first 20 s is still a warning (`speech-banned`). They run in `yt hook score` and in the story check (`yt cut story`, `yt build`), and none of them changes an exit code. The story channel has none of this.
 
-The sections below are the research as it stood before that change. Read them as evidence and direction, not as rules for the owner to follow.
+## What changed on 2026-11-30
+
+Lines mode got a script draft (`docs/how-to/draft-the-voice.md`). Free mode stayed as it was. The owner wanted "two complete options, full scripts draft and free form".
+
+The phrase bank comes from the captions of 78 videos on 61 channels (591 lines, 32 situations). How a writer should use it was tested on ten beats of one video, by the same model and effort:
+
+- A hand-picked sheet of 99 phrases: closest to the owner's sample, repeats its openers. 63k tokens.
+- The whole bank and the findings: sharper, about twice the tokens (125k).
+- Findings only, no bank: calm and plain. 64k.
+- Templates from the whole bank: the most personality, and the most at risk of copied sentences and invented reasons. 122k. The owner picked this one.
+
+Each way has one script, and nobody scored the last three; the owner's pick is the only thing that separates them. Before that, two blind judges compared models and efforts. The same script scored 81.1 in one round and 73.2 in another, so gaps under about 8 points mean nothing. One model came first among three at high effort in both judges' lists. Higher effort showed no gain.
+
+The lint's checks exist because of what the test showed: "Very strategic." came through whole from the bank, and every writer added a reason no fact gave.
+
+The sections below are the research as it stood before 2026-11-18. Read them as evidence and direction, not as rules for the owner to follow.
 
 ## Where it came from
 
@@ -70,7 +85,7 @@ They look at the first 20 s only, and every one is a warning. A warning can be w
 
 - `yt init` adds the import to a new Agent Devlog folder. For an existing folder, `yt channel link --apply <folder>` adds it, and `yt doctor` warns when it is missing.
 - `yt channel path voice` prints the file, or exits 1 for a channel without one.
-- The hook, paper-edit, build, voiceover and shorts commands read it first. They start from the owner's words and trim only.
+- The hook, paper-edit, build, voiceover and shorts commands read it first. The hook and Shorts commands start from the owner's words and trim only. The other three do the same in free mode, and in lines mode they use the lines the owner picked, edited or said.
 - The story channel has no `voice.md` and no `speech` config. It will get its own when it has its own research.
 
 ## When to change it

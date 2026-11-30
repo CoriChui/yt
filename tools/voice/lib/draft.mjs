@@ -1,0 +1,145 @@
+// The voice draft (voice-draft.json, schema/voice-draft.schema.json): what a script can check about it. Every finding is a
+// warning; the owner picks the lines. The risks it looks for are the ones the writer test showed: a whole sentence lifted from
+// the phrase bank, a line no fact backs, too many words for the beat, and the same opener again and again.
+import { isFree } from '../../core/lib/free-voice.mjs'
+import { countWords } from '../../core/lib/reading.mjs'
+import { bannedIn } from '../../core/lib/speech.mjs'
+import { findEmDashes } from '../../core/lib/text-rules.mjs'
+import { voiceRuns } from '../../roughcut/lib/voice-runs.mjs'
+import { bankParts } from './bank.mjs'
+
+const RUN = 8 // words in a row that count as copied
+const OPENERS = new Set(['look', 'okay', 'well'])
+const LEAD_INS = new Set(['and', 'so', 'but'])
+const WINDOW = 10 // beats
+const OPENER_MAX = 2
+const TIME = /\b(?:days?|weeks?|months?|hours?|minutes?|evenings?|mornings?|nights?|yesterday|tomorrow)\b|\bo['’]clock\b|\b\d{1,2}:\d{2}\b|\b\d{1,2}\s?[ap]m\b/i
+const PLACEHOLDER = /\[[^\]]+\]/
+
+const words = (t) => String(t ?? '').toLowerCase().replace(/['’]/g, '').match(/[a-z0-9]+/g) ?? []
+const split = (t, at) => String(t ?? '').split(at).map((s) => words(s)).filter((w) => w.length)
+const sentences = (t) => split(t, /[.!?…]+|\n/)
+// the pieces a lifted sentence can hide in: whole sentences, and the parts of a run-on between commas
+const pieces = (t) => new Set([...sentences(t), ...split(t, /[.!?…,;:]+|\n/)].filter((w) => w.length >= 2).map((w) => w.join(' ')))
+
+/** Problems the schema can't see: a pick that is not a version, a label used twice, a version id used twice on one beat. */
+export function draftProblems(draft) {
+  const out = []
+  const labels = new Set()
+  for (const b of draft.beats) {
+    const ids = new Set() // per beat: a beat put in before a picked one shifts the numbers, and the pick keeps its id
+    if (labels.has(b.label)) out.push(`two beats are labelled "${b.label}"`)
+    labels.add(b.label)
+    for (const v of b.versions) {
+      if (ids.has(v.id)) out.push(`beat "${b.label}": version id "${v.id}" is used twice`)
+      ids.add(v.id)
+    }
+    if (b.picked !== undefined && !b.versions.some((v) => v.id === b.picked)) out.push(`beat "${b.label}": picked "${b.picked}" is not one of its versions`)
+  }
+  return out
+}
+
+/** For the copy check: every run of RUN words and every whole sentence of two words or more, each with its entry's key. */
+function copyIndex(bank) {
+  const runs = new Map()
+  const whole = new Map()
+  for (const e of bank) {
+    const w = words(e.quote)
+    for (let i = 0; i + RUN <= w.length; i++) runs.set(w.slice(i, i + RUN).join(' '), e.key)
+    for (const s of sentences(e.quote)) if (s.length >= 2) whole.set(s.join(' '), e.key)
+  }
+  return { runs, whole }
+}
+
+const openers = (text) => sentences(text).map((s) => (LEAD_INS.has(s[0]) ? s[1] : s[0])).filter((w) => OPENERS.has(w)).length
+
+/** [{ id, beat, version, detail }]. bank null skips the bank checks and says so once. beats: sheetBeats. */
+export function lintDraft({ draft, beats, bank, opening }) {
+  const out = []
+  const add = (id, beat, version, detail) => out.push({ id, beat, version, detail })
+  const byLabel = new Map(beats.map((b) => [b.label, b]))
+  const index = bank ? copyIndex(bank) : null
+  const keys = new Set((bank ?? []).map((e) => e.key))
+  if (!bank) add('bank-missing', null, null, 'no phrase bank here: the copy, key and full-read checks were skipped')
+  else {
+    const missing = bankParts(bank).filter((p) => !draft.bankRead.includes(p.code)).map((p) => p.n)
+    if (missing.length) add('bank-not-read', null, null, `the draft has no code for part${missing.length > 1 ? 's' : ''} ${missing.join(', ')} of the bank, so it was not read whole, or the bank changed since`)
+  }
+
+  // what any line is checked for, the writer's or the owner's edit
+  const text = (b, id, t) => {
+    const n = countWords(t)
+    if (n > b.maxWords) add('too-fast', b.label, id, `${n} words in ${b.sec.toFixed(1)} s, room for ${b.maxWords}`)
+    const time = t.match(TIME)
+    if (time) add('time-word', b.label, id, `"${time[0]}"`)
+    for (const s of bannedIn(t, opening)) add('stock', b.label, id, `"${s}"`)
+    if (findEmDashes(t).length) add('em-dash', b.label, id, 'has an em-dash')
+  }
+
+  for (const d of draft.beats) {
+    const b = byLabel.get(d.label)
+    if (!b) {
+      add('beat-gone', d.label, null, 'the cut has no beat with this label')
+      continue
+    }
+    const known = new Set(b.facts.map((f) => f.id))
+    for (const v of d.versions) {
+      text(b, v.id, v.text)
+      if (!v.facts.length) add('no-fact', b.label, v.id, 'no fact is listed')
+      for (const f of v.facts) if (!known.has(f)) add('unknown-fact', b.label, v.id, `"${f}" is not a fact of this beat`)
+      if (!index) continue
+      if (!keys.has(v.bank)) add('unknown-bank', b.label, v.id, `"${v.bank}" is not in the bank`)
+      const w = words(v.text)
+      for (let i = 0; i + RUN <= w.length; i++) {
+        const run = w.slice(i, i + RUN).join(' ')
+        if (!index.runs.has(run)) continue
+        add('copied-words', b.label, v.id, `"${run}" is in ${index.runs.get(run)}`)
+        break
+      }
+      for (const s of pieces(v.text)) if (index.whole.has(s)) add('copied-sentence', b.label, v.id, `"${s}" is a whole sentence of ${index.whole.get(s)}`)
+    }
+    if (d.picked === undefined) continue
+    if (d.edited !== undefined) text(b, d.picked, d.edited)
+    const said = d.edited ?? d.versions.find((v) => v.id === d.picked)?.text ?? ''
+    const hole = said.match(PLACEHOLDER)
+    if (hole) add('placeholder', b.label, d.picked, `${hole[0]} still needs the owner's answer`)
+  }
+
+  const drafted = new Set(draft.beats.map((d) => d.label))
+  for (const b of beats) if (!b.ownSound && !b.covered && !drafted.has(b.label)) add('beat-missing', b.label, null, 'the draft has nothing for this beat')
+
+  // openers: over any ten beats in a row of the cut, in the lines the owner picked (as edited) and in each version letter
+  const picked = (d) => {
+    const v = d.versions.find((x) => x.id === d.picked)
+    return v && { id: v.id, text: d.edited ?? v.text }
+  }
+  const warned = new Set()
+  for (const line of [picked, ...['a', 'b', 'c'].map((l) => (d) => d.versions.find((x) => x.id.endsWith(l)))]) {
+    const at = []
+    for (const d of draft.beats) {
+      const b = byLabel.get(d.label)
+      const v = b && line(d)
+      for (let i = v ? openers(v.text) : 0; i > 0; i--) at.push({ n: b.beat, label: b.label, id: v.id })
+    }
+    at.sort((x, y) => x.n - y.n)
+    at.forEach((x, i) => {
+      if (i < OPENER_MAX || x.n - at[i - OPENER_MAX].n >= WINDOW || warned.has(`${x.label} ${x.id}`)) return
+      warned.add(`${x.label} ${x.id}`)
+      add('opener', x.label, x.id, `"look", "okay" or "well" opens more than ${OPENER_MAX} sentences in ten beats`)
+    })
+  }
+  return out
+}
+
+/** The line yt storyboard prints when a lines-mode cut has no voice draft yet, or null. */
+export function draftGap(raw, config, draft, hasBank) {
+  if (isFree(config) || !hasBank) return null
+  const beats = raw?.beats ?? []
+  const voiced = (b) => String(b?.voice ?? '').trim() !== ''
+  if (beats.slice(1).some(voiced)) return null
+  const drafted = new Set(Array.isArray(draft?.beats) ? draft.beats.map((d) => d?.label) : [])
+  const { owner } = voiceRuns(beats)
+  const n = beats.filter((b, i) => owner[i] < 0 && b?.ownSound !== true && !drafted.has(b?.label)).length
+  if (!n) return null
+  return `${n} beat${n === 1 ? ' has' : 's have'} no voice draft: run /yt:script`
+}

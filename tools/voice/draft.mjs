@@ -1,0 +1,104 @@
+// yt voice bank [--part N | --situation <name>] | sheet [cut.json] | lint [voice-draft.json]
+// The steps before a recording: the phrase bank, the sheet (the writer's in lines mode, a talking sheet in free mode) and the
+// warnings about a draft. None of them touches cut.json. See docs/how-to/draft-the-voice.md.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+
+import { FOUNDATION_ROOT } from '../core/lib/foundation.mjs'
+import { isFree } from '../core/lib/free-voice.mjs'
+import { expandHome, loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
+import { validate } from '../core/lib/validate.mjs'
+import { fmtTimeline } from '../roughcut/lib/timeline.mjs'
+import { bankFile, bankText, loadBank } from './lib/bank.mjs'
+import { draftProblems, lintDraft } from './lib/draft.mjs'
+import { factProblems, sampleFrom, sheetBeats, sheetText } from './lib/sheet.mjs'
+import { shortRefusal } from './lib/short-guard.mjs'
+
+function fail(msg) {
+  console.error(`yt voice: ${msg}`)
+  process.exit(1)
+}
+
+/** Runs fn and turns a thrown error into one line and exit 1. */
+function orFail(fn) {
+  try {
+    return fn()
+  } catch (e) {
+    return fail(e.message)
+  }
+}
+
+function project() {
+  const root = resolveProjectRoot({ cwd: process.cwd(), env: process.env })
+  if (!root) fail('run it in a video folder (no video.json found)')
+  return { root, config: loadConfigOrExit(root, 'yt voice').config }
+}
+
+function readJson(file, what) {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'))
+  } catch (e) {
+    return fail(`could not read ${what} ${file}: ${e.message}`)
+  }
+}
+
+/** The beats of a cut with their facts; stops on a broken facts file. */
+function loadBeats({ root, config }, cutFile, cmd) {
+  const noShort = shortRefusal(cutFile, root, cmd)
+  if (noShort) fail(noShort)
+  if (!existsSync(cutFile)) fail(`no cut list at ${cutFile}`)
+  const raw = readJson(cutFile, 'the cut list')
+  const factsFile = join(root, 'voice-facts.json')
+  const facts = existsSync(factsFile) ? readJson(factsFile, 'the facts') : {}
+  const bad = validate('voice-facts', facts)
+  if (bad.length) fail(bad.join('\n'))
+  const beats = orFail(() => sheetBeats(raw, config, facts))
+  return { beats, problems: factProblems(facts, beats.map((b) => b.label)) }
+}
+
+export function runBank(args) {
+  const { config } = project()
+  const usage = 'usage: yt voice bank [--part N | --situation <name>]'
+  const [flag, value, ...more] = args
+  if (more.length || (flag !== undefined && (!['--part', '--situation'].includes(flag) || value === undefined))) fail(usage)
+  const opt = flag === '--part' ? { part: Number(value) } : flag === '--situation' ? { situation: value } : {}
+  console.log(orFail(() => bankText(loadBank(bankFile(config)), opt)))
+}
+
+export function runSheet(args) {
+  if (args.length > 1 || args[0]?.startsWith('--')) fail('usage: yt voice sheet [cut.json]')
+  const p = project()
+  const { beats, problems } = loadBeats(p, resolve(p.root, expandHome(args[0] ?? 'cut.json')), 'sheet')
+  const voiceMd = join(FOUNDATION_ROOT, 'channels', p.config.channel.id, 'voice.md')
+  const sample = existsSync(voiceMd) ? sampleFrom(readFileSync(voiceMd, 'utf8')) : null
+  const free = isFree(p.config)
+  const dir = join(p.config.paths.output, 'audio')
+  mkdirSync(dir, { recursive: true })
+  const file = join(dir, 'voice-sheet.md')
+  writeFileSync(file, sheetText(beats, { free, sample }))
+  for (const w of problems) console.log(`warning: ${w}`)
+  console.log(`wrote ${file}: ${beats.length} beats, ${free ? 'a talking sheet (free mode)' : 'the writer\'s sheet (lines mode)'}`)
+  const bare = beats.filter((b) => !b.facts.length && !b.ownSound && !b.covered).map((b) => b.label)
+  if (bare.length) console.log(`no facts: ${bare.join(', ')}`)
+}
+
+export function runLint(args) {
+  if (args.length > 1 || args[0]?.startsWith('--')) fail('usage: yt voice lint [voice-draft.json]')
+  const p = project()
+  const file = resolve(p.root, expandHome(args[0] ?? 'voice-draft.json'))
+  if (!existsSync(file)) fail(`no voice draft at ${file}`)
+  const draft = readJson(file, 'the voice draft')
+  const bad = validate('voice-draft', draft)
+  if (bad.length) fail(bad.slice(0, 8).join('\n'))
+  const wrong = draftProblems(draft)
+  if (wrong.length) fail(wrong.join('\n'))
+  const { beats, problems } = loadBeats(p, join(p.root, 'cut.json'), 'lint')
+  const f = bankFile(p.config)
+  const bank = existsSync(f) ? orFail(() => loadBank(f)) : null
+  const found = lintDraft({ draft, beats, bank, opening: p.config.speech?.opening })
+  for (const w of problems) console.log(`warning: ${w}`)
+  const at = new Map(beats.map((b) => [b.label, fmtTimeline(b.start)]))
+  for (const w of found) console.log([w.beat ? at.get(w.beat) ?? `"${w.beat}"` : null, w.version, `${w.id}: ${w.detail}`].filter(Boolean).join(' '))
+  const n = draft.beats.reduce((a, b) => a + b.versions.length, 0)
+  console.log(`${found.length} warning${found.length === 1 ? '' : 's'} on ${n} version${n === 1 ? '' : 's'}`)
+}

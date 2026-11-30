@@ -36,6 +36,11 @@
       "prompt": "I just stopped recording. Get the moments out of it."
     },
     {
+      "id": "script-draft",
+      "expect": "script-writer",
+      "prompt": "Draft the voice script for this cut."
+    },
+    {
       "id": "qa-gate",
       "expect": "video-qa",
       "prompt": "Check the cut before I import it into Resolve."
