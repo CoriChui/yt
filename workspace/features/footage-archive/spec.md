@@ -25,21 +25,22 @@ Deleted with no upload: what the tool can show is rebuildable. The video's own r
 ## How it tells them apart
 
 Nobody names folders. A file is taken as irreplaceable unless one of these says it can be made again:
-- it is in a place a yt tool writes and fills again from the video's lists: `preview`, `build`, `silent`, `retimed`, `storyboard`, and drafts under `motion` (the final renders a timeline uses go to the bucket anyway)
-- it is installed packages (`node_modules`) or a cache folder a tool names as its own
-- it is a numbered frame sequence, and the finished film made from it is beside it and will be in the bucket
+- it has the exact name the preview or the caption renderer gives its pieces (preview parts named by a 16-digit hash, the joined preview, the music and effect beds, the caption overlay), and no list, no timeline and no earlier push has it
+- it is in installed packages (`node_modules`). A link there is unlinked, never followed
 
-Measured on three folders (2026-12-01): the encoder tag is the same on recordings and renders, so it decides nothing. Recordings and the results of real runs sit in `run`, `races`, `replays` and `capture`, and one capture folder is 105,000 frames with no film, which the last rule rightly keeps. A wrong guess costs storage. It never loses a file.
+The first build also took whole tool folders (`build`, `silent`, `retimed`) and frame sequences with a film beside them as rebuildable. The review showed both lose files: hand-made clips sit in those folders, and a film with the same count and three matching pictures can still be another one. Both are uploads now.
 
-`plan` prints the label and the reason for each folder, so a wrong one can be seen before anything moves. The owner can still say `--keep` or `--rebuildable <folder>`.
+Measured on three folders (2026-12-01): the encoder tag is the same on recordings and renders, so it decides nothing. Recordings and the results of real runs sit in `run`, `races`, `replays` and `capture`, and one capture folder is 105,000 frames with no film. A wrong guess costs storage. It never loses a file.
+
+`plan` prints the label and the reason for each folder, so a wrong one can be seen before anything moves. The owner can still say `--keep`. Nothing can be called rebuildable by hand, since any agent could pass the flag.
 
 ## Commands
 
 - `yt archive plan`: a dry run. Prints upload, keep and delete, with counts and sizes, and the monthly cost. Names each Short whose cut or motion list points at a file that would go, since it could still be edited in Resolve but not rendered again. Writes the plan to a file with a hash.
-- `yt archive push`: uploads what the plan lists, then checks every file by hash.
+- `yt archive push [--replace <path>]`: uploads what the plan lists, then checks every file by hash. It refuses a name that holds something else in the bucket; `--replace` sets that one aside there first.
 - `yt archive clean --yes "<owner's words>"`: deletes what the plan lists.
 - `yt archive status [--all]`: size on disk, in the bucket, and what can be freed, for this video or every one.
-- `yt archive restore [--short <name>]`: downloads to the original paths. Retries on a dropped connection, skips files already there with the same hash, and never overwrites a different file.
+- `yt archive restore [--short <name>] [--outside <path>]`: downloads to the original paths. Retries on a dropped connection, skips files already there with the same hash, and never overwrites a different file. Outside the output folder it writes only what the plan here knows or `--outside` names, and never a hidden or key-like file.
 
 `--keep <path>` and `--keep-short <name>` add to what stays. They are stored in the video's `video.json` (`archive`).
 
@@ -51,7 +52,10 @@ Measured on three folders (2026-12-01): the encoder tag is the same on recording
 - a file planned for the bucket isn't there with the same hash, checked right then
 - the plan is older than any file in the folder, or its hash doesn't match
 - a keep path is missing, or the keep count isn't what the plan says
-- a file to delete is outside the output folder or is a link, or is neither rebuildable nor in the bucket with the same hash
+- the manifest does not hold a file as it is here
+- a file changed after its hash was checked
+- the output folder is a shared one, or another video uses it
+- a file to delete is outside the output folder or is a link (not in `node_modules`), or is neither rebuildable nor in the bucket with the same hash
 
 It deletes from a list of paths in the plan, one by one, never with a pattern or a shell pipe. (A pipe of `find`, `grep` and `xargs` deleted 6 of 7 keep files by hand. They came back from the bucket.) After it, every keep path is checked again. The owner's words and the totals go in the scratchpad.
 
@@ -59,7 +63,7 @@ Hidden files and files that look like keys are never uploaded, and the plan name
 
 ## Storage
 
-The bucket is the existing one, infrequent access class, with rclone doing the transfer. Object keys are the path relative to the home folder, so a restore puts each file back where Resolve looks for it. Each archive also holds a manifest: paths, sizes, hashes, the video repo's commit.
+The bucket is the existing one, with infrequent access as its default class (no upload sets a class), with rclone doing the transfer. Object keys are the path relative to the home folder, so a restore puts each file back where Resolve looks for it. Each archive also holds a manifest: paths, sizes, hashes, the video repo's commit.
 
 The key is read from the Keychain at run time and passed only to the rclone child process. The endpoint is read from a file in the user's config folder. Neither is in this repo. The tests use a fake rclone, so no test reaches the network.
 

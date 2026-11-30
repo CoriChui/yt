@@ -40,17 +40,17 @@ export function rcloneEnv({ endpoint, id, secret }, env = process.env) {
   return { ...own, RCLONE_CONFIG: '/dev/null', [`${p}TYPE`]: 's3', [`${p}PROVIDER`]: 'Cloudflare', [`${p}ACCESS_KEY_ID`]: id, [`${p}SECRET_ACCESS_KEY`]: secret, [`${p}ENDPOINT`]: endpoint, [`${p}REGION`]: 'auto', [`${p}NO_CHECK_BUCKET`]: 'true' }
 }
 
-/** Replaces the key, the secret and the endpoint in a line of rclone's output. */
-export function scrub(text, { endpoint, id, secret }) {
+/** Replaces the key, the secret, the endpoint and the bucket's name in a line of rclone's output. */
+export function scrub(text, { endpoint, id, secret, bucket }) {
   let out = String(text)
-  for (const s of [secret, id, new URL(endpoint).host, new URL(endpoint).host.split('.')[0]]) if (s) out = out.split(s).join('***')
+  for (const s of [secret, id, new URL(endpoint).host, new URL(endpoint).host.split('.')[0], bucket]) if (s) out = out.split(s).join('***')
   return out
 }
 
 /** openBucket({ home }) -> { push(paths), pull(paths), list(paths), read(path) }, all async. */
 export function openBucket({ home, env = process.env, log = () => {}, tries = TRIES, waitMs = 5000, exec = execFileSync, stopWhen = () => null, pollMs = 15000 } = {}) {
   const s = settings(home)
-  const key = { ...credentials(s.service, exec), endpoint: s.endpoint }
+  const key = { ...credentials(s.service, exec), endpoint: s.endpoint, bucket: s.bucket }
   const remote = `${REMOTE}:${s.bucket}`
 
   const once = (args, show) => new Promise((resolve, reject) => {
@@ -102,6 +102,11 @@ export function openBucket({ home, env = process.env, log = () => {}, tries = TR
     /** Uploads the files, over whatever is there. */
     async push(paths) {
       if (paths.length) await withList(paths, (f) => run(['copy', home, remote, '--files-from-raw', f, '--ignore-times', '--s3-chunk-size', '64M', ...COPY], true))
+    },
+    /** Copies one object to another key inside the bucket. */
+    async copy(from, to) {
+      for (const p of [from, to]) if (/[\n\r]/.test(p) || path.isAbsolute(p) || p.split('/').includes('..')) throw new Error(`not an object path: ${JSON.stringify(p)}`)
+      await run(['copyto', `${remote}/${from}`, `${remote}/${to}`, '--ignore-times', '--retries', '3'])
     },
     /** Downloads the files that are not on the disk. A file on the disk is never written over. */
     async pull(paths) {

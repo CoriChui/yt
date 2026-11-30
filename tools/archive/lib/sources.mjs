@@ -20,7 +20,7 @@ export function timelineSources(xml) {
 function* strings(v) {
   if (typeof v === 'string') yield v
   else if (Array.isArray(v)) for (const x of v) yield* strings(x)
-  else if (v && typeof v === 'object') for (const x of Object.values(v)) yield* strings(x)
+  else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { yield k; yield* strings(x) }
 }
 
 const stat = (p) => { try { return fs.statSync(p) } catch { return null } }
@@ -32,7 +32,7 @@ const stat = (p) => { try { return fs.statSync(p) } catch { return null } }
 export function references(values, bases, home) {
   const files = new Set()
   const dirs = new Set()
-  for (const raw of strings(values)) {
+  for (const raw of new Set(strings(values))) {
     if (!raw || raw.length > 1024 || /[\n\0]/.test(raw)) continue
     const s = raw.startsWith('file:') ? decode(raw.replace(/^file:(\/\/(localhost)?(?=\/))?/, '')) : raw
     const from = s.startsWith('~/') ? [path.join(home, s.slice(2))] : path.isAbsolute(s) ? [s] : bases.map((b) => path.join(b, s))
@@ -44,4 +44,9 @@ export function references(values, bases, home) {
     }
   }
   return { files, dirs }
+}
+
+/** The strings of a list's text: parsed, or when it is not JSON every quoted piece of it. null when it is not JSON and has to be. */
+export function listValues(text, strict) {
+  try { return JSON.parse(text) } catch { return strict ? null : [...text.matchAll(/"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'/g)].map((m) => m[1] ?? m[2]) }
 }

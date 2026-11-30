@@ -28,6 +28,7 @@ ${body}
 const list = a.includes('--files-from-raw') ? fs.readFileSync(a[a.indexOf('--files-from-raw') + 1], 'utf8').split('\\n').filter(Boolean) : []
 const at = (p) => p.startsWith('ytarchive:my-bucket') ? far + p.slice(19) : p
 if (a[0] === 'copy') for (const f of list) { const s = path.join(at(a[1]), f), d = path.join(at(a[2]), f); if (!fs.existsSync(s)) continue; if (a.includes('--ignore-existing') && fs.existsSync(d)) continue; fs.mkdirSync(path.dirname(d), { recursive: true }); fs.copyFileSync(s, d) }
+if (a[0] === 'copyto') { fs.mkdirSync(path.dirname(at(a[2])), { recursive: true }); fs.copyFileSync(at(a[1]), at(a[2])) }
 if (a[0] === 'lsjson') console.log(JSON.stringify(list.filter((f) => fs.existsSync(path.join(far, f))).map((f) => { const b = fs.readFileSync(path.join(far, f)); return { Path: f, Size: b.length, Hashes: f.includes('nohash') ? undefined : { md5: crypto.createHash('md5').update(b).digest('hex') } } })))
 if (a[0] === 'cat') process.stdout.write(fs.readFileSync(at(a[1])))
 `)
@@ -48,6 +49,9 @@ test('push, list, read and pull by home-relative names', async (t) => {
   assert.deepEqual([...l], [[names[0], { size: Buffer.byteLength(`x ${names[0]}`), md5: md5(`x ${names[0]}`) }], [names[1], { size: Buffer.byteLength(`x ${names[1]}`), md5: null }]])
   assert.equal(await b.read(names[0]), `x ${names[0]}`)
   assert.equal(await b.read('Movies/none.mp4'), null)
+  await b.copy(names[0], 'Movies/yt/a b/archive/replaced/x/y.mp4')
+  assert.equal(await b.read('Movies/yt/a b/archive/replaced/x/y.mp4'), `x ${names[0]}`)
+  await assert.rejects(b.copy('a', '../b'), /not an object path/)
   fs.rmSync(path.join(f.home, names[0]))
   f.write(names[1], 'mine')
   await b.pull(names)
@@ -67,12 +71,12 @@ test('the key is only in the child\'s environment', async (t) => {
 })
 
 test('a failure is tried again, and what rclone says is scrubbed', async (t) => {
-  const f = fake(t, `if (n < 3) { console.error('NOTICE: https://${HOST}/x ${ID} ${SECRET} reset'); process.exit(1) }`)
+  const f = fake(t, `if (n < 3) { console.error('NOTICE: https://${HOST}/x ${ID} ${SECRET} my-bucket reset'); process.exit(1) }`)
   f.write('a.mp4', 'a')
   await f.bucket().push(['a.mp4'])
   assert.equal(f.calls().length, 3)
   assert.match(f.said.join('\n'), /reset/)
-  for (const s of [SECRET, ID, HOST, 'acct789']) assert.ok(!f.said.join('\n').includes(s), s)
+  for (const s of [SECRET, ID, HOST, 'acct789', 'my-bucket']) assert.ok(!f.said.join('\n').includes(s), s)
   const g = fake(t, `console.error('no ${SECRET}'); process.exit(3)`)
   await assert.rejects(g.bucket().read('a.mp4'), (e) => /lsjson failed/.test(e.message) && !e.message.includes(SECRET))
   assert.equal(g.calls().length, 3)

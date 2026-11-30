@@ -39,6 +39,7 @@ export function memoryBucket(home) {
     objects, noHash: new Set(), drop: new Set(), copied: [],
     async push(paths) { for (const p of paths) { b.copied.push(p); if (!b.drop.has(p)) objects.set(p, fs.readFileSync(path.join(home, p))) } },
     async list(paths) { return new Map(paths.filter((p) => objects.has(p)).map((p) => [p, { size: objects.get(p).length, md5: b.noHash.has(p) ? null : md5(objects.get(p)) }])) },
+    async copy(from, to) { objects.set(to, objects.get(from)) },
     async pull(paths) { for (const p of paths) { const f = path.join(home, p); if (!objects.has(p) || fs.existsSync(f)) continue; fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, objects.get(p)) } },
     async read(p) { return objects.has(p) ? objects.get(p).toString() : null },
   }

@@ -13,17 +13,16 @@ Every path in a plan or a manifest is relative to the home folder, which is also
 
 ## Task 1: what is in the folder (`tools/archive/lib/scan.mjs`, `sources.mjs`)
 
-- `scan(output)` gives `[{ rel, size, mtimeMs, link }]`. Links are never followed, the top folder `archive/` is left out.
+- `scan(output)` gives `[{ rel, size, mtimeMs, link }]`. Links are never followed, the tool's own plan and manifest are left out.
 - `timelineSources(xml)` gives absolute paths (entities and URL-decoded).
 - `references(values, bases)` gives `{ files, dirs }`: strings in the lists that name something on disk.
 - Tests: a name with `&`, spaces, `%`, a Cyrillic letter; `file://localhost/`; a link to a folder isn't walked.
 
-## Task 2: the label of each file (`classify.mjs`, `frames.mjs`)
+## Task 2: the label of each file (`classify.mjs`)
 
-- `classify(...)` gives `{ upload, remove, why }` per file, in this order: link, hidden or key-like, timeline or final or referenced, owner's `rebuildable`, node_modules, tool place (media only), proven frame sequence, else upload.
+- `classify(...)` gives `{ upload, remove, why }` per file, in this order: link, hidden or key-like, timeline or final or referenced, held by an earlier push, node_modules, the exact names of preview and caption pieces, else upload.
 - Keep (paths, Shorts) turns `remove` off and nothing else.
-- A sequence is proven by a film in its folder or the two above with the same frame count (within 2) and three matching pictures. The film must be an upload.
-- Tests: each rule; a frame folder with no film; a film with the count but another picture; a recording inside `preview` that a list names; the seven keep files.
+- Tests: each rule; a hand-made clip in a tool's folder; a piece that a list names; the seven keep files.
 
 ## Task 3: the plan (`plan.mjs`)
 
@@ -32,13 +31,13 @@ Every path in a plan or a manifest is relative to the home folder, which is also
 
 ## Task 4: the bucket (`bucket.mjs`)
 
-- `settings(home)`, `credentials(service)`, `openBucket({...})` gives `{ push(paths), list(paths), pull(paths) }`. `list` gives a Map of path to `{ size, md5 }`.
+- `settings(home)`, `credentials(service)`, `openBucket({...})` gives `{ push(paths), list(paths), pull(paths), copy(from, to), read(path) }`. `list` gives a Map of path to `{ size, md5 }`.
 - Retries three times. A path with a line break is refused at plan time. An object with no md5 counts as not there.
 
 ## Task 5: push, clean, restore, status
 
 - `push`: copy, md5 both sides, manifest merged with the last one, manifest uploaded.
-- `clean`: every refusal in the spec, then unlink one by one with a size and mtime check before each, then empty folders, then the keep check, then the scratchpad entry.
+- `clean`: every refusal in the spec, then unlink one by one (timelines last) with a size, mtime, identity and hash check before each, then empty folders, then the keep check, then the scratchpad entry.
 - `restore`: from the local manifest or the bucket's. Skips same, never overwrites a different file, checks md5 after.
 - `status [--all]`: read only.
 

@@ -16,8 +16,8 @@ function bucketText(output) {
   } catch (e) { return e.message }
 }
 
-export function statusOne({ root, config, home, film }) {
-  const s = survey({ root, config, home, film })
+export function statusOne({ root, config, home }) {
+  const s = survey({ root, config, home })
   const c = countsOf(s)
   const known = readManifest(s.output)?.files ?? {}
   const ready = s.entries.filter((e) => e.remove && (!e.upload || known[path.join(s.key, e.rel)]?.size === e.size))
