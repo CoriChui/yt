@@ -91,10 +91,11 @@ export const clipFilter = (points) => (points.some((p) => Math.abs(p.db) > 1e-9)
  * seconds. timelineStarts: each beat's start frame on the timeline.
  * clipPoints: the clip sound's curve on the preview clock (lib/clip-sound.mjs maskedPoints), the same envelope the
  * timeline's baked files carry; without it (audio.clipSound off) the clips drop by duckDb while a piece plays.
+ * shapePoints: the beats' own gains and fades on the same clock (lib/clip-sound.mjs shapeCurve), before the duck.
  */
-export function voiceMixArgs({ joined, voice, pieces, fps, previewStarts, timelineStarts: startFrames, duckDb, out, bed = null, sfx = null, clipPoints = null }) {
+export function voiceMixArgs({ joined, voice, pieces, fps, previewStarts, timelineStarts: startFrames, duckDb, out, bed = null, sfx = null, clipPoints = null, shapePoints = null }) {
   const places = piecePlaces(pieces, { fps, previewStarts, timelineStarts: startFrames });
-  const parts = [`[0:a]${clipPoints ? clipFilter(clipPoints) : duckFilter(places, duckDb)}[art]`];
+  const parts = [`[0:a]${shapePoints ? `${clipFilter(shapePoints)},` : ''}${clipPoints ? clipFilter(clipPoints) : duckFilter(places, duckDb)}[art]`];
   const labels = ['[art]'];
   if (places.length) {
     parts.push(`[1:a]asplit=${places.length}${places.map((_, k) => `[s${k}]`).join('')}`);

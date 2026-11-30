@@ -70,3 +70,24 @@ test('the preview stamp says whether the Short preview carries captions, so QA c
   preview({ root: p.root, config: p.config, file: p.file, raw: p.raw }, { ...base, captions: { file: ov }, out: withCap })
   assert.equal(readStamp(withCap).shortCaptions, true)
 })
+
+test('a Short preview plays an unmuted ownSound beat\'s own file under the render', { skip }, async () => {
+  const { ffFixture } = await import('../../core/test/ff-fixture.mjs')
+  const p = project()
+  const clip = path.join(p.dir, 'clip.mp4')
+  fs.rmSync(clip)
+  ffFixture(['-f', 'lavfi', '-i', 'color=c=black:s=64x64:r=30:d=8', '-f', 'lavfi', '-i', 'sine=f=440:d=8', '-shortest', '-pix_fmt', 'yuv420p', '-c:a', 'aac', clip])
+  const focus = { 'focus-0': { file: p.shortRender, inSec: 0 }, 'focus-1': { file: p.shortRender, inSec: 2 } }
+  const part = (raw) => {
+    const calls = []
+    preview({ root: p.root, config: p.config, file: p.file, raw }, { voiceless: true, musicBed: false, libraryCues: false, short: { shot: { name: 'short' }, file: p.shortRender, stale: false, focus }, captions: null, out: path.join(p.dir, `o-${Math.random()}.mp4`), run: (a) => calls.push(a) })
+    return calls.filter((a) => a.includes('-filter_complex') && a.includes('pcm_s16le'))
+  }
+  const [one, two] = part({ ...p.raw, beats: [p.raw.beats[0], { ...p.raw.beats[1], ownSound: true, speed: 1.5 }] })
+  assert.ok(!one.includes(clip))
+  const at = two.indexOf(clip)
+  assert.deepEqual(two.slice(at - 5, at), ['-ss', '4', '-t', '3', '-i'])
+  assert.match(two[two.indexOf('-filter_complex') + 1], /\[1:a\]asetpts=PTS-STARTPTS,atempo=1\.5000/)
+  const muted = part({ ...p.raw, beats: [p.raw.beats[0], { ...p.raw.beats[1], ownSound: true, mute: true }] })
+  assert.ok(muted.every((a) => !a.includes(clip)))
+})

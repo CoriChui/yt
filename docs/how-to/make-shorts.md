@@ -36,6 +36,10 @@ With `entrance: "slam"` a line builds from blocks in the `stage` colour, removed
 
 With `exit: "climb"` the earlier line turns to the `dim` colour and steps up when the next one starts. A line that would climb above the safe box top is gone on that step. With `exit: "cut"` the earlier line is gone on the frame the next one starts.
 
+### The beat's own sound
+
+The render of a Short has no sound. An unmuted beat with `ownSound: true` keeps its own file's sound under the render, in the preview, the storyboard draft and Resolve (as a baked clip). A beat with `ownSound: true` and `mute: true` gets its sound from a music cue on the same file instead. With both a cue and no `mute`, only the cue plays.
+
 ### The picture pieces
 
 The rest of the kit draws in the same style roles (`tools/motion/hf/_shorts/`):

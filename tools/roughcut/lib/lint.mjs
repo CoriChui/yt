@@ -7,6 +7,7 @@ import { memeSettings } from '../../meme/lib/py.mjs'
 import { vaultIds } from '../../meme/lib/vault.mjs'
 import { standinFlagProblem } from '../../motion/lib/standin.mjs'
 import { mergeSpeech } from '../../audio/lib/music-duck.mjs'
+import { musicFollowWarnings } from '../../audio/lib/music-follow.mjs'
 import { musicSettings } from '../../audio/lib/music-library.mjs'
 import { budgetSettings, cueBudget } from '../../audio/lib/sfx-budget.mjs'
 import { sfxSettings } from '../../audio/lib/sfx.mjs'
@@ -192,7 +193,7 @@ export function lint(raw, { config, vault = null, motion = [], speech = null, mu
   problems.push(...sound.problems)
   problems.push(...ownSoundCueProblems(raw, rawPlacer(raw, config)))
   problems.push(...overlayFitProblems(read, musicFileSec, rawPlacer(raw, config)))
-  const warnings = [...musicOverlapWarnings(raw, read, speech, config), ...shortTrackWarnings(read, musicFileSec), ...ownSoundWarnings(raw, rawPlacer(raw, config)), ...sound.warnings]
+  const warnings = [...musicOverlapWarnings(raw, read, speech, config), ...shortTrackWarnings(read, musicFileSec), ...musicFollowWarnings(raw, { config, file }), ...ownSoundWarnings(raw, rawPlacer(raw, config)), ...sound.warnings]
   const notes = []
   if (root) {
     const s = shortLint(raw, { config, root, file, motion })

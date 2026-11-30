@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 // yt channel                  the channel of the current video folder (agent-devlog outside one): id and name
+// yt channel --channel <id>   the same for a folder that has no video.json yet (also with path and report). In a video folder
+//                             of another channel it is an error: the folder already says its channel.
 // yt channel list             one line per channel: <id>  <name>  signed in|not signed in  data|no data. No network.
 // yt channel path <key>       one absolute path for the current channel. Keys: profile ideas brand ledger ranks rules voice scout-config scout-data
 //                             (voice is the channel's speech format; a channel without a voice.md exits 1)
@@ -24,7 +26,7 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { DEFAULT_CHANNEL, channelPaths, currentReportPath, listChannels, warnLegacyPaths } from '../core/lib/channel.mjs'
+import { ChannelError, DEFAULT_CHANNEL, channelId, channelPaths, currentReportPath, listChannels, warnLegacyPaths } from '../core/lib/channel.mjs'
 import { FOUNDATION_ROOT } from '../core/lib/foundation.mjs'
 import { ConfigError, loadChannelConfig, loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { keychainHas } from '../core/lib/keychain.mjs'
@@ -33,21 +35,39 @@ import { LinkError, applyLink, planLink } from './lib/link.mjs'
 import { MigrateError, applyMigration, describePlan, planMigration } from './lib/migrate.mjs'
 
 const KEYS = { profile: 'profile', ideas: 'ideas', brand: 'brand', ledger: 'ledger', ranks: 'ranks', rules: null, voice: null, 'scout-config': 'scoutConfig', 'scout-data': 'scoutData' }
-const USAGE = 'usage: yt channel | yt channel list | yt channel path <key> | yt channel report <path> | yt channel link [--apply] <dirs...> | yt channel migrate [agent-devlog] [--apply]'
+const USAGE = 'usage: yt channel [--channel <id>] | yt channel list | yt channel path <key> [--channel <id>] | yt channel report <path> [--channel <id>] | yt channel link [--apply] <dirs...> | yt channel migrate [agent-devlog] [--apply]'
 
-/** The config of the folder's channel: the video's own config in a video folder, the default channel's elsewhere. */
-function currentConfig({ cwd, env, home, foundationRoot }) {
+/** The config of the folder's channel: the video's own config in a video folder, the `channel` given or the default channel's elsewhere. */
+function currentConfig({ cwd, env, home, foundationRoot, channel }) {
   const root = resolveProjectRoot({ cwd, env })
+  if (channel !== null && root === null) {
+    const { config, errors } = loadChannelConfig(channelId({ channel }, { foundationRoot }), { home, foundationRoot })
+    if (!config) throw new ChannelError(errors[0])
+    return config
+  }
+  if (channel !== null) {
+    const { config } = loadConfig(root, { home, foundationRoot })
+    if (config.channel.id !== channelId({ channel }, { foundationRoot })) throw new ChannelError(`this video folder is for ${config.channel.id} (${join(root, 'video.json')}), so --channel ${channel} cannot be used in it`)
+    return config
+  }
   return loadConfig(root, { home, foundationRoot }).config
 }
 
 /** Runs one yt channel command. Returns the exit code; output goes through `out` and `err`. */
 export function runChannel(argv, { cwd = process.cwd(), env = process.env, home = homedir(), foundationRoot = FOUNDATION_ROOT, keychain = keychainHas, exists, readText, migrate = {}, out = console.log, err = console.error } = {}) {
+  let channel = null
+  const at = argv.indexOf('--channel')
+  if (at >= 0) {
+    channel = argv[at + 1] ?? ''
+    if (!channel || channel.startsWith('-')) { err('yt channel: --channel needs a channel id'); return 1 }
+    argv = [...argv.slice(0, at), ...argv.slice(at + 2)]
+  }
   const [sub, ...rest] = argv
+  if (channel !== null && ![undefined, 'path', 'report'].includes(sub)) { err(USAGE); return 1 }
   const fs = { ...(exists ? { exists } : {}), ...(readText ? { readText } : {}) }
   try {
     if (sub === undefined) {
-      const c = currentConfig({ cwd, env, home, foundationRoot })
+      const c = currentConfig({ cwd, env, home, foundationRoot, channel })
       out(`${c.channel.id}  ${c.channel.name}`)
       return 0
     }
@@ -64,7 +84,7 @@ export function runChannel(argv, { cwd = process.cwd(), env = process.env, home 
     if (sub === 'path') {
       const key = rest[0]
       if (rest.length !== 1 || !Object.hasOwn(KEYS, key)) { err(`yt channel path <key>: keys are ${Object.keys(KEYS).join(' ')}`); return 1 }
-      const c = currentConfig({ cwd, env, home, foundationRoot })
+      const c = currentConfig({ cwd, env, home, foundationRoot, channel })
       if (key === 'rules') { out(join(foundationRoot, 'channels', c.channel.id, 'rules.md')); return 0 }
       if (key === 'voice') {
         const file = join(foundationRoot, 'channels', c.channel.id, 'voice.md')
@@ -79,7 +99,7 @@ export function runChannel(argv, { cwd = process.cwd(), env = process.env, home 
     }
     if (sub === 'report') {
       if (rest.length !== 1) { err(USAGE); return 1 }
-      const c = currentConfig({ cwd, env, home, foundationRoot })
+      const c = currentConfig({ cwd, env, home, foundationRoot, channel })
       out(currentReportPath(rest[0], c, { foundationRoot, ...(exists ? { exists } : {}) }))
       return 0
     }
@@ -125,7 +145,7 @@ export function runChannel(argv, { cwd = process.cwd(), env = process.env, home 
       return 0
     }
   } catch (e) {
-    if (!(e instanceof ConfigError) && !(e instanceof LinkError) && !(e instanceof MigrateError)) throw e
+    if (!(e instanceof ConfigError) && !(e instanceof ChannelError) && !(e instanceof LinkError) && !(e instanceof MigrateError)) throw e
     err(`yt channel: ${e.message}`)
     return 1
   }

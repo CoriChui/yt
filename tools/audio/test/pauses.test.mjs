@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { cutsInSpeech, driftWarnings, joinDrift, parseSilences, snapToPauses } from '../lib/pauses.mjs'
+import { cutsInSpeech, driftWarnings, joinDrift, parseSilences, snapToPauses, voiceSpacing } from '../lib/pauses.mjs'
 
 test('a join far off its pause, and one with no pause, are warned about; a close one is not', () => {
   const spans = [{ beat: 42, from: 190, to: 196.63 }, { beat: 43, from: 196.81, to: 203 }, { beat: 44, from: 203.1, to: 210 }, { beat: 45, from: 210.6, to: 215 }]
@@ -53,4 +53,30 @@ test('unheard spans are skipped and the input is not changed', () => {
 test('silencedetect output is read as pauses', () => {
   const log = '[silencedetect @ 0x1] silence_start: 6.84\n[silencedetect @ 0x1] silence_end: 7.52 | silence_duration: 0.68\nsilence_start: -0.01\nsilence_end: 0.2 | x'
   assert.deepEqual(parseSilences(log), [{ start: 6.84, end: 7.52 }, { start: 0, end: 0.2 }])
+})
+
+// 20261123-223536-7fdb: two voice clips on the same stretch of the timeline, and lines with no air between them
+const piece = (beat, start, wordsFrom, wordsTo, end) => ({ beat, start, wordsFrom, wordsTo, end })
+
+test('voiceSpacing: words over words is an error, a silent tail over the next clip a warning', () => {
+  const r = voiceSpacing([piece(1, 0, 0.2, 3, 3.3), piece(2, 2.6, 2.8, 5, 5.3), piece(3, 5.2, 5.6, 7, 7.3)], { minGapSec: 0.1 })
+  assert.deepEqual(r.map((x) => [x.beat, x.next, x.kind, x.severity]), [[1, 2, 'words', 'error'], [2, 3, 'clips', 'warn']])
+  assert.equal(r[0].t, 2.8)
+  assert.equal(Number(r[0].sec.toFixed(2)), 0.2)
+})
+
+test('voiceSpacing: under the gap between lines is a warning, the halves of one sentence are not', () => {
+  const two = [piece(1, 0, 0.2, 3, 3), piece(2, 3, 3.04, 5, 5.3)]
+  assert.deepEqual(voiceSpacing(two, { minGapSec: 0.1 }).map((x) => [x.kind, x.severity]), [['gap', 'warn']])
+  assert.deepEqual(voiceSpacing(two, { minGapSec: 0.1, joined: (a, b) => a === 1 && b === 2 }), [])
+})
+
+test('voiceSpacing: clips that meet, and a frame of rounding, are clean; order on the timeline decides, not the list', () => {
+  assert.deepEqual(voiceSpacing([piece(2, 3.3, 3.5, 5, 5.3), piece(1, 0, 0.2, 3, 3.3)], { minGapSec: 0.1 }), [])
+  assert.deepEqual(voiceSpacing([piece(1, 0, 0.2, 3, 3.34), piece(2, 3.3, 3.5, 5, 5.3)], { minGapSec: 0.1, frameSec: 0.05 }), [])
+})
+
+test('voiceSpacing: one long clip over two others names both', () => {
+  const r = voiceSpacing([piece(1, 0, 0.2, 9, 9.2), piece(2, 3, 3.2, 4, 4.2), piece(3, 6, 6.2, 7, 7.2)], { minGapSec: 0.1 })
+  assert.deepEqual(r.map((x) => [x.beat, x.next]), [[1, 2], [1, 3]])
 })

@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 Idea: $ARGUMENTS
 
-Read first: `$(yt channel path profile)` (the channel and its rules) and `$(yt root)/docs/how-to/find-an-idea.md` (what each part of the score means). The numbers live in `$(yt channel path scout-config)/idea.yaml`. Run `yt channel path` from the video folder, or from anywhere for the default channel; to score for another channel, run it from a folder of that channel.
+Read first: `$(yt channel path profile)` (the channel and its rules) and `$(yt root)/docs/how-to/find-an-idea.md` (what each part of the score means). The numbers live in `$(yt channel path scout-config)/idea.yaml`. Run `yt channel path` from the video folder, or from anywhere for the default channel. A folder with no `video.json` yet doesn't know its channel: for a channel other than the default one, add `--channel <id>` to every `yt channel` call here (`yt channel list` shows the ids).
 
 Also read the Idea section of `$(yt root)/skills/story-principles/creator-rules.md`. Two rules change what this stage makes: each idea gets a rough package (R1), and says why the outlier it leans on worked and what our twist is (R4). R35 keeps AI out of the headline of a title. Code checks these (and R41) in `idea-score`, and the scorer's brief holds the whole section, so running a raw scout recipe cannot skip them.
 
