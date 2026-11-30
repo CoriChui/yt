@@ -1,6 +1,6 @@
 # Spec: an automatic flow for every video session
 
-Status: draft, waiting for the owner. Nothing is built.
+Status: approved by the owner on 2026-11-30 ("go ahead with your picks"), with the picks marked below.
 
 ## Intent
 
@@ -20,7 +20,7 @@ Today `yt` has no command that says where a video stands. Each stage has its own
 
 The owner stops are the picks (hook, title and thumbnail, voice lines, music, sound), the storyboard and the final watch. Added in the confirming question and accepted with "yes go": art and other creative calls. Only the owner records, speaks, commits, pushes, uploads or shows anything to others. The idea pick is a pick, so a new video still starts with the owner.
 
-The rules file lists one more gate, the story brief. The owner's answer leaves it out. **Open for the owner:** this spec shows the brief together with the storyboard, as one stop. The rules bullet would change to match.
+The rules file lists one more gate, the story brief. The owner's answer leaves it out. The owner's pick: the brief is shown together with the storyboard, as one stop, and the rules bullet changes to match.
 
 Phase boundaries stay: at storyboard approved, cut locked, before the voice recording and before packaging the lead writes a handoff and stops, so the owner can clear the session. The flow never drives past one in the same session.
 
@@ -102,7 +102,7 @@ This is the script writer rule the owner confirmed with "yes go": every agent-wr
 
 Counted by `yt tokens` in its weighted units, main session and helpers, from the first flow-started step. Two whole videos used 253M (motion-design-comparison) and 792M (gta6).
 
-The owner gave no number. **Open for the owner**, with a default of 10M between two of their messages and 100M for the whole video. Above either the flow stops, says what it spent and asks. In `video.json` as `flow.cap`. Only steps the flow started count, between `yt flow start` and `end`, helpers included, across all of the video's sessions and the foundation worktrees they open. At motion-design-comparison's pace (253M in 51 active hours) 10M is about two hours of work; at gta6's it is about one. 100M is under half of what the cheaper of those two videos used, so a whole video driven by the flow would likely reach it and ask.
+The owner's pick: 10M between two of their messages and 150M for the whole video. Above either the flow stops, says what it spent and asks. In `video.json` as `flow.cap`. Only steps the flow started count, between `yt flow start` and `end`, helpers included, across all of the video's sessions and the foundation worktrees they open. At motion-design-comparison's pace (253M in 51 active hours) 10M is about two hours of work; at gta6's it is about one. 150M is about three fifths of what the cheaper of those two videos used, so a whole video driven by the flow would likely reach it and ask.
 
 ## The beat check gets its own agent
 
@@ -118,7 +118,7 @@ Each stage lists the files its agent may read, and the brief names them. Two run
 
 ## Switching it on
 
-ep2's `voice.mode` is `free` and its notes say no drafted lines, while the owner now wants every line from the writer (relayed). The reader reports that as a conflict and waits. **Open for the owner.** Nobody switches the mode for them.
+ep2's `voice.mode` is `free` and its notes say no drafted lines, while the owner now wants every line from the writer (relayed). The reader reports that as a conflict and waits. Not decided: the owner was asked and no pick was offered. Nobody switches the mode for them.
 
 Switching it on writes a baseline: every stage with no evidence that comes before the furthest stage that has it reads `skipped`, and is never driven. gta6 has no voice draft and an empty `moments/`, and it is past both, so without this the Stop hook would push a session to redo finished work. The baseline is shown to the owner before the first drive.
 
