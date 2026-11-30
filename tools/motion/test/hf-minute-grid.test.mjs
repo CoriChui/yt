@@ -13,7 +13,7 @@ import fs from 'node:fs'
 
 const ROWS = [
   { label: 'Remotion', minutes: 34.0, tokens: 8.1, frame: 'frame:~/a.mp4@1' },
-  { label: 'Plain Claude', minutes: 46.2, tokens: 4.0, frame: 'frame:~/b.mp4@1' },
+  { label: 'Plain code', minutes: 46.2, tokens: 4.0, frame: 'frame:~/b.mp4@1' },
   { label: 'HyperFrames', minutes: 96.1, tokens: 26.9, note: 'incl. failed runs', frame: 'frame:~/c.mp4@1' },
   { label: 'Motion Canvas', minutes: 107.9, tokens: 11.4, note: 'incl. failed runs', frame: 'frame:~/d.mp4@1' },
 ]
@@ -125,12 +125,12 @@ test('the page: two windows open behind the one front on the kit ease, ink to th
   assert.ok(!page.includes('background:var(--c-panel-hi)'), 'no square grid any more')
   assert.ok(page.includes('>0</div>') && page.includes('>60</div>'), 'the axis under the last row')
   assert.ok(!page.includes('>120</div>'), 'no hour mark past the slowest run')
-  // bars over the hour are cut there: Plain Claude (46) is one ink and one accent piece, HyperFrames (96) has its accent cut in two
+  // bars over the hour are cut there: Plain code (46) is one ink and one accent piece, HyperFrames (96) has its accent cut in two
   const pieces = [...page.matchAll(/height:16px;border-radius:[^;]+;background:var\(--c-(ink|accent)\)/g)].map(m => m[1])
   assert.deepEqual(pieces, ['ink', 'ink', 'ink', 'ink', 'accent', 'accent', 'accent', 'accent', 'accent'])
   assert.ok(page.includes(`data-fade-at="${plan.rows[0].end}"`), 'the winner\'s figure shows when the front reaches the line')
   assert.ok(page.includes(`data-fade-at="${plan.rows[3].end}"`), 'the slowest figure shows when its bar ends')
-  for (const w of ['34', '8.1M tokens', 'Plain Claude', 'incl. failed runs']) assert.ok(page.includes(w), w)
+  for (const w of ['34', '8.1M tokens', 'Plain code', 'incl. failed runs']) assert.ok(page.includes(w), w)
   assert.equal((page.match(/incl\. failed runs/g) ?? []).length, 2)
   assert.ok(['Round', 'failed', 'counted'].every(w => page.includes(`>${w}</span>`) || page.includes(`>${w}:</span>`)), 'the heading words are on the page')
   assert.equal((page.match(/<img src="\.\/frame:/g) ?? []).length, 4, 'a picture a row')
