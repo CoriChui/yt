@@ -10,6 +10,7 @@ import { resolveProjectRoot } from '../../core/lib/project.mjs'
 
 export const TOOLS = {
   app: 'app/app.mjs',
+  archive: 'archive/archive.mjs',
   audio: 'audio/audio.mjs',
   bug: 'bug/bug.mjs',
   build: 'roughcut/build.mjs',
