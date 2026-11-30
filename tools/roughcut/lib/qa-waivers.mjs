@@ -41,6 +41,8 @@ export const RULES = [
   'replayed-footage', 'same-moment-zoom',
   // a speed that yt audio tighten or retime set (a note)
   'speed-note',
+  // the picture shows a later chapter of its film than the voice names
+  'chapter-ahead',
   // words
   'banned-design-word', 'banned-voice-word', 'illustration-label', 'quote-source',
   // a draft voice in a final (never waivable)
