@@ -1,0 +1,118 @@
+#!/usr/bin/env node
+// yt flow [--json]                           where this video stands: every stage and the next step
+// yt flow start <stage>                      a step begins (its inputs are noted, its tokens count from here)
+// yt flow end <stage> [--failed "<why>"]     it ended; a stage that is still not done is a failed run
+// yt flow pause "<the owner's words>"        the owner said to stop the flow
+// yt flow resume                             and to go on
+// yt flow accept <stage> "<owner's words>"   the owner takes a failed or stale stage as it is
+// For agents and hooks; the owner never needs it. See docs/how-to/follow-the-flow.md.
+import { pathToFileURL } from 'node:url'
+
+import { runtimeName } from '../core/lib/foundation.mjs'
+import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
+import { flowOf } from './lib/config.mjs'
+import { beatsSource } from './lib/inputs.mjs'
+import { overCap, runSpent, totalsOf, transcriptsOf, units } from './lib/spend.mjs'
+import { boundaryAt, endRun, ensureBaseline, isStage, newestHandoff, readState, startRun, writeState } from './lib/state.mjs'
+import { nextStep, ORDER, readStages } from './lib/stages.mjs'
+import { flowText } from './lib/text.mjs'
+
+const USAGE = 'usage: yt flow [--json] | start <stage> | end <stage> [--failed "<why>"] | pause "<the owner\'s words>" | resume | accept <stage> "<the owner\'s words>"'
+const NO_ACCEPT = new Set(['storyboard', 'build'])
+
+export function main(argv, { cwd = process.cwd(), env = process.env, log = console.log, now = Date.now() } = {}) {
+  const fail = (msg, code = 1) => Object.assign(new Error(msg), { exit: code })
+  const root = resolveProjectRoot({ cwd, env })
+  if (!root) throw fail('run it in a video folder (no video.json found)')
+  const { config } = loadConfigOrExit(root, 'yt flow')
+  const flow = flowOf(config)
+  const [sub, ...rest] = argv[0] === '--json' ? ['--json'] : argv
+  if (!flow) {
+    log(sub === '--json' ? JSON.stringify({ on: false }) : 'yt flow: off for this video (video.json has no "flow")')
+    return 0
+  }
+  const session = env[`${runtimeName().toUpperCase()}_CODE_SESSION_ID`] ?? null
+  const raw = () => { try { const b = beatsSource(root, config); return b.kind === 'cut' ? b.raw : null } catch { return null } }
+  let state = readState(root)
+  const baseline = ensureBaseline({ root, config, stages: readStages({ root, config, now }), rawCut: raw(), now })
+  state = readState(root)
+  const stages = readStages({ root, config, state, baseline, now })
+  const stageOf = (id) => {
+    if (!isStage(id)) throw fail(`no stage "${id ?? ''}" (${ORDER.join(', ')})`, 2)
+    return stages.find((s) => s.id === id)
+  }
+
+  if (sub === undefined || sub === '--json') {
+    const files = state.runs.some((r) => !r.end) ? transcriptsOf(root, { env, session }) : []
+    const totals = totalsOf({ root, state, now, files })
+    const over = overCap(flow, totals)
+    const boundary = session ? boundaryAt({ stages, state, session, handoff: newestHandoff(root) }) : null
+    if (sub) log(JSON.stringify({ on: true, root, paused: state.paused, spent: totals, over, boundary: boundary?.id ?? null, next: nextStep(stages), stages }, null, 2))
+    else {
+      log(flowText(stages, { baseline, paused: state.paused, over, boundary, max: 6000 }))
+      log(`spent by the flow: ${units(totals.between)} of ${units(flow.cap.between)} since the owner's last message, ${units(totals.video)} of ${units(flow.cap.video)} on this video`)
+    }
+    return 0
+  }
+
+  if (sub === 'start' && rest.length === 1) {
+    const stage = stageOf(rest[0])
+    let r
+    writeState(root, (s) => {
+      r = startRun(s, stage, { session, now })
+      for (const run of r.closed ?? []) run.spent = runSpent({ run, state: s, files: transcriptsOf(root, { env, session }), now })
+    })
+    if (r.error) throw fail(r.error)
+    log(`started ${stage.id}${stage.how ? `: ${stage.how}` : ''}`)
+    return 0
+  }
+
+  if (sub === 'end' && (rest.length === 1 || (rest.length === 3 && rest[1] === '--failed' && rest[2].trim()))) {
+    stageOf(rest[0])
+    // judged by its files, not by an older mismatch or failure
+    const stage = readStages({ root, config, state: { ...state, mismatch: {}, runs: state.runs.filter((r) => r.stage !== rest[0] || r.ok) }, baseline, now }).find((s) => s.id === rest[0])
+    let r
+    writeState(root, (s) => {
+      r = endRun(s, stage, { failed: rest[2]?.trim() ?? null, now })
+      if (r.run) r.run.spent = runSpent({ run: r.run, state: s, files: transcriptsOf(root, { env, session }), now })
+    })
+    if (r.error) throw fail(r.error)
+    const after = readStages({ root, config, state: readState(root), baseline, now })
+    const next = nextStep(after)
+    log(`ended ${stage.id}: ${r.run.ok ? 'done' : `not done (${r.run.why})`}, ${units(r.run.spent)} token units`)
+    if (next) log(`next (${next.by}): ${next.title}, ${next.why}`)
+    return r.run.ok ? 0 : 1
+  }
+
+  if (sub === 'pause' && rest.length === 1 && rest[0].trim()) {
+    writeState(root, (s) => { s.paused = { words: rest[0].trim(), why: 'owner', at: new Date(now).toISOString() } })
+    log('paused')
+    return 0
+  }
+  if (sub === 'resume' && !rest.length) {
+    writeState(root, (s) => { s.paused = null })
+    log('on')
+    return 0
+  }
+  if (sub === 'accept' && rest.length === 2 && rest[1].trim()) {
+    const stage = stageOf(rest[0])
+    if (NO_ACCEPT.has(stage.id)) throw fail(`${stage.title} has its own yes; it is not accepted here`)
+    if (!['failed', 'stale'].includes(stage.state)) throw fail(`${stage.title} is ${stage.state}; only a failed or stale stage is accepted`)
+    writeState(root, (s) => {
+      s.accepted[stage.id] = { hash: stage.hash, words: rest[1].trim(), at: new Date(now).toISOString() }
+      delete s.mismatch[stage.id]
+    })
+    log(`accepted ${stage.id}`)
+    return 0
+  }
+  throw fail(USAGE, 2)
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    process.exitCode = main(process.argv.slice(2))
+  } catch (e) {
+    console.error(`yt flow: ${e.message}`)
+    process.exitCode = e.exit ?? 1
+  }
+}

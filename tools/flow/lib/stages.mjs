@@ -25,7 +25,7 @@ export const TITLES = {
 /** The stages after which the owner clears the session (docs/how-to/follow-the-flow.md). */
 export const BOUNDARIES = ['storyboard', 'build']
 
-const ORDER = ['start', 'hook', 'candidates', 'brief', 'data', 'record', 'moments', 'cut', 'draft', 'lines', 'storyboard', 'voice', 'sound', 'build', 'readings']
+export const ORDER = ['start', 'hook', 'candidates', 'brief', 'data', 'record', 'moments', 'cut', 'draft', 'lines', 'storyboard', 'voice', 'sound', 'build', 'readings']
 const DONE = new Set(['done', 'skipped'])
 
 const done = (why, more = {}) => ({ state: 'done', why, by: 'agent', how: '', evidence: true, ...more })
@@ -313,15 +313,15 @@ const asOf = (stage, why) => ({ ...stage, state: 'failed', by: 'owner', why })
 
 /** The stages that need the owner after two failed tries or a run at the wrong effort; skipped and accepted ones from the baseline. */
 function applyState(stage, { state, baseline }) {
-  if ((baseline?.skipped ?? []).includes(stage.id) && !stage.evidence && !DONE.has(stage.state)) return { ...stage, state: 'skipped', why: 'before the flow was switched on' }
+  if (arr(baseline?.skipped).includes(stage.id) && !stage.evidence && !DONE.has(stage.state)) return { ...stage, state: 'skipped', why: 'before the flow was switched on' }
   if (!DONE.has(stage.state) && state?.accepted?.[stage.id]?.hash === stage.hash) return { ...stage, state: 'done', why: `the owner accepted it as it is (${stage.why})` }
   if (['stale', 'missing'].includes(stage.state) && stage.evidence && baseline?.accepted?.[stage.id] === stage.hash) return { ...stage, state: 'done', why: `as it was when accepted (${stage.why})` }
   const m = state?.mismatch?.[stage.id]
   if (m) return asOf(stage, m.line ?? 'it ran at the wrong effort')
   const runs = arr(state?.runs).filter((r) => r.stage === stage.id && r.end)
   const last = runs.at(-1)
-  const bad = runs.filter((r) => !r.ok && r.hash === stage.hash)
-  if (!DONE.has(stage.state) && stage.by === 'agent' && last && !last.ok && bad.length >= 2) return asOf(stage, `tried twice with the same inputs and not done: ${last.why ?? stage.why}`)
+  const bad = runs.filter((r) => r.ok === false && r.hash === stage.hash)
+  if (!DONE.has(stage.state) && stage.by === 'agent' && last && last.ok === false && bad.length >= 2) return asOf(stage, `tried twice with the same inputs and not done: ${last.why ?? stage.why}`)
   return stage
 }
 
@@ -346,9 +346,9 @@ export function readStages({ root, config, state = null, baseline = null, now = 
   return order.map((id) => {
     let s
     try {
-      s = bad[id] ? owner(bad[id], 'fix the file') : READ[id]({ ...c, hash: all[id] })
+      s = bad[id] ? owner(bad[id], 'fix the file', { broken: true }) : READ[id]({ ...c, hash: all[id] })
     } catch (e) {
-      s = owner(e.message, 'fix the file')
+      s = owner(e.message, 'fix the file', { broken: true })
     }
     const stage = { id, title: TITLES[id], doneAt: null, ...s, hash: all[id] }
     return applyState(stage, { state, baseline })
