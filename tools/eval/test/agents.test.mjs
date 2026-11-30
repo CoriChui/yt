@@ -177,3 +177,13 @@ test('real yt cut lint and story on the temp copy: a clean output cut passes the
   assert.match(broken.checks.reason, /yt cut lint failed/)
   assert.equal(fs.readdirSync(path.join(runDir, 'editor-real')).some((f) => f.startsWith('check-')), false)
 })
+
+test('prepare refuses an input named like a file the run folder writes', () => {
+  const root = tmp()
+  const runDir = path.join(root, 'run')
+  for (const name of ['brief.md', 'output.json', 'output.2.json']) {
+    const kase = { id: 'c', kind: 'critic', record: { file: 'r', words: 'x' }, inputs: [name], expect: { beats: ['a'], within: 1 } }
+    write(path.join(root, name), '{}')
+    assert.throws(() => prepareRun([{ case: kase, dir: root }], runDir), new RegExp(name.replaceAll('.', '\\.')))
+  }
+})
