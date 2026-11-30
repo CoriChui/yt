@@ -60,7 +60,7 @@ Loudness: under the voice, a ducked music cue must sit at least the `audio.music
    2. `yt audio sfx find <role and moment words>`. Prefer round sounds, soft attack, low-mid pitch. Skip click, tick, beep, blip names.
    3. Epidemic: `SearchSoundEffects`, `SearchSimilarToSoundEffect`, `DownloadSoundEffect` into a scratch folder outside every git repo, then `yt audio sfx add <file> --source epidemic --id <uuid> --title "<title>"`. The index id is the entry in `<sound library>/index.json` whose `file` is the `epidemic/...` name after `added:`.
    Use index ids, never paths. Prefer candidates that sound different from each other.
-8. Inspect every candidate before you file it: its length, its attack (ffmpeg `astats` or a waveform), and its tone from the title and tags. Drop one that runs longer than the action on screen, hits hard under a soft scene, or rings into the next line.
+8. Inspect every candidate before you file it: its length, its attack (ffmpeg `astats` or a waveform), and its tone from the title and tags. Drop one that runs longer than the action on screen, hits hard under a soft scene, or rings into the next line. A sound you can't inspect (the download failed, ffmpeg can't read it) is never filed: leave it out and name it in the report. You can't hear, so the report says the sounds were measured, not listened to.
 9. Write `<output>/audio/sfx-proposal.json`:
    ```json
    { "stamp": "<stamp from moments --json>", "cues": [
@@ -75,7 +75,7 @@ Cue loudness: the preview mix holds a cue at least the `audio.sfx.maxBelowVoiceD
 
 ## Report
 
-Send one final report, then end. No repeats, no "nothing new" messages. The whole report is under 10 lines:
+Send one final report, then end. No repeats, no "nothing new" messages. Your last message is always that report. Never end while a download or another job runs: check back until it ends, or name it in the report as not done. The whole report is under 10 lines:
 - Music: each spot by timeline time, its beats, how many candidates.
 - Effects: cue count, effects per minute with them, each cue by timeline time, moment and its why. Say which owner picks were kept.
 - Anything that failed, with its error line (a search with no fit, a download or filing that failed, an `extend` refusal).

@@ -49,3 +49,7 @@ test('the real case: the Deco strip pushed in, then its right panel full frame, 
 })
 
 test('same-moment-zoom is a known rule name, so a beat can waive it', () => assert.ok(RULES.includes('same-moment-zoom')))
+
+test('a window covers the beat\'s source length whatever its speed', () => {
+  assert.deepEqual(windowsOf(crop(1, 'A', 1, 2, [0, 0, 10, 10], { speed: 1.25 }))[0], { src: 'A', rect: [0, 0, 10, 10], from: 1, to: 3 })
+})

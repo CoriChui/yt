@@ -128,6 +128,7 @@ export async function stop(ctx) {
     lines.push(`rec: stopped, ${outputPath}`);
     // the raw recording is closed now: lock it against an accidental delete
     if (ctx.protect && outputPath) lines.push(`rec: ${ctx.protect(outputPath).line}`);
+    lines.push('rec: next, run /yt:moments, so the edit has the moments of this recording');
   } else lines.push('rec: was not recording');
   clearAll(ctx);
   return { ok: true, lines };

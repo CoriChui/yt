@@ -18,6 +18,7 @@ const decide = ['hooks/lib/decide.mjs']
 const ALIASES = {
   'commit hook': [decide[0], 'commitSpecs'],
   'hook: raw folders': [decide[0], 'rawDirs'],
+  'hook: visible browser': [decide[0], 'visible browser'],
   'hook: uploads denied': [decide[0], 'denyCommands'],
   'git push asks': [decide[0], 'push'],
   'hook: heavy jobs while recording': [decide[0], 'heavyCommands'],

@@ -41,6 +41,6 @@ Habits for every build (owner, 2026-11-20):
 - Read at most 4 to 6 images a round: one sheet per question, and never the same sheet twice.
 - The owner judges each designed shot from a side-by-side preview (old against new, with the voice). There is no critic loop. Say in your report where the preview is.
 
-Send one final report, then end. No repeats after it. If the lead resumes you after your context has compacted, or after about 100 steps, write the handoff and say so.
+Send one final report, then end. No repeats after it. Your last message is always that report. Never end on "waiting for the render" or any other job: check back until the job ends, or stop it and say so. At about 120 steps (the limit is 150), or if the lead resumes you after your context has compacted, write the handoff, and report what is done, what isn't and where the handoff is.
 
 The report is under 15 lines: the shot and its beat by timeline time; the idea sentence; the files changed; the render path; the frame times you looked at; the check result; any beat the editor must add or change; and what the owner must decide, with the options.

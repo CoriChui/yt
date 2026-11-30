@@ -8,7 +8,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 
 import { dbAt, envelopeExpr, musicEnvelope } from '../../audio/lib/music-duck.mjs';
-import { belowVoiceNotes, musicBed, musicChain } from '../lib/music.mjs';
+import { belowVoiceNotes, musicBed, musicChain, renderBed } from '../lib/music.mjs';
 
 const skip = spawnSync('ffmpeg', ['-version']).status !== 0 && 'no ffmpeg';
 const DUCK = { depthDb: -10, attackSec: 0.15, releaseSec: 0.6, minPauseSec: 1, floorDb: -60 };
@@ -113,6 +113,15 @@ test('musicChain: the per-cue chain reads the envelope as a volume expression fr
   const chain = musicChain(placed, pts);
   assert.match(chain, /^atrim=start=1\.500:duration=4\.000,asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,volume=eval=frame:volume='/);
   assert.ok(chain.includes(envelopeExpr(pts, 2)));
-  assert.match(chain, /adelay=2000\|2000$/);
+  assert.match(chain, /adelay=2000\|2000,asetpts=N\/SR\/TB$/);
   assert.doesNotMatch(chain, /afade/);
+});
+
+test('renderBed: one cue with an in-point plays at its start, not at 0 s', { skip }, () => {
+  const dir = tmp('bed-inpoint');
+  const placed = { src: 'T', startSec: 2, durSec: 2, inSec: 1, gain: 0 };
+  const out = renderBed([placed], { T: sineFile(dir, 4) }, 5, path.join(dir, 'bed.wav'), [[{ t: 0, db: 0 }]]);
+  assert.ok(rmsBetween(out, 0, 1.8) < -60, 'silent before the cue');
+  assert.ok(rmsBetween(out, 2.2, 3.8) > -30, 'the cue plays at 2 s');
+  assert.ok(rmsBetween(out, 4.2, 5) < -60, 'the bed runs on to its full length');
 });

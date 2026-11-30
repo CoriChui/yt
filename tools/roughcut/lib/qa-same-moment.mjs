@@ -1,7 +1,7 @@
 // same-moment-zoom: two beats in a row that show the same stretch of one recording through nearly the same window (one a little tighter) read as one
 // shot played twice, only zoomed (owner on real-miami beats 2 and 3: "the same only zoomed in a little"). replayed-footage looks
 // at source frames alone; this one also looks at where in the picture the window sits, so a different half of a split is fine.
-// A window is { src, rect: [x, y, w, h] in the recording's pixels, from, to } in source seconds. Beats: { n, src, inSec, durSec, speed, frame }.
+// A window is { src, rect: [x, y, w, h] in the recording's pixels, from, to } in source seconds. Beats: { n, src, inSec, durSec, frame }; durSec is source time.
 import { DEFAULT_QA } from './qa-config.mjs';
 import { parseTime } from './timeline.mjs';
 
@@ -12,8 +12,7 @@ const rectOk = (r) => Array.isArray(r) && r.length === 4 && r.every(Number.isFin
 export function windowsOf(b) {
   const f = b.frame;
   if (!f || typeof f !== 'object' || !(b.durSec > 0) || !b.src) return [];
-  const span = b.durSec * (b.speed ?? 1);
-  const own = (src, rect, from) => (rectOk(rect) && from !== null ? [{ src, rect, from, to: from + span }] : []);
+  const own = (src, rect, from) => (rectOk(rect) && from !== null ? [{ src, rect, from, to: from + b.durSec }] : []);
   if (f.mode === 'crop') return own(b.src, f.crop, b.inSec);
   if (f.mode === 'stack') {
     const bottom = f.bottom ? own(f.bottom.src ?? b.src, f.bottom.crop, f.bottom.in === undefined ? b.inSec : num(f.bottom.in)) : [];

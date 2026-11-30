@@ -170,6 +170,27 @@ test('cleanup writes next to the other outputs, never into voice/', () => {
   assert.deepEqual(bad.calls().filter((c) => c.bin === 'ffmpeg'), [])
 })
 
+test('transcribe keeps the words of another recording with the same name; --out writes them somewhere else', () => {
+  const v = videoFolder()
+  const scratch = join(v.root, 'scratch')
+  mkdirSync(scratch)
+  writeFileSync(join(scratch, 'take1.wav'), 'another recording')
+  assert.equal(v.run('transcribe', 'voice/take1.wav').status, 0)
+  const note = readFileSync(join(v.out, 'take1.words.source.json'), 'utf8')
+  const no = v.run('transcribe', 'scratch/take1.wav')
+  assert.equal(no.status, 1)
+  assert.match(no.stderr, /holds the words of .*voice\/take1\.wav, another recording with the same name; pass --out <folder>/)
+  assert.equal(readFileSync(join(v.out, 'take1.words.source.json'), 'utf8'), note)
+  const yes = v.run('transcribe', 'scratch/take1.wav', '--out', 'scratch')
+  assert.equal(yes.status, 0, yes.stderr)
+  assert.ok(existsSync(join(scratch, 'take1.words.json')) && existsSync(join(scratch, 'take1.srt')))
+  assert.equal(readFileSync(join(v.out, 'take1.words.source.json'), 'utf8'), note)
+  // the same take again, and the same sound under another folder, both write as before
+  assert.equal(v.run('transcribe', 'voice/take1.wav').status, 0)
+  writeFileSync(join(scratch, 'take1.wav'), readFileSync(join(v.dir, 'video', 'voice', 'take1.wav')))
+  assert.equal(v.run('transcribe', 'scratch/take1.wav').status, 0)
+})
+
 test('a missing whisper model stops transcribe with the same fix line as yt doctor', () => {
   const v = videoFolder({ audio: { model: '/nowhere/ggml-large-v3-turbo.bin' } })
   const r = v.run('transcribe', 'voice/take1.wav')

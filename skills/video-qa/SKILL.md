@@ -26,6 +26,8 @@ The tools: `yt cut qa [--changed | --beats 3,5] [--gate]` writes `<output>/qa/<c
 
 render (only changed shots), timeline, preview, `yt cut qa --gate` (exit 0), look at changed frames, import, check the import report. A stale preview makes the gate meaningless; rebuild it first. `yt build` keeps this order.
 
+A waived error is the owner's to know about. Put every `waived error:` line the gate printed in your report, with its reason.
+
 ## What the rule families catch
 
 - Plan: camera drift or reversal, highlight flicker, one-sample jumps, a box count that morphs, a target not found.
