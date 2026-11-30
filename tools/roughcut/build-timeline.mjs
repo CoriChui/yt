@@ -33,6 +33,7 @@ import { backdropFile, slateArgs, slateFile, slateText } from './lib/slate.mjs'
 import { contentName, silentCopy } from './lib/stable.mjs'
 import { cutStampOf } from './lib/stamp.mjs'
 import { lastTimelineFile, timelineRecord, writeRecord } from '../export/lib/records.mjs'
+import { renderSpec } from './lib/render-queue.mjs'
 import { fmtTimeline } from './lib/timeline.mjs'
 import { probeAudio, voiceFile, voicePlan } from './lib/voice-mix.mjs'
 import { capThreads } from '../core/lib/ffthreads.mjs'
@@ -220,7 +221,7 @@ export function lutHandoff(cut, config) {
   return config.resolve?.lut?.terminals === true ? { lut: LUT_NAME, lutFiles: lutFilesOf(cut) } : { lut: '', lutFiles: [] }
 }
 
-export function runTimeline({ root, config, file, raw }, { gaps = false, noCaptions = false, focus = null, now = new Date(), draft: draftBuild = false } = {}) {
+export function runTimeline({ root, config, file, raw }, { gaps = false, noCaptions = false, focus = null, now = new Date(), draft: draftBuild = false, final: finalBuild = false } = {}) {
   // slates, retimes and the music render with ffmpeg: never while OBS records
   if (isRecording(config, root)) throw new Error(RECORDING)
   // the temporary voice never goes into a timeline, final or not: stop before anything is written
@@ -333,11 +334,15 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   }
   const markers = beatMarkers({ ...cut, beats: cut.beats.map(b => (b.placeholder ? { ...b, kind: 'placeholder' } : b)) })
   const handoff = path.join(config.paths.outputBase, importFileName(file, root))
+  const render = renderSpec({ config, cut, timelineName, final: finalBuild, draft: draftBuild })
+  // Resolve renders into this folder; it has to be there
+  if (render) fs.mkdirSync(render.targetDir, { recursive: true })
   fs.mkdirSync(path.dirname(handoff), { recursive: true })
   fs.writeFileSync(handoff, importFile({
     fcpxml: outFile, timelineName, project: config.resolve.project ?? config.slug, createProject: config.resolve.createProject === true, markers, report: path.join(out, 'resolve-report.txt'),
     hookAudioCheck: config.resolve.hookAudioCheck, hookEndFrame, musicFiles: [...new Set(music.clips.map(m => path.basename(m.file)))], clipSoundFiles: [...new Set((clip?.files ?? []).map(c => path.basename(c.file)))], cutHash: cutStampOf({ raw, file, root }),
     masterPreset: config.resolve.masterPreset ?? null, width: cut.width, height: cut.height,
+    render,
     ...lutHandoff(cut, config),
     // the beat overlays' lane, named in Resolve (lane 1 is V2, lane 2 over the captions is V3)
     ...(overlays ? { videoTrackNames: { [captions ? 3 : 2]: 'Kinetic type' } } : {}),

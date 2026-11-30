@@ -119,21 +119,36 @@ local ok, err = pcall(function()
   if w then log("width", w) end
   if h then log("height", h) end
   -- The owner's Fairlight preset (resolve.masterPreset: the master bus limiter and the loudness meter) on the new
-  -- timeline. The call is in Resolve's scripting docs but untested here, so it runs guarded: a Resolve without it, or
-  -- one that refuses, is logged and the import goes on (yt build then prints one reminder to apply it by hand).
+  -- timeline. ApplyFairlightPresetToCurrentTimeline takes only a preset GetFairlightPresets lists. A preset saved from a
+  -- plugin's own preset menu (the Limiter's "yt master") is a plugin preset, never listed, and Resolve refuses it on
+  -- every import; so the name is checked against the list first and reported as "absent", without the call. A Resolve
+  -- that cannot list them goes straight to the call. Every step is guarded: the import goes on, and yt build prints one line.
   local preset = spec.masterPreset or ""
   if preset == "" then
     log("master_preset", "off")
   else
     log("master_preset_name", preset)
-    local okp, applied = pcall(function() return proj:ApplyFairlightPresetToCurrentTimeline(preset) end)
-    if not okp then
-      log("master_preset", "missing")
-      log("master_preset_error", tostring(applied):gsub("\n", " "))
-    elseif applied then
-      log("master_preset", "applied")
+    local listed
+    local okl, names = pcall(function() return proj:GetFairlightPresets() end)
+    if okl and type(names) == "table" then
+      listed = {}
+      for _, n in pairs(names) do listed[#listed + 1] = tostring(n) end
+    end
+    local found = listed == nil
+    for _, n in ipairs(listed or {}) do if n == preset then found = true end end
+    if not found then
+      log("master_preset", "absent")
+      log("master_preset_listed", table.concat(listed, ","))
     else
-      log("master_preset", "refused")
+      local okp, applied = pcall(function() return proj:ApplyFairlightPresetToCurrentTimeline(preset) end)
+      if not okp then
+        log("master_preset", "missing")
+        log("master_preset_error", tostring(applied):gsub("\n", " "))
+      elseif applied then
+        log("master_preset", "applied")
+      else
+        log("master_preset", "refused")
+      end
     end
   end
   log("frames", tl:GetEndFrame() - tl:GetStartFrame())
@@ -268,6 +283,32 @@ local ok, err = pcall(function()
     log("hook_check", (a1InHook == 0 and clipInHook == 0 and #stale == 0 and #missing == 0 and #clipMissing == 0) and "PASS" or "FAIL")
   else
     log("hook_check", "SKIP")
+  end
+  -- A final import (spec.render) queues the render job in Resolve's render queue and stops there: the Deliver preset, the
+  -- folder and the file name on the new timeline (it is the current one). The job is never started; the owner clicks Render.
+  -- A draft import has no spec.render. A preset Resolve does not have, or a refusal, is logged and the import goes on.
+  local rn = spec.render
+  if not rn then
+    log("render_queue", "off")
+  else
+    log("render_preset", rn.preset)
+    local okr, res, why = pcall(function()
+      if not proj:LoadRenderPreset(rn.preset) then return "no-preset" end
+      local set = proj:SetRenderSettings({ SelectAllFrames = true, TargetDir = rn.targetDir, CustomName = rn.customName, FormatWidth = rn.width, FormatHeight = rn.height, FrameRate = rn.fps })
+      if not set then return "failed", "Resolve refused the render settings" end
+      local id = proj:AddRenderJob()
+      if not id or id == "" then return "failed", "Resolve did not add the render job" end
+      log("render_job", id)
+      log("render_file", rn.targetDir .. "/" .. rn.customName)
+      return "queued"
+    end)
+    if okr then
+      log("render_queue", res)
+      if why then log("render_error", why) end
+    else
+      log("render_queue", "failed")
+      log("render_error", tostring(res):gsub("\n", " "))
+    end
   end
   pm:SaveProject()
 end)

@@ -26,6 +26,7 @@ export function parseReport(text) {
     items: kv.items === undefined ? null : Number(kv.items), offline: kv.offline === undefined ? null : Number(kv.offline),
     markersAdded: m ? Number(m[1]) : null, markersOf: m ? Number(m[2]) : null,
     masterPreset: kv.master_preset ?? null, masterPresetName: kv.master_preset_name ?? null,
+    renderQueue: kv.render_queue ?? null, renderJob: kv.render_job ?? null, renderPreset: kv.render_preset ?? null, renderFile: kv.render_file ?? null, renderError: kv.render_error ?? null,
     lut: kv.lut ?? null, ...lutCounts(kv.lut_graded),
     width: kv.width === undefined ? null : Number(kv.width), height: kv.height === undefined ? null : Number(kv.height), sizeSet: kv.size_set ?? null,
   }
@@ -48,11 +49,27 @@ export function renamedNote(r) {
   return r.renamedFrom ? `Resolve already had "${r.renamedFrom}", so this import is "${r.timeline}"` : null
 }
 
-/** One reminder line when Resolve did not apply the master preset (refused, or no such call), else null. */
+/**
+ * One reminder line when Resolve did not apply the master preset, else null. absent: Resolve has no Fairlight timeline
+ * preset of that name (a preset saved from the Limiter plugin's own menu is a plugin preset the script API cannot load);
+ * refused or missing: the call itself failed.
+ */
 export function masterPresetNote(r) {
+  const name = r.masterPresetName ?? 'yt master'
+  if (r.masterPreset === 'absent') {
+    return `Master preset: "${name}" is not a Fairlight timeline preset in this Resolve (a preset saved from the Limiter plugin is a plugin preset, which the script API cannot load), so it was not applied; set the master bus limiter by hand (docs/how-to/check-the-final-mix.md), or set resolve.masterPreset to null in video.json to drop this line`
+  }
   if (r.masterPreset !== 'refused' && r.masterPreset !== 'missing') return null
   const why = r.masterPreset === 'refused' ? 'Resolve refused it' : 'this Resolve has no script call for it'
-  return `Master preset: "${r.masterPresetName ?? 'yt master'}" was not applied to the new timeline (${why}); apply it by hand on the Fairlight page (docs/how-to/check-the-final-mix.md)`
+  return `Master preset: "${name}" was not applied to the new timeline (${why}); apply it by hand on the Fairlight page (docs/how-to/check-the-final-mix.md)`
+}
+
+/** One line on the render job a final import queues: queued (click Render), or why it is not, else null (off, or an older script). */
+export function renderQueueNote(r) {
+  if (r.renderQueue === 'queued') return `Render queued in Resolve: preset "${r.renderPreset}", file ${r.renderFile}. Nothing is rendering; open the Deliver page and click Render`
+  if (r.renderQueue === 'no-preset') return `Render not queued: Resolve has no render preset "${r.renderPreset}"; save it on the Deliver page, or name another in resolve.renderQueue (docs/how-to/check-the-final-mix.md)`
+  if (r.renderQueue === 'failed') return `Render not queued: ${r.renderError ?? 'Resolve refused the render job'}; set it up by hand on the Deliver page (docs/how-to/check-the-final-mix.md)`
+  return null
 }
 
 /**
@@ -197,6 +214,6 @@ export async function runResolve(spec, deps) {
   const r = parseReport(text)
   const problems = judgeReport(r, { expected: spec.expected ?? null, size: spec.size ?? null })
   if (problems.length) return fail(problems.join('; '), text.trim().split('\n'))
-  const notes = [renamedNote(r), masterPresetNote(r), lutNote(r)].filter(Boolean)
+  const notes = [renamedNote(r), masterPresetNote(r), lutNote(r), renderQueueNote(r)].filter(Boolean)
   return { ok: true, output: [text.trim(), ...notes].join('\n'), timeline: r.timeline, notes }
 }

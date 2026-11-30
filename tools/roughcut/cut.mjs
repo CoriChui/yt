@@ -276,7 +276,7 @@ async function runQaCmd(args) {
 function runTimelineCmd(args) {
   const ctx = context(args)
   try {
-    runTimeline(ctx, { gaps: args.includes('--gaps'), noCaptions: args.includes('--no-captions'), focus: args.includes('--focus') ? focusMedia(ctx) : null, draft: args.includes('--draft') })
+    runTimeline(ctx, { gaps: args.includes('--gaps'), noCaptions: args.includes('--no-captions'), focus: args.includes('--focus') ? focusMedia(ctx) : null, draft: args.includes('--draft'), final: args.includes('--final') })
   } catch (e) {
     fail(e.message)
   }
