@@ -7,7 +7,6 @@ import { loadConfig } from '../../core/lib/project.mjs'
 import { readCut } from '../../roughcut/lib/cut.mjs'
 import { analyzeStory } from '../../roughcut/lib/story.mjs'
 import { honesty } from '../../roughcut/lib/honesty.mjs'
-import { footageProblems } from '../../roughcut/lib/footage-dates.mjs'
 import { memeBeats } from '../lib/beats.mjs'
 import { insertMemes } from '../lib/insert.mjs'
 
@@ -31,7 +30,7 @@ const proposal = {
 const LENGTH_RULES = new Set(['runtime', 'pacing'])
 const stable = (findings) => findings.filter((f) => !LENGTH_RULES.has(f.rule)).map((f) => `${f.rule}|${f.level}|${f.detail}`)
 
-test('adding a clip and a sound changes only runtime and pacing findings, honesty and footage dates stay', () => {
+test('adding a clip and a sound changes only runtime and pacing findings, honesty stays', () => {
   const beats = memeBeats(bare, readCut(bare, { config: noVoice }), { config: noVoice })
   const { cut } = insertMemes(bare, null, proposal, { memeDir: dir, videoDir: '/video', beats })
   assert.equal(cut.beats.length, bare.beats.length + 1)
@@ -40,6 +39,4 @@ test('adding a clip and a sound changes only runtime and pacing findings, honest
   const after = analyzeStory(cut, { ...config.story })
   assert.deepEqual(stable(after.findings), stable(before.findings))
   assert.deepEqual(honesty(cut, { config }), honesty(bare, { config }))
-  const dates = { }
-  assert.deepEqual(footageProblems(cut, { config, dates }), footageProblems(bare, { config, dates }))
 })

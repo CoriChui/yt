@@ -39,8 +39,8 @@ const UPLOAD = {
 const DESCRIPTION = `A timer from a one-page spec, built live.\n\n0:00 Hook\n0:12 Build\n0:30 End\n`
 const clone = (x) => JSON.parse(JSON.stringify(x))
 
-function run({ upload = UPLOAD, description = DESCRIPTION, cut = CUT, privacy = [], cfg = config, thumb = { width: 1280, height: 720 }, thumbnailOcr, footageDates, local } = {}) {
-  return checkPackaging({ upload: clone(upload), description, cut: clone(cut), config: cfg, thumbnail: thumb, privacy, thumbnailOcr, footageDates, local })
+function run({ upload = UPLOAD, description = DESCRIPTION, cut = CUT, privacy = [], cfg = config, thumb = { width: 1280, height: 720 }, thumbnailOcr, local } = {}) {
+  return checkPackaging({ upload: clone(upload), description, cut: clone(cut), config: cfg, thumbnail: thumb, privacy, thumbnailOcr, local })
 }
 const where = (problems) => problems.map((p) => `${p.where}: ${p.message}`).join('\n')
 
@@ -149,15 +149,6 @@ test('no beat marked synthetic: no warning', () => {
   const blank = clone(CUT)
   blank.beats[0].synthetic = '  '
   assert.deepEqual(syntheticWarnings(blank, config), [])
-})
-
-test('footage dates: a recording from another day is an error unless the voice or the description says so', () => {
-  const cut = { ...CUT, media: { A: '/x/a.mp4' }, beats: [{ scene: 'S01 Hook', label: 'Run', src: 'A', in: 0, dur: 10, evidence: 'footage' }, ...CUT.beats.slice(1)] }
-  const dates = { A: { date: '2026-11-08', via: 'file name' } }
-  const cfg = { ...config, story: { ...config.story, dates: ['2026-11-09'] } }
-  assert.match(where(run({ cut, cfg, footageDates: dates })), /^footage dates: beat 1 "Run" at 0:00\.0 .*recorded 2026-11-08 \(file name\), story 2026-11-09/m)
-  assert.deepEqual(run({ cut, cfg, footageDates: dates, description: `${DESCRIPTION}\nThe first run was on 8 November.\n` }), [])
-  assert.deepEqual(run({ cut: { ...cut, beats: cut.beats.map((b, i) => (i ? b : { ...b, evidence: 'demo-later' })) }, cfg, footageDates: dates }), [])
 })
 
 // subscription music: a note that does not block, and a problem only after audio.music.subscriptionUntil

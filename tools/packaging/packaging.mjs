@@ -25,7 +25,6 @@ import path from 'node:path';
 import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
 import { ocrBoxes, ocrImages } from '../roughcut/lib/ocr.mjs';
 import { chaptersFromCut } from './lib/chapters.mjs';
-import { readMediaDates } from '../roughcut/lib/footage-dates.mjs';
 import { aiHeadlineException, checkPackaging, musicCheck, packagingWarnings, phoneSizeWarnings, privacyWords, syntheticWarnings, THUMB } from './lib/check.mjs';
 import { loadMusicIndex, musicLibrary } from '../audio/lib/music-library.mjs';
 import { currentExport } from '../export/lib/current.mjs';
@@ -134,7 +133,7 @@ async function check({ root, config }, argv) {
   const ocr = thumbnail ? await thumbnailText(thumbFile, config) : { lines: null, problem: null };
   const raw = cutOf(root, pos);
   const local = readJson(path.join(root, 'video.json'), 'video.json');
-  const problems = checkPackaging({ upload, description, cut: raw, config, thumbnail, privacy: priv.words, thumbnailOcr: ocr.lines, footageDates: readMediaDates(raw, config) });
+  const problems = checkPackaging({ upload, description, cut: raw, config, thumbnail, privacy: priv.words, thumbnailOcr: ocr.lines });
   const warnings = [...syntheticWarnings(raw, config), ...packagingWarnings({ upload, config, local })];
   // the title comes from the candidates; after recording (moments exist) planned refs must have become moments
   const cand = runCandidates({ root, config, mode: fs.existsSync(path.join(root, 'moments', 'moments.json')) ? 'after' : 'before' });

@@ -32,7 +32,6 @@ import { capturePaths, readCards } from '../capture/lib/store.mjs'
 import { honesty } from './lib/honesty.mjs'
 import { linePicture } from './lib/picture.mjs'
 import { runClaims } from './lib/claims-run.mjs'
-import { footageProblems, readMediaDates } from './lib/footage-dates.mjs'
 import { formatReport } from './lib/story.mjs'
 import { analyzeCut } from './lib/story-inputs.mjs'
 import { writeStepStats } from '../core/lib/timings.mjs'
@@ -320,15 +319,6 @@ async function runHonesty(args) {
   // a portrait cut (a Short) is checked against the text of its vertical renders, not the 16:9 source (lib/render-text.mjs)
   const portrait = (raw.height ?? config.timeline.height) > (raw.width ?? config.timeline.width)
   const ocrByBeat = portrait ? { ...(verifiedText(config, file) ?? {}), ...(await renderTextByBeat({ config, raw })) } : verifiedText(config, file)
-  // footage dates are warnings: listed, never a failure here (the packaging check holds them before an upload)
-  const up = join(root, 'packaging', 'upload.json')
-  let description = null
-  try {
-    const desc = join(root, 'packaging', JSON.parse(readFileSync(up, 'utf8')).description ?? 'description.md')
-    if (existsSync(desc)) description = readFileSync(desc, 'utf8')
-  } catch { /* no upload.json yet: the description is not written */ }
-  const dated = footageProblems(raw, { config, dates: readMediaDates(raw, config), description })
-  for (const w of dated) console.log(`warning: ${w}`)
   // claims: contradictions fail, a number or name with no claim is a warning. --draft (yt build --draft): an "I" line
   // with no owner event yet is a warning too; the picture check and every other claim error stay hard
   const draft = args.includes('--draft')
