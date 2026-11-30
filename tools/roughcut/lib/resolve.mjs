@@ -57,9 +57,10 @@ export const ONCE_IMPORT = 'next-import-once.lua';
  * lut: the terminal-neutral LUT's name in Resolve's LUT folder (resolve.lut.terminals), or '' for none; lutFiles: the file
  * names of the clips it goes on (lib/lut.mjs lutFilesOf).
  * width, height: the timeline's size; the import sets it on a timeline that took the project's size instead.
+ * render: the job to queue in Resolve's render queue (lib/render-queue.mjs renderSpec), or null for none; the import never starts it.
  * videoTrackNames: { [track number]: name }, video tracks the import names (2: "Kinetic type" for the beat overlays); {} for none.
  */
-export function importFile({ fcpxml, timelineName, project, createProject = false, markers, report, hookAudioCheck = false, hookEndFrame = 0, musicFiles = [], clipSoundFiles = [], cutHash = '', masterPreset = null, lut = '', lutFiles = [], width = null, height = null, videoTrackNames = {} }) {
+export function importFile({ fcpxml, timelineName, project, createProject = false, markers, report, hookAudioCheck = false, hookEndFrame = 0, musicFiles = [], clipSoundFiles = [], cutHash = '', masterPreset = null, lut = '', lutFiles = [], width = null, height = null, videoTrackNames = {}, render = null }) {
   const rows = markers.map((m) => `    { frame = ${m.frame}, color = ${luaString(m.color)}, name = ${luaString(m.name)}, note = ${luaString(m.note)} },`);
   return [
     '-- Written by yt cut timeline. Read by the yt_import script in DaVinci Resolve.',
@@ -86,6 +87,8 @@ export function importFile({ fcpxml, timelineName, project, createProject = fals
     `  height = ${Number.isInteger(height) ? height : 'nil'},`,
     // video tracks to name, by track number (the beat overlays' "Kinetic type")
     `  videoTrackNames = { ${Object.entries(videoTrackNames).map(([i, n]) => `[${Number(i)}] = ${luaString(n)}`).join(', ')}${Object.keys(videoTrackNames).length ? ' ' : ''}},`,
+    // the render job to queue (never started), or nil for none
+    render ? `  render = { preset = ${luaString(render.preset)}, targetDir = ${luaString(render.targetDir)}, customName = ${luaString(render.customName)}, width = ${Number(render.width)}, height = ${Number(render.height)}, fps = ${Number(render.fps)} },` : '  render = nil,',
     '  markers = {',
     ...rows,
     '  },',

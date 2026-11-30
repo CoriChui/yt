@@ -6,26 +6,32 @@ The final mix comes out of Resolve. You set the master once per project, export 
 yt export check [shorts/<name>/cut.json] [export.mp4|mov] [--json]
 ```
 
-## 1. Save the master preset, once per project
+## 1. The master preset
 
-In the video's Resolve project, open the Fairlight page and set up the master bus:
+The master bus wants a limiter with its ceiling at `audio.peakDbtp` (-1 dBTP) and the loudness meter set to the YouTube target, `audio.targetLufs` (-14 LUFS).
 
-- a limiter on the master bus with its ceiling at `audio.peakDbtp` (-1 dBTP);
-- the loudness meter set to the YouTube target, `audio.targetLufs` (-14 LUFS).
+The import tries to apply a Fairlight preset named in `resolve.masterPreset` (default `yt master`) with `Project:ApplyFairlightPresetToCurrentTimeline`. That call only takes a Fairlight timeline preset, one that `Project:GetFairlightPresets` lists (from Resolve's scripting README and the preset files on disk, 2026-11-30; not tried in a running Resolve). A preset saved from the Limiter plugin's own preset menu is a plugin preset: it sits under `Preferences/Fairlight/Presets/PLUGIN/Limiter_.../yt master.dat` in Resolve's folder and is never listed, which fits Resolve refusing it on every import. The script API has no call to add a plugin to the master bus or to load a plugin preset, so this part cannot be automated that way.
 
-Save it as a Fairlight preset named `yt master` (the name in `resolve.masterPreset`).
-
-From then on the import (`Workspace > Scripts > yt_import`, run by `yt build --resolve`) applies that preset to each new timeline with `Project:ApplyFairlightPresetToCurrentTimeline`, and writes `master_preset=applied` to the import report. The call is in Resolve's scripting docs, but it has not been tried on the owner's Resolve yet (see the owner step below). If Resolve has no such call, or refuses it, the import goes on, the report says `missing` or `refused`, and `yt build` prints one line:
+The import now lists the Fairlight presets first. A name that is not listed is reported once per import as `master_preset=absent`, the call is not made, and `yt build` prints one line:
 
 ```
-Master preset: "yt master" was not applied to the new timeline (...); apply it by hand on the Fairlight page
+Master preset: "yt master" is not a Fairlight timeline preset in this Resolve (...), so it was not applied; set the master bus limiter by hand (...)
 ```
 
-Then load the preset on the new timeline by hand. Set `resolve.masterPreset` to `null` in `video.json` to turn the step off.
+Do this by hand on the new timeline: Fairlight page, master bus, open the Limiter and pick its `yt master` preset (the one you saved), and set the loudness meter to -14. If you save a real Fairlight preset of that name from the Fairlight presets library, the import applies it and writes `master_preset=applied`. Set `resolve.masterPreset` to `null` in `video.json` to turn the step and the line off. A Resolve that cannot list presets still tries the call, and `refused` or `missing` print the older line.
 
-### Owner step: the one live check
+## 1b. The render queue
 
-Once, with a throwaway project open in Resolve 20.2.2.10 (never the video's project): save a `yt master` preset there, run an import into it, and read `master_preset=` in `<output>/resolve-report.txt`. `applied` means the call works. `missing` or `refused` means keep the hand step above. Write the result in this file.
+A final build (`yt build --final --resolve`, for a Short too) also adds a render job to Resolve's render queue on import. It does not start it. Open the Deliver page, check the queued job and click Render. A draft build, or a build without `--final`, queues nothing.
+
+The job takes:
+
+- the Deliver preset: `resolve.renderQueue.preset` (default `yt youtube`) for the long video, `resolve.renderQueue.shortPreset` (default `yt short 1080x1920`) for a Short. Save them once on the Deliver page. On 2026-11-30 only `yt short 1080x1920` was saved on this Mac, so a long video's final build reports `no-preset` until `yt youtube` is there too. The queueing has run against a fake Resolve in the tests, not yet in the real one. The Short preset is H.264, 1080x1920, 30 fps, about 31 Mbps, AAC 320, audio normalised to -14 LUFS (the loudness is part of the preset; the script API has no setting for it).
+- the folder: `export.dir` (`<output>/export/`), the same folder `yt export check` reads.
+- the file name: the timeline's name, with `:` and `/` turned into `.` and `-`.
+- the size and frame rate of the cut, over whatever the preset says.
+
+The build prints `Render queued in Resolve: preset "...", file ...`, or one line when the preset is missing or Resolve refused (`render_queue=no-preset` or `failed` in `resolve-report.txt`). Importing the same final twice queues two jobs; delete the extra one in the queue. `resolve.renderQueue.on` false turns it off.
 
 ## 2. Export into the export folder
 
