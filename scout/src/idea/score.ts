@@ -47,6 +47,8 @@ export interface CodeInput {
 export const WAITING = 'waiting for the scorer to confirm';
 
 /** The parts the code computes from data (at least 60 of the 100 points). */
+export const winBar = (s: NicheStats, cfg: IdeaConfig): string => (s.smallWin ? `${s.smallWin.minX}x their usual views and ${k(s.smallWin.minViews)} views` : `${cfg.winnerX.value}x their usual views`);
+
 export function codeParts(i: CodeInput, cfg: IdeaConfig): Part[] {
   const mk = (key: PartKey, score: number | null, why: string, sources: string[] = [], failed?: string): Part => ({
     key, label: LABELS[key], kind: 'code', weight: cfg.weights[key].weight, score: failed ? null : score, why, sources, ...(failed ? { failed } : {}),
@@ -69,7 +71,7 @@ export function codeParts(i: CodeInput, cfg: IdeaConfig): Part[] {
         : mk('demand', null, 'no day-28 numbers', [], sampleFailed ?? 'no small-channel videos with a date');
 
   const breakout = s && s.breakoutShare !== null
-    ? mk('breakout', clamp(s.thin ? shrink(s.breakoutShare * cfg.breakoutScale.value) : s.breakoutShare * cfg.breakoutScale.value), `${s.smallWinners} of ${s.small} small-channel videos beat ${cfg.winnerX.value}x their usual views${s.thin ? ' (too thin to judge)' : ''}`)
+    ? mk('breakout', clamp(s.thin ? shrink(s.breakoutShare * cfg.breakoutScale.value) : s.breakoutShare * cfg.breakoutScale.value), `${s.smallWinners} of ${s.small} small-channel videos beat ${winBar(s, cfg)}${s.sleepyWins ? `; ${s.sleepyWins} of those on channels that usually get very few views` : ''}${s.thin ? ' (too thin to judge)' : ''}`)
     : mk('breakout', null, 'no small-channel videos', [], sampleFailed ?? 'no small-channel videos');
 
   // competition is the share of the checked videos that are not about the idea; a short list is no basis for a share

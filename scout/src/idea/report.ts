@@ -1,5 +1,5 @@
 import type { IdeaConfig } from './config.js';
-import { tieGroups } from './score.js';
+import { tieGroups, winBar } from './score.js';
 import type { NicheVideo, Part, ScoredIdea, StrangerKey } from './types.js';
 
 /**
@@ -145,7 +145,7 @@ function topStats(s: ScoredIdea, cfg: IdeaConfig): string {
   const chip = (label: string, value: string) => `<div class="chip"><span>${label}</span><b class="num">${value}</b></div>`;
   return `<div class="hero">
 ${stat('Beat their usual views', fmt(st?.winners ?? null), `videos at ${cfg.winnerX.value}x+ their channel's usual views`)}
-${stat('Won by small channels', st ? `${st.smallWinners}<small>/ ${st.small}</small>` : 'not known', `channels of ${fmt(cfg.smallChannel.min)} to ${fmt(cfg.smallChannel.max)} subscribers`)}
+${stat('Won by small channels', st ? `${st.smallWinners}<small>/ ${st.small}</small>` : 'not known', `channels of ${fmt(cfg.smallChannel.min)} to ${fmt(cfg.smallChannel.max)} subscribers, ${st ? winBar(st, cfg) : ''}`)}
 ${stat('Views per day, typical', fmt(st?.viewsPerDay ?? null), 'among the videos that beat their usual views')}
 ${stat(`Made in the last ${madeSpan(s.evidence)}`, made ? String(made.length) : 'not checked', made ? 'fewer means more room' : 'skipped in the quick pass')}
 </div><div class="sub">
@@ -219,17 +219,17 @@ function review(s: ScoredIdea): string {
 function rough(s: ScoredIdea): string {
   const p = s.evidence.idea.package as ScoredIdea['evidence']['idea']['package'] | undefined;
   if (!p) return '';
-  const rows: [string, string][] = [['Promise', p.promise], ['Title', s.hookTested ? p.title : `${p.title} (hook untested)`], ['Thumbnail', p.thumbnail], ['Why the outlier worked', p.outlierWhy], ['Our twist', p.twist]];
+  const rows: [string, string][] = [['Promise', p.promise], ['Title', s.hookTested ? p.title : `${p.title} (hook untested)`], ['Thumbnail', p.thumbnail], ['Why the outlier worked', p.outlierWhy], ['Our twist', p.twist], ...(s.evidence.idea.watch ? [['First 15 seconds', s.evidence.idea.watch.first15s], ['Terminal on screen', s.evidence.idea.watch.terminalShare]] as [string, string][] : [])];
   return `<div class="card"><h2>Rough package</h2><div class="kv">${rows.map(([k, v]) => `<span>${k}</span><b>${esc(v)}</b>`).join('')}</div></div>`;
 }
 
 function tail(s: ScoredIdea, cfg: IdeaConfig): string {
   const pk = (s.evidence.idea.pitch.packaging ?? {}) as { title?: string; thumbnail?: string };
   const alts = s.alternatives?.length
-    ? `<div class="card"><h2>Alternatives</h2><div class="kv">${s.alternatives.map((a) => `<span><a href="${esc(a.report)}">${esc(a.title)}</a>${a.family ? ` · ${esc(a.family)}` : ''}${s.hookTested ? '' : ' · hook untested'}</span><b class="num">${a.total}</b>`).join('')}</div></div>`
+    ? `<div class="card"><h2>Alternatives</h2><div class="kv">${s.alternatives.map((a) => `<span><a href="${esc(a.report)}">${esc(a.title)}</a>${a.family ? ` · ${esc(a.family)}` : ''}${s.hookTested ? '' : ' · hook untested'}</span><b class="num">${a.total}${a.sharedPoints ? ` · ${a.sharedPoints} points shared` : ''}</b>`).join('')}</div>${s.alternatives.some((a) => a.sharedPoints) ? '<p class="meta">Shared points come from the same searches and data, so they say nothing about which idea is better.</p>' : ''}</div>`
     : '';
   const pitch = `<div class="card"><h2>Draft pitch</h2><div class="title2">${esc(pk.title ?? s.evidence.idea.title)}${s.hookTested ? '' : ' <small>(hook untested)</small>'}</div><div class="meta">Thumbnail: ${esc(pk.thumbnail ?? 'not set')} · ${esc(s.saved)}</div></div>`;
-  const foot = `<div class="foot"><b>Thresholds used.</b> Winner: ${cfg.winnerX.value}x the channel's usual views. Small channel: ${fmt(cfg.smallChannel.min)} to ${fmt(cfg.smallChannel.max)} subscribers. Too thin under ${cfg.thin.minSmall} small-channel videos (score capped at ${cfg.thin.cap}). Go at ${cfg.verdict.go}+, change at ${cfg.verdict.change}+. Ties within ${cfg.tieGap.value} points. Subscribers per 1,000 views ${cfg.subsPer1k.low} to ${cfg.subsPer1k.high}: ${esc(cfg.subsPer1k.source)}. Each number lives in channels/<id>/scout/idea.yaml with its reason and changes only with your yes.</div>`;
+  const foot = `<div class="foot"><b>Thresholds used.</b> Winner: ${cfg.winnerX.value}x the channel's usual views.${cfg.smallWin ? ` Small channel win: ${cfg.smallWin.minX}x and ${fmt(cfg.smallWin.minViews)} views (a channel usually under ${fmt(cfg.smallWin.sleepyMedian)} views is named).` : ''} Small channel: ${fmt(cfg.smallChannel.min)} to ${fmt(cfg.smallChannel.max)} subscribers. Too thin under ${cfg.thin.minSmall} small-channel videos (score capped at ${cfg.thin.cap}). Go at ${cfg.verdict.go}+, change at ${cfg.verdict.change}+. Ties within ${cfg.tieGap.value} points. Subscribers per 1,000 views ${cfg.subsPer1k.low} to ${cfg.subsPer1k.high}: ${esc(cfg.subsPer1k.source)}. Each number lives in channels/<id>/scout/idea.yaml with its reason and changes only with your yes.</div>`;
   return alts + pitch + foot;
 }
 

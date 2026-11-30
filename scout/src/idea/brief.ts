@@ -54,6 +54,7 @@ export function renderBrief(e: Evidence, cfg: IdeaConfig, o: { profile?: string 
     `- Thumbnail sketch: ${p.thumbnail}`,
     `- Why the outlier worked: ${p.outlierWhy}`,
     `- Our twist: ${p.twist}`,
+    `- First 15 seconds: ${e.idea.watch?.first15s || 'not said'}. Terminal on screen: ${e.idea.watch?.terminalShare || 'not said'}.`,
     `- Build effort: ${e.idea.effortDays} days. Trend life: ${e.idea.trendLifeDays} days.`,
     '',
     `## Idea rules (skills/story-principles/creator-rules.md, the Idea section, word for word)`,

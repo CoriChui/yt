@@ -33,11 +33,22 @@ export function percentile(xs: number[], p: number): number | null {
 const median = (xs: number[]) => percentile(xs, 0.5);
 const ageOf = (v: NicheVideo, now: Date) => (v.uploadDate ? (now.getTime() - Date.parse(`${v.uploadDate}T00:00:00Z`)) / DAY : null);
 
+const isSmall = (v: NicheVideo, cfg: IdeaConfig) => v.subs !== null && v.subs >= cfg.smallChannel.min && v.subs <= cfg.smallChannel.max;
+
+/** Small channels' wins, counted with the config's bar. The sweep's picked breakouts must already be left out. */
+export function smallWins(videos: NicheVideo[], cfg: IdeaConfig): Pick<NicheStats, 'small' | 'smallWinners' | 'breakoutShare' | 'smallWin' | 'sleepyWins'> {
+  const bar = cfg.smallWin;
+  const small = videos.filter((v) => isSmall(v, cfg));
+  const wins = small.filter((v) => (bar ? v.score >= bar.minX && v.views >= bar.minViews : v.score >= cfg.winnerX.value));
+  return {
+    small: small.length, smallWinners: wins.length, breakoutShare: small.length ? wins.length / small.length : null,
+    ...(bar ? { smallWin: { minX: bar.minX, minViews: bar.minViews }, sleepyWins: wins.filter((v) => v.channelMedian < bar.sleepyMedian).length } : {}),
+  };
+}
+
 export function nicheStats(videos: NicheVideo[], cfg: IdeaConfig, now: Date): NicheStats {
-  const { min, max } = cfg.smallChannel;
   const isWinner = (v: NicheVideo) => v.score >= cfg.winnerX.value;
-  const small = videos.filter((v) => v.subs !== null && v.subs >= min && v.subs <= max);
-  const smallWinners = small.filter(isWinner).length;
+  const small = videos.filter((v) => isSmall(v, cfg));
   const winners = videos.filter(isWinner);
   // past the curve's last point the curve says nothing, and old videos in search results are the ones that lasted
   const curveEnd = cfg.decay.points[cfg.decay.points.length - 1][0];
@@ -56,10 +67,8 @@ export function nicheStats(videos: NicheVideo[], cfg: IdeaConfig, now: Date): Ni
   return {
     n: videos.length,
     hiddenSubs: videos.filter((v) => v.subs === null).length,
-    small: small.length,
     winners: winners.length,
-    smallWinners,
-    breakoutShare: small.length ? smallWinners / small.length : null,
+    ...smallWins(videos, cfg),
     thin: small.length < cfg.thin.minSmall,
     day28: p25 === null ? null : { p25, p50: percentile(d28, 0.5)!, p75: percentile(d28, 0.75)! },
     viewsPerDay: median(perDay),

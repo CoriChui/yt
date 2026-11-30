@@ -34,6 +34,7 @@ For each idea, write `idea.json` in a scratch folder outside the repo:
     "outlierWhy": "Why the outlier this pitch leans on worked",
     "twist": "What we do differently"
   },
+  "watch": { "first15s": "What is on screen in the first 15 seconds", "terminalShare": "How much of the video is a terminal, roughly" },
   "pitch": { "...": "the add-pitches fields except scores, as in scout/docs/how-to/scout-in-a-session.md" }
 }
 ```
@@ -41,6 +42,9 @@ For each idea, write `idea.json` in a scratch folder outside the repo:
 - `searches`: 3 or 4 things a viewer would type. `packaging.query` in the pitch is one of them.
 - `rivalSearches` (optional): up to 2 searches that name the idea's mechanic in other people's words ("monster that mimics your voice", "proximity voice horror mod"), for the rival search. The package title is always searched. Write them when others would call the same thing by another name. Each costs 1 YouTube unit (101 when yt-dlp is refused).
 - `package`: the rough package (R1, R4). `idea-gather` refuses an idea without all five lines. An idea whose promise has no visible result is dropped. Final art waits for the cut and a real frame.
+- `watch`: what the viewer sees in the first 15 seconds, and roughly how much of the video is a terminal. Nothing is scored from it: the scorer and the owner read it, and the gather says when it is missing.
+- A claim that a title family or format works (in `outlierWhy` or the summary) gives the all-time number and one for the last 200 days or so, with how many videos each is from. Say when the videos came from search, which favours winners.
+- Before gathering, do one web search for games, mods and tools with the same mechanic. The rival search only sees YouTube. Name what you found in `pitch.risk`.
 - `effortDays` and `trendLifeDays`: honest guesses. The score checks the trend outlives the build.
 - The pitch's `packaging.outliers` must be `o:` videos found by its own search. `idea-gather` imports them, so cite them after it runs, then run it again only if you changed the searches.
 
@@ -59,7 +63,7 @@ For each idea, write `idea.json` in a scratch folder outside the repo:
 
 1. Write one idea input from the owner's words. Keep their idea; do not improve it here.
 2. `yt scout --channel <id> idea-gather <abs path>/idea.json`, then score it (below).
-3. Make 3 alternatives: 2 repackagings of the same build (a different angle, title and thumbnail) and 1 shaped as episode 1 of a series. Each gets its own folder next to the main one, with a copy of the main `evidence.json` (no new searches; change only `idea.title`, `idea.slug`, `idea.package` and `idea.pitch` to the alternative's) and its own scorer `judge.json` (run `idea-brief` on the folder first, then the scorer steps below). Score each with `yt scout --channel <id> idea-score <alt folder> --no-save`, so untaken alternatives never reach the scout's digest. The code numbers are recomputed from the data at score time, so editing anything else in `evidence.json` changes nothing. Competition, Trend and Influence can differ between alternatives, since each scorer confirms its own matches and rivals.
+3. Make 3 alternatives: 2 repackagings of the same build (a different angle, title and thumbnail) and 1 shaped as episode 1 of a series. Each gets its own folder next to the main one, with a copy of the main `evidence.json` (no new searches; change only `idea.title`, `idea.slug`, `idea.package` and `idea.pitch` to the alternative's) and its own scorer `judge.json` (run `idea-brief` on the folder first, then the scorer steps below). Score each with `yt scout --channel <id> idea-score <alt folder> --no-save`, so untaken alternatives never reach the scout's digest. The code numbers are recomputed from the data at score time, so editing anything else in `evidence.json` changes nothing. Competition, Trend and Influence can differ between alternatives, since each scorer confirms its own matches and rivals. The report says how many code points each alternative shares with the main idea: those can't rank one over the other.
 4. Tag each alternative with the hook family it is built on (the `yt hook families` list; Agent Devlog has mystery, result-show, how-to, warning, personal-stake). Write `alternatives.json` in the main idea's folder as `[{ "dir": "<alternative folder>", "family": "<family>" }]` (a relative path is read from the main folder) and run `yt scout --channel <id> idea-score <main folder>` again so the report links them. It refuses a listed folder that is not scored yet, an entry with no family, alternatives that span fewer than two families, and any alternative whose title opens with AI as the headline (R35). Ride a known non-AI thing instead.
 5. Show the summary and ask whether to take it. On a yes, record it with `yt scout --channel <id> verdict <id> taken "<their words>"`. If the owner takes an alternative instead, run `yt scout --channel <id> idea-score <alt folder>` without `--no-save` first: that saves it and prints its id. The summary: the stranger line first, then verdict and score, the outlook with its confidence notes, the four top stats, the main risk, the alternatives with their scores, and the report path.
 
