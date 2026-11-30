@@ -26,7 +26,7 @@
 // yt voice bank [--part N | --situation <name>] | sheet [cut.json] | lint [voice-draft.json]
 // Before a recording: the phrase bank, the sheet (the script writer's in lines mode, a talking sheet in free mode) and the
 // warnings about a voice draft. See draft.mjs and docs/how-to/draft-the-voice.md.
-// yt voice clone read|revoice|mark: the owner's cloned voice (clone.mjs, docs/how-to/clone-the-voice.md).
+// yt voice clone read|revoice|mark|apply|takes: the owner's cloned voice (clone.mjs, docs/how-to/clone-the-voice.md).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
@@ -188,4 +188,4 @@ else if (sub === 'clone') await (await import('./clone.mjs')).runClone(rest)
 else if (sub === 'bank') (await import('./draft.mjs')).runBank(rest)
 else if (sub === 'sheet') (await import('./draft.mjs')).runSheet(rest)
 else if (sub === 'lint') (await import('./draft.mjs')).runLint(rest)
-else fail('usage: yt voice approve [--base cut.json] [--changes file.json] [--out file.json] | yt voice claims [--cut cut.json] | yt voice booth [cut.json] [--port N] | yt voice assemble [--allow-missing] | yt voice build-listener | yt voice free record|trims|approve|reject|build|retime|status | yt voice clone read|revoice|mark | yt voice bank [--part N | --situation <name>] | yt voice sheet [cut.json] | yt voice lint [voice-draft.json]')
+else fail('usage: yt voice approve [--base cut.json] [--changes file.json] [--out file.json] | yt voice claims [--cut cut.json] | yt voice booth [cut.json] [--port N] | yt voice assemble [--allow-missing] | yt voice build-listener | yt voice free record|trims|approve|reject|build|retime|status | yt voice clone read|revoice|mark|apply|takes | yt voice bank [--part N | --situation <name>] | yt voice sheet [cut.json] | yt voice lint [voice-draft.json]')

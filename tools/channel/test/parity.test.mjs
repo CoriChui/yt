@@ -82,6 +82,8 @@ function normalize(config, foundation) {
     // how the clone says a word, the owner's ask of 2026-11-30, with its why
     delete c.voice.clone?.pronunciation
     delete c.voice.clone?.why?.pronunciation
+    delete c.voice.clone?.chain
+    delete c.voice.clone?.why?.chain
   }
   // the storyboard draft can read its lines with the guide voice: preview.voice.engine and guideVoice, default engine say
   if (c.preview?.voice) {
@@ -113,6 +115,8 @@ function normalize(config, foundation) {
   delete c.capture
   // the upload guard lets yt youtube upload-private through to its own ask (owner 2026-11-30)
   if (c.guard?.denyCommands) c.guard.denyCommands = c.guard.denyCommands.map((p) => p.replace('\\bupload\\b(?!-private\\b)', '\\bupload\\b'))
+  // yt voice clone apply and takes send lines like read does, so they wait for a recording too
+  if (c.guard?.heavyCommands) c.guard.heavyCommands = c.guard.heavyCommands.map((p) => p.replace('(?:read|revoice|apply|takes)', '(?:read|revoice)'))
   if (c.youtube) {
     delete c.youtube.projectQuota
     delete c.youtube.reserve
@@ -173,7 +177,7 @@ test('the only keys the branch adds to the default channel config are channel an
     }
   }
   walk(old, now, '')
-  const allowed = ['audio.music.draftSpeech', 'capture', 'channel', 'packaging.short', 'preview.voice.engine', 'preview.voice.guideVoice', 'qa.chapterAhead', 'qa.overlay.typeBandShare', 'qa.overlay.typeBlurShare', 'qa.overlay.typeContrast', 'qa.sameMoment', 'resolve.renderQueue', 'resolve.why.renderQueue', 'shorts.kit.captionSlot', 'voice.clone.pronunciation', 'voice.clone.why.pronunciation', 'voice.free', 'voice.mode', 'youtube']
+  const allowed = ['audio.music.draftSpeech', 'capture', 'channel', 'packaging.short', 'preview.voice.engine', 'preview.voice.guideVoice', 'qa.chapterAhead', 'qa.overlay.typeBandShare', 'qa.overlay.typeBlurShare', 'qa.overlay.typeContrast', 'qa.sameMoment', 'resolve.renderQueue', 'resolve.why.renderQueue', 'shorts.kit.captionSlot', 'voice.clone.chain', 'voice.clone.pronunciation', 'voice.clone.why.chain', 'voice.clone.why.pronunciation', 'voice.free', 'voice.mode', 'youtube']
   assert.deepEqual(added.filter((k) => !allowed.includes(k)), [])
   assert.deepEqual(Object.keys(now.youtube).sort(), ['projectQuota', 'why'])
 })

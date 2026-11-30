@@ -20,6 +20,7 @@ export function cloneConfig(config) {
     revoice: { model: c.revoice?.model, settings: c.revoice?.settings ?? {}, maxGainDb: c.revoice?.maxGainDb ?? 12, seeds: c.revoice?.seeds ?? {} },
     cache: expandHome(c.cache ?? '~/Library/Caches/yt/voice/clone'),
     format: c.format ?? 'wav_48000',
+    chain: c.chain ?? null,
     pronunciation,
     pronunciationName: dictionaryName(config.channel?.id, pronunciation),
   }

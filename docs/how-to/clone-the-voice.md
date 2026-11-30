@@ -79,7 +79,7 @@ its loudness curve, cut to the original length, brought to the original level an
 stays silent. A reply that would need more than +12 dB to reach that level came back near silent, so revoice stops on it
 and names the piece instead of lifting its noise (`voice.clone.revoice.maxGainDb`). It writes `voice-revoiced.wav` with `voice-revoiced.json`. Same cache, so a second run sends nothing.
 
-Read and revoice refuse while OBS records.
+Read, revoice, apply and takes refuse while OBS records.
 
 ## A Short
 
@@ -111,6 +111,42 @@ Short beat with no mark (`shorts-synthetic-unmarked`, never waivable).
 
 `yt voice booth`, `approve` and `claims` still refuse a Short's list: they hold the long video's booth state and
 approvals.
+
+## The whole way in one command
+
+```
+yt voice clone apply --dry-run
+yt voice clone apply --beats 3,7-9
+yt voice clone apply shorts/<name>/cut.json
+```
+
+Run it after the owner has said yes to the lines: it changes the reading the cut plays, the cut's timing and, on the long
+video, `voice.file`. It runs the read, the chain, `yt audio loudness --fix`, transcribe, script, script-check,
+`retime --write`, points `voice.file` at the finished reading and runs `mark --write`. A step that fails stops it. A word
+script-check hears differently doesn't: it is printed, and you listen to that line.
+
+The chain is `voice.clone.chain`, an ffmpeg audio filter run on the reading before loudness (null runs none). Agent
+Devlog's is the push into a fast limiter the owner approved by ear. It writes `voice-clone.chain.wav`, then
+`voice-clone.chain.loud.wav`.
+
+A line that didn't change keeps its old word times, moved along with it, so one new line doesn't re-time the captions of
+the others. The lines the words were heard with are kept in `<stem>.lines.json`. `--dry-run` sends and writes nothing.
+
+When `voice.file` is the owner's own recording, apply refuses; `--replace` points it at the clone and leaves the recording
+where it is. A Short's `voice.wav` that isn't a clone reading is never written over: move it away first.
+
+## Pick between takes of a line
+
+```
+yt voice clone takes --beat 13 -n 3
+yt voice clone takes --beat 13 --use 2
+```
+
+The first makes three more takes of beat 13's line with other seeds (each one is paid for) and puts them in
+`<output>/audio/takes/beat-13/` to listen to. Take 0 is the line as the reading has it. The second puts take 2 in the
+reading, cutting only that line again; the rest stays as it was. Then run `yt voice clone apply --beats 13`. Takes are
+only added, never deleted, so `--use 0` goes back. A take of an older text of the line is refused. The seed is best
+effort at the service: the same seed can still read differently.
 
 ## Fix how a word is said
 

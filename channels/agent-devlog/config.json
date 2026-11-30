@@ -90,12 +90,14 @@
           "use_speaker_boost": true
         }
       },
+      "chain": "volume=10dB,alimiter=limit=0.8:attack=1:release=15:level=disabled",
       "pronunciation": [
         { "word": "caught", "phoneme": "ˈkɑt", "alphabet": "ipa" }
       ],
       "why": {
         "voiceId": "owner 2026-11-23, gta6-style-city: \"I generated a professional voice\", then \"use this voice\" and \"add this voice configuration to the shared configuration\". The owner's professional voice clone (category professional), trained on eleven_v4. Every video on the channel reads with it unless its video.json says otherwise",
         "settings": "picked by ear from a 5-line test: v4 at stability 0/0.5/1 and style 0/1, against multilingual v2, turbo 2.5 and flash 2.5. On v4 the sliders barely changed the read (pitch spread 10.7 to 12.4 semitones); the older models read lower and flatter (6 to 7 semitones). Style 0 keeps a long script even",
+        "chain": "the chain the owner approved by ear on motion-design-comparison (D217) and gta6 used before it: a push into a fast limiter. The slower limiter smeared consonants, and a 3:1 compressor is not in it",
         "pronunciation": "owner 2026-11-30: \"add prononciation to my voice\". The clone says the t in \"caught\" crisply, which the owner hears as British and wants American. The rule is General American /ˈkɑt/ (cot-caught merged, short vowel), sent as a phoneme rule, which eleven_v4 supports. A video adds words in its own video.json under voice.clone.pronunciationAdd"
       }
     }

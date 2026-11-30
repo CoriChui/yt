@@ -9,13 +9,21 @@
 // yt voice clone mark [cut.json] [--write]
 //   Lists every beat whose line is in the clone (the sidecar of voice.file) and has no `synthetic`; --write adds it.
 //   A Short's voice.file is its own shorts/<name>/voice.wav, so its sidecar is shorts/<name>/voice.json.
+// yt voice clone apply [cut.json] [--beats 3,7-9] [--replace] [--dry-run]
+//   The whole way: read, voice.clone.chain, loudness, transcribe, script, script-check, retime, voice.file, mark. Lines
+//   that did not change keep their words' times.
+// yt voice clone takes [cut.json] --beat 13 [-n 3] [--dry-run] | yt voice clone takes [cut.json] --beat 13 --use 2
+//   More takes of one line (other seeds) to listen to in <output>/audio/takes/beat-13/, and the pick put in the reading.
 // yt voice clone pronunciation [--dry-run]
 //   Makes the pronunciation dictionary for this video's rules at the voice service, if it isn't there (read does this on its own).
 // Only the owner's clone (voice.clone.voiceId, from config only). The key is read from the Keychain at call time and
-// never printed. --dry-run says what would be sent and sends nothing. Read and revoice refuse while OBS records.
+// never printed. --dry-run says what would be sent and sends nothing. All but mark and pronunciation refuse while OBS records.
 // See docs/how-to/clone-the-voice.md.
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { isRecording } from '../../hooks/lib/context.mjs'
 import { expandHome, loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
@@ -24,10 +32,13 @@ import { defaultList, listConfig } from '../core/lib/short.mjs'
 import { decodeFile, parseBeats, runRead, runRevoice, sidecarFor } from './lib/clone.mjs'
 import { syncDictionary } from './lib/clone-pronunciation.mjs'
 import { cloneConfig, vendorClient } from './lib/clone-vendor.mjs'
-import { clonedLines, markCloned, SYNTHETIC_CLONE, unmarkedCloned } from './lib/clone-mark.mjs'
+import { applyAfterRead, applyFiles, beforeApply } from './lib/clone-apply.mjs'
+import { makeTakes, useTake } from './lib/clone-takes.mjs'
+import { isFree } from '../core/lib/free-voice.mjs'
+import { clonedLines, markCloned, readingLines, SYNTHETIC_CLONE, unmarkedCloned } from './lib/clone-mark.mjs'
 import { rawPlacer } from '../roughcut/lib/lint.mjs'
 
-export const USAGE = 'usage: yt voice clone read [cut.json] [--beats 3,7-9] [--dry-run] | yt voice clone revoice [file] [--dry-run] | yt voice clone mark [cut.json] [--write] | yt voice clone pronunciation [--dry-run]'
+export const USAGE = 'usage: yt voice clone read [cut.json] [--beats 3,7-9] [--dry-run] | yt voice clone revoice [file] [--dry-run] | yt voice clone mark [cut.json] [--write] | yt voice clone apply [cut.json] [--beats 3,7-9] [--replace] [--dry-run] | yt voice clone takes [cut.json] --beat 13 [-n 3 | --use 2] [--dry-run] | yt voice clone pronunciation [--dry-run]'
 const RECORDING = 'OBS is recording; run it after yt rec stop'
 
 const fail = (msg) => {
@@ -98,10 +109,10 @@ function shortNext(root, lc, outDir) {
   return `next: yt audio loudness ${path.join(outDir, 'voice-clone.wav')} --fix, then copy voice-clone.loud.wav to ${path.join(rel, 'voice.wav')} and voice-clone.json to ${path.join(rel, 'voice.json')} (the Short's voice.file and its clone note), then yt voice clone mark ${list} --write, yt audio transcribe ${path.join(rel, 'voice.wav')}, yt audio retime ${path.join(outDir, 'voice.words.json')} ${list} --write and yt audio captions ${list}. The cloned beats are marked synthetic, so tick the synthetic box at upload (docs/how-to/clone-the-voice.md)`
 }
 
-async function read(args) {
-  const { opt, pos } = parseArgs(args, ['--beats'], ['--dry-run'])
+/** What read, apply and takes all start from: the list, its lines, its folder and the arguments runRead takes. */
+function readSetup(opt, named) {
   const { root, config } = project()
-  const { file: cutFile, lc } = listOf(root, config, pos[0])
+  const { file: cutFile, lc } = listOf(root, config, named)
   const cfg = cloneConfig(lc)
   needVoiceId(cfg)
   const dryRun = !!opt['--dry-run']
@@ -119,24 +130,135 @@ async function read(args) {
   if (!lines.length) fail(`no voice lines in ${cutFile}`)
   const outDir = path.join(lc.paths.output, 'audio')
   const client = vendorClient({ keychain: cfg.keychain })
+  const args = { lines, cfg, voiceId: cfg.voiceId, pron: pronounce(root, lc), only, outDir, dryRun, client, gapSec: lc.voice?.assemble?.gapSec ?? 0.6, log: (m) => console.log(m) }
+  return { root, config, cutFile, lc, cfg, lines, only, outDir, dryRun, args }
+}
+
+/** Runs the read and says what it did. Returns true when the reading was written. */
+async function doRead(args) {
   let r
   try {
-    r = await runRead({ lines, cfg, voiceId: cfg.voiceId, pron: pronounce(root, lc), only, outDir, dryRun, client, gapSec: lc.voice?.assemble?.gapSec ?? 0.6, log: (m) => console.log(m) })
+    r = await runRead(args)
   } catch (e) {
     fail(e.message)
   }
-  if (dryRun) {
+  if (args.dryRun) {
     console.log(`dry run: ${plural(r.toMake, 'line')} to make (${plural(r.chars, 'character')}), ${r.cached} cached; nothing was sent`)
-    return
+    return false
   }
   console.log(`made ${plural(r.made, 'line')}, ${r.cached} cached`)
   if (!r.wrote) {
     console.log(`not written yet: ${plural(r.missing.length, 'line')} not made (${r.missing.join(', ')}); run yt voice clone read without --beats`)
-    return
+    return false
   }
   console.log(`wrote ${r.wrote} and its sidecar voice-clone.json`)
+  return true
+}
+
+async function read(argv) {
+  const { opt, pos } = parseArgs(argv, ['--beats'], ['--dry-run'])
+  const { root, lc, outDir, args } = readSetup(opt, pos[0])
+  if (!(await doRead(args))) return
   if (lc.short) console.log(shortNext(root, lc, outDir))
   else console.log('next: yt audio loudness --fix, yt audio transcribe, yt audio script-check, yt audio retime, then point voice.file at the .loud.wav and run yt voice clone mark --write (docs/how-to/clone-the-voice.md)')
+}
+
+/** The recording's length in seconds, or null. */
+function seconds(file) {
+  const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' })
+  const s = Number.parseFloat(r.stdout)
+  return Number.isFinite(s) ? s : null
+}
+
+/** The chain over a reading: 48 kHz mono 24 bit, put in place by a rename (a timeline may link the old file). */
+function runChain(from, to, filter) {
+  const part = to.replace(/\.wav$/, '.part.wav')
+  const r = spawnSync('ffmpeg', ['-y', '-v', 'error', '-i', from, '-af', filter, '-ar', '48000', '-ac', '1', '-c:a', 'pcm_s24le', part], { encoding: 'utf8' })
+  if (r.error) throw new Error(`ffmpeg not found (brew install ffmpeg): ${r.error.message}`)
+  if (r.status !== 0) {
+    fs.rmSync(part, { force: true })
+    throw new Error(`voice.clone.chain "${filter}" failed: ${String(r.stderr).trim()}`)
+  }
+  fs.renameSync(part, to)
+}
+
+async function apply(argv) {
+  const { opt, pos } = parseArgs(argv, ['--beats'], ['--dry-run', '--replace'])
+  const { root, config, cutFile, lc, cfg, lines, only, outDir, dryRun, args } = readSetup(opt, pos[0])
+  if (isFree(config)) fail('this video is in free-take mode (voice.mode "free"): its voice is the owner\'s take, not a reading of the cut')
+  const short = lc.short ?? null
+  const files = applyFiles({ outDir, chain: cfg.chain, short })
+  // a recording the owner made is never swapped for the clone by accident
+  const has = lc.voice?.file ? path.resolve(root, expandHome(lc.voice.file)) : null
+  if (has && fs.existsSync(has) && !readingLines(has).length) {
+    if (short) fail(`${has} is not a clone reading; move it away first (a recording is never written over)`)
+    if (!opt['--replace']) fail(`voice.file is ${lc.voice.file}, not a clone reading; --replace points it at the clone (the file stays)`)
+  }
+  if (dryRun) {
+    await doRead(args)
+    console.log(`then${cfg.chain ? ` the chain (${cfg.chain}),` : ''} loudness, transcribe, ${short ? '' : 'script, '}script-check, retime --write on ${cutFile}, ${short ? `${files.voice}` : `voice.file ${short ? '' : tilde(files.voice)}`}, mark --write`)
+    return
+  }
+  const before = beforeApply(files, { recordingSec: fs.existsSync(files.voice) ? seconds(files.voice) : null })
+  if (!(await doRead(args))) process.exit(1)
+  const yt = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'yt', 'yt.mjs')
+  const run = (a, { allowFail = false } = {}) => {
+    console.log(`\nyt ${a.join(' ')}`)
+    const r = spawnSync(process.execPath, [yt, ...a], { cwd: root, stdio: 'inherit' })
+    if (r.status !== 0 && !allowFail) throw new Error(`stopped at yt ${a.slice(0, 2).join(' ')} (above). The steps before it are done; fix it and run apply again (made lines stay cached)`)
+    return { status: r.status }
+  }
+  let done
+  try {
+    done = await applyAfterRead({ root, cutFile, files, chain: cfg.chain, short, before, lines, voiceValue: tilde(files.voice), run, chainRun: runChain, seconds, log: (m) => console.log(m) })
+  } catch (e) {
+    fail(e.message)
+  }
+  console.log(`\napplied: ${done.voice}${only ? ` (beats ${[...only].join(', ')} read)` : ''}`)
+  for (const n of done.notes) console.log(`note: ${n}`)
+  console.log(`next: ${short ? `yt audio captions ${path.relative(root, cutFile)}, then ` : ''}yt build. The cloned beats are marked synthetic, so tick the synthetic box at upload`)
+}
+
+const tilde = (f) => (f.startsWith(`${os.homedir()}${path.sep}`) ? `~${f.slice(os.homedir().length)}` : f)
+
+async function takes(argv) {
+  const { opt, pos } = parseArgs(argv, ['--beat', '-n', '--use'], ['--dry-run'])
+  const num = (name, min, max) => {
+    const v = Number(opt[name])
+    if (!Number.isInteger(v) || v < min || v > max) fail(`${name} needs a whole number from ${min} to ${max}; ${USAGE}`)
+    return v
+  }
+  if (opt['--beat'] === undefined) fail(`takes needs --beat; ${USAGE}`)
+  if (opt['--use'] !== undefined && opt['-n'] !== undefined) fail('use -n to make takes or --use to pick one, not both')
+  const beat = num('--beat', 1, 9999)
+  const s = readSetup({ '--dry-run': opt['--dry-run'] }, pos[0])
+  const base = { lines: s.lines, beat, cfg: s.cfg, voiceId: s.cfg.voiceId, pron: s.args.pron, outDir: s.outDir }
+  if (opt['--use'] === undefined) {
+    const n = opt['-n'] === undefined ? 3 : num('-n', 1, 8)
+    let r
+    try {
+      r = await makeTakes({ ...base, n, dryRun: s.dryRun, client: s.args.client, log: s.args.log })
+    } catch (e) {
+      fail(e.message)
+    }
+    if (s.dryRun) {
+      console.log(`dry run: ${plural(r.toMake, 'take')} of beat ${beat} to make (${plural(r.chars, 'character')}); nothing was sent`)
+      return
+    }
+    console.log(`beat ${beat}, ${plural(r.takes.length, 'take')}:\n${r.takes.map((t) => `  ${t.n}  ${t.seed === null ? 'as it was' : `seed ${t.seed}`}  ${t.listen}`).join('\n')}`)
+    console.log(`next: yt voice clone takes --beat ${beat} --use <n>${s.lc.short ? ` (with the Short's list)` : ''}`)
+    return
+  }
+  const n = num('--use', 0, 9999)
+  if (s.dryRun) fail('--dry-run goes with -n; --use sends nothing')
+  let wrote
+  try {
+    useTake({ ...base, n })
+    wrote = await doRead({ ...s.args, only: new Set([beat]), recut: new Set([beat]) })
+  } catch (e) {
+    fail(e.message)
+  }
+  console.log(`beat ${beat} uses take ${n}${wrote ? `; next: yt voice clone apply${s.lc.short ? ` ${path.relative(s.root, s.cutFile)}` : ''} --beats ${beat}` : ''}`)
 }
 
 async function revoice(args) {
@@ -225,7 +347,7 @@ async function pronunciation(args) {
   console.log(`dictionary ${d.name}: ${d.action}, version ${d.versionId}`)
 }
 
-const COMMANDS = { read, revoice, mark, pronunciation }
+const COMMANDS = { read, revoice, mark, apply, takes, pronunciation }
 
 export async function runClone(args) {
   const [cmd, ...rest] = args

@@ -115,7 +115,7 @@ export function cleanReadLine(x) {
 }
 
 /** Writes bytes to a cache file through a .part file, so a failed call never leaves half a result. */
-function putCache(file, bytes) {
+export function putCache(file, bytes) {
   fs.mkdirSync(path.dirname(file), { recursive: true })
   fs.writeFileSync(`${file}.part`, bytes)
   fs.renameSync(`${file}.part`, file)
@@ -284,9 +284,10 @@ function spliceBase({ lines, voiceId, only, outDir, decode }) {
 
 /**
  * yt voice clone read. only: a Set of beat numbers to make (others are only read from the cache). dryRun: counts only.
- * Returns { toMake, cached, chars } on a dry run, else { made, cached, wrote (the reading, or null), missing (line ns) }.
+ * recut: a Set of beats (inside only) whose line is cut from its cache file again although its text is the same (another
+ * take was put there). Returns { toMake, cached, chars } on a dry run, else { made, cached, wrote (the reading, or null), missing (line ns) }.
  */
-export async function runRead({ lines, cfg, voiceId, pron = {}, only = null, outDir, dryRun = false, client, decode = decodeFile, gapSec = 0.6, log = () => {} }) {
+export async function runRead({ lines, cfg, voiceId, pron = {}, only = null, recut = null, outDir, dryRun = false, client, decode = decodeFile, gapSec = 0.6, log = () => {} }) {
   if (only) {
     const voiced = new Set(lines.map((l) => l.beat))
     const bad = [...only].filter((b) => !voiced.has(b))
@@ -299,7 +300,7 @@ export async function runRead({ lines, cfg, voiceId, pron = {}, only = null, out
     items = items.map((it) => {
       const e = splice.byBeat.get(it.line.beat)
       const same = e && fs.existsSync(e.file) && spokenText(e.line, pron) === it.body.text && (e.rules ?? null) === it.rules
-      if (only.has(it.line.beat) && !same) return it
+      if (only.has(it.line.beat) && (!same || recut?.has(it.line.beat))) return it
       return { ...it, file: e.file, kept: true, savedText: e.line }
     })
   }

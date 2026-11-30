@@ -235,6 +235,9 @@ test('read and revoice count as heavy commands while OBS records; a dry run and 
   assert.ok(heavy('yt voice clone revoice ~/Movies/yt/v/audio/voice-assembled.wav'))
   assert.ok(!heavy('yt voice clone read --dry-run'))
   assert.ok(!heavy('yt voice clone revoice --dry-run'))
+  assert.ok(heavy('yt voice clone apply --beats 3'))
+  assert.ok(heavy('yt voice clone takes --beat 3 -n 2'))
+  assert.ok(!heavy('yt voice clone apply --dry-run'))
   assert.ok(!heavy('yt voice clone mark --write'))
 })
 
