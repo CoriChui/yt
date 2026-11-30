@@ -29,6 +29,12 @@ None of these has a waiver, and an agent never settles a finding or accepts a st
 
 Each agent file lists what it reads, and the brief that starts it names the video's own files. Nothing blocks another read; it is an instruction. `capture/` and old transcripts are only for the moments miner.
 
+## Sending a session on
+
+With `"flow": { "drive": true }` a session that stops is sent to the next step, with the stage, the reason and the command. That happens only when the step is an agent's, nothing is paused, over its cap or at a phase boundary, and this turn worked in the folder (an edit there or a `yt` command). It doesn't happen when another session's message started the turn, when a question, a refused call, a plan or a background task is open, while something is recording, or while a render or heavy job holds its lock. The same step with the same inputs is sent once in a session, and at most 20 steps are sent between two of your messages.
+
+One session drives a folder at a time (`flow/lease.json`, free again after 30 quiet minutes). When a lock or a recording held it back, the next turn picks it up.
+
 ## Switching it on
 
 Add `"flow": {}` to `video.json` (new videos have it). The first run writes `flow/baseline.json`: the stages that are skipped because the video is past them, the stages taken as they are, and the voice lines that have no source yet. When there is anything in it the flow stays paused until you have seen it. Then say yes and the session runs `yt flow resume`.

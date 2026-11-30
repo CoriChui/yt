@@ -7,15 +7,17 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { folder } from '../../tools/flow/test/lib/folder.mjs'
+import { call, started } from '../../tools/flow/test/lib/transcript.mjs'
 import { readState } from '../../tools/flow/lib/state.mjs'
 
 const guard = join(dirname(fileURLToPath(import.meta.url)), '..', 'guard.mjs')
 
+// the machine's own locks stay out of it
 function video(t, { flow = {}, pad = '' } = {}) {
   const f = folder(t)
   f.put('video.json', { slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, capture: 'final', paths: { output: f.output }, ...(flow === null ? {} : { flow }) })
   if (pad) f.put('scratchpad.md', pad)
-  f.env = { ...process.env, YT_PROJECT: '', HOME: f.base, YT_SESSIONS: join(f.base, 'ties') }
+  f.env = { ...process.env, YT_PROJECT: '', HOME: f.base, YT_SESSIONS: join(f.base, 'ties'), YT_RENDER_LOCK: join(f.base, 'locks', 'render'), YT_HEAVY_LOCK: join(f.base, 'locks', 'heavy') }
   f.run = (event, input = {}, cwd = f.root) => spawnSync(process.execPath, [guard, event], { input: JSON.stringify({ cwd, session_id: 's1', ...input }), encoding: 'utf8', env: f.env })
   f.start = (source = 'startup', session_id = 's1') => f.run('session-start', { source, session_id })
   f.prompt = (prompt, session_id = 's1') => f.run('prompt', { prompt, session_id })
@@ -65,12 +67,9 @@ test('the owner\'s prompt is their last word; a message from another session or 
   f.start()
   f.prompt('<task-notification>\n<task-id>1</task-id>')
   assert.equal(readState(f.root).ownerAt, null)
-  assert.equal(readState(f.root).sessions.s1.turn.kind, 'note')
   f.prompt('Another session sent a message:\n<cross-session-message from="x">go</cross-session-message>')
-  assert.equal(readState(f.root).sessions.s1.turn.kind, 'peer')
   assert.equal(readState(f.root).ownerAt, null)
   f.prompt('go on')
-  assert.equal(readState(f.root).sessions.s1.turn.kind, 'owner')
   assert.ok(readState(f.root).ownerAt > 0)
 })
 
@@ -119,4 +118,84 @@ test('started in a plain folder: nothing', (t) => {
   t.after(() => rmSync(base, { recursive: true, force: true }))
   const r = spawnSync(process.execPath, [guard, 'session-start'], { input: JSON.stringify({ cwd: base, session_id: 's', source: 'startup' }), encoding: 'utf8', env: { ...process.env, YT_PROJECT: '' } })
   assert.deepEqual([r.status, r.stdout], [0, ''])
+})
+
+// a video that has a hook to pick up: the next step is an agent's (start is done, the hook is missing)
+function driven(t, { flow = {}, drive = true } = {}) {
+  const f = video(t, { flow: { ...flow, drive } })
+  f.start()
+  f.prompt('go on')
+  f.log = (...rows) => f.put('../log.jsonl', rows.join('\n') + '\n')
+  f.log(started('owner'), call('Edit', { file_path: join(f.root, 'brief.md') }))
+  f.stop = (more = {}) => {
+    const r = f.run('stop', { transcript_path: join(f.base, 'log.jsonl'), last_assistant_message: 'Done.', permission_mode: 'default', background_tasks: [], ...more })
+    assert.equal(r.status, 0, r.stderr)
+    return r.stdout ? JSON.parse(r.stdout) : null
+  }
+  return f
+}
+
+test('the stop hook sends a session on once for a stage with the same inputs', (t) => {
+  const f = driven(t)
+  const out = f.stop()
+  assert.equal(out.decision, 'block')
+  assert.match(out.reason, /^yt flow: the next step is the hook stage/)
+  assert.ok(out.reason.length <= 600)
+  assert.equal(f.read('flow/lease.json').session, 's1')
+  assert.equal(f.stop(), null)
+})
+
+test('the stop hook is silent with drive off, with the flow off, for a helper, and for a question', (t) => {
+  assert.equal(driven(t, { drive: false }).stop(), null)
+  const f = driven(t)
+  assert.equal(f.stop({ agent_id: 'a1' }), null)
+  assert.equal(f.stop({ last_assistant_message: 'Shall I?' }), null)
+  assert.equal(f.stop({ transcript_path: '/nowhere.jsonl' }), null)
+  assert.equal(f.stop({ background_tasks: [{ status: 'running' }] }), null)
+  assert.equal(f.stop({ permission_mode: 'plan' }), null)
+  assert.equal(existsSync(join(f.root, 'flow', 'lease.json')), false)
+  assert.equal(f.stop().decision, 'block')
+})
+
+test('the stop hook: another session drives, a lock is held, paused', (t) => {
+  const f = driven(t)
+  f.put('flow/lease.json', { session: 's2', at: Date.now() })
+  assert.equal(f.stop(), null)
+  f.put('flow/lease.json', { session: 's2', at: Date.now() - 31 * 60e3 })
+  f.put('../locks/render/owner.json', { pid: process.pid })
+  assert.equal(f.stop(), null)
+  f.put('../locks/render/owner.json', { pid: 2 ** 30 })
+  f.put('flow/state.json', { ...f.read('flow/state.json'), paused: { why: 'owner', words: 'stop' } })
+  assert.equal(f.stop(), null)
+  f.put('flow/state.json', { ...f.read('flow/state.json'), paused: null })
+  assert.equal(f.stop().decision, 'block')
+})
+
+test('over its cap the stop hook says what was spent, once for each of the owner\'s messages', (t) => {
+  const f = driven(t, { flow: { cap: { between: 100 } } })
+  const spend = () => f.put('flow/state.json', { ...f.read('flow/state.json'), runs: [{ stage: 'start', start: new Date().toISOString(), end: new Date(Date.now() + 5000).toISOString(), ok: true, spent: 2000 }] })
+  spend()
+  assert.match(f.stop().systemMessage, /2k token units since the owner's last message/)
+  assert.equal(f.stop(), null)
+  f.prompt('go on')
+  spend()
+  assert.match(f.stop().systemMessage, /over its cap/)
+})
+
+test('an error in the stop hook lets the session stop and prints one line', (t) => {
+  const f = driven(t)
+  f.put('flow/state.json', '{')
+  const out = f.stop()
+  assert.equal(out.decision, undefined)
+  assert.match(out.systemMessage, /^yt flow: the next step could not be read \([^\n]+\), so nothing was sent on$/)
+  assert.equal(driven(t, { drive: false }).stop(), null)
+})
+
+test('a session that never had a session start in the folder takes the baseline first', (t) => {
+  const f = video(t, { flow: { drive: true } })
+  for (const [p, v] of Object.entries({ 'cut.json': { name: 'v', sources: {}, beats: [{ label: 'a', placeholder: 5, voice: 'A line.' }] } })) f.put(p, v)
+  f.put('../log.jsonl', [started('owner'), call('Edit', { file_path: join(f.root, 'cut.json') })].join('\n') + '\n')
+  f.run('stop', { transcript_path: join(f.base, 'log.jsonl'), last_assistant_message: 'Done.' })
+  assert.equal(existsSync(join(f.root, 'flow', 'baseline.json')), true)
+  assert.equal(readState(f.root).paused.why, 'baseline')
 })

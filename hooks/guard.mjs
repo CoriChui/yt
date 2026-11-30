@@ -72,8 +72,22 @@ async function prompt(input, ctx) {
   note('UserPromptSubmit', lines.filter(Boolean).join('\n'))
 }
 
+// The one flow hook that can hold a session, and only with flow.drive on. An error lets it stop and says so.
+async function stop(input, ctx) {
+  if (ctx.config.flow.drive !== true) return
+  let out
+  try {
+    if (process.env.YT_GUARD_FAIL_FOR_TEST) throw new Error('forced failure for the tests')
+    out = (await import('./lib/flow-hooks.mjs')).flowStop(ctx, input)
+  } catch (e) {
+    out = { systemMessage: `yt flow: the next step could not be read (${String(e.message).split('\n')[0]}), so nothing was sent on` }
+  }
+  if (out) process.stdout.write(JSON.stringify(out))
+}
+
 async function flowOnly(input, ctx) {
   if (!ctx?.config?.flow) return
+  if (event === 'stop') return stop(input, ctx)
   if (event === 'pre-agent') note('PreToolUse', await flow((m) => m.flowAgentStart(ctx, input), null))
   else if (event === 'agent-stop') {
     const systemMessage = await flow((m) => m.flowAgentStop(ctx, input), null)
