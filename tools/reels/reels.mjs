@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // yt reels prep shorts/<name>/cut.json [--from render.mp4] [--at seconds]
-//   Writes what the owner needs to post the Short as an Instagram Reel by hand from the phone, into
+//   Writes what the owner needs to post the Short as an Instagram Reel and on TikTok by hand from the phone, into
 //   <output>/shorts/<name>/reels/: caption.txt (from the Short's packaging.json), cover.png (a 1080x1920 still from the
 //   render) and checklist.md (send the files, the cover, the caption, the AI label when the cut marks synthetic media,
-//   music safelisting). The render is the newest .mp4 or .mov in the Short's export folder, or --from. The cover frame is
+//   music safelisting), then tiktok-caption.txt and tiktok-checklist.md with the same cover. The render is the newest .mp4 or .mov in the Short's export folder, or --from. The cover frame is
 //   at --at, else reels.coverAt in packaging.json, else packaging.short.coverAt (timeline seconds).
 //   It refuses while the packaging file has problems (yt packaging check). No network, no API, no browser, nothing posted.
 import { spawnSync } from 'node:child_process';
@@ -16,7 +16,7 @@ import { newestExport, videoDuration } from '../export/lib/check.mjs';
 import { exportDir } from '../export/lib/records.mjs';
 import { privacyWords } from '../packaging/lib/check.mjs';
 import { checkShortPackaging, SHORT_PACKAGING } from '../packaging/lib/short.mjs';
-import { reelsCaption, reelsChecklist } from './lib/reels.mjs';
+import { reelsCaption, reelsChecklist, tiktokCaption, tiktokChecklist } from './lib/reels.mjs';
 
 const USAGE = 'usage: yt reels prep shorts/<name>/cut.json [--from render.mp4] [--at seconds]';
 const COVER = { width: 1080, height: 1920 };
@@ -115,12 +115,18 @@ function prep(argv) {
   fs.writeFileSync(files.caption, reelsCaption(doc));
   const checklist = path.join(out, 'checklist.md');
   fs.writeFileSync(checklist, reelsChecklist({ doc, cut, config, files }));
+  const tiktok = { ...files, caption: path.join(out, 'tiktok-caption.txt') };
+  fs.writeFileSync(tiktok.caption, tiktokCaption(doc));
+  const tiktokList = path.join(out, 'tiktok-checklist.md');
+  fs.writeFileSync(tiktokList, tiktokChecklist({ doc, cut, config, files: tiktok, at }));
 
   console.log(`yt reels prep: ${path.relative(root, file)}`);
   console.log(`  render: ${video}`);
   console.log(`  caption: ${files.caption}`);
   console.log(`  cover: ${files.cover} (frame at ${at} s)`);
   console.log(`  checklist: ${checklist}`);
+  console.log(`  TikTok caption: ${tiktok.caption}`);
+  console.log(`  TikTok checklist: ${tiktokList}`);
   console.log('  nothing posted: the owner posts from the phone');
 }
 
