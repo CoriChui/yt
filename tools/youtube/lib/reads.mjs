@@ -157,12 +157,24 @@ async function allReports(c, jobId) {
   return out
 }
 
-/** Downloads each report not yet in dir/<type>/ as <start day>_<report id>.csv. Returns { files, fresh }. */
+/** YouTube makes a day's report again when it has late data: a new id over the same time span, and the newest one replaces the rest. */
+const newestPerSpan = (pairs) => {
+  const best = new Map()
+  for (const p of pairs) {
+    const span = p.report.startTime && p.report.endTime ? `${p.report.startTime} ${p.report.endTime}` : `id ${p.report.id}`
+    const made = Date.parse(p.report.createTime ?? '') || 0
+    if (!best.has(span) || made > best.get(span).made) best.set(span, { ...p, made })
+  }
+  return [...best.values()]
+}
+
+/** Downloads each report not yet in dir/<type>/ as <start day>_<report id>.csv. Returns { files, fresh, current }: current leaves out replaced files. */
 async function syncReports(c, job, dir) {
   const reports = await allReports(c, job.id)
   const folder = path.join(dir, job.reportTypeId)
   fs.mkdirSync(folder, { recursive: true })
   const files = []
+  const pairs = []
   let fresh = 0
   for (const r of reports) {
     const file = path.join(folder, `${day(r.startTime) || 'undated'}_${String(r.id).replace(/[^A-Za-z0-9_-]/g, '')}.csv`)
@@ -173,8 +185,9 @@ async function syncReports(c, job, dir) {
       fresh++
     }
     files.push(file)
+    pairs.push({ report: r, file })
   }
-  return { files, fresh, reports }
+  return { files, fresh, reports, current: newestPerSpan(pairs).map((p) => p.file) }
 }
 
 export const REACH_TYPE = 'channel_reach_basic_a1'
@@ -198,7 +211,7 @@ export async function reach(c, id, { today = todayUtc(), cacheDir }) {
   const job = (await allJobs(c)).find((j) => j.reportTypeId === REACH_TYPE)
   if (!job) lines.push(`no reach job, so no impressions: run yt youtube reports create ${REACH_TYPE}`)
   else {
-    const { files } = await syncReports(c, job, cacheDir)
+    const { current: files } = await syncReports(c, job, cacheDir)
     if (!files.length) lines.push(`no reach reports yet: they start about 48 h after the job was made (${day(job.createTime)})`)
     else {
       let impressions = 0

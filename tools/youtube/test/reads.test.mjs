@@ -127,6 +127,27 @@ test('reach gives traffic sources, and impressions with the click rate from the 
   assert.equal(fetch.calls.filter((x) => x.url.includes('/media/')).length, before)
 })
 
+test('reach counts a day once when YouTube made its report again, and takes the newest one', async () => {
+  const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ytr-'))
+  const csv = (imp, ctr) => `date,channel_id,video_id,video_thumbnail_impressions,video_thumbnail_impressions_ctr\n20261116,UC,v1,${imp},${ctr}\n`
+  const report = (id, createTime, startTime = '2026-11-16T08:00:00Z', endTime = '2026-11-17T08:00:00Z') => ({ id, startTime, endTime, createTime, downloadUrl: `${R}media/CHANNEL/${id}?alt=media` })
+  const texts = { r9: csv(900, 0.1), r2: csv(1000, 0.05), r3: 'date,channel_id,video_id,video_thumbnail_impressions,video_thumbnail_impressions_ctr\n20261117,UC,v1,500,0.05\n' }
+  const { c } = client({
+    [A]: () => json(200, { columnHeaders: [], rows: [] }),
+    [`${D}videos`]: () => json(200, { items: [VIDEO('v1', 'One', 'public')] }),
+    [`${R}jobs`]: () => json(200, JOBS),
+    // the newer report of the day is neither the last in the list nor the highest id; the times differ in precision
+    [`${R}jobs/J1/reports`]: () => json(200, { reports: [report('r2', '2026-11-20T04:00:00.500Z'), report('r9', '2026-11-20T04:00:00Z'), report('r3', '2026-11-19T04:00:00Z', '2026-11-17T08:00:00Z', '2026-11-18T08:00:00Z')] }),
+    [`${R}media/`]: (url) => ({ status: 200, ok: true, text: async () => texts[/(r\d)\?/.exec(String(url?.url ?? url))[1]] }),
+  })
+  const r = await reach(c, 'v1', { today: '2026-11-18', cacheDir })
+  assert.equal(r.data.reach.impressions, 1500)
+  assert.equal(r.data.reach.clickRate, 0.05)
+  assert.equal(r.data.reach.files, 2)
+  assert.ok(r.lines.some((l) => /1500 impressions.*over 2 days \(2 reports;/.test(l)), r.lines.join('\n'))
+  assert.equal(fs.readdirSync(path.join(cacheDir, 'channel_reach_basic_a1')).length, 3)
+})
+
 test('reach without a reach job or reports says what is missing', async () => {
   const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ytr-'))
   const base = { [A]: () => json(200, { columnHeaders: [], rows: [] }), [`${D}videos`]: () => json(200, { items: [VIDEO('v1', 'One', 'public')] }) }
