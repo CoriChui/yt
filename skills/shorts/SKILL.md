@@ -27,6 +27,8 @@ Read the channel's voice file first: `yt channel path voice` prints `voice.md` (
    - The pick goes in `video.json` `shorts.style`. The owner's words go in the scratchpad Decisions.
    - A video uses another video's style only when the owner says so, with their words recorded.
 
+Every Short meets the slick bar (`docs/explanation/slick-motion-bar.md`, owner 2026-12-01: "it's still ugly, no kinetic type, no transitions, no motion design"): something moves in nearly every frame, one hero carries the story from idea to idea, the type is kinetic, transitions have a cause, and every subject stays whole in the 9:16 frame. Brief the motion designer with the story of the whole Short (what the viewer sees first, the turn, the payoff), not a list of panels. Where the kit pieces below can't reach the bar, the designer writes the Short as one HyperFrames piece of its own in `shorts/<name>/pieces/` (`agents/motion-designer.md`, "Pieces of its own"), and the editor makes its render the beats' media. Static tiles, a slideshow of one film after another, or a layout mockup never go to the owner. Show the owner each option on its own.
+
 3. **The pieces.** Pick one kit piece per beat:
    - Artifact or process footage gets a hero panel (`full`, or `under` when type sits above it).
    - A number the long video showed gets a counter, with its fill drawn from the same data.

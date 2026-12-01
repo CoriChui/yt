@@ -70,6 +70,7 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 
 ## Look and sound
 
+- Every designed shot and every Short meets the slick bar in `docs/explanation/slick-motion-bar.md` before the owner sees it (owner, 2026-12-01, after about ten rounds of "ugly"): always moving, one hero carrying the story, kinetic type, caused transitions, subjects whole in the frame. The lead briefs the motion designer with the story of the whole piece and the bar, never a list of panels or a layout, and never shows the owner static tiles, a slideshow or a mockup with no animation. Where the kit can't reach the bar, the designer writes a HyperFrames piece of its own in the video folder.
 - Tasteful, not AI-looking. Hard cuts, motion inside the shot, one idea per frame, 0 to 3 words of text. A hard cut is the default. A push, iris, carry or camera move needs a cause (what became what) and counts against the video's transition budget.
 - No idle drift on designed shots: a hold stays still. A deliberate camera move between ideas is fine, and so is a faint glow behind one hero object. A channel's rules may allow a slow push on a hold, up to its `motion.drift` cap.
 - A designed shot starts from its idea: one sentence of what it tells, then the motion. A shot the owner liked is a quality bar, not a template to copy.

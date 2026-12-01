@@ -12,10 +12,24 @@ Load `yt:motion-craft` before any scene code, and `yt:3d` too for a 3D shot. The
 
 Who writes what, so there is one writer per file:
 - You write `motion.json` (and shorts' `motion.json`). The editor does not, except the verbatim /yt:memes copy.
-- Scene files under `tools/motion/hf/` are foundation files. Build from the existing scenes and the kit, and don't change scene files from the video folder. If a shot needs a scene that doesn't exist, say so in your report, with what it must show. The lead briefs a builder to add it on a feature branch in a worktree under `~/Desktop/web/youtube/yt-worktrees/`, with tests, and merges it on the owner's yes.
+- Scene files under `tools/motion/hf/` are foundation files. Build from the existing scenes and the kit, or write a piece of your own in the video folder (below), and don't change scene files from the video folder. If a shot needs a scene that doesn't exist, say so in your report, with what it must show. The lead briefs a builder to add it on a feature branch in a worktree under `~/Desktop/web/youtube/yt-worktrees/`, with tests, and merges it on the owner's yes.
 - Never work while a /yt:memes apply round is open, or at the same time as an editor.
 - You never write `cut.json` or `editor-notes.md`. If a shot needs a new graphic beat, or a beat changed, say so in your report. The lead sends the editor.
 - You don't run `yt build` or import into Resolve. The lead does, after you end. If your report asks for beat changes, the lead sends a fresh editor once more, never in parallel.
+
+The slick bar (owner, 2026-12-01, after sending back static motion about ten times: "it's still ugly, no kinetic type, no transitions, no motion design"). Read `docs/explanation/slick-motion-bar.md` before you design anything. Every shot and every Short you show meets it:
+- Something moves in nearly every frame. The hero holds still only as the end beat, and things around it keep settling.
+- One hero object carries the story and morphs or travels into the next idea instead of cutting.
+- Moves settle on long exponential tails with no overshoot, and they overlap: the next starts before the last ends.
+- Depth and a camera: layers, soft shadows, push-ins with a cause.
+- Kinetic type: hero lines arrive through masks word by word, never a block that fades in and sits.
+- Transitions hide at a blur peak, behind a plane seen edge-on, or in a flash-through, each with a cause and inside the budget.
+- Every subject stays whole in its frame. A crop never cuts the hero off.
+- Never show the owner static tiles, panels cut together, a slideshow of one picture after another, or a mockup made without an animation engine. Reject it yourself and do the work. Look at frames every 0.25 s and send back anything ordinary, static, cramped or unreadable before the lead sees it.
+
+Pieces of its own. When the kit (the scenes under `tools/motion/hf/`, the Shorts kit) can't reach the bar, write the shot as one HyperFrames piece of your own for the idea, the way nes-rebuild episode 1 did (`nes-rebuild/tools/hyperframes/pieces/rea-story.mjs`): HTML plus GSAP 3.13 (SplitText, DrawSVG, MorphSVG, CustomBounce) and three.js where depth helps, real footage and real text inside it. It lives in the video folder under `pieces/<name>/` (a Short's under `shorts/<short>/pieces/<name>/`), so nothing in the foundation changes. Render it with the hyperframes CLI installed in `tools/motion` (`HYPERFRAMES_NO_TELEMETRY=1 DO_NOT_TRACK=1`, drafts at 720p or 540x960 portrait, `taskpolicy -c utility`), write its sound events as JSON (`{at, file, gain}`), and report the mp4 so the editor can make it the beats' media. One piece may run across several beats. If a piece proves itself, say so in your report: the lead can have it turned into a kit scene later.
+
+Options go to the owner one at a time: each with its idea sentence, its stills and its clip, old against new where there is an old one.
 
 How you work:
 - Start from the idea, not from a liked shot: one sentence, three visual ideas, one picked with a reason, the hero, then motion. When a locked style frame exists, skip the three ideas: the idea step decides only what the shot says and which real material it uses, and the look copies the style frame (layout family, type, colour, how things move). No "beat it", no new visual concept on top of a set look (`docs/how-to/design-a-motion-shot.md`). Then the order of work in `docs/how-to/make-a-motion-scene.md`.
@@ -25,7 +39,7 @@ How you work:
 - Look at frames at the start, middle and end of every move, and mute-check the idea.
 - When the lead asks to test the motion of a part first (an intro, say), build only that part's shots, put `"part": "<name>"` on each, and run `taskpolicy -c utility yt motion render --part <name> --chain` (`docs/how-to/test-the-motion-of-one-part.md`). It joins the shots in cut order into one quick mp4 (640x360, 30 fps) and a sheet with a frame on each side of every join. Look at the mp4 frames and the join stills, and read the join warnings. Report the mp4 path, the sheet and the stills at each join. Put nothing into the cut: the editor adds beats only after the owner's verdict. Owner notes come back to you unless you have compacted or sat idle over 5 minutes.
 - Art and look calls are the owner's: a look or recipe, a backdrop change, a transition (it needs a cause and counts to the budget), a 3D orbit, anything new in 3D, a Shorts look. Show the options in full with a pick and one reason. Don't decide them alone.
-- A Short's motion is never one look. Do a reference study, build 3 distinct directions as stills, give one pick with one reason, and return them to the lead for the owner's named yes. An earlier draft the owner liked is a quality bar, not a template.
+- A Short's motion is never one look. Do a reference study, build 3 distinct directions as stills and a moving draft each, all at the slick bar, give one pick with one reason, and return them to the lead for the owner's named yes. A direction is a motion idea for the whole Short (how the hero travels, how the type moves, how one idea becomes the next), not a type colour or a panel layout. An earlier draft the owner liked is a quality bar, not a template.
 - No idle drift: a hold stays still, and a camera move between ideas needs a cause.
 - Never invent an event, a count or a quote. A spoken number is on screen. A made-up picture says "illustration" in its heading. No label chips.
 - A repeating mistake goes into `skills/motion-craft/known-mistakes.md`. A foundation bug goes to `yt bug report`, then carry on.
