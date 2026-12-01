@@ -8,7 +8,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import { loadConfig } from '../../core/lib/project.mjs'
-import { reelsCaption, reelsChecklist } from '../lib/reels.mjs'
+import { reelsCaption, reelsChecklist, tiktokCaption, tiktokChecklist } from '../lib/reels.mjs'
 import { shortFolder } from '../../packaging/test/short-folder.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -68,6 +68,50 @@ test('no music: the checklist says there is nothing to safelist', () => {
   assert.match(list(CUT, DOC), /no music.*nothing to safelist/i)
 })
 
+test('the Reel checklist sends the files in a way an Android phone can take', () => {
+  const t = list(CUT, DOC)
+  assert.doesNotMatch(t, /AirDrop/)
+  assert.match(t, /Quick Share or cable/)
+})
+
+test('the TikTok caption leaves out the link and the #Shorts tag, whatever its case', () => {
+  assert.equal(tiktokCaption(DOC), 'Orion built a whole harbour town from one sentence.\nRoads, boats and lamp posts, all from one prompt.\n\nFootage: Pexels creators\n\n#AI #Orion\n')
+  assert.match(tiktokCaption({ ...DOC, hashtags: ['#shorts', '#AI', '#YouTubeShorts', '#ShortsFilm'] }), /\n\n#AI #ShortsFilm\n$/)
+})
+
+test('a TikTok caption whose tags are all YouTube ones has no empty last group', () => {
+  assert.equal(tiktokCaption({ ...DOC, credits: undefined, intro: ['One line.'], hashtags: ['#Shorts'] }), 'One line.\n')
+})
+
+const tik = (cut, doc) => tiktokChecklist({ doc, cut, config, at: 1.5, files: { video: '/x/short.mp4', cover: '/x/reels/cover.png', caption: '/x/reels/tiktok-caption.txt' } })
+
+test('the TikTok checklist names its files and the account, and never Instagram', () => {
+  const t = tik(CUT, { ...DOC, tiktok: { handle: 'agent_devlog' } })
+  for (const f of ['/x/short.mp4', '/x/reels/cover.png', '/x/reels/tiktok-caption.txt']) assert.ok(t.includes(f), f)
+  assert.match(t, /the TikTok account agent_devlog/)
+  assert.doesNotMatch(t, /Instagram|Reel\b|AirDrop|—/)
+})
+
+test('the TikTok checklist puts the AI label step in for a marked beat and for a packaging yes', () => {
+  const cut = { ...CUT, beats: [{ ...CUT.beats[0], synthetic: "a line in the owner's cloned voice" }] }
+  assert.match(tik(cut, DOC), /AI label: tap More options.*beat 1 "one" at 0:00/)
+  assert.match(tik(CUT, { ...DOC, synthetic: { answer: 'yes', why: 'x' } }), /AI label: tap More options/)
+  assert.match(tik(CUT, DOC), /no AI label needed/)
+})
+
+test('the TikTok checklist uses the app\'s own words for the cover and the AI label, and says to leave the location off', () => {
+  const t = tik(CUT, { ...DOC, synthetic: { answer: 'yes', why: 'x' } })
+  assert.match(t, /Select cover.*1\.5 s.*Save/)
+  assert.match(t, /More options.*AI-generated content/)
+  assert.match(t, /add no location/)
+})
+
+test('the TikTok checklist has the music step only when the cut has music', () => {
+  const cut = { ...CUT, music: [{ src: 'm1', from: 1, to: 1 }] }
+  assert.match(tik(cut, { ...DOC, tiktok: { handle: 'agent_devlog' } }), /safelist the TikTok account agent_devlog in Epidemic Sound.*Make It - Real Heroes/)
+  assert.match(tik(CUT, DOC), /no music.*nothing to safelist/i)
+})
+
 function prepared(over = {}, { video = true, doc } = {}) {
   const f = shortFolder({ doc: doc ?? { ...DOC, credits: undefined, ...over } })
   const exp = join(f.out, 'shorts', 'town', 'export')
@@ -88,6 +132,18 @@ test('prep writes caption.txt, cover.png (1080x1920) and checklist.md next to th
   assert.match(r.stdout, /caption\.txt/)
   assert.match(r.stdout, /cover\.png/)
   assert.match(r.stdout, /checklist\.md/)
+})
+
+test('prep writes the TikTok caption and checklist next to the Reel files', { skip: !ffmpegOk && 'no ffmpeg' }, () => {
+  const f = prepared({ tiktok: { handle: 'agent_devlog' } })
+  const r = f.runReels('prep', 'shorts/town/cut.json')
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.equal(readFileSync(join(f.reels, 'tiktok-caption.txt'), 'utf8'), tiktokCaption({ ...DOC, credits: undefined }))
+  const t = readFileSync(join(f.reels, 'tiktok-checklist.md'), 'utf8')
+  assert.match(t, /town\.mp4/)
+  assert.match(t, /tiktok-caption\.txt/)
+  assert.match(r.stdout, /tiktok-caption\.txt/)
+  assert.match(r.stdout, /tiktok-checklist\.md/)
 })
 
 test('prep takes --from for the render and --at for the cover frame', { skip: !ffmpegOk && 'no ffmpeg' }, () => {
@@ -141,5 +197,5 @@ test('prep needs a Short', () => {
 
 test('prep opens no network and starts no browser: it reads and writes files and runs ffmpeg', () => {
   const src = readFileSync(join(here, '..', 'reels.mjs'), 'utf8') + readFileSync(join(here, '..', 'lib', 'reels.mjs'), 'utf8')
-  assert.doesNotMatch(src, /\bfetch\(|node:https?|node:net|playwright|puppeteer|graph\.facebook|instagram\.com/i)
+  assert.doesNotMatch(src, /\bfetch\(|node:https?|node:net|playwright|puppeteer|graph\.facebook|instagram\.com|tiktok\.com/i)
 })

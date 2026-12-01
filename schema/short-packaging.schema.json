@@ -40,6 +40,14 @@
         "coverAt": { "type": "number", "minimum": 0, "description": "Timeline second of the cover frame; default packaging.short.coverAt." },
         "handle": { "type": "string", "description": "The Instagram account the Reel is posted from, named in the safelist step." }
       }
+    },
+    "tiktok": {
+      "description": "Optional TikTok settings for yt reels prep.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "handle": { "type": "string", "description": "The TikTok account the Short is posted from, named in the checklist." }
+      }
     }
   }
 }

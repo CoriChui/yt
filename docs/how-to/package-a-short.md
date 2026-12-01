@@ -10,11 +10,12 @@ A Short has its own packaging file, `shorts/<name>/packaging.json`, next to its 
   "link": "https://youtu.be/abc123",
   "hashtags": ["#AI", "#Orion", "#Shorts"],
   "synthetic": { "answer": "no", "why": "All real footage." },
-  "reels": { "coverAt": 1.5, "handle": "agent_devlog" }
+  "reels": { "coverAt": 1.5, "handle": "agent_devlog" },
+  "tiktok": { "handle": "agent_devlog" }
 }
 ```
 
-`credits` and `reels` are optional. The description the platform shows is the intro lines, the credits, the link, then the hashtags, each group after a blank line. `yt packaging check` prints it.
+`credits`, `reels` and `tiktok` are optional. The description the platform shows is the intro lines, the credits, the link, then the hashtags, each group after a blank line. `yt packaging check` prints it.
 
 ## Why this shape
 
@@ -35,4 +36,4 @@ With no argument it also works from inside `shorts/<name>/`. It holds the Short 
 - an answer to the synthetic question (`yes` or `no`, with `why`). A beat of the Short's cut marked `synthetic` prints the warning to tick "Altered or synthetic content" at upload, and the answer `no` against such a beat fails
 - a key the schema does not know, or a wrong type, is named
 
-It needs no thumbnail, no chapters and no export record, and it writes nothing. The owner uploads, or an agent does as Private on the owner's yes (`yt youtube upload-private shorts/<name>/cut.json`, which does need a passing export check). The Reel for Instagram is made from the same file: [post-a-reel.md](post-a-reel.md).
+It needs no thumbnail, no chapters and no export record, and it writes nothing. The owner uploads, or an agent does as Private on the owner's yes (`yt youtube upload-private shorts/<name>/cut.json`, which does need a passing export check). The Reel for Instagram and the TikTok post are made from the same file: [post-a-reel.md](post-a-reel.md).
