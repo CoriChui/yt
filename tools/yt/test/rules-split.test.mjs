@@ -37,6 +37,8 @@ const SPLITS = [
 
 // Bullets the owner added after the split, word for word. A new rule goes here on purpose, never by accident.
 const ADDED = [
+  // 2026-12-01, owner, on the slick motion bar: "it's still ugly, no kinetic type, no transitions, no motion design", "how make these instructions always persistent, not me telling you each time"
+  "- Every designed shot and every Short meets the slick bar in `docs/explanation/slick-motion-bar.md` before the owner sees it (owner, 2026-12-01, after about ten rounds of \"ugly\"): always moving, one hero carrying the story, kinetic type, caused transitions, subjects whole in the frame. The lead briefs the motion designer with the story of the whole piece and the bar, never a list of panels or a layout, and never shows the owner static tiles, a slideshow or a mockup with no animation. Where the kit can't reach the bar, the designer writes a HyperFrames piece of its own in the video folder.",
   // 2026-11-20, owner picked option D of the motion-test bakeoff: "I want to say let's first test motion design for the intro and you should understand it", "is there a way to get even faster results to iterate more", "I want this as part of the yt"
   "- When the owner asks to test the motion of a part first (an intro, say), the lead sends the motion designer. The designer builds only that part's shots and runs `yt motion render --part <name> --chain`. The report gives the mp4 and the stills at each join. Owner notes go back to the same designer unless it has compacted or sat idle over 5 minutes. Nothing goes into the cut until the owner's verdict.",
   // 2026-11-20, owner approved the designer habits: one ease and one set of durations per video, with a warning when a designed shot strays
