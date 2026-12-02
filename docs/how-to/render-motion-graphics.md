@@ -74,8 +74,9 @@ A beat whose motion shot was approved on a render from the old engine reads as s
   "props": { "clip": "file:~/Movies/yt/<video>/raw/game.mp4", "clipStart": 4.5 } }
 ```
 
-The scenes live in `tools/motion/hf/<Scene>/`. There is one so far:
+The scenes live in `tools/motion/hf/<Scene>/`. Documented here:
 
+- `Mug`: the ai-stories channel's host, a tired office worker behind a giant coffee mug, with six expressions and eleven moves. See [animate-the-mug.md](animate-the-mug.md).
 - `IntoTheScreen`: the real game plays on a small grey TV in a dark room, the camera pushes in until the screen nearly fills the frame, then a hard cut shows the same clip at full frame. `clip` (a video, `file:`), `clipStart` (where the clip starts, in seconds, default 0), `cutAt` (the hard cut, seconds from the shot start, default 85% of the shot), `device` (`crt-grey`, the only one). The TV and the full frame run on one clock: shot time t shows clip time `clipStart + t`. The clip must give a frame for every shot frame from `clipStart`, or the render stops and says how long it is (or how many frames it gave). It never freezes on a last frame. The glass over the screen has a sheen early in the push and fades it out as the camera closes in, so from about 5 s of a 10 s shot the game's blacks stay black. The room takes the look's backdrop colours and the power light is the look's `match` colour. The real pixels are drawn with nearest neighbour and never tone mapped. A clip bigger than the frame is scaled down to fit; a smaller one keeps its pixels.
 
 A render is kept when nothing it depends on changed. For a HyperFrames shot that is the scene folder, all of `tools/motion/hf/_shared/`, the props, the media, the profile, and the installed versions of hyperframes, gsap, three, postprocessing, n8ao and esbuild. A version that differs from its pin stops the render with "run npm ci in tools/motion". The embedded fonts live in `_shared/fonts/`, so a changed font file re-renders every scene that uses `_shared` (see [Fonts on HyperFrames](#fonts-on-hyperframes)).

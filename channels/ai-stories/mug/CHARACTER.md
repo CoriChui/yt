@@ -24,3 +24,7 @@ Approved by the owner on 2026-12-03 ("ok, we will come up with new moves and exp
 - `sheets/moves.png`: sip, mug lowered, shrug, sigh; the walk to the right in three poses (contact, passing, contact).
 
 New moves and expressions come per request: each is drawn on a sheet from the canonical, approved, then added to the rig.
+
+## The scene
+
+The rig is `tools/motion/hf/Mug/` (`"composition": "Mug"`). How to use it and add to it: `docs/how-to/animate-the-mug.md`. The showcase is `showcase/motion.json`.
