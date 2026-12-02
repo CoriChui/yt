@@ -1,0 +1,56 @@
+# ai-stories channel sources. Draft from the owner's 2026-11-24 direction (AI and jobs in the next 10 to 15 years,
+# the future of daily life, good and bad). Edit freely; the next pass picks changes up.
+
+# YouTube discovery searches (search.list, 100 units each, twice a day)
+discoveryQueries:
+  - jobs ai will replace
+  - what jobs will exist in 2040
+  - the world in 10 years
+  - future of work ai
+  - life in 2050 animation
+  - ai future good or bad
+  - a day in the life in 2040
+  - what happens when ai becomes smarter than humans
+
+# The YouTube sweep (yt scout --channel ai-stories sweep): broad searches for recent breakouts on channels under 50k.
+# Kept broad on purpose: a breakout is a format signal, and the pitch moves the format into our lane.
+sweepQueries:
+  # the future
+  - in 10 years
+  - the next 20 years
+  - the world in 2050
+  - what will happen when
+  - future timeline
+  # work
+  - will ai replace
+  - jobs that will disappear
+  - the jobs of the future
+  - is my job safe
+  # animated stories
+  - animated story
+  - what if
+  - day 1 to day 100
+  - your life at every level
+  - pov you live in
+  - a day in the life of
+
+# Subreddits read through hot RSS (no votes; position in hot is the score)
+subreddits:
+  - Futurology
+  - singularity
+  - artificial
+  - antiwork
+  - cscareerquestions
+
+feeds: []
+
+# Collectors turned off for this channel: Hacker News, GitHub trending, lab releases, Hugging Face and the game
+# charts are tech and game signals, off this channel's lane. They also fed the rotating discovery searches. Reddit shut its
+# RSS feeds on 2026-11-13, so reddit is off too.
+collectorsOff:
+  - hn
+  - github
+  - releases
+  - huggingface
+  - games
+  - reddit
