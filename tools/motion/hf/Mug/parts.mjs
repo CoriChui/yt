@@ -106,8 +106,8 @@ export const CANON = Object.freeze({
 
 /** A walking leg's tube, from the hip through the knee to just above the foot. */
 export const legPath = (hip, knee, foot) => limbPath(hip, knee, { x: foot.x, y: foot.y - 40 })
-/** A walking shoe, its sole on the foot point, pointing right. */
-export const shoePath = ({ x, y }) => `M${x - 70} ${y} Q${x - 78} ${y - 34} ${x - 30} ${y - 42} L${x + 50} ${y - 42} Q${x + 66} ${y - 22} ${x + 60} ${y} Z`
+/** A walking shoe, its sole on the foot point, pointing right (dir 1) or left (dir -1). */
+export const shoePath = ({ x, y }, dir = 1) => `M${x - 70 * dir} ${y} Q${x - 78 * dir} ${y - 34} ${x - 30 * dir} ${y - 42} L${x + 50 * dir} ${y - 42} Q${x + 66 * dir} ${y - 22} ${x + 60 * dir} ${y} Z`
 
 /** The mouths, by expression (shown only while the face is out from behind the mug). FILLED are ink shapes. */
 export const MOUTHS = Object.freeze({

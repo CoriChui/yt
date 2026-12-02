@@ -47,7 +47,7 @@ export function drawMug(doc, id, pose, { boil = true } = {}) {
     for (const s of ['l', 'r']) {
       const g = pose.legs[s], d = legPath(CANON.walk.hip[s], g.knee, g.foot)
       $(`wleg-${s}-ink`).setAttribute('d', d); $(`wleg-${s}-fill`).setAttribute('d', d)
-      $(`wshoe-${s}`).setAttribute('d', shoePath(g.foot))
+      $(`wshoe-${s}`).setAttribute('d', shoePath(g.foot, pose.legs.dir ?? 1))
     }
     // the front leg is drawn last
     const wl = $('wlegs'), front = pose.legs.front ?? 'r', back = front === 'l' ? 'r' : 'l'

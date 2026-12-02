@@ -74,7 +74,7 @@ export function poseAt(mug, t, { step = 12, boilRate = BOIL_RATE } = {}) {
     if (!move || ts < a.at) continue
     const len = move.seconds(a)
     const u = len > 0 ? Math.min(1, (ts - a.at) / len) : 1
-    pose = move.apply(pose, u, a, ts - a.at)
+    pose = move.apply(pose, u, a, ts - a.at, { step })
   }
   pose.mouth = pose.mugState === 'lowered' ? pose.expression : null
   pose.arms = armsOf(pose)
