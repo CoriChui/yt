@@ -75,6 +75,11 @@ test('the props check refuses what the scene cannot draw, with a sentence', () =
   assert.match(mugPropProblems({ mugs: [oneMug()], backdrop: 'moon' }).join(), /unknown backdrop "moon"/)
 })
 
+test('a Mug id that would clash with another Mug\'s parts or with the page is refused', () => {
+  assert.match(mugPropProblems({ mugs: [oneMug({ id: 'a' }), oneMug({ id: 'a-mug' })] }).join(), /mugs\[1\]: id "a-mug" starts with "a-", the id of another Mug/)
+  for (const id of ['stage', 'grain', 'backdrop']) assert.match(mugPropProblems({ mugs: [oneMug({ id })] }).join(), new RegExp(`mugs\\[0\\]: id "${id}" is the page's own`))
+})
+
 test('the motion props check runs the Mug rules', () => {
   assert.match(sceneProblems('Mug', { mugs: [] }).join('\n'), /^Mug: needs at least one Mug/)
 })

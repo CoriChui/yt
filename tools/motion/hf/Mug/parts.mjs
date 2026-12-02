@@ -131,6 +131,8 @@ export const MARKS = Object.freeze({
   shrug: Object.freeze({ d: 'M40 380 L20 368 M44 404 L18 404 M414 380 L434 368 M410 404 L436 404', fill: 'none', stroke: INK, width: 6 }),
   /** talk: a small puff at the top of the steam on a stressed word */
   puff: Object.freeze({ d: 'M286 52 q-2 -12 10 -13 q4 -10 15 -5 q11 -4 13 7 q10 4 4 13 q-4 9 -15 5 q-9 6 -17 0 q-12 1 -10 -7 Z', fill: PAPER, stroke: INK, width: 4 }),
+  /** the same puff on the small wisp beside a lowered mug */
+  puffLow: Object.freeze({ d: "M304 352 q-2 -12 10 -13 q4 -10 15 -5 q11 -4 13 7 q10 4 4 13 q-4 9 -15 5 q-9 6 -17 0 q-12 1 -10 -7 Z", fill: PAPER, stroke: INK, width: 4 }),
 })
 
 /** One eye: the white (clipping the pupil), the pupil, the rim (the lower arc only) and the lid line. */

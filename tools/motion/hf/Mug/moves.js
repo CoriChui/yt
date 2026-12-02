@@ -35,9 +35,9 @@ export const MOVES = {
     problems: a => (isNum(a.x) && isNum(a.y) ? [] : ['lookAt needs x and y (the design point he looks at)']),
     apply: (pose, u, a) => {
       const s = pose.size / CANON.height, eyeY = pose.y - (CANON.feet - CANON.eyes.l.cy) * s
-      const dx = clamp((a.x - pose.x) / 60, -10, 10) * u, dy = clamp((a.y - eyeY) / 60, -6, 6) * u
-      const turn = p => ({ dx: p.dx + dx, dy: p.dy + dy })
-      return { ...pose, pupils: { l: turn(pose.pupils.l), r: turn(pose.pupils.r) } }
+      // from the last look toward this one: a new look replaces it, and a point in front brings the pupils back
+      const to = { dx: clamp((a.x - pose.x) / 60, -10, 10), dy: clamp((a.y - eyeY) / 60, -6, 6) }, from = pose.look
+      return { ...pose, look: { dx: from.dx + (to.dx - from.dx) * u, dy: from.dy + (to.dy - from.dy) * u } }
     },
   },
   setExpression: {
@@ -56,13 +56,14 @@ export const MOVES = {
   },
   lowerMug: {
     seconds: () => 0.4, parts: ['mug'],
-    apply: (pose, u) => (u >= 1 ? { ...pose, mugState: 'lowered' }
+    // already down: nothing to do (the pose passed in is the state before this move)
+    apply: (pose, u) => (pose.mugState === 'lowered' ? pose : u >= 1 ? { ...pose, mugState: 'lowered' }
       : u < 0.5 ? withMug(pose, { dy: pose.mugAt.dy + 100 * u })
         : withMug({ ...pose, mugState: 'lowered' }, { dy: pose.mugAt.dy - 120 * (1 - u) })),
   },
   raiseMug: {
     seconds: () => 0.4, parts: ['mug'],
-    apply: (pose, u) => (u >= 1 ? { ...pose, mugState: 'up' }
+    apply: (pose, u) => (pose.mugState === 'up' ? pose : u >= 1 ? { ...pose, mugState: 'up' }
       : u < 0.5 ? withMug(pose, { dy: pose.mugAt.dy - 100 * u })
         : withMug({ ...pose, mugState: 'up' }, { dy: pose.mugAt.dy + 120 * (1 - u) })),
   },

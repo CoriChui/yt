@@ -190,7 +190,7 @@ const ok = { image: 'file:~/a.png' }
 test('prop checks: a good shot has no problems, and a scene that is not listed is not checked', () => {
   assert.deepEqual(problems('Picture', ok), [])
   assert.deepEqual(sceneProblems('Whatever', null), [])
-  assert.deepEqual(CHECKED_HF_SCENES.sort(), ['Bars', 'Card', 'Deck', 'Doodle', 'Dot', 'Focus', 'IntoTheScreen', 'Lines', 'MinuteGrid', 'Notes', 'Picture', 'Quote', 'Short', 'Stack', 'StandIn', 'StarterDepth', 'StarterLight', 'StarterShader', 'TestCard'])
+  assert.deepEqual(CHECKED_HF_SCENES.sort(), ['Bars', 'Card', 'Deck', 'Doodle', 'Dot', 'Focus', 'IntoTheScreen', 'Lines', 'MinuteGrid', 'Mug', 'Notes', 'Picture', 'Quote', 'Short', 'Stack', 'StandIn', 'StarterDepth', 'StarterLight', 'StarterShader', 'TestCard'])
 })
 
 test('prop checks: Picture', () => {

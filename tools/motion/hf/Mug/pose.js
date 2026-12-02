@@ -38,6 +38,8 @@ export function basePose(mug) {
     /** marks a move adds on top of the expression's */
     extraMarks: [],
     steam: { phase: 0, puff: 0 },
+    /** where lookAt has turned the pupils, on top of the expression's (drawing units) */
+    look: { dx: 0, dy: 0 },
     boil: BOIL[0],
   }, mug.expression)
 }
@@ -76,6 +78,11 @@ export function poseAt(mug, t, { step = 12, boilRate = BOIL_RATE } = {}) {
     const u = len > 0 ? Math.min(1, (ts - a.at) / len) : 1
     pose = move.apply(pose, u, a, ts - a.at, { step })
   }
+  // the look (lookAt) is kept apart from the expression's pupils, so a new look replaces the last and a new face keeps it
+  const look = p => ({ dx: p.dx + pose.look.dx, dy: p.dy + pose.look.dy })
+  pose.pupils = { l: look(pose.pupils.l), r: look(pose.pupils.r) }
+  // talk's puff sits on whichever wisp shows
+  if (pose.steam.puff > 0) pose.extraMarks = [...pose.extraMarks, pose.mugState === 'lowered' ? 'puffLow' : 'puff']
   pose.mouth = pose.mugState === 'lowered' ? pose.expression : null
   pose.arms = armsOf(pose)
   pose.steam = { ...pose.steam, phase: ts }

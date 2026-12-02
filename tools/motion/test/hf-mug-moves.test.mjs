@@ -5,6 +5,7 @@ import { test } from 'node:test'
 
 import { EXPRESSIONS } from '../hf/Mug/expressions.js'
 import { MOVES } from '../hf/Mug/moves.js'
+import { MARKS } from '../hf/Mug/parts.mjs'
 import { poseAt } from '../hf/Mug/pose.js'
 import { mugPropProblems } from '../hf/Mug/scene.mjs'
 
@@ -136,4 +137,36 @@ test('every move and expression is accepted by the props check', () => {
   for (const name of Object.keys(MOVES)) assert.deepEqual(mugPropProblems({ mugs: [mugWith([{ at: 0, do: name, ...(options[name] ?? {}) }])] }), [], name)
   for (const name of Object.keys(EXPRESSIONS)) assert.deepEqual(mugPropProblems({ mugs: [mugWith([], { expression: name })] }), [], name)
   assert.deepEqual(Object.keys(MOVES).sort(), ['blink', 'eyeRoll', 'lookAt', 'lowerMug', 'raiseMug', 'setExpression', 'shrug', 'sigh', 'sip', 'talk', 'walkTo'])
+})
+
+// final review fixes (2026-12-03)
+test('a talk puff with the mug lowered sits on the lowered steam, not above the head', () => {
+  const p = at([{ at: 0, do: 'talk', seconds: 2, beats: [0.5] }], 0.5, { mug: 'lowered' })
+  assert.ok(p.extraMarks.includes('puffLow') && !p.extraMarks.includes('puff'))
+  const ys = [...MARKS.puffLow.d.matchAll(/M[\d.]+ ([\d.]+)/g)].map(m => Number(m[1]))
+  assert.ok(ys.every(y => y > 300 && y < 420), `puffLow starts at y ${ys}`)
+  assert.ok(at([{ at: 0, do: 'talk', seconds: 2, beats: [0.5] }], 0.5).extraMarks.includes('puff'))
+})
+
+test('a second lookAt replaces the first, and a look in front comes back to the middle', () => {
+  const lr = at([{ at: 0, do: 'lookAt', x: 1800, y: 300 }, { at: 1, do: 'lookAt', x: 0, y: 300 }], 2)
+  assert.ok(lr.pupils.l.dx <= -9, `dx ${lr.pupils.l.dx}`)
+  assert.ok(Math.abs(lr.pupils.l.dy - rest.pupils.l.dy) <= 6)
+  const eyeY = 1000 - (975 - 271.8) * 800 / 867
+  const back = at([{ at: 0, do: 'lookAt', x: 1800, y: 300 }, { at: 1, do: 'lookAt', x: 600, y: eyeY }], 2)
+  assert.ok(Math.abs(back.pupils.l.dx - rest.pupils.l.dx) < 0.5)
+})
+
+test('a look holds through an expression change', () => {
+  const p = at([{ at: 0, do: 'lookAt', x: 1800, y: 300 }, { at: 1, do: 'setExpression', name: 'smug' }], 2)
+  const smug = at([], 0, { expression: 'smug' })
+  assert.ok(p.pupils.l.dx > smug.pupils.l.dx + 5)
+})
+
+test('raiseMug with the mug already up, or lowerMug with it down, does nothing', () => {
+  for (const t of [0.05, 0.15, 0.25, 0.35]) {
+    assert.deepEqual(at([{ at: 0, do: 'raiseMug' }], t).mugAt, rest.mugAt)
+    const low = at([{ at: 0, do: 'lowerMug' }], t, { mug: 'lowered' })
+    assert.deepEqual([low.mugState, low.mugAt], ['lowered', rest.mugAt])
+  }
 })

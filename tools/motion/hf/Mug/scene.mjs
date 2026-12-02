@@ -26,6 +26,8 @@ const backdrops = () => (fs.existsSync(BACKDROP_DIR) ? fs.readdirSync(BACKDROP_D
 
 const isNum = v => typeof v === 'number' && Number.isFinite(v)
 const ID = /^[a-z][a-z0-9-]*$/
+/** ids the page itself uses */
+const PAGE_IDS = ['stage', 'grain', 'backdrop']
 
 /** What is wrong with the props, as sentences. `seconds` is the shot's length, when known. */
 export function mugPropProblems(props, seconds = Infinity) {
@@ -37,7 +39,13 @@ export function mugPropProblems(props, seconds = Infinity) {
     const at = `mugs[${i}]`
     if (!ID.test(String(m?.id))) p.push(`${at}: id "${m?.id}" must be lower-case letters, digits and dashes, starting with a letter`)
     else if (seen.has(m.id)) p.push(`${at}: id "${m.id}" is used twice`)
-    else seen.add(m.id)
+    else if (PAGE_IDS.includes(m.id)) p.push(`${at}: id "${m.id}" is the page's own (${PAGE_IDS.join(', ')}); pick another`)
+    else {
+      // a Mug's parts are "<id>-<part>", so an id that starts with another Mug's id and a dash could take its parts
+      const owner = mugs.find(o => o !== m && typeof o?.id === 'string' && m.id.startsWith(`${o.id}-`))
+      if (owner) p.push(`${at}: id "${m.id}" starts with "${owner.id}-", the id of another Mug; pick one that doesn't`)
+      seen.add(m.id)
+    }
     if (!isNum(m?.x) || !isNum(m?.y) || !isNum(m?.size) || m.size <= 0) p.push(`${at}: needs x, y and size (design px: where the feet stand, and the figure's height)`)
     if (m?.expression !== undefined && !EXPRESSIONS[m.expression]) p.push(`${at}: unknown expression "${m.expression}" (known: ${Object.keys(EXPRESSIONS).join(', ')})`)
     if (m?.mug !== undefined && !['up', 'lowered'].includes(m.mug)) p.push(`${at}: mug is "up" or "lowered" (where he holds it at the start)`)

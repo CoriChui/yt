@@ -69,7 +69,7 @@ export function drawMug(doc, id, pose, { boil = true } = {}) {
     mouth.setAttribute('d', MOUTHS[pose.mouth] ?? MOUTHS.deadpan)
     mouth.setAttribute('fill', FILLED.includes(pose.mouth) ? 'var(--c-ink)' : 'none')
   }
-  const marks = [...new Set([...pose.marks, ...pose.extraMarks, ...(pose.steam.puff > 0 ? ['puff'] : [])])]
+  const marks = [...new Set([...pose.marks, ...pose.extraMarks])]
   // exhausted's sigh puff is the mug's: drawn beside it only while the mug is up
   const front = marks.filter(m => !FACE_MARKS.includes(m) && !(m === 'sigh' && pose.mugState === 'lowered'))
   $('marks').innerHTML = marks.filter(m => FACE_MARKS.includes(m)).map(markSvg).join('')
