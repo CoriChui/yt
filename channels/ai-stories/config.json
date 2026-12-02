@@ -67,77 +67,89 @@
   "look": {
     "motion": {
       "colors": {
-        "bg": "#F1ECE2",
-        "panel": "#E8E2D6",
-        "line": "#D2CBBE",
-        "ink": "#252525",
-        "dim": "#9A968F",
-        "accent": "#A95848",
+        "bg": "#FAF3EA",
+        "panel": "#F2E9DC",
+        "line": "#DCD2C4",
+        "ink": "#212121",
+        "dim": "#A7A198",
+        "match": "#212121",
+        "fail": "#212121",
+        "accent": "#B1604D",
         "mud": "#6d5e4e",
-        "match": "#252525",
-        "fail": "#252525"
+        "suit": "#525B65",
+        "mug": "#F7E1C7",
+        "coffee": "#3E332A",
+        "skin": "#F4D0AE",
+        "hair": "#3A393A",
+        "shirt": "#F5EBDD"
       },
       "highlight": {
-        "fail": "#252525",
-        "point": "#252525",
-        "pass": "#252525",
-        "quote": "#252525",
-        "number": "#252525"
+        "fail": "#212121",
+        "point": "#212121",
+        "pass": "#212121",
+        "quote": "#212121",
+        "number": "#212121"
       },
-      "stage": "#F1ECE2",
+      "stage": "#FAF3EA",
       "light": null,
       "glow": null,
       "shadow": null,
       "backdrop": {
-        "centre": "#F1ECE2",
-        "edge": "#F1ECE2"
+        "centre": "#FAF3EA",
+        "edge": "#FAF3EA"
       },
       "font": "Inter, -apple-system, 'Helvetica Neue', Arial, sans-serif",
       "mono": "'JetBrains Mono', Menlo, monospace",
       "paper": {
-        "sheet": "#F1ECE2",
-        "ink": "#252525",
-        "graphite": "#9A968F",
-        "rule": "#D2CBBE"
+        "sheet": "#FAF3EA",
+        "ink": "#212121",
+        "graphite": "#A7A198",
+        "rule": "#DCD2C4"
       },
       "hf": {
         "colors": {
-          "bg": "#F1ECE2",
-          "panel": "#E8E2D6",
-          "line": "#D2CBBE",
-          "ink": "#252525",
-          "dim": "#9A968F",
-          "accent": "#A95848",
+          "bg": "#FAF3EA",
+          "panel": "#F2E9DC",
+          "line": "#DCD2C4",
+          "ink": "#212121",
+          "dim": "#A7A198",
+          "match": "#212121",
+          "fail": "#212121",
+          "accent": "#B1604D",
           "mud": "#6d5e4e",
-          "match": "#252525",
-          "fail": "#252525",
-          "panelHi": "#DED7C9",
-          "muted": "#9A968F"
+          "suit": "#525B65",
+          "mug": "#F7E1C7",
+          "coffee": "#3E332A",
+          "skin": "#F4D0AE",
+          "hair": "#3A393A",
+          "shirt": "#F5EBDD",
+          "panelHi": "#EAE0D1",
+          "muted": "#A7A198"
         },
         "highlight": {
-          "fail": "#252525",
-          "point": "#252525",
-          "pass": "#252525",
-          "quote": "#252525",
-          "number": "#252525"
+          "fail": "#212121",
+          "point": "#212121",
+          "pass": "#212121",
+          "quote": "#212121",
+          "number": "#212121"
         },
         "font": "Inter, -apple-system, 'Helvetica Neue', Arial, sans-serif",
         "mono": "'JetBrains Mono', Menlo, monospace",
-        "onStage": "#252525",
-        "number": "#252525",
-        "owner": "#252525",
+        "onStage": "#212121",
+        "number": "#212121",
+        "owner": "#212121",
         "light": null,
         "glow": null,
         "shadow": null,
         "grain": 0,
         "dimRest": false,
         "backdrop": {
-          "centre": "#F1ECE2",
-          "edge": "#F1ECE2"
+          "centre": "#FAF3EA",
+          "edge": "#FAF3EA"
         },
-        "why": "ai-stories channel (DRAFT, 2026-12-03): taken from the Mug host sheet (host-search/round-3), not locked. Laid over look.motion for kit shots"
+        "why": "ai-stories channel: the Mug's colours, sampled 2026-12-03 from the owner-picked parts sheet (channels/ai-stories/mug/reference/parts-v1.png). Laid over look.motion for kit shots, so the dark 06 stage never applies here"
       },
-      "why": "ai-stories channel (DRAFT, 2026-12-03): warm paper, ink #252525, the Mug's brick-red tie #A95848 as accent; suit slate #4B535D and mug cream #F4E0C6 are character colours. Art not locked: change when the final design sheet lands"
+      "why": "ai-stories channel: paper, ink and the Mug's tie red as accent; suit, mug, coffee, skin, hair and shirt are character colours (sampled 2026-12-03 from the owner-picked parts sheet (channels/ai-stories/mug/reference/parts-v1.png))"
     }
   }
 }

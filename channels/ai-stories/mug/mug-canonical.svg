@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="2080" viewBox="0 0 460 1040">
+<!-- The Mug, canonical front view, neutral, mug up. Drawn by hand over reference/parts-v1.png (left figure, crop 60,20 to 520,1060).
+     Colours: channels/ai-stories/config.json look (paper #FAF3EA, ink #212121, suit #525B65, tie #B1604D, mug #F7E1C7,
+     skin #F4D0AE, hair #3A393A, shirt #F5EBDD). Feet stand on y 975. Parts are groups with ids, in draw order. -->
+<defs>
+  <filter id="mug-rough" x="-10%" y="-10%" width="120%" height="120%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7"/>
+    <feDisplacementMap in="SourceGraphic" scale="3" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</defs>
+<rect width="460" height="1040" fill="#FAF3EA"/>
+<g filter="url(#mug-rough)" stroke="#212121" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+  <g id="legs" fill="#525B65">
+    <path d="M112 690 L342 690 L346 905 L236 905 L231 772 L223 772 L218 905 L108 905 Z"/>
+    <path d="M104 900 Q104 893 112 893 L218 893 Q224 893 224 900 L224 930 Q224 937 216 937 L112 937 Q104 937 104 930 Z"/>
+    <path d="M230 900 Q230 893 238 893 L342 893 Q350 893 350 900 L350 930 Q350 937 342 937 L238 937 Q230 937 230 930 Z"/>
+  </g>
+  <g id="shoes" fill="#3A393A">
+    <path d="M56 975 Q48 944 98 935 L216 935 Q228 952 220 975 Z"/>
+    <path d="M398 975 Q406 944 356 935 L238 935 Q226 952 234 975 Z"/>
+  </g>
+  <g id="torso">
+    <path d="M168 430 L286 430 L266 672 L188 672 Z" fill="#F5EBDD"/>
+    <path d="M212 468 L242 468 L238 486 L216 486 Z" fill="#B1604D"/>
+    <path d="M216 486 L238 486 L248 640 L227 666 L206 640 Z" fill="#B1604D"/>
+    <path d="M178 668 L276 668 L278 701 L176 701 Z" fill="#212121"/>
+    <path d="M208 672 L246 672 L246 697 L208 697 Z" fill="#A7A198"/>
+    <path d="M216 679 L238 679 L238 690 L216 690 Z" fill="#212121"/>
+    <path d="M68 414 Q74 395 106 392 L172 392 L174 540 L202 662 L170 745 L82 745 Q66 745 66 730 Z" fill="#525B65"/>
+    <path d="M386 414 Q380 395 348 392 L282 392 L280 540 L252 662 L284 745 L372 745 Q388 745 388 730 Z" fill="#525B65"/>
+    <path d="M174 540 L150 588 L190 632" fill="none"/>
+    <path d="M280 540 L304 588 L264 632" fill="none"/>
+    <path d="M80 628 L136 628 L136 660 L80 660 Z" fill="#525B65"/>
+    <path d="M318 628 L374 628 L374 660 L318 660 Z" fill="#525B65"/>
+  </g>
+  <g id="arm-l" fill="none">
+    <path d="M90 420 Q-15 631 122 478" stroke="#212121" stroke-width="56"/>
+    <path d="M90 420 Q-15 631 122 478" stroke="#525B65" stroke-width="46"/>
+  </g>
+  <g id="arm-r" fill="none">
+    <path d="M364 420 Q469 631 332 478" stroke="#212121" stroke-width="56"/>
+    <path d="M364 420 Q469 631 332 478" stroke="#525B65" stroke-width="46"/>
+  </g>
+  <g id="head" fill="#F4D0AE">
+    <path d="M204 400 L204 452 L250 452 L250 400 Z"/>
+    <path d="M198 436 L227 460 L208 478 Z M256 436 L227 460 L246 478 Z" fill="#F5EBDD"/>
+    <path d="M122 298 C100 296 98 344 124 348 Z"/>
+    <path d="M332 298 C354 296 356 344 330 348 Z"/>
+    <path d="M128 228 Q122 320 140 368 Q166 412 227 414 Q288 412 314 368 Q332 320 326 228 Z"/>
+    <path d="M226 328 Q235 336 226 344" fill="none"/>
+    <path d="M209 374 L245 374" fill="none"/>
+  </g>
+  <g id="hair" fill="#3A393A">
+    <path d="M36 272 Q60 250 88 250 Q70 232 52 212 Q80 200 100 205 Q98 182 92 168 Q112 160 130 170 Q128 128 150 114 Q166 118 172 140 Q186 112 214 108 Q226 114 230 132 Q256 108 282 112 Q296 120 296 140 Q324 128 346 138 Q350 152 342 170 Q376 170 402 196 Q386 210 360 220 Q370 236 384 262 Q362 256 342 262 Q340 280 338 296 Q338 266 330 250 Q326 236 318 232 Q300 228 296 212 Q290 228 276 238 Q262 226 256 212 Q246 232 234 240 Q220 226 214 212 Q204 230 190 236 Q176 226 168 214 Q158 232 148 238 Q136 248 134 262 Q124 290 122 302 Q106 262 96 262 Q60 262 36 272 Z"/>
+  </g>
+  <g id="eye-l"><path d="M151 280 A34 34 0 0 0 217 280 Z" fill="#FAF3EA"/><path d="M151 280 L217 280"/></g>
+  <g id="eye-r"><path d="M233 280 A34 34 0 0 0 299 280 Z" fill="#FAF3EA"/><path d="M233 280 L299 280"/></g>
+  <g id="pupil-l"><circle cx="190" cy="290" r="7" fill="#212121"/></g>
+  <g id="pupil-r"><circle cx="272" cy="290" r="7" fill="#212121"/></g>
+  <g id="brow-l"><path d="M150 252 Q182 244 214 250" stroke-width="12" fill="none"/></g>
+  <g id="brow-r"><path d="M238 250 Q272 244 304 248" stroke-width="12" fill="none"/></g>
+  <g id="mug-up" fill="#F7E1C7">
+    <path d="M340 360 C412 352 414 480 332 484 L334 456 C382 452 382 390 338 388 Z"/>
+    <path d="M110 336 Q108 318 128 318 L326 318 Q346 318 344 338 L331 526 Q329 548 306 548 L148 548 Q125 548 123 526 Z"/>
+  </g>
+  <g id="hand-l" fill="#F4D0AE">
+    <path d="M98 432 C94 410 122 402 142 410 C162 418 164 440 152 448 C167 456 166 476 152 482 C162 494 156 512 134 512 C108 514 94 496 96 470 Z"/>
+    <path d="M128 448 L152 448 M128 481 L151 482" fill="none"/>
+  </g>
+  <g id="hand-r" fill="#F4D0AE">
+    <path d="M356 432 C360 410 332 402 312 410 C292 418 290 440 302 448 C287 456 288 476 302 482 C292 494 298 512 320 512 C346 514 360 496 358 470 Z"/>
+    <path d="M326 448 L302 448 M326 481 L303 482" fill="none"/>
+  </g>
+  <g id="steam-1" fill="none">
+    <path d="M268 226 C248 190 300 170 290 135 C280 100 250 90 268 56 C276 40 292 38 298 46" stroke="#212121" stroke-width="22"/>
+    <path d="M268 226 C248 190 300 170 290 135 C280 100 250 90 268 56 C276 40 292 38 298 46" stroke="#F7E1C7" stroke-width="13"/>
+  </g>
+  <g id="steam-2" fill="none" display="none">
+    <path d="M200 250 C188 222 222 206 214 180 C208 160 192 150 204 128" stroke="#212121" stroke-width="13"/>
+    <path d="M200 250 C188 222 222 206 214 180 C208 160 192 150 204 128" stroke="#F7E1C7" stroke-width="6"/>
+  </g>
+  <g id="steam-3" fill="none" display="none">
+    <path d="M316 250 C304 224 336 210 328 186 C322 168 308 160 318 140" stroke="#212121" stroke-width="13"/>
+    <path d="M316 250 C304 224 336 210 328 186 C322 168 308 160 318 140" stroke="#F7E1C7" stroke-width="6"/>
+  </g>
+</g>
+</svg>
