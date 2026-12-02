@@ -15,3 +15,12 @@ Runner-up and ruled-out hosts, with reasons: the handoff file, `animated-story/h
 ## Canonical drawing
 
 Approved by the owner on 2026-12-03: `mug-canonical.svg` (front view, neutral, mug up), rendered as `mug-canonical.png`, with the face behind the mug in `mug-canonical-face.png` and the side-by-side against the reference in `sheets/canonical-compare.png`. The SVG is the source of truth. Animate this Mug; never redesign or regenerate it. A shape not on an approved sheet is drawn on a new sheet and approved before the rig uses it.
+
+## Approved shapes
+
+Approved by the owner on 2026-12-03 ("ok, we will come up with new moves and expressions per request"), both built by `sheets/make-sheets.py` from the canonical drawing:
+
+- `sheets/expressions.png`: deadpan, sceptical, worried, shocked, smug, exhausted; each with the mug up (eyes and brows only) and the mug lowered (with its mouth).
+- `sheets/moves.png`: sip, mug lowered, shrug, sigh; the walk to the right in three poses (contact, passing, contact).
+
+New moves and expressions come per request: each is drawn on a sheet from the canonical, approved, then added to the rig.
