@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080">
+<!-- The showcase office: ink and grey line only, no fills but the paper. A window, a wall clock, a desk, a floor line. -->
+<g fill="none" stroke="var(--c-ink)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M40 1010 L1880 1010"/>
+  <path d="M190 170 L640 172 L638 590 L192 588 Z"/>
+  <path d="M415 172 L414 588 M192 380 L638 381"/>
+  <path d="M170 600 L660 602"/>
+  <path d="M1570 250 m-78 0 a78 78 0 1 0 156 0 a78 78 0 1 0 -156 0"/>
+  <path d="M1570 250 L1570 196 M1570 250 L1608 266"/>
+  <path d="M1330 760 L1860 762 L1858 800 L1332 798 Z"/>
+  <path d="M1360 800 L1362 1008 M1828 800 L1826 1008"/>
+  <path d="M1420 760 L1430 640 L1600 642 L1596 760"/>
+  <path d="M1500 642 L1500 760"/>
+</g>
+<g fill="none" stroke="var(--c-dim)" stroke-width="4" stroke-linecap="round">
+  <path d="M240 230 L300 230 M470 240 L560 238 M250 440 L330 442 M480 460 L590 458"/>
+  <path d="M1570 180 L1570 188 M1640 250 L1632 250 M1570 320 L1570 312 M1500 250 L1508 250"/>
+  <path d="M120 1040 L360 1040 M900 1046 L1200 1044 M1500 1040 L1760 1042"/>
+</g>
+</svg>
