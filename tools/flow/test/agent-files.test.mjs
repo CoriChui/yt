@@ -30,7 +30,7 @@ function video(t, { flow = {} } = {}) {
 
 test('every agent file has a model and an effort, and every stage agent has a file', () => {
   for (const name of Object.keys(STAGE_OF)) assert.ok(agentFile(name)?.model && agentFile(name)?.effort, name)
-  assert.deepEqual(agentFile('script-writer'), { name: 'script-writer', model: 'opus', effort: 'high' })
+  assert.deepEqual(agentFile('script-writer'), { name: 'script-writer', model: 'opus', effort: 'high', effortMax: null })
   assert.equal(agentFile('nobody'), null)
   assert.equal(agentFile('../AGENTS'), null)
 })
@@ -126,4 +126,15 @@ test('the new events fail open: a broken config, a broken state, broken input', 
     assert.deepEqual([r.status, r.stdout], [0, ''], event)
     assert.deepEqual([spawnSync(process.execPath, [guard, event], { input: '{', encoding: 'utf8', cwd: f.root, env: f.env })].map((x) => [x.status, x.stdout]), [[0, '']])
   }
+})
+
+test('a launcher may raise an agent up to its effortMax, never past it', (t) => {
+  assert.deepEqual(agentFile('scenario-writer'), { name: 'scenario-writer', model: 'opus', effort: 'high', effortMax: 'xhigh' })
+  const f = video(t)
+  const up = f.log('s1', { meta: { agentType: 'yt:scenario-writer', effort: 'xhigh' }, prompt: 'draft comedy' })
+  assert.equal(f.run('agent-stop', { agent_type: 'yt:scenario-writer', agent_transcript_path: up }).stdout, '')
+  const past = f.log('s2', { meta: { agentType: 'yt:scenario-writer', effort: 'max' }, prompt: 'draft comedy' })
+  assert.match(JSON.parse(f.run('agent-stop', { agent_type: 'yt:scenario-writer', agent_transcript_path: past }).stdout).systemMessage, /scenario-writer ran at effort max/)
+  const checker = f.log('s3', { meta: { agentType: 'yt:scenario-checker', effort: 'xhigh' }, prompt: 'check' })
+  assert.match(JSON.parse(f.run('agent-stop', { agent_type: 'yt:scenario-checker', agent_transcript_path: checker }).stdout).systemMessage, /scenario-checker ran at effort xhigh/)
 })

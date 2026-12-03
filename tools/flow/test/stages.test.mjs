@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { createHash } from 'node:crypto'
 
 import { DEFAULT_CAP, flowOf } from '../lib/config.mjs'
 import { beatsSource } from '../lib/inputs.mjs'
@@ -320,4 +321,33 @@ test('odd shapes in the files do not throw: arrays where an object is expected, 
   mkdirSync(join(f.root, 'moments', 'moments.json'), { recursive: true })
   assert.equal(f.stages().length, 15)
   assert.equal(f.stages({ state: { runs: 'x' }, baseline: 3 }).length, 15)
+})
+
+test('an animated video: the scenario after the brief, no recording or moments, no voice when wordless', (t) => {
+  const SC = '# Scenario\n\n**S01-01** 0:00.0-0:02.0, 2.0 s\n'
+  const files = { 'brief.md': BRIEF, 'hook/pick.json': PICK, 'hook/candidates.json': CANDS }
+  const f = folder(t, { config: { scenario: 'scenario.md', voice: { mode: 'none' } }, files })
+  const ids = f.stages().map((s) => s.id)
+  assert.equal(ids[ids.indexOf('brief') + 1], 'scenario')
+  for (const id of ['record', 'moments', 'draft', 'lines', 'voice']) assert.ok(!ids.includes(id), id)
+  assert.equal(f.stage('scenario').state, 'missing')
+  f.put('scenario.md', SC, '2026-11-21T00:00:00Z')
+  assert.match(f.stage('scenario').why, /not checked/)
+  const hash = createHash('sha256').update(SC).digest('hex').slice(0, 16)
+  f.put('flow/scenario-check.json', { scenario: 'old', findings: [] })
+  assert.equal(f.stage('scenario').state, 'stale')
+  f.put('flow/scenario-check.json', { scenario: hash, findings: [{ shot: 'S01-01', level: 'wrong', what: 'x' }] })
+  assert.match(f.stage('scenario').why, /1 wrong thing/)
+  f.put('flow/scenario-check.json', { scenario: hash, findings: [{ shot: 'S01-01', level: 'risk', what: 'x' }] })
+  assert.equal(f.stage('scenario').state, 'owner')
+  f.put('flow/scenario-approved.json', { scenario: hash, words: 'go', at: '2026-11-22T00:00:00Z' })
+  assert.equal(f.stage('scenario').state, 'done')
+  f.put('brief.md', BRIEF + '\nmore\n', '2026-11-25T00:00:00Z')
+  assert.equal(f.stage('scenario').state, 'stale')
+})
+
+test('a recorded video has no scenario stage', (t) => {
+  const ids = folder(t, {}).stages().map((s) => s.id)
+  assert.ok(!ids.includes('scenario'))
+  assert.ok(ids.includes('record'))
 })

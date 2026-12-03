@@ -74,7 +74,7 @@ for (const { kind, name, where, text } of [...skills, ...commands]) {
 
 // The sort (workspace/features/command-skills/spec.md): a procedure loads on its own, an owner gate is typed.
 const GATES = ['idea', 'hook', 'candidates', 'packaging', 'memes', 'verdict', 'shipped']
-const PROCEDURES = ['build', 'paper-edit', 'moments', 'record-prep', 'script', 'voiceover', 'music', 'sfx', 'shorts', 'start', 'after-publish']
+const PROCEDURES = ['build', 'paper-edit', 'moments', 'record-prep', 'script', 'scenario', 'voiceover', 'music', 'sfx', 'shorts', 'start', 'after-publish']
 
 test('the owner gates are commands and the procedures and knowledge are skills', () => {
   const cmds = commands.map(c => c.name).sort()
@@ -94,7 +94,7 @@ for (const n of PROCEDURES) {
 }
 
 const agentsDir = join(FOUNDATION_ROOT, 'agents')
-for (const name of ['editor', 'video-qa', 'critic', 'motion-designer', 'sound-designer', 'analyst', 'moments-miner', 'script-writer', 'beat-checker']) {
+for (const name of ['editor', 'video-qa', 'critic', 'motion-designer', 'sound-designer', 'analyst', 'moments-miner', 'script-writer', 'beat-checker', 'scenario-writer', 'scenario-checker']) {
   test(`agents/${name} has a name and a description and no hooks or permission fields`, () => {
     const text = readFileSync(join(agentsDir, `${name}.md`), 'utf8')
     const fm = frontmatter(text)
@@ -156,6 +156,21 @@ test('the script writer writes the draft and never the cut, and never picks', ()
   assert.match(t, /free/)
 })
 
+test('the scenario writer writes the scenario and never the cut; the checker never edits', () => {
+  const w = readFileSync(join(agentsDir, 'scenario-writer.md'), 'utf8')
+  assert.match(w, /Never `cut\.json`/)
+  assert.match(w, /scenario\.md/)
+  assert.deepEqual([frontmatter(w).model, frontmatter(w).effort, frontmatter(w).effortMax], ['opus', 'high', 'xhigh'])
+  const c = readFileSync(join(agentsDir, 'scenario-checker.md'), 'utf8')
+  assert.match(c, /never edit/i)
+  assert.match(c, /flow\/scenario-check\.json/)
+  assert.deepEqual([frontmatter(c).model, frontmatter(c).effort], ['opus', 'high'])
+  const s = skills.find((x) => x.name === 'scenario').text
+  assert.match(s, /yt:scenario-checker/)
+  assert.match(s, /effort `xhigh`/)
+  assert.match(s, /flow\/scenario-approved\.json/)
+})
+
 test('after-publish hands the reading to the analyst agent and never edits config itself', () => {
   const t = skills.find(s => s.name === 'after-publish').text
   assert.match(t, /analyst agent/)
@@ -171,6 +186,7 @@ const AGENT_OWNS = {
   sfx: 'sound-designer',
   moments: 'moments-miner',
   script: 'script-writer',
+  scenario: 'scenario-writer',
   'after-publish': 'analyst',
   'motion-craft': 'motion-designer',
   '3d': 'motion-designer',
