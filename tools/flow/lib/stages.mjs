@@ -315,7 +315,7 @@ function hashes(c) {
   const v = c.config?.voice?.file
   const vf = v ? resolve(c.root, expandHome(v)) : null
   return {
-    scenario: sha([pick, readText(join(c.root, 'brief.md'))]),
+    scenario: sha([pick, readText(join(c.root, 'brief.md')), scenarioOf(c.config) ? readText(resolve(c.root, scenarioOf(c.config))) : null]),
     start: sha(c.config?.slug), hook: sha([c.config?.pitch?.id ?? null, sha(outliersText(c.root))]), candidates: sha(pick), brief: sha(pick),
     data: sha([pick, c.recorded ? text : c.beats.hash]), record: sha(pick), moments: sha(c.stop), cut: sha([c.stop, sha(readText(join(c.root, 'moments', 'moments.json')))]),
     draft: sha([facts, text]), lines: sha(readText(join(c.root, 'voice-draft.json'))), storyboard: c.beats.stamp ?? c.beats.hash,

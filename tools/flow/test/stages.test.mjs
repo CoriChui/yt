@@ -351,3 +351,13 @@ test('a recorded video has no scenario stage', (t) => {
   assert.ok(!ids.includes('scenario'))
   assert.ok(ids.includes('record'))
 })
+
+test('a fix that ends not done, then a check that ends not done, are not two tries with the same inputs', (t) => {
+  const f = folder(t, { config: { scenario: 'scenario.md' }, files: { 'brief.md': BRIEF, 'hook/pick.json': PICK, 'hook/candidates.json': CANDS, 'scenario.md': 'v1' } })
+  const h1 = f.stage('scenario').hash
+  f.put('scenario.md', 'v2')
+  const h2 = f.stage('scenario').hash
+  assert.notEqual(h1, h2)
+  const runs = [{ stage: 'scenario', start: '2026-11-30T00:00:00Z', end: '2026-11-30T01:00:00Z', ok: false, hash: h1 }, { stage: 'scenario', start: '2026-11-30T02:00:00Z', end: '2026-11-30T03:00:00Z', ok: false, hash: h2 }]
+  assert.notEqual(f.stage('scenario', { state: { runs } }).state, 'failed')
+})
