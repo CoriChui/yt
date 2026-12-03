@@ -10,16 +10,18 @@ const HEAD_BYTES = 256 * 1024
 const TAIL_BYTES = 512 * 1024
 
 /** The stage whose work an agent does. An agent with none (editor, critic) is checked, but marks no stage. */
-export const STAGE_OF = { 'script-writer': 'draft', 'moments-miner': 'moments', 'sound-designer': 'sound', 'beat-checker': 'data', analyst: 'readings' }
+export const STAGE_OF = { 'script-writer': 'draft', 'moments-miner': 'moments', 'sound-designer': 'sound', 'beat-checker': 'data', analyst: 'readings', 'scenario-writer': 'scenario', 'scenario-checker': 'scenario' }
 
-/** { name, model, effort } from the front matter of agents/<name>.md, or null. */
+const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max']
+
+/** { name, model, effort, effortMax } from the front matter of agents/<name>.md, or null. effortMax: the highest a launcher may raise it to. */
 export function agentFile(name, dir = AGENTS) {
   if (!/^[a-z][a-z-]*$/.test(String(name ?? ''))) return null
   const file = join(dir, `${name}.md`)
   if (!existsSync(file)) return null
   const head = /^---\n([\s\S]*?)\n---/.exec(readFileSync(file, 'utf8'))?.[1] ?? ''
   const field = (k) => new RegExp(`^${k}:\\s*["']?([\\w.-]+)`, 'm').exec(head)?.[1] ?? null
-  return { name, model: field('model'), effort: field('effort') }
+  return { name, model: field('model'), effort: field('effort'), effortMax: field('effortMax') }
 }
 
 const agentNames = (dir = AGENTS) => readdirSync(dir).filter((f) => f.endsWith('.md')).map((f) => f.slice(0, -3))
@@ -115,7 +117,8 @@ export function stopCheck(input, dir = AGENTS) {
   const model = said.model ?? meta?.model ?? null
   const stage = STAGE_OF[agent] ?? null
   const wrongModel = Boolean(want.model && want.model !== 'inherit' && model && !model.includes(want.model))
-  const wrongEffort = Boolean(want.effort && effort && want.effort !== effort)
+  const raised = Boolean(want.effortMax && EFFORTS.indexOf(effort) > EFFORTS.indexOf(want.effort) && EFFORTS.indexOf(effort) <= EFFORTS.indexOf(want.effortMax))
+  const wrongEffort = Boolean(want.effort && effort && want.effort !== effort && !raised)
   const known = Boolean(effort) || !want.effort
   const as = own ? '' : ' as a general agent'
   if (wrongModel || wrongEffort) {

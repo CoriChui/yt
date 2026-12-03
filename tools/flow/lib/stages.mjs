@@ -18,15 +18,20 @@ import { flowOf } from './config.mjs'
 import { beatsSource, lastBuild, mtime, outliersText, outputOf, readJson, readPick, readText, recordedAt, recordedPlan, sha, stampOf } from './inputs.mjs'
 
 export const TITLES = {
-  start: 'start', hook: 'hook', candidates: 'title and thumbnail', brief: 'story brief', data: 'data check', record: 'recording',
+  start: 'start', hook: 'hook', candidates: 'title and thumbnail', brief: 'story brief', scenario: 'scenario', data: 'data check', record: 'recording',
   moments: 'moments', cut: 'cut', draft: 'voice draft', lines: 'voice lines', storyboard: 'storyboard', voice: 'voice', sound: 'music and effects',
   build: 'build and final watch', readings: 'readings',
 }
 /** The stages after which the owner clears the session (docs/how-to/follow-the-flow.md). */
 export const BOUNDARIES = ['storyboard', 'build']
 
-export const ORDER = ['start', 'hook', 'candidates', 'brief', 'data', 'record', 'moments', 'cut', 'draft', 'lines', 'storyboard', 'voice', 'sound', 'build', 'readings']
+export const ORDER = ['start', 'hook', 'candidates', 'brief', 'scenario', 'data', 'record', 'moments', 'cut', 'draft', 'lines', 'storyboard', 'voice', 'sound', 'build', 'readings']
 const DONE = new Set(['done', 'skipped'])
+
+/** An animated video plans its shots in a scenario (video.json scenario) and records nothing; voice.mode none has no voice. */
+export const scenarioOf = (config) => (typeof config?.scenario === 'string' && config.scenario ? config.scenario : null)
+const ANIMATED_SKIP = ['record', 'moments']
+const VOICELESS_SKIP = ['draft', 'lines', 'voice']
 
 const done = (why, more = {}) => ({ state: 'done', why, by: 'agent', how: '', evidence: true, ...more })
 const missing = (why, how, more = {}) => ({ state: 'missing', why, by: 'agent', how, evidence: false, ...more })
@@ -103,6 +108,24 @@ const READ = {
     const how = 'write brief.md from the record; the owner sees it with the storyboard'
     if (blank.length) return missing(`not filled: ${blank.slice(0, 5).join(', ')}${blank.length > 5 ? ` and ${blank.length - 5} more` : ''}`, how, { evidence: false })
     return done('every section is filled')
+  },
+
+  scenario(c) {
+    const how = '/yt:scenario (the yt:scenario-writer and yt:scenario-checker agents)'
+    const file = resolve(c.root, scenarioOf(c.config))
+    const text = readText(file)
+    if (!text) return missing(`no ${scenarioOf(c.config)}`, how)
+    const why = staleWhy({ ...c, id: 'scenario', hash: c.hash, out: file, inputs: ['brief.md', 'hook/pick.json', 'packaging/candidates.json', 'AGENTS.md'].map((f) => join(c.root, f)), what: 'the brief, the picks or the owner notes' })
+    if (why) return stale(why, '/yt:scenario revise')
+    const hash = sha(text)
+    const check = readJson(join(c.root, 'flow', 'scenario-check.json'))
+    if (!check) return missing('the scenario is not checked', 'the yt:scenario-checker agent, task check', { evidence: true })
+    if (check.scenario !== hash) return stale('the scenario changed since its check', 'the yt:scenario-checker agent, task check')
+    const open = arr(check.findings).filter((f) => f?.level === 'wrong' && !(f.settled === true && String(f.words ?? '').trim()))
+    if (open.length) return stale(`the check found ${open.length} wrong thing${open.length > 1 ? 's' : ''} in the scenario`, 'the yt:scenario-writer agent, task fix, then the check again')
+    const yes = readJson(join(c.root, 'flow', 'scenario-approved.json'))
+    if (yes?.scenario === hash && String(yes.words ?? '').trim()) return done('approved', { doneAt: Date.parse(yes.at ?? '') || null })
+    return owner(yes ? 'the scenario changed since the owner\'s yes' : 'the owner approves the scenario', 'show every change from the brief and every owner call, then write flow/scenario-approved.json with their words', { evidence: true })
   },
 
   data(c) {
@@ -292,6 +315,7 @@ function hashes(c) {
   const v = c.config?.voice?.file
   const vf = v ? resolve(c.root, expandHome(v)) : null
   return {
+    scenario: sha([pick, readText(join(c.root, 'brief.md'))]),
     start: sha(c.config?.slug), hook: sha([c.config?.pitch?.id ?? null, sha(outliersText(c.root))]), candidates: sha(pick), brief: sha(pick),
     data: sha([pick, c.recorded ? text : c.beats.hash]), record: sha(pick), moments: sha(c.stop), cut: sha([c.stop, sha(readText(join(c.root, 'moments', 'moments.json')))]),
     draft: sha([facts, text]), lines: sha(readText(join(c.root, 'voice-draft.json'))), storyboard: c.beats.stamp ?? c.beats.hash,
@@ -349,6 +373,9 @@ export function readStages({ root, config, state = null, baseline = null, now = 
     rest.splice(rest.indexOf('record'), 0, 'draft', 'lines')
     order = rest
   }
+  if (scenarioOf(config)) order = order.filter((id) => !ANIMATED_SKIP.includes(id))
+  else order = order.filter((id) => id !== 'scenario')
+  if (config?.voice?.mode === 'none') order = order.filter((id) => !VOICELESS_SKIP.includes(id))
   return order.map((id) => {
     let s
     try {
