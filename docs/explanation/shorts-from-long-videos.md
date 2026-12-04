@@ -1,6 +1,6 @@
 # Shorts cut from a long video
 
-A study on 2026-12-05 measured 54 Shorts from 11 game-dev and "I made a game with AI" channels, comparing the ones cut from the channel's own long video with the ones made on their own. Views were measured against each channel's median Short. The full report and its data sit outside the repo (`~/.claude/reports/2026-12-05-shorts-from-long-videos.md`). The rules below are what the Shorts skill uses when it picks candidates. The sample is small, so read each rule with its strength.
+A study on 2026-12-05 measured 54 Shorts from 11 game-dev and "I made a game with AI" channels, comparing the ones cut from the channel's own long video with the ones made on their own. Views were measured against each channel's median Short. The full report and its data sit outside the repo. The rules below are what the Shorts skill uses when it picks candidates. The sample is small, so read each rule with its strength.
 
 ## The finding
 
