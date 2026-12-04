@@ -59,3 +59,30 @@ test('the state passed in is not changed', () => {
   assert.equal(s.segments.length, 2)
   assert.deepEqual(s.picked, { b: 'seg-0001.wav' })
 })
+
+// keepOldTakes false, the reset buttons (owner, 2026-12-02: "When I click reset the line, you remove the previous one
+// completely. When I click reset all you remove the previous one."): the takes go for good, not only the list
+test('reset of a line deletes its takes, but not one another line still uses', async () => {
+  const { resetTakes } = await import('../lib/booth-state.mjs')
+  // seg-0001: a full pass (lines a, b, c); seg-0002 and seg-0003: retakes of line b only
+  const s = state([at('seg-0001.wav', 0, 15), at('seg-0002.wav', 3, 3), at('seg-0003.wav', 3, 3)], { approved: { b: 'seg-0003.wav' } })
+  const { state: out, drop } = resetTakes(s, 'b')
+  assert.deepEqual(drop.sort(), ['seg-0002.wav', 'seg-0003.wav'])
+  assert.deepEqual(out.segments.map((g) => g.file), ['seg-0001.wav'])
+  assert.equal(out.approved.b, undefined)
+  // line b now has no take (the full pass is set aside for it), a and c keep the full pass
+  const { assignTakes } = await import('../lib/lines.mjs')
+  const got = assignTakes(out.lines, out.segments, out.approved, out.cleared, out.picked)
+  assert.equal(got[2], undefined)
+  assert.equal(got[1].file, 'seg-0001.wav')
+  assert.equal(got[3].file, 'seg-0001.wav')
+})
+
+test('reset all deletes every take', async () => {
+  const { resetTakes } = await import('../lib/booth-state.mjs')
+  const s = state([at('seg-0001.wav', 0, 15), at('seg-0002.wav', 3, 3)], { picked: { a: 'seg-0001.wav' } })
+  const { state: out, drop } = resetTakes(s, null)
+  assert.deepEqual(drop.sort(), ['seg-0001.wav', 'seg-0002.wav'])
+  assert.deepEqual(out.segments, [])
+  assert.deepEqual([out.approved, out.picked, out.cleared], [{}, {}, {}])
+})

@@ -91,3 +91,24 @@ export function dropOldTakes(state, file) {
   out.segments = out.segments.filter((g) => !gone.has(g.file))
   return { state: out, drop }
 }
+
+/**
+ * keepOldTakes false, the reset buttons: the takes leave the list for good and are named in drop (the caller deletes
+ * the files after writing the list). slug: reset that line; its takes go, except one another line still uses (that one is
+ * set aside for this line only). slug null: reset all, every take goes.
+ */
+export function resetTakes(state, slug) {
+  if (slug == null) return { state: { ...state, segments: [], approved: {}, picked: {}, cleared: {} }, drop: state.segments.map((g) => g.file) }
+  const before = assignTakes(state.lines, state.segments, state.approved, state.cleared, state.picked)
+  const line = state.lines.find((l) => l.slug === slug)
+  const out = { ...state, approved: { ...state.approved }, picked: { ...state.picked }, cleared: { ...state.cleared } }
+  delete out.approved[slug]
+  delete out.picked[slug]
+  const mine = new Set(line && before[line.n] ? before[line.n].takes : [])
+  const others = new Set(state.lines.filter((l) => l.slug !== slug).flatMap((l) => before[l.n]?.takes ?? []))
+  const gone = new Set([...mine].filter((f) => !others.has(f)))
+  for (const [s, k] of Object.entries(out.cleared)) out.cleared[s] = k - out.segments.slice(0, k).filter((g) => gone.has(g.file)).length
+  out.segments = out.segments.filter((g) => !gone.has(g.file))
+  out.cleared[slug] = out.segments.length
+  return { state: out, drop: [...gone] }
+}

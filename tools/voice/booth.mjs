@@ -21,7 +21,7 @@ import { json, notFound, send, startTokenServer } from '../audio/lib/sfx-server.
 import { boothLines, cutSeconds } from './lib/booth-lines.mjs'
 import { boothPage } from './lib/booth-page.mjs'
 import { voicelessPreview } from './lib/booth-preview.mjs'
-import { boothFile, dropOldTakes, readBooth, refreshLines, segmentOf, takesDir, writeBooth } from './lib/booth-state.mjs'
+import { resetTakes, boothFile, dropOldTakes, readBooth, refreshLines, segmentOf, takesDir, writeBooth } from './lib/booth-state.mjs'
 import { ensureListener } from './lib/listener.mjs'
 import { assignTakes, voicedSpans, words as wordsOf } from './lib/lines.mjs'
 import { createTakeRecorder, decode } from './lib/take-recorder.mjs'
@@ -164,6 +164,15 @@ export async function startBooth(ctx, opts = {}) {
       setTimeout(() => sessions.delete(id), 60000).unref()
     })
     return id
+  }
+
+  /** Deletes take files for good (voice.booth.keepOldTakes false); each one is unlocked first. */
+  const deleteTakes = (files, why) => {
+    for (const f of files) {
+      const p = path.join(takes, f)
+      spawnSync('chflags', ['nouchg', p])
+      try { fs.rmSync(p, { force: true }); log(`voice booth: ${f}: deleted (${why})`) } catch (e) { log(`voice booth: could not delete ${f}: ${e.message}`) }
+    }
   }
 
   // ---- takes on disk ---- (tools/voice/lib/take-recorder.mjs: streamed to disk, new files only, locked once closed)
@@ -396,11 +405,18 @@ export async function startBooth(ctx, opts = {}) {
       return pageState(res)
     }
     // reset: a line forgets its takes and approval; reset-all starts a fresh list. No recording is deleted, and the old list is
-    // kept as booth.<time>.json next to booth.json.
+    // kept as booth.<time>.json next to booth.json. With voice.booth.keepOldTakes false the takes are deleted for good instead.
     if (key === 'reset') {
       const line = lineOf(Number(query.get('n')))
       if (!line) return json(res, 400, { error: 'unknown line' })
       const st = readState()
+      if (b.keepOldTakes === false) {
+        // the line's takes are deleted for good (a take another line still uses stays); the list is written first
+        const { state: kept, drop } = resetTakes(st, line.slug)
+        writeBooth(stateFile, kept)
+        deleteTakes(drop, `line ${line.n} reset`)
+        return pageState(res)
+      }
       delete st.approved[line.slug]
       delete st.picked[line.slug]
       st.cleared[line.slug] = st.segments.length
@@ -409,6 +425,12 @@ export async function startBooth(ctx, opts = {}) {
     }
     if (key === 'reset-all') {
       const st = readState()
+      if (b.keepOldTakes === false) {
+        const { state: kept, drop } = resetTakes(st, null)
+        writeBooth(stateFile, kept)
+        deleteTakes(drop, 'reset all')
+        return pageState(res)
+      }
       fs.copyFileSync(stateFile, path.join(audio, `booth.${new Date().toISOString().replace(/[:.]/g, '-')}.json`))
       writeBooth(stateFile, { ...st, segments: [], approved: {}, picked: {}, cleared: {} })
       return pageState(res)
