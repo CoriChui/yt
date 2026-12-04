@@ -388,7 +388,7 @@ renderRuler();renderLane();
 const MSCRIPT = `
 // the music lane: M is D.music; each cue { from, to (null: a sting), gain, fadeIn, fadeOut, in, underVoice, src or id, base?, sound }
 var M=D.music;if(!M.dynamic)M.dynamic={enabled:false,dropBeforeSec:0.5,returnAfterSec:0.8,explainExtraDb:-4};
-var mcues=M.cues,msel=null,mplaying=new Map(),mflat=false,maudition=null,msaveTimer=null,maltList=[],drag=null,justDragged=false;
+var mcues=M.cues,msel=null,mplaying=new Map(),mflat=false,maudition=null,maudG=null,maudOwn=false,msaveTimer=null,maltList=[],drag=null,justDragged=false;
 // decoded tracks, kept only while a cue uses them (a 3 minute track is about 70 MB decoded); auditions are never kept
 var mloaded={},mloading={},DRIFT=0.05;
 var mlane=$('mlane'),mbars=$('mbars'),mhead=$('mplayhead'),NB=D.beats.length;
@@ -564,14 +564,15 @@ function mtick(){
 function mstopCue(c){var v=mplaying.get(c);if(v)stopNode(v.node);mplaying.delete(c)}
 function mstopAll(){mplaying.forEach(function(v){if(v)stopNode(v.node)});mplaying.clear()}
 function mrestart(c){mstopCue(c);mtick()}
-function mstopHear(){stopNode(maudition);maudition=null;$('mhere').textContent='Play from here'}
-function mhear(snd,gain,from){
+function mstopHear(){stopNode(maudition);maudition=null;maudG=null;maudOwn=false;$('mhere').textContent='Play from here'}
+// own: the selected cue's own track (Play from here), which plays again from a new In point; else a track being tried
+function mhear(snd,gain,from,own){
  mstopHear();
  if(!snd||!snd.src)return;
  (mloaded[snd.src]?Promise.resolve(mloaded[snd.src]):mdecode(snd.src)).then(function(buf){
   var ac=ctx(),s=ac.createBufferSource(),g=ac.createGain();
   s.buffer=buf;g.gain.setValueAtTime(Math.pow(10,gain/20),ac.currentTime);s.connect(g);g.connect(masterOf());
-  mstopHear();s.start(ac.currentTime,clampN(from,0,buf.duration));maudition=s;$('mhere').textContent='Stop';
+  mstopHear();s.start(ac.currentTime,clampN(from,0,buf.duration));maudition=s;maudG=g;maudOwn=!!own;$('mhere').textContent='Stop';
   s.onended=function(){if(maudition===s)mstopHear()};
  }).catch(function(e){msg('maltmsg',e.message,true)});
 }
@@ -601,7 +602,7 @@ function mfill(){
  var c=msel,snd=c.sound,dur=mlenOf(c),sp=mspan(c),s=null,n=mspotOf(c),i;
  for(i=0;i<M.spots.length;i++)if(M.spots[i].n===n)s=M.spots[i];
  $('mptitle').textContent=(c.pending?'New music at ':'Music at ')+fmt(sp.t0);
- $('mname').textContent=snd?snd.title:'No track yet: pick one below.';
+ $('mname').textContent=snd?snd.title:'No track yet: pick one below and click Use. What you set here is saved then.';
  $('mmeta').textContent=snd?[snd.licence,snd.bpm?snd.bpm+' BPM':'',dur!==null?fmt(dur):'',snd.missing?'the file is missing, so it does not play here':''].filter(Boolean).join(' · '):'';
  var notes=[];
  if(s&&s.mood)notes.push('Proposed for this spot: '+s.mood);
@@ -610,7 +611,7 @@ function mfill(){
  $('mbeats').textContent=beatsText(c.from,c.to)+', '+fmt(sp.t0)+' to '+fmt(sp.t1);
  $('mfrom-').disabled=c.from<=1;$('mfrom+').disabled=c.from>=(noEnd(c)?NB:c.to);
  $('mto-').disabled=noEnd(c)||c.to<=c.from;$('mto+').disabled=noEnd(c)||c.to>=NB;
- var mi=$('min');mi.max=dur!==null?Math.max(0,dur-0.1).toFixed(1):'0';mi.value=c.in;mi.disabled=dur===null;$('minv').textContent=fmt(c.in);
+ var mi=$('min');mi.max=dur!==null?Math.max(0,dur-0.1).toFixed(1):'0';mi.value=c.in;mi.disabled=$('min-1').disabled=$('min+1').disabled=dur===null;$('minv').textContent=fmt(c.in);
  var bs=barSec(c);$('minbar-').hidden=!bs;$('minbar+').hidden=!bs;
  $('mgain').value=c.gain;$('mgainv').textContent=c.gain+' dB';
  $('mfadein').value=c.fadeIn;$('mfadeinv').textContent=c.fadeIn.toFixed(1)+' s';
@@ -626,15 +627,17 @@ function mfill(){
  var b=c.base!==undefined?M.base[c.base]:null;$('morig').hidden=!(b&&mstateOf(c)==='changed');
  $('mremove').hidden=!!c.pending;$('mplay').disabled=!msrcOf(c);$('mhere').disabled=!msrcOf(c);
 }
-function mchanged(c){if(c.pending)return mfill();mprune();mfill();renderMusic();mrestart(c);msave()}
+// what is being heard follows the panel at once: the level always, and the cue's own track plays again from a new In point
+function mfollowHear(c){if(maudition&&maudG&&c===msel)maudG.gain.setValueAtTime(Math.pow(10,c.gain/20),ctx().currentTime)}
+function mchanged(c){mfollowHear(c);if(c.pending)return mfill();mprune();mfill();renderMusic();mrestart(c);msave()}
 function inMax(c){var d=mlenOf(c);return d===null?Infinity:Math.max(0,d-0.001)}
-function setIn(v){var c=msel;c.in=round3(clampN(v,0,inMax(c)));delete c.inContinue;mchanged(c)}
+function setIn(v){var c=msel;c.in=round3(clampN(v,0,inMax(c)));delete c.inContinue;mchanged(c);if(maudition&&maudOwn)mhear(c.sound,c.gain,c.in,true)}
 $('min').addEventListener('input',function(){setIn(+this.value)});
 $('min-1').addEventListener('click',function(){setIn(msel.in-1)});
 $('min+1').addEventListener('click',function(){setIn(msel.in+1)});
 $('minbar-').addEventListener('click',function(){var b=barSec(msel);if(b)setIn(msel.in-b)});
 $('minbar+').addEventListener('click',function(){var b=barSec(msel);if(b)setIn(msel.in+b)});
-$('mhere').addEventListener('click',function(){if(maudition)mstopHear();else{ctx();mhear(msel.sound,msel.gain,msel.in)}});
+$('mhere').addEventListener('click',function(){if(maudition)mstopHear();else{ctx();mhear(msel.sound,msel.gain,msel.in,true)}});
 $('mplay').addEventListener('click',function(){ctx();seekTo(D.beats[msel.from-1].tlStart);video.play()});
 $('mgain').addEventListener('input',function(){msel.gain=+this.value;mchanged(msel)});
 $('mfadein').addEventListener('input',function(){msel.fadeIn=round3(+this.value);mchanged(msel)});
