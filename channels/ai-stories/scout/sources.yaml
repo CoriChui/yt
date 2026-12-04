@@ -11,6 +11,9 @@ discoveryQueries:
   - ai future good or bad
   - a day in the life in 2040
   - what happens when ai becomes smarter than humans
+  - quantum computer breaks encryption
+  - q day explained
+  - quantum computing bitcoin
 
 # The YouTube sweep (yt scout --channel ai-stories sweep): broad searches for recent breakouts on channels under 50k.
 # Kept broad on purpose: a breakout is a format signal, and the pitch moves the format into our lane.
@@ -26,6 +29,9 @@ sweepQueries:
   - jobs that will disappear
   - the jobs of the future
   - is my job safe
+  # tech that changes everything
+  - quantum computer
+  - what happens if encryption breaks
   # animated stories
   - animated story
   - what if
