@@ -18,6 +18,8 @@ Read the channel's voice file first: `yt channel path voice` prints `voice.md` (
 
 ## Steps
 
+0. **The candidates.** Offer 3 to 5, each a Short with its own hook and payoff, not a trimmed chapter of the long video (`docs/explanation/shorts-from-long-videos.md`). Score each against those rules: the outcome or a number in the first second, 25 to 45 s, one idea, ends on the result. A stitch of the long video's start and its result scores above a contiguous excerpt. A process or "part N" Short scores lowest. A candidate that opens on the result and then goes back needs the owner's order waiver: ask for it at the pick. Plan the post within 2 days of the long video.
+
 1. **The beats.** Keep the candidate's beats in real order. `from.beat` never goes back from one Short beat to the next. Mark each voice line's key phrase for the type column, 3 words at most.
 
 2. **The style.** The look of every Short of this video is `shorts.style` in `video.json`. With no style, the Short build refuses. Never write one yourself. Get one with the style bakeoff, once per video:
@@ -58,7 +60,7 @@ Heavy steps (the build, the strip, the review copy, the stills) wait while OBS r
 
 In order. Each needs a named yes, recorded with the owner's words.
 
-1. The pick: 2 or 3 of the 3 to 5 candidates, each shown in full with its score.
+1. The pick: 2 or 3 of the 3 to 5 candidates (step 0), each shown in full with its score, and the order waiver for any that open on the result.
 2. Each hook line, with its stranger test, before it is read.
 3. The video's Shorts style: the 2 or 3 directions of step 2. Once per video.
 4. Each Short's storyboard: the strip and the beat list of step 6.
