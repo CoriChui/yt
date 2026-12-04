@@ -54,7 +54,7 @@ import { checkPlan, planPanels } from './lib/qa-plan.mjs';
 import * as px from './lib/qa-pixels.mjs';
 import {
   CORNERS, checkCornerText, checkCropScale, checkEdgeText, checkEncode, checkEndsOnResult, checkShortRender, checkFirstFrame, checkFollowMoves, checkFootageShare, checkHoldMotion,
-  checkCaptionType, checkIllustrationRun, checkInsetText, checkLength, checkMediaOrigin, checkPanelFill, checkSyntheticMarked, checkSafeZone, checkTextSize, checkVoiceStart, checkWhiteFlash, shortReading,
+  checkCaptionType, checkIllustrationRun, checkInsetText, checkLength, checkMediaOrigin, checkPanelFill, checkSyntheticMarked, checkSafeZone, checkTextSize, checkVoiceStart, checkWhiteFlash, firstVoiceSec, shortReading,
 } from './lib/qa-shorts.mjs';
 import { shortRender } from './lib/short-render.mjs';
 import { shortCaptionsJson } from '../audio/lib/chunks.mjs';
@@ -446,7 +446,7 @@ function shortsLayoutFlags(I, { cues, rows, W, H, recording, short }) {
   out.push(...checkCaptionType({ cues, short, beats: rows.map((x) => ({ n: x.n, start: x.b.start, end: x.b.end })), config }));
   out.push(...checkTextBlock(I.block, config), ...checkBlockOverUi(I.block), ...checkLabelPlacement(labelBoxesOf(I.raw, config)));
   out.push(...checkLength(I.tlTotal, config));
-  out.push(...checkVoiceStart(cues[0]?.start ?? null, { final: !!I.opts.final, config }));
+  out.push(...checkVoiceStart(firstVoiceSec(cues, I.raw.beats?.[0]), { final: !!I.opts.final, config }));
   out.push(...checkEndsOnResult(I.raw, short));
   if (short) {
     const render = I.opts.shortRender !== undefined ? I.opts.shortRender : shortRender({ root: I.root, config, file: I.file, raw: I.raw });

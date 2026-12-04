@@ -225,6 +225,18 @@ export function checkLength(totalSec, config) {
   return [{ beat: 1, rule: 'shorts-length', severity: 'error', evidence: `the Short is ${m}:${sec}; it runs ${lo} to ${hi} s` }]
 }
 
+/**
+ * When the hook voice starts: the first caption cue, or beat 1's voiceAt (the lead before its first word) when that is
+ * earlier. Words a beat's type line shows are left out of the captions, so the first cue can come after the voice starts.
+ * No captions: no voice yet (null).
+ */
+export function firstVoiceSec(cues, beat1) {
+  const c = cues[0]?.start ?? null
+  if (c == null) return null
+  const v = beat1?.voiceAt
+  return typeof v === 'number' && v < c ? v : c
+}
+
 /** shorts-voice-start: the hook voice starts within shorts.qa.voiceStartSec of frame 0; no voice yet warns (an error in a final). */
 export function checkVoiceStart(firstVoiceSec, { final = false, config }) {
   const max = config.shorts.qa.voiceStartSec

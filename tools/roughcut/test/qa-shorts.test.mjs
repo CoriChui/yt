@@ -10,7 +10,7 @@ import { plainStyle, steppedStyle } from '../../motion/test/helpers/styles.mjs'
 import {
   checkCornerText, checkCropScale, checkEdgeText, checkEncode, checkEndsOnResult, checkShortRender, checkFirstFrame, checkFollowMoves, checkFootageShare,
   checkHoldMotion, checkIllustrationRun, checkInsetText, checkLength, checkMediaOrigin, checkPanelFill, checkSyntheticMarked, checkSafeZone,
-  checkCaptionType, checkTextSize, checkVoiceStart, checkWhiteFlash, shortReading,
+  checkCaptionType, checkTextSize, checkVoiceStart, firstVoiceSec, checkWhiteFlash, shortReading,
 } from '../lib/qa-shorts.mjs'
 import { RULES, checkWaivers, isNeverWaivable } from '../lib/qa-waivers.mjs'
 
@@ -211,6 +211,13 @@ test('shorts-voice-start: within 0.3 s; no voice yet warns, and errors in a fina
   assert.equal(checkVoiceStart(null, { config: cfg })[0].severity, 'warn')
   assert.equal(checkVoiceStart(null, { config: cfg })[0].evidence, 'no voice yet')
   assert.equal(checkVoiceStart(null, { config: cfg, final: true })[0].severity, 'error')
+})
+
+test('shorts-voice-start: words shown as type are not captioned, so beat 1 voiceAt is the start when earlier', () => {
+  assert.equal(firstVoiceSec([{ start: 1.4 }], { voiceAt: 0.2 }), 0.2)
+  assert.equal(firstVoiceSec([{ start: 0.1 }], { voiceAt: 0.2 }), 0.1)
+  assert.equal(firstVoiceSec([{ start: 1.4 }], {}), 1.4)
+  assert.equal(firstVoiceSec([], { voiceAt: 0.2 }), null)
 })
 
 test('shorts-first-frame: picture, text at 0, and not a wall of text', () => {
