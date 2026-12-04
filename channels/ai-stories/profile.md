@@ -17,9 +17,9 @@ People who wonder what AI means for their own job and life. Not developers in pa
 
 ## Lane
 
-Draft, not yet the owner's words: a tired, sceptical office worker reacts to what AI will do to one job at a time, with a guest worker from that job. Clear line between what is known today and what is a guess.
+A tired, sceptical office worker reacts to what AI and new tech will do to ordinary jobs and daily life, keeping a clear line between what is known today and what is a guess.
 
-How it differs from Happy Nothingness: not decided. Both channels share the subject, so the scout may pitch the same ideas to both until the lanes are split.
+(Draft, not yet the owner's words. How it differs from Happy Nothingness is under Not decided.)
 
 ## Standing rules (a pitch that breaks one is useless)
 
@@ -37,7 +37,7 @@ Starting points, copied from the story channel's 2026-11-24 research until this 
 
 ## Not decided
 
+- How the lane differs from Happy Nothingness. Both channels share the subject, so the scout may pitch the same ideas to both until the lanes are split.
 - Channel name and handle.
-- How the lane differs from Happy Nothingness.
 - Long videos, Shorts or both.
 - Whose voice reads the Mug.
