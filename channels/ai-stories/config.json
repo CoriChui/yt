@@ -1,0 +1,155 @@
+{
+  "channel": {
+    "name": "(not decided)",
+    "keychain": {
+      "youtube": {
+        "account": "ai-stories"
+      },
+      "scout": {
+        "service": "ai-stories-scout",
+        "account": "youtube-analytics"
+      }
+    },
+    "paths": {
+      "ideas": "~/Movies/yt/channels/ai-stories/ideas",
+      "brand": "~/Movies/yt/channels/ai-stories/brand",
+      "ledger": "~/Movies/yt/channels/ai-stories/packaging-ledger.jsonl",
+      "ranks": "~/Movies/yt/channels/ai-stories/measure-ranks.jsonl"
+    },
+    "quota": 10000
+  },
+  "story": {
+    "thresholds": {
+      "artifactShareWarn": 0,
+      "artifactShareError": 0,
+      "artifactFirstBy": null,
+      "endOnArtifact": false
+    },
+    "why": {
+      "artifactShareWarn": "ai-stories channel: copied from the story channel's placeholder, not yet researched for this channel (2026-12-03)",
+      "artifactShareError": "ai-stories channel: copied from the story channel's placeholder, not yet researched for this channel (2026-12-03)",
+      "artifactFirstBy": "ai-stories channel: copied from the story channel's placeholder, not yet researched for this channel (2026-12-03)",
+      "endOnArtifact": "ai-stories channel: copied from the story channel's placeholder, not yet researched for this channel (2026-12-03)"
+    }
+  },
+  "shorts": {
+    "story": {
+      "thresholds": {
+        "artifactFirstBy": null,
+        "endOnArtifact": false
+      }
+    },
+    "why": {
+      "artifactFirstBy": "ai-stories channel: copied from the story channel's placeholder, not yet researched for this channel (2026-12-03)",
+      "endOnArtifact": "ai-stories channel: copied from the story channel's placeholder, not yet researched for this channel (2026-12-03)"
+    }
+  },
+  "hook": {
+    "families": {},
+    "why": {
+      "families": "ai-stories channel: copied from the story channel's placeholder, not yet researched for this channel (2026-12-03)"
+    }
+  },
+  "packaging": {
+    "candidates": {
+      "genericWords": [],
+      "capsAllow": [],
+      "why": {
+        "genericWords": "ai-stories channel: copied from the story channel's placeholder, not yet researched for this channel (2026-12-03)",
+        "capsAllow": "ai-stories channel: copied from the story channel's placeholder, not yet researched for this channel (2026-12-03)"
+      }
+    }
+  },
+  "capture": {
+    "mode": "final",
+    "why": "copied from the story channel (owner 2026-11-26: \"animated channel publish only final videos\"); ai-stories is animated too, owner to confirm"
+  },
+  "look": {
+    "motion": {
+      "colors": {
+        "bg": "#FAF3EA",
+        "panel": "#F2E9DC",
+        "line": "#DCD2C4",
+        "ink": "#212121",
+        "dim": "#A7A198",
+        "match": "#212121",
+        "fail": "#212121",
+        "accent": "#B1604D",
+        "mud": "#6d5e4e",
+        "suit": "#525B65",
+        "mug": "#F7E1C7",
+        "coffee": "#3E332A",
+        "skin": "#F4D0AE",
+        "hair": "#3A393A",
+        "shirt": "#F5EBDD"
+      },
+      "highlight": {
+        "fail": "#212121",
+        "point": "#212121",
+        "pass": "#212121",
+        "quote": "#212121",
+        "number": "#212121"
+      },
+      "stage": "#FAF3EA",
+      "light": null,
+      "glow": null,
+      "shadow": null,
+      "backdrop": {
+        "centre": "#FAF3EA",
+        "edge": "#FAF3EA"
+      },
+      "font": "Inter, -apple-system, 'Helvetica Neue', Arial, sans-serif",
+      "mono": "'JetBrains Mono', Menlo, monospace",
+      "paper": {
+        "sheet": "#FAF3EA",
+        "ink": "#212121",
+        "graphite": "#A7A198",
+        "rule": "#DCD2C4"
+      },
+      "hf": {
+        "colors": {
+          "bg": "#FAF3EA",
+          "panel": "#F2E9DC",
+          "line": "#DCD2C4",
+          "ink": "#212121",
+          "dim": "#A7A198",
+          "match": "#212121",
+          "fail": "#212121",
+          "accent": "#B1604D",
+          "mud": "#6d5e4e",
+          "suit": "#525B65",
+          "mug": "#F7E1C7",
+          "coffee": "#3E332A",
+          "skin": "#F4D0AE",
+          "hair": "#3A393A",
+          "shirt": "#F5EBDD",
+          "panelHi": "#EAE0D1",
+          "muted": "#A7A198"
+        },
+        "highlight": {
+          "fail": "#212121",
+          "point": "#212121",
+          "pass": "#212121",
+          "quote": "#212121",
+          "number": "#212121"
+        },
+        "font": "Inter, -apple-system, 'Helvetica Neue', Arial, sans-serif",
+        "mono": "'JetBrains Mono', Menlo, monospace",
+        "onStage": "#212121",
+        "number": "#212121",
+        "owner": "#212121",
+        "light": null,
+        "glow": null,
+        "shadow": null,
+        "grain": 0,
+        "dimRest": false,
+        "backdrop": {
+          "centre": "#FAF3EA",
+          "edge": "#FAF3EA"
+        },
+        "why": "ai-stories channel: the Mug's colours, sampled 2026-12-03 from the owner-picked parts sheet (channels/ai-stories/mug/reference/parts-v1.png). Laid over look.motion for kit shots, so the dark 06 stage never applies here"
+      },
+      "why": "ai-stories channel: paper, ink and the Mug's tie red as accent; suit, mug, coffee, skin, hair and shirt are character colours (sampled 2026-12-03 from the owner-picked parts sheet (channels/ai-stories/mug/reference/parts-v1.png))"
+    }
+  }
+}

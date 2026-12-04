@@ -1,0 +1,54 @@
+{
+  "colors": {
+    "bg": "#F7F5EF",
+    "panel": "#EFECE4",
+    "line": "#D9D5CB",
+    "ink": "#252525",
+    "dim": "#A6A6A6",
+    "match": "#252525",
+    "fail": "#252525",
+    "accent": "#F45B32",
+    "mud": "#6d5e4e",
+    "panelHi": "#E8E4DA",
+    "muted": "#A6A6A6"
+  },
+  "highlight": {
+    "fail": "#252525",
+    "point": "#252525",
+    "pass": "#252525",
+    "quote": "#252525",
+    "number": "#252525"
+  },
+  "stage": "#F7F5EF",
+  "light": null,
+  "glow": null,
+  "shadow": null,
+  "backdrop": {
+    "centre": "#F7F5EF",
+    "edge": "#F7F5EF",
+    "vignette": 1.6,
+    "cy": 0.45,
+    "shotHeight": 0.92,
+    "radius": 8,
+    "shadow": {
+      "blur": 30,
+      "alpha": 0.55,
+      "dy": 14
+    },
+    "grid": false
+  },
+  "font": "Inter, -apple-system, 'Helvetica Neue', Arial, sans-serif",
+  "mono": "'JetBrains Mono', Menlo, monospace",
+  "hand": "\"Bradley Hand\", \"Comic Sans MS\", cursive",
+  "paper": {
+    "sheet": "#F7F5EF",
+    "ink": "#252525",
+    "graphite": "#A6A6A6",
+    "rule": "#D9D5CB"
+  },
+  "why": "story channel (owner's Dot brief, 2026-11-25): paper #F7F5EF, ink #252525, grey #A6A6A6; Dot's orange #F45B32 is the accent and nowhere else (spec workspace/features/dot-rig/spec.md)",
+  "onStage": "#252525",
+  "number": "#252525",
+  "owner": "#252525",
+  "dimRest": false
+}

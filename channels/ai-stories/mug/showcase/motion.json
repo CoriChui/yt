@@ -1,0 +1,414 @@
+{
+  "note": "Mug showcase (mug-rig plan, Task 7): the rig only, no episode. The ai-stories channel has no video folder yet, so render.mjs builds each shot with the scene directly and joins them. Order: walk in, idle and talk, sip, sceptical and eye roll, worried, lower the mug (smug) and raise it, shrug, sigh, shocked, the six faces with the mug up, then lowered, walk out.",
+  "shots": [
+    {
+      "name": "enter",
+      "engine": "hyperframes",
+      "composition": "Mug",
+      "seconds": 8,
+      "props": {
+        "backdrop": "office",
+        "mugs": [
+          {
+            "id": "mug",
+            "x": -300,
+            "y": 1012,
+            "size": 780,
+            "actions": [
+              {
+                "at": 0.3,
+                "do": "walkTo",
+                "x": 960,
+                "seconds": 4
+              },
+              {
+                "at": 5,
+                "do": "blink"
+              },
+              {
+                "at": 5.6,
+                "do": "lookAt",
+                "x": 960,
+                "y": 420
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "talk",
+      "engine": "hyperframes",
+      "composition": "Mug",
+      "seconds": 9,
+      "props": {
+        "backdrop": "office",
+        "mugs": [
+          {
+            "id": "mug",
+            "x": 960,
+            "y": 1012,
+            "size": 780,
+            "actions": [
+              {
+                "at": 0.8,
+                "do": "blink"
+              },
+              {
+                "at": 1.5,
+                "do": "talk",
+                "seconds": 6,
+                "beats": [
+                  0.3,
+                  0.9,
+                  1.6,
+                  2.6,
+                  3.2,
+                  4.5,
+                  5.2
+                ]
+              },
+              {
+                "at": 4.2,
+                "do": "blink"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "sip",
+      "engine": "hyperframes",
+      "composition": "Mug",
+      "seconds": 5,
+      "props": {
+        "backdrop": "office",
+        "mugs": [
+          {
+            "id": "mug",
+            "x": 960,
+            "y": 1012,
+            "size": 780,
+            "actions": [
+              {
+                "at": 1,
+                "do": "sip"
+              },
+              {
+                "at": 3.8,
+                "do": "blink"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "sceptical-eyeroll",
+      "engine": "hyperframes",
+      "composition": "Mug",
+      "seconds": 6,
+      "props": {
+        "backdrop": "office",
+        "mugs": [
+          {
+            "id": "mug",
+            "x": 960,
+            "y": 1012,
+            "size": 780,
+            "actions": [
+              {
+                "at": 0.5,
+                "do": "setExpression",
+                "name": "sceptical"
+              },
+              {
+                "at": 2,
+                "do": "eyeRoll"
+              },
+              {
+                "at": 4,
+                "do": "setExpression",
+                "name": "deadpan"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "worried",
+      "engine": "hyperframes",
+      "composition": "Mug",
+      "seconds": 4,
+      "props": {
+        "backdrop": "office",
+        "mugs": [
+          {
+            "id": "mug",
+            "x": 960,
+            "y": 1012,
+            "size": 780,
+            "actions": [
+              {
+                "at": 0.5,
+                "do": "setExpression",
+                "name": "worried"
+              },
+              {
+                "at": 2,
+                "do": "blink"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "lower-smug",
+      "engine": "hyperframes",
+      "composition": "Mug",
+      "seconds": 6,
+      "props": {
+        "backdrop": "office",
+        "mugs": [
+          {
+            "id": "mug",
+            "x": 960,
+            "y": 1012,
+            "size": 780,
+            "actions": [
+              {
+                "at": 0.5,
+                "do": "setExpression",
+                "name": "smug"
+              },
+              {
+                "at": 1,
+                "do": "lowerMug"
+              },
+              {
+                "at": 3,
+                "do": "blink"
+              },
+              {
+                "at": 4.5,
+                "do": "raiseMug"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "shrug",
+      "engine": "hyperframes",
+      "composition": "Mug",
+      "seconds": 4,
+      "props": {
+        "backdrop": "office",
+        "mugs": [
+          {
+            "id": "mug",
+            "x": 960,
+            "y": 1012,
+            "size": 780,
+            "actions": [
+              {
+                "at": 1,
+                "do": "shrug"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "sigh",
+      "engine": "hyperframes",
+      "composition": "Mug",
+      "seconds": 4,
+      "props": {
+        "backdrop": "office",
+        "mugs": [
+          {
+            "id": "mug",
+            "x": 960,
+            "y": 1012,
+            "size": 780,
+            "actions": [
+              {
+                "at": 0.3,
+                "do": "setExpression",
+                "name": "exhausted"
+              },
+              {
+                "at": 1,
+                "do": "sigh"
+              },
+              {
+                "at": 3,
+                "do": "setExpression",
+                "name": "deadpan"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "shocked",
+      "engine": "hyperframes",
+      "composition": "Mug",
+      "seconds": 4,
+      "props": {
+        "backdrop": "office",
+        "mugs": [
+          {
+            "id": "mug",
+            "x": 960,
+            "y": 1012,
+            "size": 780,
+            "actions": [
+              {
+                "at": 1,
+                "do": "setExpression",
+                "name": "shocked"
+              },
+              {
+                "at": 3,
+                "do": "setExpression",
+                "name": "deadpan"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "faces-up",
+      "engine": "hyperframes",
+      "composition": "Mug",
+      "seconds": 9.5,
+      "props": {
+        "backdrop": "office",
+        "mugs": [
+          {
+            "id": "mug",
+            "x": 960,
+            "y": 1012,
+            "size": 780,
+            "actions": [
+              {
+                "at": 0.3,
+                "do": "setExpression",
+                "name": "deadpan"
+              },
+              {
+                "at": 1.8,
+                "do": "setExpression",
+                "name": "sceptical"
+              },
+              {
+                "at": 3.3,
+                "do": "setExpression",
+                "name": "worried"
+              },
+              {
+                "at": 4.8,
+                "do": "setExpression",
+                "name": "shocked"
+              },
+              {
+                "at": 6.3,
+                "do": "setExpression",
+                "name": "smug"
+              },
+              {
+                "at": 7.8,
+                "do": "setExpression",
+                "name": "exhausted"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "faces-lowered",
+      "engine": "hyperframes",
+      "composition": "Mug",
+      "seconds": 9.5,
+      "props": {
+        "backdrop": "office",
+        "mugs": [
+          {
+            "id": "mug",
+            "x": 960,
+            "y": 1012,
+            "size": 780,
+            "actions": [
+              {
+                "at": 0.3,
+                "do": "setExpression",
+                "name": "deadpan"
+              },
+              {
+                "at": 1.8,
+                "do": "setExpression",
+                "name": "sceptical"
+              },
+              {
+                "at": 3.3,
+                "do": "setExpression",
+                "name": "worried"
+              },
+              {
+                "at": 4.8,
+                "do": "setExpression",
+                "name": "shocked"
+              },
+              {
+                "at": 6.3,
+                "do": "setExpression",
+                "name": "smug"
+              },
+              {
+                "at": 7.8,
+                "do": "setExpression",
+                "name": "exhausted"
+              }
+            ],
+            "mug": "lowered"
+          }
+        ]
+      }
+    },
+    {
+      "name": "exit",
+      "engine": "hyperframes",
+      "composition": "Mug",
+      "seconds": 5,
+      "props": {
+        "backdrop": "office",
+        "mugs": [
+          {
+            "id": "mug",
+            "x": 960,
+            "y": 1012,
+            "size": 780,
+            "actions": [
+              {
+                "at": 0.3,
+                "do": "walkTo",
+                "x": 2300,
+                "seconds": 4
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

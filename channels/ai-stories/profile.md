@@ -1,0 +1,43 @@
+# ai-stories channel: profile
+
+The scout reads this file before writing pitches. Draft until the owner edits it. Set up 2026-12-03 from the host-search handoff (`~/Desktop/web/youtube/animated-story/host-search/handoff-ai-stories.md`).
+
+## What the channel is
+
+A second animated channel, separate from Happy Nothingness (`story`, host Dot), with a different look and host. Animated commentary on the AI future: what AI does to ordinary jobs and daily life in the next 10 to 15 years, good and bad. The owner's words: "More like animated commentary about ai future", "But I want different easthetics and the character".
+
+- Format: animated commentary carried by a recurring host, plus a new guest worker each episode in the same art style (recommendation, not an owner verdict).
+- No face, like every channel here (shared rules in AGENTS.md). A cartoon character is fine.
+- Name: not decided. YouTube channel: not created.
+- Host: The Mug (owner "ok", 2026-12-02; art not locked). See `mug/CHARACTER.md`.
+
+## Audience
+
+People who wonder what AI means for their own job and life. Not developers in particular. Every pitch makes sense to someone who has never used an AI tool.
+
+## Lane
+
+Draft, not yet the owner's words: a tired, sceptical office worker reacts to what AI will do to one job at a time, with a guest worker from that job. Clear line between what is known today and what is a guess.
+
+How it differs from Happy Nothingness: not decided. Both channels share the subject, so the scout may pitch the same ideas to both until the lanes are split.
+
+## Standing rules (a pitch that breaks one is useless)
+
+- No face, no country, no employer, no money (shared).
+- Predictions and what-ifs are the owner's view, said as a view, never as news.
+- No copying films, shows or characters.
+
+## Angles
+
+Starting points, copied from the story channel's 2026-11-24 research until this channel has its own:
+
+- Jobs in 10 to 15 years: which jobs stay, which go, which are new.
+- One worker's job, today and in a future year.
+- Good future against bad future, the same worker in both.
+
+## Not decided
+
+- Channel name and handle.
+- How the lane differs from Happy Nothingness.
+- Long videos, Shorts or both.
+- Whose voice reads the Mug.
