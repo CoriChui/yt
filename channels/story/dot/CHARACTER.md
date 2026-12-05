@@ -42,6 +42,14 @@ Approved by the owner on 2026-11-25, on the final Dot (collar, diamond tie, mug 
 
 The SVG next to each PNG is the source. A shape not on these sheets is drawn on a new sheet and approved before the rig uses it.
 
+## Sheet prompt
+
+`yt prompt sheet` puts this section, as written, into every pose-sheet prompt for an image model. Keep it whole: each prompt goes to a fresh chat that knows nothing else. Taken from the S14 key-sheet prompts the owner used on 2026-12-05.
+
+The character is Dot, exactly as in the attached sheets: a round, slightly squashed orange body (no separate head), a thick black hand-drawn outline, two white collar triangles at the bottom middle of the body with a small black diamond tie knot between them, two eyes with heavy half-closed upper lids and short curved brows, a small line mouth. Arms and legs are thin black ink lines the same weight as the outline, with a real elbow and knee (a corner or a soft bend, never rubber hose). Hands are chunky solid black cartoon gloves, four fingers and a thumb, drawn like the attached hand sheet. Feet are small black shapes.
+
+Style: flat colours, no shading, no gradients. Black ink on white; Dot is the only orange thing.
+
 ## Why this Dot
 
 Picked from 15 drafts in `explorations/`. The round body is plain at thumbnail size, so recognition comes from the colour (one orange figure in a black-and-white world) and the white collar with the diamond tie.

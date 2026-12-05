@@ -11,7 +11,8 @@ import { test } from 'node:test';
 import { readCut } from '../../roughcut/lib/cut.mjs';
 import { lint } from '../../roughcut/lib/lint.mjs';
 import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs';
-import { cueChain, cueCeilingDb, limitCues, limitedSfx, peakDb, placeSfx, readSfx, renderCueFiles, sfxBed, sfxDir, sfxFilter, sfxSettings, sfxSources, toPreviewTime, voicePeakFor } from '../lib/sfx.mjs';
+import { licenceProblem, sourceFields } from '../lib/sfx-library.mjs';
+import { cueChain, cueCeilingDb, limitCues, limitedSfx, peakDb, placeSfx, readSfx, renderCueFiles, sfxBed, sfxDir, sourcedNames, sfxFilter, sfxSettings, sfxSources, toPreviewTime, voicePeakFor } from '../lib/sfx.mjs';
 import { voiceMixArgs } from '../../roughcut/lib/voice-mix.mjs';
 
 const has = (names) => (f) => names.includes(f);
@@ -336,6 +337,37 @@ test('readSfx: a library cue pointing at a generated file still fails, and a mis
   readSfx([{ at: 1, file: 'graph.wav' }, { at: 2, file: 'gone.wav' }], { has: (f) => f === 'tick.wav', dir: '/lib', sonificationDir: '/out/audio/sonification', hasSonification: () => true, totalSec: 10, problems });
   assert.match(problems[0], /sfx cue 1: file "graph.wav" is not in the sound library/);
   assert.match(problems[1], /sfx cue 2: file "gone.wav" is not in the sound library/);
+});
+
+test('readSfx: a generated effect filed through the library (licence record, SOURCES line) passes', () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, 'egg-cup-clink.mp3'), 'x');
+  fs.writeFileSync(path.join(dir, 'SOURCES.md'), '# Sources\n\n## In the library\n\n- egg-cup-clink.mp3 | https://elevenlabs.io/terms-of-use | ElevenLabs paid plan (generated on 2026-12-05 with eleven_text_to_sound_v3 on the owner\'s paid ElevenLabs plan (Creator)) | 2026-12-05\n');
+  const config = { audio: { sfx: { dir, sources: path.join(dir, 'SOURCES.md') } } };
+  // the record yt audio sfx gen writes is complete, and its SOURCES line carries the date and the plan
+  const e = { source: 'elevenlabs', licence: 'ElevenLabs paid plan', licenceUrl: 'https://elevenlabs.io/terms-of-use', pageUrl: null, proof: "generated on 2026-12-05 with eleven_text_to_sound_v3 on the owner's paid ElevenLabs plan (Creator)" };
+  assert.equal(licenceProblem(e), null);
+  assert.match(sourceFields(e).licence, /generated on 2026-12-05 .*\(Creator\)\)$/);
+  const problems = [];
+  const got = readSfx([{ at: 1, file: 'egg-cup-clink.mp3', moment: 'the cup lands' }], { config, sourced: sourcedNames(config), totalSec: 10, problems });
+  assert.deepEqual(problems, []);
+  assert.equal(got[0].file, 'egg-cup-clink.mp3');
+  fs.rmSync(dir, { recursive: true });
+});
+
+test('readSfx: a loose generated file in the cue folder with no SOURCES line fails; one outside the library fails', () => {
+  const dir = tmp();
+  for (const f of ['egg-cup-clink.mp3', 'clink-gen.mp3']) fs.writeFileSync(path.join(dir, f), 'x');
+  fs.writeFileSync(path.join(dir, 'SOURCES.md'), '# Sources\n\n## In the library\n\n- egg-cup-clink.mp3 | https://elevenlabs.io/terms-of-use | ElevenLabs paid plan | 2026-12-05\n');
+  const config = { audio: { sfx: { dir, sources: path.join(dir, 'SOURCES.md') } } };
+  const problems = [];
+  readSfx([{ at: 1, file: 'clink-gen.mp3' }, { at: 2, file: 'in-downloads.mp3' }], { config, sourced: sourcedNames(config), totalSec: 10, problems });
+  assert.match(problems[0], /sfx cue 1: file "clink-gen.mp3" has no line in .*SOURCES.md: a sound with no licence record/);
+  assert.match(problems[1], /sfx cue 2: file "in-downloads.mp3" is not in the sound library/);
+  // a SOURCES.md that lists none of the folder's files is not that folder's list: no check (test and scratch folders)
+  fs.writeFileSync(path.join(dir, 'SOURCES.md'), '# Sources\n\n## In the library\n\n- other.mp3 | u | l | d\n');
+  assert.equal(sourcedNames(config), null);
+  fs.rmSync(dir, { recursive: true });
 });
 
 test('readSfx: a cue cannot be both a meme and a sonification', () => {

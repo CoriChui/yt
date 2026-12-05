@@ -69,3 +69,5 @@ Reference strips come from the owner's chosen previews or from the owner's own r
 ## Checking your work
 
 Render stills at the start, middle and end of every move and look at them yourself. A still shows a half-dark frame, a clipped edge and a blur that never cleared. For a card drawn by a script, run `yt motion scale-check` over the frames where something lands or flashes. Run `npm test` in the repo; the kit's pure parts have tests in `tools/motion/test/kit.test.mjs`.
+
+For a character shot traced from pose sheets: `yt prompt sheet <video> <shot>` writes the sheet's prompt, `yt trace run` fits the rig and `yt trace lint` checks every drawing (`docs/how-to/trace-a-pose-sheet.md`). Before the owner sees it, run `yt motion cause` on every prop state change, `yt motion proportion --shot <shot.mjs>` on the final framing (pixels miss dark legs on a dark plate) and `yt motion continuity` against the previous shot (`docs/how-to/check-a-shots-motion.md`).

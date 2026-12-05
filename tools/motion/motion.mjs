@@ -5,6 +5,10 @@
 // The motion list defaults to motion.json in the video folder.
 // yt motion measure <shot.mp4|shot> [--per-frame] [--json]   every frame of a render: blinks, blank or muddy frames, text size, edges, empty areas
 // yt motion scale-check <t0:t1:step|t,t,...> [--limit 0.002] [--design 1920x1080] -- <card command...>   a card drawn at 2x (4K) must match 1x: every position and size scales
+// yt motion cause <mp4> --from S --to S [--crop x:y:w:h] [--step 0.05]   a tiled, timed strip of one moment, cropped to the action
+// yt motion proportion <mp4|png> [--at t...]   leg length against body height per frame; FLAG stilts and stretched legs
+// yt motion proportion --shot <shot.mjs>       the same from a traced shot's pose data at its framing (dark legs, dark plate)
+// yt motion continuity <a.mp4> <b.mp4>      a's last frame against b's first: side-by-side, difference, body position and size
 // yt motion starters                        list the starter scenes (working 3D, light and shader-transition scenes to copy), with their status
 // yt motion library [--port N]               open the motion library page: browse, stack components, save a recipe
 // yt motion recipes                          list the saved recipes
@@ -16,7 +20,7 @@ import { join } from 'node:path'
 import { resolveProjectRoot } from '../core/lib/project.mjs'
 import { LIBRARY_COMMANDS, LIBRARY_USAGE, libraryMain } from './lib/library/cli.mjs'
 
-const USAGE = `usage: yt motion render|check [motion.json] [--only a,b] [--part name] [--chain [--full]] [--still] [--final]\n       yt motion scale-check <times> [--limit 0.002] -- <card command...>\n       yt motion measure <shot.mp4|shot> [--per-frame] [--json]\n${LIBRARY_USAGE}`
+const USAGE = `usage: yt motion render|check [motion.json] [--only a,b] [--part name] [--chain [--full]] [--still] [--final]\n       yt motion scale-check <times> [--limit 0.002] -- <card command...>\n       yt motion measure <shot.mp4|shot> [--per-frame] [--json]\n       yt motion cause <mp4> --from S --to S [--crop x:y:w:h] [--step 0.05] | proportion <mp4|png> [--at t...] | proportion --shot <shot.mjs> | continuity <a.mp4> <b.mp4>\n${LIBRARY_USAGE}`
 const [sub, ...rest] = process.argv.slice(2)
 if (LIBRARY_COMMANDS.includes(sub)) {
   try {
@@ -49,6 +53,15 @@ if (sub === 'starters') {
   const { listStarters, startersText } = await import('./lib/starters.mjs')
   console.log(startersText(listStarters(join(import.meta.dirname, 'hf'))))
   process.exit(0)
+}
+if (['cause', 'proportion', 'continuity'].includes(sub)) {
+  try {
+    const { main } = await import('./shotcheck.mjs')
+    process.exit((await main(sub, rest)) ? 0 : 1)
+  } catch (e) {
+    console.error(`yt motion ${sub}: ${e.message}`)
+    process.exit(e.message.startsWith('usage:') ? 2 : 1)
+  }
 }
 if (sub === 'measure') {
   try {

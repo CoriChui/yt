@@ -388,5 +388,23 @@
   "capture": { "mode": "build", "freeze": { "kind": "copy", "paths": [], "exclude": ["node_modules", ".git"], "build": null, "serve": null }, "replay": { "port": 5299 } },
   "flow": null,
   "archive": null,
+  "trace": {
+    "body": { "color": null, "hueTol": 18, "minSat": 0.45, "minVal": 0.55 },
+    "ink": { "maxLum": 120 },
+    "gloves": null,
+    "hands": null,
+    "proportion": { "canonLegRatio": 1.0, "tolerance": 0.08, "stretch": 0.15, "cutLegRatio": null },
+    "continuity": { "maxChanged": 0.06, "maxShiftPx": 12, "maxSizeChange": 0.1, "pixelDelta": 24 },
+    "prompt": { "attach": [] },
+    "why": {
+      "body": "the character's body colour (a channel sets it). hueTol, minSat and minVal agree with the ep2 tracer's hand-tuned rule on 99.8 % of the body pixels of five owner sheets (2026-12-05)",
+      "ink": "ink is any pixel darker than this luminance that is not the body (the ep2 tracer's rule)",
+      "gloves": "a module in the video folder that exports GLOVES (the hand library); the video sets it",
+      "hands": "the module in the video folder that traced hands are written to (KEY_TRACED, KEY_NOTES); the video sets it",
+      "proportion": "leg length from the bottom of the body to the sole, against the body's height. A channel sets its character's canon. FLAG above canon x (1 + tolerance), a leg the frame cuts when the part in frame is over cutLegRatio (canon when null), and a frame whose legs are stretch over the shot's median (a reach)",
+      "continuity": "provisional (2026-12-05): a hard cut between two shots of the same set-up should change under 6 % of the pixels by more than pixelDelta, and move the body under 12 px at 1080p or resize it under 10 %",
+      "prompt": "files (relative to the video folder) attached to every pose-sheet prompt, after the channel's canonical character art"
+    }
+  },
   "doctor": { "binaries": ["ffmpeg", "ffprobe", "yt-dlp", "whisper-cli", "asciinema", "agg", "zellij", "just", "sqlite3", "xmllint", "swiftc", "deno"] }
 }

@@ -17,7 +17,8 @@
 // yt audio times [cut.json] [--draft]                       per motion shot, the start of each script word from the shot start (the scenes' `times` prop)
 // yt audio sfx list | check [cut.json] | moments [cut.json]  the sound library, the cut list's sound cues against it, the voice and the effects budget
 // yt audio sfx index | find <words...> [--limit N]           measure the licensed sound library into an index; search it by name
-// yt audio sfx inbox                                        file Freesound and Mixkit downloads into the library (then index)
+// yt audio sfx inbox [<zip|folder>]                         file Freesound and Mixkit downloads, or a sound bundle, into the library (then index)
+// yt audio sfx gen "<prompt>" [--seconds N] [--loop] [--influence 0.5] [--name x] [--plan name]   one generated sound effect into the library (then index)
 // yt audio sfx studio [cut.json] [--port N]                a local page to hear the cues over the preview and swap them
 // yt audio sfx apply [cut.json] [--write]                   show the studio's picks as cut list changes; --write saves them
 // yt audio sfx house [--max-len S] [--fade S] [--port N]   a local page to star the house sounds by kind, played as a build plays them
@@ -78,7 +79,7 @@ import { shotView } from '../roughcut/lib/shot-view.mjs';
 import { ocrCache } from '../roughcut/lib/ocr.mjs';
 import { sampleText } from '../roughcut/verify.mjs';
 
-const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | shape <file> [--tempo X] [--lift Y] [--pace pace.json] | level <file> | calibrate <voice> <words.json> | loudness <file> [--fix] | clicks <voice> [words.json] [--fix] | mixcheck <export> [--json] | transcribe <voice> [--glossary file] [--out folder] | script-check <words.json> [script.txt] | retime <words.json> [cut.json] [--write] | tighten [cut.json] [--write] | captions [words.json] [cut.json] | picture [cut.json] [--draft] | times [cut.json] [--draft] | sfx list|check [cut.json]|index|inbox|find <words...> [--limit N]|apply [cut.json] [--write]|studio [cut.json] [--port N] | music add|inbox|index|find|spots [cut.json] [--json]|apply [cut.json] [--write]|stems <id> [--from <bundle>] [--keep a,b]|extend <id> --sec S';
+const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | shape <file> [--tempo X] [--lift Y] [--pace pace.json] | level <file> | calibrate <voice> <words.json> | loudness <file> [--fix] | clicks <voice> [words.json] [--fix] | mixcheck <export> [--json] | transcribe <voice> [--glossary file] [--out folder] | script-check <words.json> [script.txt] | retime <words.json> [cut.json] [--write] | tighten [cut.json] [--write] | captions [words.json] [cut.json] | picture [cut.json] [--draft] | times [cut.json] [--draft] | sfx list|check [cut.json]|index|inbox [<zip|folder>]|gen "<prompt>"|find <words...> [--limit N]|apply [cut.json] [--write]|studio [cut.json] [--port N] | music add|inbox|index|find|spots [cut.json] [--json]|apply [cut.json] [--write]|stems <id> [--from <bundle>] [--keep a,b]|extend <id> --sec S';
 
 function fail(msg) {
   console.error(`yt audio: ${msg}`);
