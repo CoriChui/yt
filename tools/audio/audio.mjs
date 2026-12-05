@@ -745,7 +745,7 @@ function captions(ctx, argv) {
     portrait = read.height > read.width;
     const shots = portrait ? motionListFor(file, ctx.root)?.list?.shots ?? [] : [];
     r = portrait
-      ? shortCues(words, raw, read, spans, { ...opts, shots }, ctx.config.shorts.look.captions)
+      ? shortCues(words, raw, read, spans, { ...opts, shots, ownSlot: !!ctx.config.shorts?.kit?.captionSlot }, ctx.config.shorts.look.captions)
       : finalCaptions(words, raw, read, spans, opts);
     if (portrait && isBlock(ctx.config.shorts?.style)) blockWords = shortBlockWords(words, raw, read, spans, { ...opts, shots }, ctx.config.shorts.look.captions);
   } catch (e) {

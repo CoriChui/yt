@@ -131,6 +131,15 @@ test('a word the Short shot\'s type column shows in that beat is not captioned; 
   assert.equal(r.cues[0].start, 0)
 })
 
+test('with the kit\'s own caption slot (ownSlot) the type column words are captioned too: the whole spoken phrase, no fragments', () => {
+  const { raw, read, spans } = timed()
+  const shots = [{ name: 'short', composition: 'Short', props: { beats: { 3: { type: [{ text: 'NINE TESTS', at: 0 }] } } } }]
+  const r = shortCues(WORDS, raw, read, spans, { ...CFG, shots, ownSlot: true }, look)
+  const said = r.cues.flatMap(c => c.words.map(w => w.text))
+  assert.ok(said.includes('Nine') && said.includes('tests'), said.join(' '))
+  assert.deepEqual(r.dropped.filter(w => w.why === 'type column'), [])
+})
+
 test('a Short with no type column or counter gets exactly the old caption spec and cache key; one with a type column adds the flag', async () => {
   const { shortCaptionSpec, shortCaptionKey } = await import('../lib/captions.mjs')
   const { qaForCut } = await import('../lib/qa-config.mjs')

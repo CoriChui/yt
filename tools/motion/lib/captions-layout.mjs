@@ -19,6 +19,8 @@ function wrap(words, chars) {
 // a panel plate's padding, as a share of the type size (kit mechanics; the style only says whether there is a plate)
 const PAD_X = 0.4
 const PAD_Y = 0.18
+// captions are mixed case with ascenders and descenders, so a row never takes a caps face's tight line box (0.8): two rows would touch
+const CAPTION_LINE_BOX = 1.05
 
 /**
  * The boxes of one caption cue in 1080x1920 design pixels: the card first ({ x, y, w, h, size, plate }, size the font px),
@@ -32,6 +34,7 @@ export function captionBoxes(cue, style, kit, { spine = false, typed = false } =
   const cx = (x0 + x1) / 2
   const plate = style.captions.plate
   const ratio = style.face.advance
+  const lineBox = Math.max(style.face.lineBox, CAPTION_LINE_BOX)
   const pads = (size) => (plate === 'panel' ? { x: Math.round(size * PAD_X), y: Math.round(size * PAD_Y) } : { x: 0, y: 0 })
   let size = style.captions.size
   let rows
@@ -39,12 +42,12 @@ export function captionBoxes(cue, style, kit, { spine = false, typed = false } =
     const pad = pads(size)
     const chars = Math.max(1, Math.floor((x1 - x0 - 2 * pad.x) / (ratio * size)))
     rows = wrap(words, chars)
-    const fits = rows.every((r) => r.length <= chars) && rows.length * size * style.face.lineBox + 2 * pad.y <= slot.y1 - slot.y0
+    const fits = rows.every((r) => r.length <= chars) && rows.length * size * lineBox + 2 * pad.y <= slot.y1 - slot.y0
     if (fits || size <= kit.minTextPx) break
     size = Math.max(kit.minTextPx, Math.floor(size * 0.95))
   }
   const pad = pads(size)
-  const lineH = size * style.face.lineBox
+  const lineH = size * lineBox
   const widths = rows.map((r) => r.length * ratio * size)
   const w = Math.max(0, ...widths) + 2 * pad.x
   const h = rows.length * lineH + 2 * pad.y

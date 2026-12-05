@@ -44,16 +44,17 @@ export function typeWords(shots = []) {
 
 /**
  * A Short's caption cues: finalCaptions with word chunks, no caption for a word the Short shot's type column shows on that
- * beat (Ruling 32), none over a Card or Lines beat of a portrait list (their words are the frame's text; both are dropped
+ * beat (Ruling 32) only when the captions share the word slot with the column; with the kit's own caption slot
+ * (opts.ownSlot, kit.captionSlot set) the cue is the whole spoken phrase, never fragments; none over a Card or Lines beat of a portrait list (their words are the frame's text; both are dropped
  * and reported), the beat's `emphasis` word marked as the accent (once a beat), and the first cue
  * pulled to frame 0 when it starts within look.firstAtMaxSec. opts: finalCaptions' options plus `shots` (the motion list's
  * shots). look: config shorts.look.captions. Returns { cues: [{ start, end, words: [{ text, accent }] }], dropped }.
  */
 export function shortCues(words, raw, read, spans, opts, look) {
-  const { shots = [], ...rest } = opts
+  const { shots = [], ownSlot = false, ...rest } = opts
   const designed = shotsByBeat(shots, raw.beats)
   const skipBeats = new Set([...designed].filter(([, s]) => ['Card', 'Lines'].includes(s.composition ?? 'Card')).map(([n]) => n))
-  const shown = typeWords(shots)
+  const shown = ownSlot ? new Map() : typeWords(shots)
   const skipWord = (beat, w) => shown.get(beat)?.has(norm(w)) ?? false
   const r = finalCaptions(words, raw, read, spans, { ...rest, split: chunkSplit(look), skipBeats, skipWord })
   const starts = timelineStarts(read)
