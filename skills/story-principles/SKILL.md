@@ -84,8 +84,20 @@ An angle that wins clicks, talk and attention is safe to lead with; one that win
 ## Packaging
 
 - Titles: the constraint named, first person for builds, effort as a number. Median winner 50 characters. Never overclaim ("perfectly", "first try", "fully automated").
-- Thumbnails: 3 to 5 words beat 0 to 2. An object as the character works for a faceless channel. Before/after and identical side-by-sides score low. Keep the bottom-right corner clear for the duration badge.
+- A time frame in the title ("in 7 days", "in one day", "I spent 2 years") is the one finding that held in a pre-registered test: hit 35, weak 11 of 129 same-channel pairs (see Hits against weak videos). It must be true: no time frame for a video that had no deadline. Without one, the closest true stand-in is effort as a count (rounds, runs).
+- Naming the AI in the title picks who clicks, not how many: inside AI channels hits and flops both name it (hit 3, weak 4 where they differ).
+- Thumbnails: 3 to 5 words beat 0 to 2. An object as the character works for a faceless channel. Identical side-by-sides score low; a before/after with a clear change leaned positive within channels (23 vs 11, not significant after correction). Keep the bottom-right corner clear for the duration badge.
 - Creator advice for this stage, with grades: `creator-rules.md`, section Packaging.
+
+## Hits against weak videos (2026-12-06)
+
+Two studies of same-channel pairs (a hit at 3x or more of its channel's median against a weak video at 0.5x or less, same format), coded blind to views. Round 1: 40 pairs, about 45 features, nothing survived correction. Round 2: 129 new pairs from 165 game-dev and AI-build channels, 7 pre-registered hypotheses, one-sided sign test, Holm correction. Report: `~/.claude/reports/2026-12-06-hits-vs-weak-r2/report.md`. These are long videos; for Shorts they are a guess.
+
+- Holds: a time frame in the title (above, Packaging).
+- Exploratory, worth acting on: the subject fills the opening frame (hit 55, weak 28). A busy opening frame did not help (weak busier 77 vs 51), brightness made no difference. So in the first seconds make the hero big, not the effects many.
+- Did not hold: an open loop in the first 60 s (33 vs 21), fewer setup sentences before the stake (44 vs 48), setbacks per 10 minutes (64 vs 60), a number in the first 20 s (26 vs 23), a bright and busy opening (62 vs 66). Keep these as craft choices, not as levers on views.
+- Hits were longer in 85 of 129 pairs; raw counts of anything (setbacks, beats) mostly measure length.
+- Shorts (2026-12-05, 54 outlier Shorts on the same ground): 51 were voiced, median 1.21x their channel; the 3 text-only ones ran 0.65 to 0.86x. Keep the voice.
 
 ## Grading a whole cut
 
@@ -93,6 +105,6 @@ Use `rubric.md` next to this file: ten weighted dimensions, scored against the c
 
 ## Not proven yet
 
-The channel's own retention and click-through; stake-first against method-first hooks on this channel; whether naming tools in a story title helps; faces on thumbnails; what feels finished. Build no hard rule on these.
+The channel's own retention and click-through; stake-first against method-first hooks on this channel; whether naming tools in a story title helps (within AI channels it did not separate hits from flops); faces on thumbnails; what feels finished. Build no hard rule on these.
 
 Creator advice for after publish, and the claims still being tested, with grades: `creator-rules.md`, sections After publish and Testing.
