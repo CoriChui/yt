@@ -139,5 +139,24 @@
       },
       "why": "story channel (owner's Dot brief, 2026-11-25): paper #F7F5EF, ink #252525, grey #A6A6A6; Dot's orange #F45B32 is the accent and nowhere else (spec workspace/features/dot-rig/spec.md)"
     }
+  },
+  "trace": {
+    "body": {
+      "color": "#F45B32"
+    },
+    "proportion": {
+      "canonLegRatio": 0.78,
+      "cutLegRatio": 0.6
+    },
+    "why": {
+      "body": "Dot's orange (CHARACTER.md): the only orange thing in a scene, so the body blob is found by it",
+      "proportion": "measured on the ep2 turnaround sheet (2026-12-05): from the bottom of the orange body to the sole is 0.78 of the body's height in all eight views. A leg the frame cuts with no foot showing FLAGs past 0.6 (lead, 2026-12-05: S14-08 v1 showed 0.80 and read as stilts; the approved S14-08 and S14-09 show 0.22 and 0.37)"
+    }
+  },
+  "character": {
+    "name": "Dot",
+    "file": "dot/CHARACTER.md",
+    "art": "dot/dot-canonical.png",
+    "why": "the host the pose-sheet prompts describe (yt prompt sheet); paths are relative to this channel's folder"
   }
 }

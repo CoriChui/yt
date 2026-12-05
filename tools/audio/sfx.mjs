@@ -3,7 +3,11 @@
 // yt audio sfx moments [cut] [--json]   the places that may earn an effect (peak beats, scene changes) and the budget left per minute
 // yt audio sfx index         measure the sound library (config audio.sfx.library, its inbox/) into index.json
 // yt audio sfx inbox        file Freesound, Mixkit and Epidemic Sound downloads (config audio.sfx.downloads) into the library inbox with their licence, then re-index
+// yt audio sfx inbox <zip|folder> [--bundle b] [--source s --licence "<text>" --licence-url <url>]   a sound bundle (Sonniss GDC is known) into inbox/<bundle>/,
+//   names fixed, a record per sound with the licence PDF as proof, the zip kept in raw/<bundle>/, then re-index
 // yt audio sfx add <file...> --source epidemic --id <id> --title "<title>" [--page <url>] [--kind sfx|music]   file Epidemic Sound downloads with a subscription licence record, then re-index
+// yt audio sfx gen "<prompt>" [--seconds N] [--loop] [--influence 0.5] [--name x] [--plan name]   one sound from the ElevenLabs sound generation API
+//   (key in the Keychain item elevenlabs-api-key), filed into inbox/elevenlabs/ with its prompt, model, date and licence, then re-index
 // yt audio sfx find <words...> [--limit N]   search the index by file and folder names
 // yt audio sfx check|moments|apply|studio take a Short's list too (shorts/<name>/cut.json): its picks, plan and tones are in its own output folder; the library and cue folder are shared
 // yt audio sfx apply [cut.json] [--write]   the studio's picks by timeline time; --write copies the new sounds, adds their SOURCES lines and replaces sfx in cut.json
@@ -11,7 +15,7 @@
 // yt audio sfx house [--max-len S] [--fade S] [--port N]   a local page to star the channel's house sounds by kind, in order
 // yt audio sfx house export <folder> [--kinds a,b] [--max-len S]   the starred sounds as <kind>-<n>.wav (48 kHz) plus SOURCES.md, for another project; never overwrites
 //
-// The library holds licensed files only (AGENTS.md and the motion spec: nothing synthesised or agent-made; the one exception is a data-sonification tone, kept in the video's audio/sonification folder, not here). Every
+// The library holds licensed files only (AGENTS.md: generated effects only through sfx gen, with a licence record (owner, 2026-12-05); no other agent-made sound, except a data-sonification tone, kept in the video's audio/sonification folder, not here). Every
 // file has a SOURCES line: name | URL | licence | date.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,6 +29,8 @@ import { addEpidemic } from './lib/sfx-add.mjs';
 import { musicSettings } from './lib/music-library.mjs';
 import { fileDownloads, freesoundSearchUrl } from './lib/sfx-inbox.mjs';
 import { applyPicks, readPicks } from './lib/sfx-picks.mjs';
+import { fileGenerated, generate, genOptions, manifestList } from './lib/sfx-gen.mjs';
+import { fileBundle } from './lib/sfx-bundle.mjs';
 import { readCut } from '../roughcut/lib/cut.mjs';
 import { fmtTimeline, timelineStarts } from '../roughcut/lib/timeline.mjs';
 import { budgetSettings, cueBudget, effectMoments, minuteCounts, planStampNote } from './lib/sfx-budget.mjs';
@@ -231,6 +237,32 @@ export function sfx(baseCtx, argv, { fail, readCutFile, voiceFile }) {
     if (rest.length) fail('usage: yt audio sfx index');
     return reindex(ctx, fail);
   }
+  if (sub === 'inbox' && rest.length) {
+    const usage = 'usage: yt audio sfx inbox <bundle.zip|folder> [--bundle <name>] [--source <name> --licence "<text>" --licence-url <url> [--page <url>]]';
+    const pos = [];
+    const flags = {};
+    const names = { '--bundle': 'bundle', '--source': 'source', '--licence': 'licence', '--licence-url': 'licenceUrl', '--page': 'pageUrl' };
+    for (let i = 0; i < rest.length; i++) {
+      if (names[rest[i]]) {
+        if (i + 1 >= rest.length) fail(usage);
+        flags[names[rest[i]]] = rest[++i];
+      } else if (rest[i].startsWith('--')) fail(usage);
+      else pos.push(rest[i]);
+    }
+    if (pos.length !== 1) fail(usage);
+    refuseWhileRecording(ctx, fail);
+    let r;
+    try {
+      r = fileBundle({ src: path.resolve(pos[0]), libraryDir: sfxLibrary(ctx.config), flags });
+    } catch (e) {
+      fail(e.message);
+    }
+    console.log(`${r.info.bundle}: ${r.added.length} sound(s) recorded, ${r.skipped.length} already there at the same size, licence proof ${r.proof}`);
+    for (const c of r.conflicts) console.log(`  conflict, left alone: ${c} (a file of that name with another size is already in the inbox)`);
+    for (const u of r.unsafe) console.log(`  refused, unsafe path: ${u}`);
+    if (r.zip) console.log(r.zip.moved ? `  zip kept in ${path.dirname(r.zip.to)}` : `  zip left at ${r.zip.from}${r.zip.why ? ` (${r.zip.why})` : ''}`);
+    return reindex(ctx, fail);
+  }
   if (sub === 'inbox') {
     if (rest.length) fail('usage: yt audio sfx inbox');
     refuseWhileRecording(ctx, fail);
@@ -283,6 +315,48 @@ export function sfx(baseCtx, argv, { fail, readCutFile, voiceFile }) {
     console.log('Epidemic sounds are for a video published while the subscription is active, on a safelisted channel. They never join the house set.');
     if (r.added.length || r.updated.length) reindex(ctx, fail);
     return;
+  }
+  if (sub === 'gen') {
+    const usage = 'usage: yt audio sfx gen "<prompt>" [--seconds N] [--loop] [--influence 0.5] [--name x] [--plan name]';
+    const words = [];
+    const o = {};
+    for (let i = 0; i < rest.length; i++) {
+      const a = rest[i];
+      if (a === '--loop') o.loop = true;
+      else if (['--seconds', '--influence', '--name', '--plan'].includes(a)) {
+        if (i + 1 >= rest.length) fail(usage);
+        o[a.slice(2)] = rest[++i];
+      } else if (a.startsWith('--')) fail(usage);
+      else words.push(a);
+    }
+    if (words.length !== 1) fail(`${usage}\n(put the prompt in quotes)`);
+    let opts;
+    try {
+      opts = genOptions({ prompt: words[0], seconds: o.seconds === undefined ? null : Number(o.seconds), loop: o.loop, influence: o.influence === undefined ? 0.5 : Number(o.influence), name: o.name ?? null, plan: o.plan ?? sfxSettings(ctx.config).genPlan ?? null });
+    } catch (e) {
+      fail(e.message);
+    }
+    refuseWhileRecording(ctx, fail);
+    const lib = sfxLibrary(ctx.config);
+    try {
+      manifestList(lib);
+    } catch (e) {
+      fail(e.message);
+    }
+    return generate(opts, ctx.sfxGen ?? {}).then(
+      ({ bytes, format }) => {
+        let r;
+        try {
+          r = fileGenerated({ libraryDir: lib, bytes, format, o: opts });
+        } catch (e) {
+          fail(e.message);
+        }
+        console.log(`generated: ${r.record.file} (${format}, ${(bytes.length / 1024).toFixed(0)} KB)`);
+        console.log(`licence: ${r.record.licence}, ${r.record.licence_url}`);
+        reindex(ctx, fail);
+      },
+      (e) => fail(e.message),
+    );
   }
   if (sub === 'find') {
     const words = [];
@@ -401,5 +475,5 @@ export function sfx(baseCtx, argv, { fail, readCutFile, voiceFile }) {
     console.log(`Wrote ${r.files.length} files and SOURCES.md to ${path.resolve(pos[0])}.`);
     return;
   }
-  fail('usage: yt audio sfx list | check [cut.json] | moments [cut.json] [--json] | index | inbox | add <file...> --source epidemic --id <id> --title <title> | find <words...> [--limit N] | apply [cut.json] [--write] | studio [cut.json] [--port N] | house [--max-len S] [--fade S] [--port N] | house export <folder> [--kinds a,b] [--max-len S]');
+  fail('usage: yt audio sfx list | check [cut.json] | moments [cut.json] [--json] | index | inbox [<zip|folder>] | gen "<prompt>" [--seconds N] [--loop] [--influence 0.5] [--name x] [--plan name] | add <file...> --source epidemic --id <id> --title <title> | find <words...> [--limit N] | apply [cut.json] [--write] | studio [cut.json] [--port N] | house [--max-len S] [--fade S] [--port N] | house export <folder> [--kinds a,b] [--max-len S]');
 }

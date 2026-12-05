@@ -1,7 +1,8 @@
 // Sound cues: short effect sounds from the licensed library (the cue folder, config audio.sfx.dir; each sound has a line in the repo's SOURCES.md),
-// one quiet cue per visual event. AGENTS.md: from the library only, nothing agent-made (the one exception: a
-// data-sonification cue, owner exception 2026-11-19, kept in the video's own audio/sonification folder), and a cue never
-// peaks above the voice.
+// one quiet cue per visual event. AGENTS.md: from the library only, each file with its SOURCES.md line. Generated effects
+// are allowed when `yt audio sfx gen` filed them with a licence record (owner, 2026-12-05); other agent-made sound is not,
+// except a data-sonification cue (owner exception 2026-11-19, kept in the video's own audio/sonification folder). A cue
+// never peaks above the voice.
 //
 // In the cut list:
 //   "sfx": [ { "at": "0:07.5", "file": "tick.wav", "gain": -9, "pitch": 2 } ]
@@ -50,6 +51,23 @@ export const sfxDir = (config) => path.resolve(FOUNDATION_ROOT, expandHome(sfxSe
 /** The licence list (SOURCES.md), absolute. A relative path is inside the foundation. */
 export const sfxSources = (config) => path.resolve(FOUNDATION_ROOT, expandHome(sfxSettings(config).sources));
 
+/**
+ * The names SOURCES.md lists under "## In the library" (lines "- name | URL | licence | date"): the cue files with a licence record.
+ * null (no check) when there's no SOURCES.md, or when it lists none of the cue folder's files: then it isn't this folder's list
+ * (a test's or a scratch folder).
+ */
+export function sourcedNames(config, dir = sfxDir(config)) {
+  const file = sfxSources(config);
+  if (!fs.existsSync(file) || !fs.existsSync(dir)) return null;
+  const names = new Set();
+  let inLib = false;
+  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+    if (/^##\s/.test(line)) inLib = /^##\s+In the library\b/.test(line);
+    else if (inLib) { const m = /^-\s+([^|\s][^|]*?)\s*\|/.exec(line); if (m) names.add(m[1]); }
+  }
+  return fs.readdirSync(dir).some((f) => names.has(f)) ? names : null;
+}
+
 /** The sound library folder (inbox, index, cue folder), absolute. */
 export const sfxLibrary = (config) => path.resolve(FOUNDATION_ROOT, expandHome(sfxSettings(config).library));
 
@@ -67,7 +85,7 @@ const round3 = (x) => Math.round(x * 1000) / 1000;
  * the end as the total rounded to 3 places, which can be a hair past it, and placeSfx drops a cue that starts at or after the end anyway.
  * dir and has(file) say what the library holds (the defaults read config and the disk).
  */
-export function readSfx(list, { config = null, dir = sfxDir(config), has = (f) => fs.existsSync(path.join(dir, f)), memeDir = null, hasMeme = (f) => fs.existsSync(path.join(memeDir, f)), sonificationDir = null, hasSonification = (f) => fs.existsSync(path.join(sonificationDir, f)), totalSec = Infinity, fps = null, problems }) {
+export function readSfx(list, { config = null, dir = sfxDir(config), has = (f) => fs.existsSync(path.join(dir, f)), sourced = null, memeDir = null, hasMeme = (f) => fs.existsSync(path.join(memeDir, f)), sonificationDir = null, hasSonification = (f) => fs.existsSync(path.join(sonificationDir, f)), totalSec = Infinity, fps = null, problems }) {
   const endSec = totalSec + (fps ? 1 / fps : 0);
   if (list === undefined) return [];
   if (!Array.isArray(list)) {
@@ -109,6 +127,7 @@ export function readSfx(list, { config = null, dir = sfxDir(config), has = (f) =
       else if (!hasMeme(c.file)) bad(`meme file "${c.file}" at ${c.at} is not in the meme folder (${memeDir}); run yt meme get`);
     } else if (typeof c.file !== 'string' || !c.file || c.file !== path.basename(c.file)) bad('file must be a name in the library folder, with no path');
     else if (!has(c.file)) bad(`file "${c.file}" is not in the sound library (${dir}); see ${sfxSources(config)}`);
+    else if (sourced && !sourced.has(c.file)) bad(`file "${c.file}" has no line in ${sfxSources(config)}: a sound with no licence record (a loose or agent-made file) can't be a cue; file it through the library (yt audio sfx index, then apply)`);
     const num = (v, d, name, lo, hi) => {
       if (v === undefined) return d;
       if (typeof v !== 'number' || !Number.isFinite(v) || v < lo || v > hi) bad(`${name} is out of range (${lo} to ${hi})`);

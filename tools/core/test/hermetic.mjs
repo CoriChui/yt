@@ -3,6 +3,7 @@
 // default such as ~/Movies/yt/music then lands in the temp folder. Child processes a test starts inherit it.
 // YT_TEST_HOME names the folder once, so the test runner and every test file in a run share one; the runner removes it.
 // Tools that live under the real home and are only read (Playwright's browsers) keep their own path through their env.
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -43,6 +44,11 @@ if (!process.env.YT_TEST_HOME) {
   const chrome = headlessChrome(realHome);
   if (chrome && !process.env.HYPERFRAMES_BROWSER_PATH) process.env.HYPERFRAMES_BROWSER_PATH = chrome;
   if (!process.env.PUPPETEER_CACHE_DIR) process.env.PUPPETEER_CACHE_DIR = path.join(realHome, '.cache', 'puppeteer');
+  // python's user packages (numpy, scipy for the tracer and the shot checks) live under the real home: keep finding them
+  if (!process.env.PYTHONUSERBASE) {
+    const r = spawnSync('python3', ['-c', 'import site; print(site.getuserbase())'], { encoding: 'utf8' });
+    if (r.status === 0 && r.stdout.trim()) process.env.PYTHONUSERBASE = r.stdout.trim();
+  }
   // the process that made it removes it; every test file in the run has finished by then
   process.on('exit', () => fs.rmSync(home, { recursive: true, force: true }));
 }
