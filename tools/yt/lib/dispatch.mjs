@@ -28,6 +28,7 @@ export const TOOLS = {
   eval: 'eval/eval.mjs',
   hook: 'hook/hook.mjs',
   init: 'init/init.mjs',
+  instagram: 'instagram/instagram.mjs',
   meme: 'meme/meme.mjs',
   moment: 'capture/moment.mjs',
   moments: 'moments/moments.mjs',

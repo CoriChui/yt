@@ -5,6 +5,9 @@
       "youtube": {
         "account": "agentdevlog"
       },
+      "instagram": {
+        "account": "agentdevlog"
+      },
       "scout": {
         "service": "agent-devlog-scout",
         "account": "youtube-analytics"
