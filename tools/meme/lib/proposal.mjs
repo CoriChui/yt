@@ -32,6 +32,8 @@ export function checkProposal(p, { beats = null } = {}) {
   const ids = new Set()
   const end = beats?.at(-1)?.end
   for (const m of p.memes ?? []) {
+    if (m.anchor && m.kind !== 'sound') out.push(`${tag(m)}: only a sound takes an anchor word`)
+    if (m.anchor && m.at != null) out.push(`${tag(m)}: it has an anchor word and an "at"; the gap step sets the time, so drop one`)
     if (m.kind === 'clip' && m.at != null) out.push(`${tag(m)}: a clip goes between beats, so it takes no "at"`)
     if (m.kind === 'sound' && m.at != null && end != null && m.at > end) out.push(`${tag(m)}: its time ${fmtTimeline(m.at)} is past the end of the cut (${fmtTimeline(end)})`)
     else if (m.kind === 'sound' && end != null && beats[m.after - 1]) {

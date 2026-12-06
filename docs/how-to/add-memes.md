@@ -41,12 +41,36 @@ strike 2, 5; swap 3 to runner-up 1
 
 The meme vault first (`~/MemeVault`, or `MEME_VAULT` when it is set; `index.md` there lists what is in it), then `tools/meme/meme-list.md`, then memory. A meme from memory is labelled "unverified" and is dropped if the search finds nothing. `yt meme vault find "<name>"` looks one up. New memes go into the vault when they are applied, with their source URL, so the next video reuses them.
 
+## Where a meme sound plays
+
+A meme sound plays in silence after the voice, never under it (owner, 2026-12-03). Two commands make that so.
+
+`yt meme gap` is for a sound that belongs after a word in the middle of a line. It inserts silence into the voice at the real pause after that word (the quietest 10 ms within 0.5 s after the word's end) and puts the sound 0.25 s after the gap starts. The gap is the sound's length plus that 0.25 s, so the whole sound sits in silence. Give it a plan file:
+
+```
+[{ "name": "crickets", "sound": "crickets.wav", "word": "now", "nth": 1 }]
+yt meme gap --voice voice.wav --plan plan.json --words words.json --out voice.gapped.wav
+```
+
+`word` is looked up in the words file (`[{ word, start, end }]`, from `yt audio transcribe`, in the voice file's time). `wordEnd` (seconds) replaces `word` when you know the time, and `gapSec` replaces the default gap. It prints the gaps, the sound times in the gapped voice's time, and `gainDb` for each sound, which puts its peak `memes.maxBelowVoiceDb` (6) dB under the voice peak. The voice file is the only input it changes, and it writes only to `--out`. Moving the cut and the rest of the timeline to match the longer voice is the retime's job.
+
+`yt meme overlap` is the check. It flags any meme sound that plays over speech, by timeline time, and exits 1:
+
+```
+yt meme overlap --voice voice-track.wav [cut.json] [--threshold -45]
+yt meme overlap --voice voice-track.wav --sound crickets.wav@11.8
+```
+
+`yt cut lint` (so every build) also fails a meme sound that shares time with the timed voice. It needs no audio: it uses the speech spans, and only once the voice is timed. A meme in the proposal can carry `anchor: { word, nth }` for a sound after a word mid-line. It is copied to the cut's sfx cue so the gap step knows the word; it takes no `at`.
+
+The voice file is the voice track on the timeline's clock. With no `--sound`, the cues are the cut's `sfx` entries that have a `meme` id. A sound overlaps when the voice in a 20 ms window under it is above the threshold (default -45 dBFS).
+
 ## Rules
 
 - No meme on the proof moment of the build. No meme twice in one video.
 - Every meme peaks at least 6 dB under the voice, clip or sound. See [add-sound-cues.md](add-sound-cues.md).
 - A meme sound lasts 2 s at most.
-- Clips go in as new beats after the beat they react to. Sounds go in at a time, by default right after the voice line ends.
+- Clips go in as new beats after the beat they react to. Sounds go in at a time, by default right after the voice line ends, and never over speech. After a word in the middle of a line they go in a gap (see above).
 - A clip longer than 20 s gets a range only when the range is seen. Otherwise the report says it is long.
 - A search or download that fails once switches to the next method. A second failure drops that meme and the report says so. A YouTube block stops the run.
 - Most meme clips and sounds are copyrighted, and a monetised video can get Content ID claims. The source URL of each meme is in the vault.

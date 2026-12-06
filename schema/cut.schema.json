@@ -154,6 +154,15 @@
             "type": "string",
             "pattern": "^[a-z0-9][a-z0-9-]*$"
           },
+          "anchor": {
+            "type": "object",
+            "required": ["word"],
+            "properties": {
+              "word": { "type": "string", "minLength": 1 },
+              "nth": { "type": "integer", "minimum": 1 }
+            },
+            "additionalProperties": false
+          },
           "pitch": {
             "type": "number",
             "minimum": -12,
