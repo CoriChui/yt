@@ -107,6 +107,10 @@ function normalize(config, foundation) {
     // the names a video lists as cut (qa-cut-names.mjs), also added on purpose
     delete c.qa.cutNames
     for (const k of ['typeContrast', 'typeBlurShare', 'typeBandShare']) delete c.qa.overlay?.[k]
+    // full-frame flashes, picture looping back and held slow-mo frames (qa-flash.mjs, qa-loop.mjs), also added on purpose
+    delete c.qa.flash
+    delete c.qa.loopBack
+    delete c.qa.slowHold
   }
   // a music cue's duck under a draft voice, off (null) by default
   delete c.audio?.music?.draftSpeech
@@ -116,6 +120,11 @@ function normalize(config, foundation) {
   if (c.resolve) {
     delete c.resolve.renderQueue
     delete c.resolve.why
+    // the prune after an import, off by default (docs/how-to/import-into-resolve.md)
+    if (c.resolve.prune) {
+      delete c.resolve.prune.afterImport
+      delete c.resolve.prune.why
+    }
   }
   // a Short's packaging file has its own counts, a new packaging key on purpose (tools/packaging/lib/short.mjs)
   if (c.packaging) delete c.packaging.short
@@ -123,6 +132,8 @@ function normalize(config, foundation) {
   delete c.capture
   // the upload guard lets yt youtube upload-private through to its own ask (owner 2026-11-30)
   if (c.guard?.denyCommands) c.guard.denyCommands = c.guard.denyCommands.map((p) => p.replace('\\bupload\\b(?!-private\\b)', '\\bupload\\b'))
+  // agents may only dry-run yt instagram post (docs/how-to/post-to-instagram.md)
+  if (c.guard?.denyCommands) c.guard.denyCommands = c.guard.denyCommands.filter((p) => !p.includes('instagram'))
   // yt voice clone apply and takes send lines like read does, so they wait for a recording too
   // yt archive's transfers are heavy too
   if (c.guard?.heavyCommands) c.guard.heavyCommands = c.guard.heavyCommands.filter((p) => !p.includes('archive')).map((p) => p.replace('(?:read|revoice|apply|takes)', '(?:read|revoice)'))
@@ -186,7 +197,7 @@ test('the only keys the branch adds to the default channel config are channel an
     }
   }
   walk(old, now, '')
-  const allowed = ['archive', 'audio.music.draftSpeech', 'capture', 'channel', 'flow', 'packaging.short', 'preview.voice.engine', 'preview.voice.guideVoice', 'qa.chapterAhead', 'qa.cutNames', 'qa.overlay.typeBandShare', 'qa.overlay.typeBlurShare', 'qa.overlay.typeContrast', 'qa.sameMoment', 'resolve.renderQueue', 'resolve.why.renderQueue', 'shorts.kit.captionSlot', 'audio.masterGainDb', 'voice.clone.chain', 'voice.clone.pronunciation', 'voice.clone.why.chain', 'voice.clone.why.pronunciation', 'voice.free', 'voice.mode', 'youtube']
+  const allowed = ['archive', 'audio.music.draftSpeech', 'capture', 'channel', 'flow', 'packaging.short', 'preview.voice.engine', 'preview.voice.guideVoice', 'qa.chapterAhead', 'qa.cutNames', 'qa.overlay.typeBandShare', 'qa.overlay.typeBlurShare', 'qa.overlay.typeContrast', 'qa.flash', 'qa.loopBack', 'qa.slowHold', 'qa.sameMoment', 'resolve.prune.afterImport', 'resolve.renderQueue', 'resolve.why.renderQueue', 'speech.scripted', 'speech.why.scripted', 'channel.keychain.instagram', 'shorts.kit.captionSlot', 'audio.masterGainDb', 'voice.clone.chain', 'voice.clone.pronunciation', 'voice.clone.why.chain', 'voice.clone.why.pronunciation', 'voice.free', 'voice.mode', 'youtube']
   assert.deepEqual(added.filter((k) => !allowed.includes(k)), [])
   assert.deepEqual(Object.keys(now.youtube).sort(), ['projectQuota', 'why'])
 })
