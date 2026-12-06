@@ -12,6 +12,18 @@ These rules load after the shared rules in AGENTS.md, for videos on the story ch
 - The owner's own voice (owner leaning, 2026-11-18). A cloned voice or photo-real AI video gets the synthetic-content box (already shared).
 - The host is a stylized character. A photo-real avatar or a talking head made from the owner's face breaks the shared no-face rule.
 
+## Character animation
+
+From the owner's notes on ep2 (2026-12-04 to 12-06). They hold for every character shot on this channel. Checks look at native-size crops of every contact, not at small frames.
+
+- Every pose comes from a drawing: a pose sheet the owner made, or one of the character's general sheets. Code never invents a pose; a pose no drawing covers waits for a sheet.
+- A hand that touches a prop grips it. The fingers wrap round the mug, cord, box, flap or handle. Never a glove beside, under or splayed flat on a prop it should hold.
+- One depth order per contact. A bar, sill or lid the hands hold sits either in front of the hands or behind them. Never in front of the body with the gloves on top of it. If the hands are behind something, the forearms are hidden at the same edge.
+- Nothing from the set sits across the character's face. A lid, flap or plate that rests on them touches the outline with a contact line, never across the eyes or brow.
+- A prop keeps its identity across a cut: the same colour, the same size relative to the body, the same hand, in about the same place.
+- Arms leave the body on the near side and never cross the face. When the character turns three-quarter, the far arm and hand are hidden behind the body.
+- Every house device or moving prop comes from a visible source, and every change of a prop's state has its cause on screen.
+
 ## Not decided
 
 - AI-use disclosure line: not decided.

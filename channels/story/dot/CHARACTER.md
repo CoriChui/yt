@@ -7,6 +7,7 @@ Approved by the owner on 2026-11-25. The source of truth is `dot-canonical.svg` 
 ## The look
 
 - Body: one wide, slightly lumpy round blob. Not a perfect circle.
+- The outline is never cut (owner, 2026-12-06). No rectangle sliced out of the body, no face squashed into an opening's shape, no half-disc. In or behind an opening, the opening's edge hides part of him, and what shows stays round.
 - Eyes: two sizes, the left one bigger. Flat-top style: a heavy lid is a straight line, with only a half-moon of eye under it. No eyeball outline above the lid. Wide open (shock), the eyes are full circles.
 - Pupils: solid ink dots. They move for looks and eye rolls.
 - Brows: thick ink strokes on every expression. They carry most of the feeling.
@@ -46,7 +47,7 @@ The SVG next to each PNG is the source. A shape not on these sheets is drawn on 
 
 `yt prompt sheet` puts this section, as written, into every pose-sheet prompt for an image model. Keep it whole: each prompt goes to a fresh chat that knows nothing else. Taken from the S14 key-sheet prompts the owner used on 2026-12-05.
 
-The character is Dot, exactly as in the attached sheets: a round, slightly squashed orange body (no separate head), a thick black hand-drawn outline, two white collar triangles at the bottom middle of the body with a small black diamond tie knot between them, two eyes with heavy half-closed upper lids and short curved brows, a small line mouth. Arms and legs are thin black ink lines the same weight as the outline, with a real elbow and knee (a corner or a soft bend, never rubber hose). Hands are chunky solid black cartoon gloves, four fingers and a thumb, drawn like the attached hand sheet. Feet are small black shapes.
+The character is Dot, exactly as in the attached sheets: a round, slightly squashed orange body (no separate head), a thick black hand-drawn outline, two white collar triangles at the bottom middle of the body with a small black diamond tie knot between them, two eyes with heavy half-closed upper lids and short curved brows, a small line mouth. Arms and legs are thin black ink lines the same weight as the outline, with a real elbow and knee (a corner or a soft bend, never rubber hose). Hands are chunky solid black cartoon gloves, three fingers and a thumb (four digits in all, never five), drawn like the attached hand sheet. Feet are small black shapes.
 
 Style: flat colours, no shading, no gradients. Black ink on white; Dot is the only orange thing.
 
