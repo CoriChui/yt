@@ -3,6 +3,7 @@
 // Rules: the newest N rough-cut timelines stay (the open one always stays); a timeline whose name does
 // not look like a build stamp is never a candidate and its clips count as used; a clip is dropped only
 // when nothing that stays uses it; a clip under a raw folder (paths.raw), or with no file path, is never dropped.
+import fs from 'node:fs'
 import path from 'node:path'
 
 import { expandHome } from '../../core/lib/project.mjs'
@@ -17,11 +18,18 @@ const STAMP = /(\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?::\d{2}(?:-\d+)?)?)\s*$/
 
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
+/** A timeline's name without its build stamp (and the "draft " before it): "booth-retime-pvc 2026-12-03 22:10" is "booth-retime-pvc". */
+export function prefixOf(name) {
+  return String(name).replace(STAMP, '').replace(/\s+draft\s*$/, '').trim()
+}
+
 /**
  * Which list a timeline belongs to: "short:<n>" for "<long cut name> short <n> YYYY-MM-DD HH:MM" (by the name alone,
  * so a Short whose folder is gone still keeps its own count), or, without the long cut's name, for a name ending
- * " short <n> <stamp>" where <n> is one of the video's Shorts (shortNames). Anything else is "main", so a long cut
- * whose own name holds the word "short" stays "main".
+ * " short <n> <stamp>" where <n> is one of the video's Shorts (shortNames). Any other name is a list by its prefix, so a long cut
+ * whose own name holds the word "short" stays out of the Shorts' lists. Every other name is its own list, named by its
+ * prefix (the name without the stamp and a "draft"), so a preview "x-pvp" never costs the cut "x-pvc" a timeline;
+ * the long cut's own list (its name is longName) is "main".
  */
 export function listOf(name, { longName = null, shortNames = [] } = {}) {
   const tail = ' short ([a-z0-9][a-z0-9-]{0,39}) (?:draft )?\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}(?::\\d{2}(?:-\\d+)?)?\\s*$'
@@ -30,7 +38,9 @@ export function listOf(name, { longName = null, shortNames = [] } = {}) {
     if (m) return `short:${m[1]}`
   }
   const m = new RegExp(tail).exec(String(name))
-  return m && shortNames.includes(m[1]) ? `short:${m[1]}` : 'main'
+  if (m && shortNames.includes(m[1])) return `short:${m[1]}`
+  const prefix = prefixOf(name)
+  return longName && prefix === longName ? 'main' : prefix
 }
 
 /** The inventory Lua writes: key=value lines; timeline= and clip= rows are tab separated. */
@@ -111,7 +121,37 @@ export function planPrune(inv, { keepNewest = 3, pattern = DEFAULT_PATTERN, rawD
     else dropClips.push(c)
   }
   if (!inv.timelines.length && !problems.length) problems.push('Resolve reported no timelines: nothing to plan')
-  return { problems, keep, drop, otherKept: others.length, clipsTotal, dropClips, rawKept, noPathKept, lists: seen.size }
+  return { problems, keep, drop, otherKept: others.length, clipsTotal, dropClips, rawKept, noPathKept, lists: seen.size, usedClips: [...used] }
+}
+
+/** The per-build clip folders a build writes (stable.mjs buildClipDir): clips-<MMDD-HHMM>. */
+export const CLIP_DIR = /^clips-\d{4}-\d{4}$/
+
+/** The clips-<stamp> folders under each root, down to depth levels. Reads the disk; nothing is changed. */
+export function findClipFolders(roots, depth = 4) {
+  const found = new Set()
+  const walk = (dir, left) => {
+    let entries = []
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }) } catch { return }
+    for (const e of entries) {
+      if (!e.isDirectory()) continue
+      const full = path.join(dir, e.name)
+      if (CLIP_DIR.test(e.name)) found.add(full)
+      else if (left > 1 && !e.name.startsWith('.') && e.name !== 'node_modules') walk(full, left - 1)
+    }
+  }
+  for (const r of roots) if (r) walk(r, depth)
+  return [...found].sort()
+}
+
+/**
+ * The folders (from findClipFolders) that no timeline staying in Resolve uses: none of the clips in plan.usedClips
+ * (kept timelines and hand-made ones) has its file under the folder. A folder no timeline ever used is listed too.
+ */
+export function unusedClipFolders(inv, plan, folders) {
+  const used = new Set(plan.usedClips)
+  const files = inv.clips.filter((c) => used.has(c.uid) && c.file).map((c) => path.resolve(c.file))
+  return folders.filter((d) => !files.some((f) => f.startsWith(path.resolve(d) + path.sep)))
 }
 
 const shortName = (c) => c.name || path.basename(c.file)
@@ -132,6 +172,7 @@ export function formatPlan(plan, { apply = false } = {}) {
   for (const c of plan.dropClips) out.push(`    drop  ${shortName(c)}  (${c.file})`)
   if (plan.rawKept.length) out.push(`  ${plan.rawKept.length} unused clip(s) under a raw folder stay: ${plan.rawKept.map(shortName).join(', ')}`)
   if (plan.noPathKept.length) out.push(`  ${plan.noPathKept.length} unused clip(s) with no file (generators, titles) stay`)
+  if (plan.oldFolders?.length) out.push(`  ${plan.oldFolders.length} old per-build clip folder(s) on disk that no kept timeline uses (nothing deleted):`, ...plan.oldFolders.map((d) => `    ${d}`))
   out.push(apply ? '  Files on disk are never deleted; the clips leave the Media Pool only.' : '  Dry run: nothing changed. Run again with --apply to delete the rows marked drop.')
   return out
 }

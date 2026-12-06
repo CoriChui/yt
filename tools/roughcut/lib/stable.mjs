@@ -23,25 +23,36 @@ export function fileHash8(file) {
   return h.digest('hex').slice(0, 8);
 }
 
+const p2 = (n) => String(n).padStart(2, '0');
+
 /**
- * A hard link to `file` named <base>-<hash of its content>.<ext> next to it (a copy when linking
- * fails), and the older <base>-<hash8>.<ext> links removed. `hash` can be given when the content
- * hash is already known (any string that changes with the content).
+ * The folder one build puts its linked clips in: <dir>/clips-<MMDD-HHMM>, stamped like the timeline name.
+ * A later build with other content gets another folder (or another hashed name), so a timeline already in
+ * Resolve never loses a file it points at.
  */
-export function contentName(file, hash = null) {
+export function buildClipDir(dir, now = new Date()) {
+  return path.join(dir, `clips-${p2(now.getMonth() + 1)}${p2(now.getDate())}-${p2(now.getHours())}${p2(now.getMinutes())}`);
+}
+
+/**
+ * A hard link to `file` named <base>-<hash of its content>.<ext> (a copy when linking fails), next to it or, with
+ * `into`, in that folder (made if missing). Older <base>-<hash8>.<ext> files are never removed: an older timeline
+ * in Resolve may point at them. `hash` can be given when the content hash is already known (any string that
+ * changes with the content).
+ */
+export function contentName(file, hash = null, { into = null } = {}) {
   const ext = path.extname(file);
   const base = path.basename(file, ext);
-  const dir = path.dirname(file);
+  const dir = into ?? path.dirname(file);
   const out = path.join(dir, `${base}-${hash ? hex8(hash) : fileHash8(file)}${ext}`);
   if (!fs.existsSync(out)) {
+    fs.mkdirSync(dir, { recursive: true });
     try {
       fs.linkSync(file, out);
     } catch {
       fs.copyFileSync(file, out);
     }
   }
-  const mine = new RegExp(`^${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-[0-9a-f]{8}${ext.replace('.', '\\.')}$`);
-  for (const f of fs.readdirSync(dir)) if (mine.test(f) && path.join(dir, f) !== out) fs.rmSync(path.join(dir, f), { force: true });
   return out;
 }
 

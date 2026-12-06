@@ -76,11 +76,25 @@ yt cut prune-resolve --apply    # deletes exactly what the dry run listed
 
 Run the dry run first and read the list. Resolve is opened, playback stopped and the project loaded as for an import.
 
-- The newest `resolve.prune.keepNewest` timelines stay (3 by default), and `--keep N` overrides it for one run. The count is per list: the long video's timelines and each Short's (any timeline named `<long cut name> short <name> <date> <time>`, even after its folder is gone) each keep their own newest N, so Short builds never push the long video's timelines out. With Shorts in the project, the plan tags each row with its list. The timeline that is open always stays.
+- The newest `resolve.prune.keepNewest` timelines stay (3 by default), and `--keep N` overrides it for one run. The count is per name prefix, the name without its stamp and without `draft`: `booth-retime-pvc` and a preview `booth-retime-pvp` each keep their own newest N. A Short's timelines (`<long cut name> short <name> <date> <time>`, even after its folder is gone) are their own list too, so Short builds never push the long video's timelines out. With more than one list in the project, the plan tags each row with its list. The timeline that is open always stays.
 - Only timelines whose name ends in a build stamp are candidates (`resolve.prune.pattern`). A timeline you made by hand is never touched, and its clips count as in use.
 - A Media Pool clip is dropped only when no timeline that stays uses it. Clips under the `paths.raw` folders (raw, casts, voice) are never dropped, and neither are pool items with no file (generators, titles).
-- The files on disk are never deleted. Clips leave the Media Pool only.
+- The files on disk are not deleted. Clips leave the Media Pool only. The plan does list the old per-build clip folders (see below) that no kept timeline uses; they go only with `--apply --delete-old-clip-folders`.
 - It works on the project named by `resolve.project` (the video's slug by default). With another project open it saves that one and loads the video's, as the import does, and never changes the other project. A missing project is refused unless `resolve.createProject` is true.
+
+### Prune after every import
+
+`resolve.prune.afterImport` (default `false`) makes `yt build --resolve` run the same prune with `--apply` right after a clean import, keeping `resolve.prune.keepNewest` per name prefix. It is off by default because it deletes from the owner's Resolve project; turn it on in the video's `video.json` when you want the project to hold only the newest timelines. If the prune fails, the import still counts, and the build output says to run `yt cut prune-resolve`. It never deletes files on disk.
+
+## Clip folders per build
+
+A build links the voice and the captions overlay into a folder of its own, `clips-<MMDD-HHMM>` next to the source file, stamped like the timeline name. Older folders are never touched, so an older timeline in Resolve keeps its clips after a new build. (The cue, music, clip sound, slate and speed-change files already carry a content hash in their names and are never deleted.) Two builds in the same minute share a folder, but a file with other content has another name, so nothing is overwritten.
+
+These folders pile up. `yt cut prune-resolve` lists the ones no kept timeline uses. To remove them, run `yt cut prune-resolve --apply --delete-old-clip-folders`: only those listed folders are deleted, after Resolve dropped the old timelines.
+
+## If the import times out
+
+The build says `the import timed out: no report from the import script within N s`. Resolve is almost always playing back or has a dialog open. Stop playback, close the dialog, run again. The click is stopped when the time runs out, so nothing stays queued, except a Short's once file (see above). `resolve.waitSec` sets the wait.
 
 How it works: the Lua script `tools/roughcut/resolve/prune.lua` only reads Resolve and lists its timelines and clips. The plan is made in `tools/roughcut/lib/prune.mjs`. With `--apply` the script runs again and deletes the timelines and clips the plan named, by id. It runs through the same menu script as the import, so run `yt cut install-resolve` once and restart Resolve after you update the foundation. The copy in Resolve's script folder only changes when you run that command, so an older copy keeps the old behaviour until then.
 

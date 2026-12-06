@@ -307,6 +307,7 @@ test('runResolve marks a click that got no report in time as timed out', async (
   const r = await runResolve({ fcpxml: '/x.fcpxml', project: 'p', scriptName: 'yt_import', waitSec: 1, expected: 'T' }, deps)
   assert.equal(r.ok, false)
   assert.equal(r.timedOut, true)
+  assert.match(r.output, /the import timed out: no report from the import script within 1 s\. Resolve is probably playing back or has a dialog open: stop playback/)
 })
 
 test('a portrait cut runs focus before honesty; a landscape cut keeps its order', () => {

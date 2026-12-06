@@ -174,3 +174,22 @@ test('a Short click that timed out keeps the once file and says the import may s
   assert.match(r.output, /Resolve did not answer in time; the Short import may still run\. Check the timelines before pruning\./)
   assert.equal(fs.readFileSync(f.next, 'utf8'), 'LONG')
 })
+
+test('resolve.prune.afterImport prunes after a clean import, and a failed prune never fails the import', async () => {
+  const f = folder()
+  const s = shortCase(f)
+  const calls = []
+  const on = { ...s.config, resolve: { ...s.config.resolve, prune: { keepNewest: 1, afterImport: true } } }
+  const ok = async () => ({ ok: true, output: 'ok', notes: [] })
+  const deps = (prune) => ({ run: ok, machineFor: () => ({}), installed: () => f.next, scriptText: () => NEW_SCRIPT, prune })
+  const r = await importStep({ root: f.dir, ...s, config: on }, deps(async (o) => { calls.push(o.config.resolve.prune.keepNewest); o.log('  keep  X'); return 0 }))
+  assert.equal(r.ok, true)
+  assert.deepEqual(calls, [1])
+  assert.match(r.output, /prune after import done:\n  keep  X/)
+  const bad = await importStep({ root: f.dir, ...s, config: on }, deps(async () => { throw new Error('Resolve gone') }))
+  assert.equal(bad.ok, true)
+  assert.match(bad.output, /did not finish/)
+  const off = await importStep({ root: f.dir, ...s }, deps(async () => { calls.push('off'); return 0 }))
+  assert.equal(off.ok, true)
+  assert.deepEqual(calls, [1], 'off by default')
+})
