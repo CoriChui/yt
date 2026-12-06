@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "memes/proposal.json",
-  "description": "The memes suggested for the current cut. after is a beat number of that cut; at is a timeline time in seconds (sounds only). pick is the index of the chosen candidate.",
+  "description": "The memes suggested for the current cut. after is a beat number of that cut; at is a timeline time in seconds (sounds only); anchor is the word a sound follows in the middle of a line (word, nth from 1), placed with yt meme gap. pick is the index of the chosen candidate.",
   "type": "object",
   "required": ["memes"],
   "properties": {
@@ -18,6 +18,7 @@
           "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
           "after": { "type": "integer", "minimum": 1 },
           "at": { "type": ["number", "null"], "minimum": 0 },
+          "anchor": { "type": "object", "required": ["word"], "properties": { "word": { "type": "string", "minLength": 1 }, "nth": { "type": "integer", "minimum": 1 } }, "additionalProperties": false },
           "why": { "type": "string" },
           "pick": { "type": "integer", "minimum": 0 },
           "candidates": {

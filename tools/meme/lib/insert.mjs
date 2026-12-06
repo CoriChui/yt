@@ -77,7 +77,7 @@ export function insertMemes(raw, motion, proposal, { memeDir, videoDir = null, b
     const old = m.at ?? Math.min(b.voiceEnd ?? b.end, b.end)
     const t = m.at == null ? old + clips.filter((c) => c.after < m.after).reduce((a, c) => a + secOf(c), 0) : old + shift(old)
     map[m.n] = round(t)
-    cues.push({ at: round(t), file: basename(m.file), meme: m.id, gain: 0 })
+    cues.push({ at: round(t), file: basename(m.file), meme: m.id, gain: 0, ...(m.anchor ? { anchor: m.anchor } : {}) })
   }
   if (cues.length) cut.sfx = cues
 

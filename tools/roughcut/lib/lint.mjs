@@ -4,7 +4,9 @@ import { validate } from '../../core/lib/validate.mjs'
 import { existsSync } from 'node:fs'
 import { expandHome } from '../../core/lib/project.mjs'
 import { memeSettings } from '../../meme/lib/py.mjs'
-import { vaultIds } from '../../meme/lib/vault.mjs'
+import { memeDir, vaultIds } from '../../meme/lib/vault.mjs'
+import { memeOverSpeech } from '../../meme/lib/gap.mjs'
+import { join } from 'node:path'
 import { standinFlagProblem } from '../../motion/lib/standin.mjs'
 import { mergeSpeech } from '../../audio/lib/music-duck.mjs'
 import { musicFollowWarnings } from '../../audio/lib/music-follow.mjs'
@@ -45,6 +47,22 @@ export function rawPlacer(raw, config) {
     const source = b?.src && s?.span?.inSec != null ? ` (source ${b.src} ${fmtSource(s.span.inSec)})` : ''
     return `beat ${i + 1}${b?.label ? ` "${b.label}"` : ''} at ${fmtTimeline(s?.start ?? 0)}${source}`
   }
+}
+
+// A meme sound plays in silence after the voice, never under it. Only with the timed voice (speech spans): before it is
+// timed there is no real speech to test. A sound whose file length is unknown is skipped.
+function memeSpeechProblems(raw, { config, speech, fileSec }) {
+  const cues = Array.isArray(raw?.sfx) ? raw.sfx : []
+  if (!speech || !cues.some((c) => typeof c?.meme === 'string')) return []
+  const dir = memeDir(config)
+  const timed = []
+  for (const c of cues) {
+    if (typeof c?.meme !== 'string' || typeof c.file !== 'string') continue
+    const at = Number(c.at)
+    const durSec = fileSec(join(dir, c.file))
+    if (Number.isFinite(at) && durSec) timed.push({ name: c.meme, at, durSec })
+  }
+  return memeOverSpeech(timed, speech).map((x) => `meme sound "${x.name}" at ${fmtTimeline(x.at)} plays over the voice (${fmtTimeline(x.from)} to ${fmtTimeline(x.to)}). A meme sound goes in silence after the voice; for one after a word mid-line, set its anchor and run yt meme gap`)
 }
 
 // Meme beats and meme cues: the id is in the vault and the file is there. The vault is read only when the cut
@@ -183,6 +201,7 @@ export function lint(raw, { config, vault = null, motion = [], speech = null, mu
     problems.push(...e.message.split('\n').slice(1).map(s => s.trim()).filter(Boolean))
   }
   problems.push(...memeProblems(raw, { config, vault, where: rawPlacer(raw, config) }))
+  problems.push(...memeSpeechProblems(raw, { config, speech, fileSec: musicFileSec }))
   problems.push(...cloneMarkProblems(raw, { lines: cloned ?? clonedLines({ config, root }), vendorNames: config.packaging?.vendorNames ?? [], where: rawPlacer(raw, config) }))
   // the motion shots: a standin flag is true or false, nothing else
   for (const shot of motion ?? []) {
