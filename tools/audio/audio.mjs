@@ -9,6 +9,7 @@
 //                                                  and the cut's music: cues, cues under the voice, subscription tracks and their condition
 // yt audio transcribe <voice> [--glossary file] [--out folder]    words.json, srt and txt from whisper.cpp (audio.model)
 // yt audio script-check <words.json> [script.txt]  what was said against the script (default voiceover.txt)
+// yt audio said <words.json> [cut.json]           a built video's transcript against the cut: every line whole, in its own beat, its own words, once
 // yt audio script [cut.json]                      voiceover.txt (what the owner reads) and the cue sheet
 // yt audio retime <words.json> [--write]          each beat timed to its line in the recording; --write applies it
 // yt audio tighten [cut.json] [--write]          close the dead air after lines once the voice is timed: idle tails trimmed, moving tails sped up (<= audio.tighten.maxSpeed); proposal in <output>/audio/tighten.json; --write applies it
@@ -40,6 +41,7 @@ import { expandHome, loadConfigOrExit, resolveProjectRoot } from '../core/lib/pr
 import { shortOfFile, withList } from '../core/lib/short.mjs';
 import { SHAPE_FIX, checkWhisperModel } from '../doctor/lib/checks.mjs';
 import { compare, formatCompare } from './lib/align.mjs';
+import { saidLines } from './lib/said.mjs';
 import { isFree } from '../core/lib/free-voice.mjs';
 import { audioDir, cleanupArgs, fixArgs, measureArgs, dtwOn, modelPath, outputProblem, whisperArgs, whisperInputArgs } from './lib/args.mjs';
 import { splitCaptions, toSrt } from './lib/captions.mjs';
@@ -79,7 +81,7 @@ import { shotView } from '../roughcut/lib/shot-view.mjs';
 import { ocrCache } from '../roughcut/lib/ocr.mjs';
 import { sampleText } from '../roughcut/verify.mjs';
 
-const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | shape <file> [--tempo X] [--lift Y] [--pace pace.json] | level <file> | calibrate <voice> <words.json> | loudness <file> [--fix] | clicks <voice> [words.json] [--fix] | mixcheck <export> [--json] | transcribe <voice> [--glossary file] [--out folder] | script-check <words.json> [script.txt] | retime <words.json> [cut.json] [--write] | tighten [cut.json] [--write] | captions [words.json] [cut.json] | picture [cut.json] [--draft] | times [cut.json] [--draft] | sfx list|check [cut.json]|index|inbox [<zip|folder>]|gen "<prompt>"|find <words...> [--limit N]|apply [cut.json] [--write]|studio [cut.json] [--port N] | music add|inbox|index|find|spots [cut.json] [--json]|apply [cut.json] [--write]|stems <id> [--from <bundle>] [--keep a,b]|extend <id> --sec S';
+const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | shape <file> [--tempo X] [--lift Y] [--pace pace.json] | level <file> | calibrate <voice> <words.json> | loudness <file> [--fix] | clicks <voice> [words.json] [--fix] | mixcheck <export> [--json] | transcribe <voice> [--glossary file] [--out folder] | script-check <words.json> [script.txt] | said <words.json> [cut.json] | retime <words.json> [cut.json] [--write] | tighten [cut.json] [--write] | captions [words.json] [cut.json] | picture [cut.json] [--draft] | times [cut.json] [--draft] | sfx list|check [cut.json]|index|inbox [<zip|folder>]|gen "<prompt>"|find <words...> [--limit N]|apply [cut.json] [--write]|studio [cut.json] [--port N] | music add|inbox|index|find|spots [cut.json] [--json]|apply [cut.json] [--write]|stems <id> [--from <bundle>] [--keep a,b]|extend <id> --sec S';
 
 function fail(msg) {
   console.error(`yt audio: ${msg}`);
@@ -940,7 +942,28 @@ async function times(ctx, argv) {
   console.log(`yt audio times: ${words} word time(s) for ${Object.keys(shots).length} shot(s)${v.kind === 'draft' ? ' (draft voice, not a recording)' : ''}, wrote ${out}`);
 }
 
-const COMMANDS = { shape, level, calibrate, tighten, times, sfx: (ctx, argv) => sfx(ctx, argv, { fail, readCutFile, voiceFile }), music: (ctx, argv) => music(ctx, argv, { fail, readCutFile }), picture, script, retime, captions, cleanup, loudness, clicks, mixcheck, transcribe, 'script-check': scriptCheck };
+// The words are of the video itself (yt audio transcribe <the built video>), so the times are timeline times.
+function said(ctx, argv) {
+  const { pos } = parseArgs(argv, {});
+  const got = jsonArgs(ctx, pos);
+  if (!got.wordsFile || pos.length > 2) fail('usage: yt audio said <words.json> [cut.json]');
+  const { file, raw } = got.cut ?? readCutFile(ctx);
+  let lines;
+  try {
+    lines = saidLines(readWords(got.wordsFile), raw, { config: ctx.config });
+  } catch (e) {
+    fail(`${e.message}\nrun yt cut lint first`);
+  }
+  for (const l of lines) {
+    for (const p of l.problems) console.log(`${fmtTimeline(l.start)} beat ${l.beat} "${l.label}": ${p}`);
+    if (!l.problems.length && l.missing.length) console.log(`${fmtTimeline(l.start)} beat ${l.beat} "${l.label}": ok, heard differently: ${l.missing.join(' ')}`);
+  }
+  const bad = lines.filter((l) => l.problems.length).length;
+  console.log(`${lines.length - bad} of ${lines.length} lines whole and in their own beat`);
+  if (bad) fail(`${bad} line${bad === 1 ? '' : 's'} to look at in ${file}`);
+}
+
+const COMMANDS = { shape, level, calibrate, tighten, times, sfx: (ctx, argv) => sfx(ctx, argv, { fail, readCutFile, voiceFile }), music: (ctx, argv) => music(ctx, argv, { fail, readCutFile }), picture, script, retime, captions, cleanup, loudness, clicks, mixcheck, transcribe, 'script-check': scriptCheck, said };
 
 const [cmd, ...rest] = process.argv.slice(2);
 if (!Object.hasOwn(COMMANDS, cmd ?? '')) {

@@ -35,3 +35,7 @@ None ships. You write one for the reader you use. It is a module with two functi
 - A request with no answer is a finding. A missing answer is never a pass.
 
 `read` also writes `<output>/qa/batch/results.json`. Findings are not QA flags: they are a list to check by eye at their timeline times.
+
+## A helper's report
+
+The same holds for a helper that looked at frames. "All correct" with no frame named for each beat counts as not checked: send it back for the frame per beat.

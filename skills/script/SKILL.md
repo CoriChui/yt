@@ -21,6 +21,8 @@ In lines mode:
 3. **The writer.** Hand the job to `yt:script-writer`: the video folder path, the beats, the arguments above as the owner's words. Never two writers at once.
 4. **Show every version in full,** beat by beat with its timeline time, next to the line the cut has now if any, with lint's warnings and the open `[...]` questions. A bank line is never shown as the owner's words.
 5. **Record the pick only on the owner's words:** `picked` and `words` in `voice-draft.json`, and `edited` when they changed the line. Or give them the link from `yt voice pick`, where they pick and edit themselves; never pick there for them. Run `yt voice lint` again; a picked line may not keep a `[...]`.
-6. **Into the cut.** Send the picked lines to a fresh `yt:editor`, then `yt voice approve` and `yt voice claims` as always (`docs/how-to/approve-voice-lines.md`). A cloned reading keeps its `synthetic` mark.
+   A beat left at "None" goes back to the writer, who answers the owner's comment.
+6. **The passes.** With every line picked: a fresh writer for a talk pass, then one for a consistency pass, one at a time. The owner answers each on the page `yt voice pass` prints or with a yes; then `yt voice pass apply --write`. Never answer for them. `yt voice swap` changes one word everywhere the same way. The owner then reads the whole talk aloud, and their words go in with `yt voice talk --aloud` (`docs/how-to/hold-the-script-together.md`).
+7. **Into the cut.** Send the picked lines to a fresh `yt:editor`, then `yt voice approve` and `yt voice claims` as always (`docs/how-to/approve-voice-lines.md`). A cloned reading keeps its `synthetic` mark.
 
 Report under 10 lines. The how-to is `docs/how-to/draft-the-voice.md`.

@@ -184,6 +184,12 @@ test('draft in lines mode: facts, then a draft, with every mismatch named', (t) 
   assert.match(f.stage('lines').why, /2 of 2 lines not picked/)
   f.put('voice-draft.json', { beats: [{ label: 'one', versions: [], picked: 'v1' }, { label: 'two', versions: [], edited: 'x' }] }, '2026-11-20T02:00:00Z')
   assert.equal(f.stage('lines').state, 'done')
+  // no version taken: new ones from the owner's comment are the writer's turn, and once written it is the owner's again
+  f.put('voice-draft.json', { beats: [{ label: 'one', versions: [], picked: 'v1' }, { label: 'two', versions: [], none: { comment: 'x', exact: false } }] }, '2026-11-20T02:00:00Z')
+  assert.deepEqual([f.stage('lines').state, f.stage('lines').by], ['missing', 'agent'])
+  f.put('voice-draft.json', { beats: [{ label: 'one', versions: [], picked: 'v1' }, { label: 'two', versions: [], none: { comment: 'x', exact: false, answered: true } }] }, '2026-11-20T02:00:00Z')
+  assert.equal(f.stage('lines').state, 'owner')
+  f.put('voice-draft.json', { beats: [{ label: 'one', versions: [], picked: 'v1' }, { label: 'two', versions: [], edited: 'x' }] }, '2026-11-20T02:00:00Z')
   // the picked lines go into the cut: not a new draft
   f.put('cut.json', { beats: CUT.beats.map((b) => ({ ...b, voice: 'a line' })) }, '2026-11-25T00:00:00Z')
   assert.equal(f.stage('draft').state, 'done')

@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // yt capture status   the capture mode, the freeze kind and tracked paths, the open card, the counts, and a
 //                     warning when the tracked paths changed with no card open (an edit through the shell)
+// yt capture stepped <shots.json> [--only a,b] [--again]   film pages of this Mac on their own stepped clock, headless (stepped.mjs)
+// yt capture sound <shot.json> --cues <cues.json>           the sound of a stepped shot, mixed from its cue log
 // In a final video it prints the off line and exits 0. How-to: docs/how-to/capture-a-build.md.
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -9,6 +11,13 @@ import { clock, failer, shown, videoCapture } from './lib/cli.mjs'
 import { readFreeze, signature, trackedPaths } from './lib/freeze.mjs'
 import { readCards, readFlags, readPrompts, readState } from './lib/store.mjs'
 import { exitIfOff } from './lib/settings.mjs'
+
+// filming a page is not part of the capture switch: it works in both modes
+if (['stepped', 'sound'].includes(process.argv[2])) {
+  const m = await import('./stepped.mjs')
+  await (process.argv[2] === 'stepped' ? m.runStepped : m.runSound)(process.argv.slice(3))
+  process.exit(0)
+}
 
 // final mode: the off line before anything, even a usage error
 exitIfOff()

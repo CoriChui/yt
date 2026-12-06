@@ -21,6 +21,11 @@ A new rule from 2026-11-30, for lines mode only. The owner read scripts built fo
 - The `yt:script-writer` agent drafts two or three versions per beat. It makes templates from real spoken lines (`yt voice bank`) and fills them with the beat's facts (`voice-facts.json`). `docs/how-to/draft-the-voice.md` has the steps, `voice/moves.md` the moves.
 - The sample below still sets the rhythm and the words. A template bends to it.
 - Only listed facts. "I" needs the owner's own message. What only the owner knows stays in brackets until they answer.
+- Lines join by what happens. Not by a link word ("so now", "let's", "now that", "step two", "done", "turns out") and not by a wrap-up at the end. `speech.scripted` in `config.json` has the list lint marks.
+- A joke in about one beat in four, on a real failure only. The other lines plainly say what is next or what came of it.
+- A draft line from the owner, left as a comment, is rephrased with templates. With "keep my words" it only gets its grammar and syntax fixed.
+- A thing gets its plain name first, and keeps it.
+- The owner reads the whole talk aloud before a line counts as final.
 - No line reaches the cut without the owner's pick, in their words. After that, an agent doesn't rewrite it.
 - The owner reads the lines in the booth, or the clone reads them. A cloned line is marked `synthetic`.
 

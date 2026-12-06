@@ -67,7 +67,7 @@ export function planFrames(cut, { config, motion = null, motionKeys = currentMot
     if (keys === undefined) keys = motion?.file ? motionKeys(motion.file) : null
     return keys
   }
-  return read.beats.map((b, i) => {
+  const plan = read.beats.map((b, i) => {
     const raw = cut.beats[i]
     const n = i + 1
     const shot = shotFor.get(n)
@@ -113,6 +113,8 @@ export function planFrames(cut, { config, motion = null, motionKeys = currentMot
     }
     return footage()
   })
+  // a beat whose own shot is marked as not the real one yet (standin: why), whatever it is made of
+  return plan.map((p, i) => (cut.beats[i].standin && p.status === 'final' ? { ...p, status: 'standin', why: `not the real shot yet: ${cut.beats[i].standin}` } : p))
 }
 
 const stamp = (source) => {

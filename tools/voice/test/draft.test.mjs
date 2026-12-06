@@ -161,3 +161,25 @@ test('a version with the id of the line picked for another beat is named; the pi
   d.draft.beats[1].picked = '1a'
   assert.deepEqual(lintDraft(d).filter((w) => w.id === 'old-pick-id'), [])
 })
+
+test('scripted words come from the channel\'s list, and none with no list', () => {
+  const speech = { scripted: ['^so now\\b', '\\bturns out\\b'] }
+  const o = one('So now it broke, turns out.')
+  assert.deepEqual(lintDraft({ ...o, speech }).filter((w) => w.id === 'scripted').map((w) => w.detail), ['"So now", "turns out"'])
+  assert.deepEqual(lintDraft(o).map((w) => w.id), [])
+})
+
+test('one name per thing: the right name is not read as the wrong one inside it', () => {
+  const terms = [{ say: 'special attack', not: ['special', 'specials'], thing: true }]
+  const ids = (t) => lintDraft({ ...one(t), terms }).filter((w) => w.version === '1a').map((w) => w.id)
+  assert.deepEqual(ids('It has a special.'), ['term'])
+  assert.deepEqual(ids('The special attacks broke.'), ['not-shown'])
+  const o = one('The special attack broke.')
+  o.beats[0].picture = 'a special attack, close'
+  assert.deepEqual(lintDraft({ ...o, terms }).map((w) => w.id), [])
+})
+
+test('a line that opens on the same joining word as the line before', () => {
+  const o = many(3, (i) => ['So it broke.', 'So did this.', 'The rest is fine.'][i])
+  assert.deepEqual(lintDraft(o).filter((w) => w.id === 'repeat-opener').map((w) => [w.beat, w.version]), [['l1', '2a']])
+})

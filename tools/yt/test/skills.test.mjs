@@ -74,7 +74,7 @@ for (const { kind, name, where, text } of [...skills, ...commands]) {
 
 // The sort (workspace/features/command-skills/spec.md): a procedure loads on its own, an owner gate is typed.
 const GATES = ['idea', 'hook', 'candidates', 'packaging', 'memes', 'verdict', 'shipped']
-const PROCEDURES = ['build', 'paper-edit', 'moments', 'record-prep', 'script', 'scenario', 'voiceover', 'music', 'sfx', 'shorts', 'start', 'after-publish']
+const PROCEDURES = ['build', 'paper-edit', 'moments', 'record-prep', 'script', 'scenario', 'voiceover', 'music', 'sfx', 'shorts', 'start', 'after-publish', 'overnight']
 
 test('the owner gates are commands and the procedures and knowledge are skills', () => {
   const cmds = commands.map(c => c.name).sort()

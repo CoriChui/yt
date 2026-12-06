@@ -1204,7 +1204,7 @@ export async function check(I) {
     // music ducking under a draft speech file is not the recorded voice: a warning, so a final never has it silently
     if (musicSettings(I.config).draftSpeech) flag(beats[0], 'draft-speech-in-final', 'warn', `audio.music.draftSpeech is set (${musicSettings(I.config).draftSpeech}): the music ducks under that file, not the recorded voice; remove it once the voice is timed`, 0);
     // a stand-in shot or a leftover placeholder never reaches a final (not waivable)
-    for (const p of standinProblems({ beats, shotFor: I.shotFor })) flag(p.beat, 'standin-in-final', 'error', p.evidence);
+    for (const p of standinProblems({ beats, shotFor: I.shotFor, raw: I.raw })) flag(p.beat, 'standin-in-final', 'error', p.evidence);
     const scanned = await finalLeakScan(I, flag, flags.slice(), (items) => readText(I, items));
     if (scanned) meta.finalScan = scanned;
   }

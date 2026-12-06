@@ -17,6 +17,47 @@ export function bannedIn(text, opening) {
   return [...hits(t, opening?.bannedPhrases), ...(opening?.bannedPatterns ?? []).filter((p) => new RegExp(p, 'i').test(t)).map(() => 'it\'s not X, it\'s Y')]
 }
 
+/**
+ * The scripted-sounding parts of a line, as they stand in it: each pattern of the channel's `speech.scripted` (regular
+ * expressions, case-insensitive) that matches, in the order of the line. A channel with no list has none.
+ */
+export function scriptedIn(text, speech) {
+  const t = String(text ?? '').trim()
+  const got = (speech?.scripted ?? []).flatMap((p) => {
+    const m = t.match(new RegExp(p, 'i'))
+    return m && m[0].trim() ? [{ at: m.index + m[0].length - m[0].trimStart().length, text: m[0].trim() }] : []
+  })
+  got.sort((a, b) => a.at - b.at || b.text.length - a.text.length)
+  let end = -1
+  return got.filter((g) => {
+    if (g.at < end) return false
+    end = g.at + g.text.length
+    return true
+  }).map((g) => g.text)
+}
+
+/** Words a line says that the video calls something else: [{ said, say }]. terms: voice.terms, [{ say, not: [...] }]. */
+export function termsIn(text, terms) {
+  return (terms ?? []).flatMap((t) => {
+    // the right name often holds the wrong one ("special attack" and "special"), so it is taken out first
+    const rest = String(text ?? '').replace(new RegExp(`(^|[^a-z0-9])${escape(t.say)}s?(?=$|[^a-z0-9])`, 'gi'), '$1')
+    return hits(rest, t.not).map((said) => ({ said, say: t.say }))
+  })
+}
+
+/** The things a line names (voice.terms with thing: true) that `picture`, the cut's words for the shot, does not mention. */
+export function notShown(text, picture, terms) {
+  return (terms ?? []).filter((t) => t.thing && hits(text, [t.say, `${t.say}s`]).length && !hits(picture, [t.say, `${t.say}s`]).length).map((t) => t.say)
+}
+
+const LINKS = new Set(['but', 'so', 'also', 'and', 'now', 'then', 'anyway'])
+
+/** The lines that open on the same joining word as the line before: [{ i, word }]. texts: the lines in order. */
+export function repeatedOpeners(texts) {
+  const first = (t) => String(t ?? '').toLowerCase().match(/[a-z]+/)?.[0]
+  return texts.flatMap((t, i) => (i > 0 && LINKS.has(first(t)) && first(t) === first(texts[i - 1]) ? [{ i, word: first(t) }] : []))
+}
+
 /** How long a text of this many words takes to say at the opening pace (hookWpmMax words a minute), in whole seconds. */
 export const spokenSeconds = (words, opening) => Math.round((words * 60) / opening.hookWpmMax)
 

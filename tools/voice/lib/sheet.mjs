@@ -5,13 +5,16 @@ import { readCut } from '../../roughcut/lib/cut.mjs'
 import { fmtTimeline, timelineStarts } from '../../roughcut/lib/timeline.mjs'
 import { voiceRuns } from '../../roughcut/lib/voice-runs.mjs'
 
+const shownText = (b) => [b.label, b.scene, b.note, b.held, b.about, b.verify, b.namesShown].flat().filter((x) => typeof x === 'string').join(' ')
+
 /** Words a second that still sound like talk, not reading. */
 export const WORDS_PER_SEC = 2.3
 const PROMPTS = 3
 
 /**
- * [{ beat, label, start, sec, maxWords, scene, note, voice, ownSound, covered, facts }]; throws on a beat with no label or a label
+ * [{ beat, label, start, sec, maxWords, scene, note, picture, voice, ownSound, covered, facts }]; throws on a beat with no label or a label
  * used twice. A run-on line (voiceSpan) has the time of every beat it runs over; those beats are covered and take no line.
+ * picture is everything the cut says is on screen while the line runs.
  */
 export function sheetBeats(raw, config, facts) {
   const seen = new Set()
@@ -28,7 +31,7 @@ export function sheetBeats(raw, config, facts) {
     const sec = starts[end].end - starts[i].start
     return {
       beat: i + 1, label: b.label, start: starts[i].start, sec, maxWords: Math.floor(sec * WORDS_PER_SEC + 1e-6),
-      scene: b.scene ?? '', note: b.note ?? '', voice: b.voice ?? '', ownSound: b.ownSound === true, covered, facts: facts[b.label] ?? [],
+      scene: b.scene ?? '', note: b.note ?? '', picture: raw.beats.slice(i, end + 1).map(shownText).join(' '), voice: b.voice ?? '', ownSound: b.ownSound === true, covered, facts: facts[b.label] ?? [],
     }
   })
 }

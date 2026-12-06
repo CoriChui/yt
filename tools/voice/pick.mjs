@@ -65,8 +65,8 @@ export async function startPick({ config, draftFile, beats, frames = new Map(), 
   const bank = existsSync(f) ? loadBank(f) : null
   const state = () => {
     const draft = readDraft(draftFile)
-    const found = lintDraft({ draft, beats, bank, opening: config.speech?.opening })
-    return { title, beats: pickView(draft, beats, found).map((b) => ({ ...b, image: frames.has(b.label) })), count: pickCount(draft) }
+    const found = lintDraft({ draft, beats, bank, opening: config.speech?.opening, speech: config.speech, terms: config.voice?.terms })
+    return { title, beats: pickView(draft, beats, found, { speech: config.speech, terms: config.voice?.terms }).map((b) => ({ ...b, image: frames.has(b.label) })), count: pickCount(draft) }
   }
   const handle = async (req, res, segs, query) => {
     const key = segs.join('/')
@@ -82,7 +82,7 @@ export async function startPick({ config, draftFile, beats, frames = new Map(), 
       if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) return json(res, 415, { error: 'send JSON' })
       const pick = await readBody(req)
       // read, change and write with no await between them: two saves can't cross
-      writeDraft(draftFile, withPick(readDraft(draftFile), pick))
+      writeDraft(draftFile, withPick(readDraft(draftFile), pick, beats))
       return json(res, 200, state())
     }
     return notFound(res)
@@ -123,5 +123,5 @@ export async function runPickPage(args, { fail, project, loadBeats }) {
   process.on('SIGINT', () => server.close())
   await server.closed
   const n = pickCount(readDraft(draftFile))
-  console.log(`${n.picked} picked, ${n.open} open, ${n.silent} silent`)
+  console.log(`${n.picked} picked, ${n.open} open, ${n.silent} silent${n.none ? `, ${n.none} with none taken (the writer's turn)` : ''}`)
 }

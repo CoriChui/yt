@@ -115,6 +115,7 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 - A helper that starts a long job (a render, a build) waits for it in the foreground until the process ends, and never ends its turn while its job runs.
 - Measure with `yt tokens`. Idle gaps of over 5 minutes at a large context cost the most, so batch messages to a running agent. See `docs/how-to/keep-token-use-down.md`.
 - Brief every agent like a peer: the goal, the files, what is ruled out, and the exact report you want (timeline times, gate result, timeline name, frames to check).
+- A helper's "all correct" with no frame named for each beat counts as not checked. Send it back for the frame per beat.
 - Reviewers get the material, not your conclusion. An agent handed a hypothesis tends to confirm it.
 - One writer per file at a time. Never two agents editing the cut list at once.
 - Background research writes a self-contained report to the owner's reports folder; the chat gets a one-line summary and the path.
