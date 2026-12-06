@@ -36,6 +36,8 @@ A capture can freeze for minutes and still look like footage. `yt cut verify --s
 
 A raw recording whose picture changes less than once a second is a held picture. Cut it short, or give the beat a `held` label whose text is on screen. The `still-picture` rule is an error on `artifact` and `person` beats over 3 s, and the label is not a waiver: the error stays unless the text is on screen.
 
+Game footage can carry a full-frame flash (a red hit flash for 2 or 3 frames, every second or two) and a clip shorter than its slot can be played again from its start by a build script. Both slipped past QA once and were found by eye. `full-frame-flash` reads the mean colour of every preview frame and flags a burst of 6 frames or fewer where the whole frame jumps in brightness or turns one colour (a warning for one, an error for two or more in a beat). Mark a designed flash with `"flashOk": true` on the beat. `picture-loops-back` flags a footage beat whose picture jumps back to a frame it showed over 0.5 s earlier. `yt` never loops a clip: a short preview part holds its last frame and the timeline refuses a read past the end of the file. Start the clip earlier in the recording instead. `slow-mo-held-frames` flags a beat marked `"slowmo": true` (or at a speed under 1) whose frames repeat: slow-mo is the recording played at speed 1.
+
 A clip whose own sound is unwanted needs `mute: true`. The timeline then plays a silent copy, and focus renders and previews carry none.
 
 ## Privacy

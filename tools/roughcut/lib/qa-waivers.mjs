@@ -39,6 +39,8 @@ export const RULES = [
   'sound-off',
   // repeated footage
   'replayed-footage', 'same-moment-zoom',
+  // a whole-frame flash, the picture looping back inside a beat, held frames in slow-mo
+  'full-frame-flash', 'picture-loops-back', 'slow-mo-held-frames',
   // a speed that yt audio tighten or retime set (a note)
   'speed-note',
   // the picture shows a later chapter of its film than the voice names
