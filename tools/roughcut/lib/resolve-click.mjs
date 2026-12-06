@@ -206,7 +206,7 @@ export async function runResolve(spec, deps) {
   // timedOut: the click went out but no report came; the script may still run later
   if (!got) {
     const dialog = deps.dialogOpen ? (await deps.dialogOpen()) === true : false
-    const why = dialog ? `no report from the import script within ${spec.waitSec} s, and a dialog is open in Resolve: close it, then run again (the click was stopped)` : `no report from the import script within ${spec.waitSec} s: is playback stopped, and is the script installed (yt cut install-resolve)?`
+    const why = dialog ? `the import timed out: no report from the import script within ${spec.waitSec} s, and a dialog is open in Resolve. Close the dialog, then run again (the click was stopped)` : `the import timed out: no report from the import script within ${spec.waitSec} s. Resolve is probably playing back or has a dialog open: stop playback, close any dialog, then run again. If it keeps happening, check the script is installed (yt cut install-resolve)`
     return { ...fail(why), timedOut: true }
   }
   await deps.sleep(1000) // let the script finish writing

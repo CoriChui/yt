@@ -105,7 +105,7 @@ export async function runTask({ task, luaFile, spec, config, waitSec = 120 }, de
     deps.remove(taskFile)
   }
   if (!got && missing === menuPaths(config.resolve.scriptName).length) return { ok: false, why: `Workspace > Scripts has no ${config.resolve.scriptName}: run yt cut install-resolve, then restart Resolve once` }
-  if (!got) return { ok: false, why: `no report within ${waitSec} s: is playback stopped, and was Resolve restarted once after yt cut install-resolve?` }
+  if (!got) return { ok: false, why: `timed out: no report within ${waitSec} s. Resolve is probably playing back or has a dialog open: stop playback, close any dialog, then run again. If it keeps happening, restart Resolve once after yt cut install-resolve` }
   await deps.sleep(500)
   return { ok: true, text: deps.readReport() }
 }
