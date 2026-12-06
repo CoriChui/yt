@@ -28,6 +28,11 @@
 // warnings about a voice draft and the page the owner picks lines on. See draft.mjs, pick.mjs and docs/how-to/draft-the-voice.md.
 // yt voice edit set|replace|clear|show|render|apply, yt voice when <beat> "phrase" | --at <time>: word-level edits of recorded lines,
 // a new take for a line, and beat + phrase to timeline time (edit.mjs, docs/how-to/edit-voice-lines.md).
+// yt voice talk [--aloud "<words>"] | pass [check | yes | apply [--write]] [--port N] | swap "<old>" "<new>"
+// After the picks: the whole script in order to read aloud, a pass that proposes line changes with a before and after page, and a
+// word swapped over every line. See pass.mjs and docs/how-to/hold-the-script-together.md.
+// yt voice pace [cut.json] [--booth] [--shots <file>] [--estimate] [--write]   beat lengths from the guide voice: room in the
+// booth, pauses by kind, shots cut to the phrase (pace.mjs, docs/how-to/pace-a-cut-before-the-voice.md).
 // yt voice clone read|revoice|mark|apply|takes: the owner's cloned voice (clone.mjs, docs/how-to/clone-the-voice.md).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -146,6 +151,15 @@ function assemble(args) {
   console.log('next: yt audio cleanup, yt audio loudness --fix, yt audio transcribe, yt audio script-check, yt audio retime (docs/how-to/record-the-voice.md)')
 }
 
+// A warning only: reading the lines aloud before the booth is the owner's step, and the booth opens anyway.
+async function aloudWarning(root, raw) {
+  const { aloudProblem } = await import('./lib/talk.mjs')
+  const file = join(root, 'voice-aloud.json')
+  const texts = (raw.beats ?? []).filter((b) => b?.ownSound !== true).map((b) => String(b?.voice ?? '').trim()).filter(Boolean)
+  const why = aloudProblem(texts, existsSync(file) ? readJson(file, 'voice-aloud.json') : null)
+  if (why) console.log(`warning: ${why}`)
+}
+
 async function booth(args) {
   const pos = []
   let port
@@ -164,8 +178,10 @@ async function booth(args) {
   if (noShort) fail(noShort)
   if (!existsSync(cutFile)) fail(`no cut list at ${cutFile}`)
   const { runBooth } = await import('./booth.mjs')
+  const raw = readJson(cutFile, 'the cut list')
+  if (config.voice?.mode !== 'free') await aloudWarning(root, raw)
   try {
-    await runBooth({ root, config, cutFile, raw: readJson(cutFile, 'the cut list') }, { port })
+    await runBooth({ root, config, cutFile, raw }, { port })
   } catch (e) {
     fail(e.message)
   }
@@ -193,4 +209,8 @@ else if (sub === 'bank') (await import('./draft.mjs')).runBank(rest)
 else if (sub === 'sheet') (await import('./draft.mjs')).runSheet(rest)
 else if (sub === 'lint') (await import('./draft.mjs')).runLint(rest)
 else if (sub === 'pick') await (await import('./draft.mjs')).runPick(rest)
-else fail('usage: yt voice approve [--base cut.json] [--changes file.json] [--out file.json] | yt voice claims [--cut cut.json] | yt voice booth [cut.json] [--port N] | yt voice assemble [--allow-missing] | yt voice build-listener | yt voice free record|trims|approve|reject|build|retime|status | yt voice edit set|replace|clear|show|render|apply | yt voice when <beat> "phrase" | yt voice clone read|revoice|mark|apply|takes | yt voice bank [--part N | --situation <name>] | yt voice sheet [cut.json] | yt voice lint [voice-draft.json] | yt voice pick [voice-draft.json] [--port N]')
+else if (sub === 'talk') await (await import('./draft.mjs')).runTalk(rest)
+else if (sub === 'pass') await (await import('./draft.mjs')).runPass(rest)
+else if (sub === 'pace') await (await import('./draft.mjs')).runPace(rest)
+else if (sub === 'swap') await (await import('./draft.mjs')).runSwap(rest)
+else fail('usage: yt voice approve [--base cut.json] [--changes file.json] [--out file.json] | yt voice claims [--cut cut.json] | yt voice booth [cut.json] [--port N] | yt voice assemble [--allow-missing] | yt voice build-listener | yt voice free record|trims|approve|reject|build|retime|status | yt voice edit set|replace|clear|show|render|apply | yt voice when <beat> "phrase" | yt voice clone read|revoice|mark|apply|takes | yt voice bank [--part N | --situation <name>] | yt voice sheet [cut.json] | yt voice lint [voice-draft.json] | yt voice pick [voice-draft.json] [--port N] | yt voice talk [--aloud "<words>"] | yt voice pass [check | yes --words "<words>" | apply [--write]] [--port N] | yt voice swap "<old>" "<new>" | yt voice pace [cut.json] [--booth] [--shots <file>] [--estimate] [--write]')

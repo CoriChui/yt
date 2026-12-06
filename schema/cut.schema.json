@@ -570,6 +570,11 @@
             "type": "boolean",
             "description": "One short preview of the finished artifact in the opening, said plainly in the voice. yt cut honesty checks its place, length and words."
           },
+          "standin": {
+            "type": "string",
+            "minLength": 1,
+            "description": "This beat's shot is not the real one yet, and why, in a few words (\"bot play, the owner's run is not recorded\", \"no sound\"). The storyboard marks it and a final refuses it (standin-in-final)."
+          },
           "synthetic": {
             "type": "string",
             "minLength": 1,

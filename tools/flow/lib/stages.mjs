@@ -217,6 +217,8 @@ const READ = {
     const draft = readJson(join(c.root, 'voice-draft.json'))
     if (!arr(draft?.beats).length) return owner('no lines to pick yet', '')
     const open = arr(draft.beats).filter((b) => b.picked === undefined && b.edited === undefined).map((b) => b.label)
+    const noneOf = arr(draft.beats).filter((b) => open.includes(b.label) && b.none && !b.none.answered).map((b) => b.label)
+    if (open.length && noneOf.length === open.length) return missing(`the owner took no version for ${list(noneOf, 3)}`, 'the yt:script-writer agent writes new versions from their comments (docs/how-to/draft-the-voice.md)', { evidence: true })
     if (open.length) return owner(`${open.length} of ${draft.beats.length} lines not picked: ${list(open, 3)}`, 'yt voice pick, and give the owner the page link', { evidence: true })
     return done('every line is picked')
   },

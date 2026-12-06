@@ -14,6 +14,8 @@ header > div, main { max-width: 1040px; margin: 0 auto; }
 header > div { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: baseline; }
 h1 { font-size: 20px; margin: 0; }
 #count { color: var(--mute); font-variant-numeric: tabular-nums; }
+header button { font: inherit; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 8px; padding: 4px 12px; cursor: pointer; }
+#out { margin-top: 12px; min-height: 180px; }
 header label { margin-left: auto; color: var(--mute); font-size: 14px; }
 article { display: grid; grid-template-columns: 280px 1fr; gap: 20px; padding: 22px 0; border-bottom: 1px solid var(--line); }
 @media (max-width: 760px) { article { grid-template-columns: 1fr; } }
@@ -26,6 +28,8 @@ h2 span { color: var(--mute); font-weight: 400; font-variant-numeric: tabular-nu
 .v[aria-pressed="true"] { border-color: var(--ok); }
 .v b { color: var(--mute); font-weight: 500; }
 .v small { display: block; color: var(--mute); font-size: 13px; }
+.v mark { background: color-mix(in srgb, var(--bad) 28%, transparent); color: inherit; padding: 0 2px; border-radius: 3px; }
+.v u { text-decoration: none; color: var(--ok); font-size: 13px; margin-right: 6px; }
 .v small.w { color: var(--bad); }
 :focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 .mine { display: grid; gap: 8px; margin-top: 12px; }
@@ -35,12 +39,13 @@ textarea, input[type="text"] { font: inherit; color: var(--fg); background: var(
 .row button { font: inherit; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
 .msg { color: var(--mute); font-size: 14px; }
 .over { color: var(--bad); }
-.hide { display: none; }
+.keep { display: inline-flex !important; gap: 8px; align-items: center; }
+.hide { display: none !important; }
 </style>
 </head>
 <body>
-<header><div><h1 id="title">Pick the lines</h1><span id="count"></span><label><input type="checkbox" id="open"> only the open ones</label></div></header>
-<main id="list"></main>
+<header><div><h1 id="title">Pick the lines</h1><span id="count"></span><label><input type="checkbox" id="open"> only the open ones</label><button type="button" id="copy">Copy picks</button><span class="msg" id="copied" role="status"></span></div></header>
+<main><textarea id="out" class="hide" readonly></textarea><div id="list"></div></main>
 <script>
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -49,12 +54,25 @@ const el = (tag, props = {}, ...kids) => {
   return e;
 };
 const time = (s) => `${Math.floor(Math.round(s * 10) / 600)}:${((Math.round(s * 10) % 600) / 10).toFixed(1).padStart(4, '0')}`;
+// the line as nodes, with the scripted words marked
+function marked(text, marks) {
+  const out = [];
+  let rest = text;
+  for (const m of marks || []) {
+    const i = rest.indexOf(m);
+    if (i < 0) continue;
+    out.push(rest.slice(0, i), el('mark', { textContent: m }));
+    rest = rest.slice(i + m.length);
+  }
+  return [...out, rest];
+}
+const byLabel = new Map();
 const countWords = (t) => (t.trim().match(/\S+/g) || []).length;
 
 function counter(state) {
   const c = state.count;
   $('title').textContent = state.title || 'Pick the lines';
-  $('count').textContent = `${c.picked} picked, ${c.open} open${c.silent ? `, ${c.silent} silent` : ''}`;
+  $('count').textContent = `${c.picked} picked, ${c.open} open${c.none ? `, ${c.none} none` : ''}${c.silent ? `, ${c.silent} silent` : ''}`;
 }
 
 async function save(b, body, msg) {
@@ -78,7 +96,6 @@ function tile(b) {
   const side = el('aside');
   if (b.image) side.append(el('img', { src: `frame?label=${encodeURIComponent(b.label)}`, alt: '', loading: 'lazy' }));
   if (b.note) side.append(el('p', { textContent: b.note }));
-  if (b.now) side.append(el('p', { textContent: `In the cut now: ${b.now}` }));
   for (const f of b.facts) side.append(el('p', { textContent: `${f.owner ? 'You said' : 'Fact'}: ${f.text}` }));
   const body = el('div');
   const head = el('h2', { textContent: `${b.label} ` });
@@ -98,22 +115,38 @@ function tile(b) {
   const n = el('span', { className: 'msg' });
   const undo = el('button', { type: 'button', textContent: 'Take it back' });
   const mine = el('div', { className: 'mine' }, el('label', {}, 'Your line (edit it here)', line), el('label', {}, 'Why, in your words', words), el('div', { className: 'row' }, undo, n));
-  const buttons = b.versions.map((v) => {
-    const t = el('span', {}, v.text);
+  // the line the cut has, the versions, and none of them
+  const choices = [...(b.now ? [{ id: 'now', name: 'Now', text: b.now, marks: b.nowMarks, warnings: b.nowWarnings }] : []), ...b.versions];
+  const buttons = choices.map((v) => {
+    const t = el('span', {}, ...(v.id === b.suggest ? [el('u', { textContent: 'my pick' })] : []), ...marked(v.text, v.marks));
+    if (v.note) t.append(el('small', { textContent: v.note }));
     for (const w of v.warnings) t.append(el('small', { className: 'w', textContent: w }));
-    const btn = el('button', { className: 'v', type: 'button' }, el('b', { textContent: v.id }), t);
+    const btn = el('button', { className: 'v', type: 'button' }, el('b', { textContent: v.name || v.id }), t);
     btn.onclick = () => put({ picked: v.id, seen: v.text, line: v.text, words: words.value });
     body.append(btn);
     return btn;
   });
+  const noneBtn = el('button', { className: 'v', type: 'button' }, el('b', { textContent: 'None' }), el('span', {}, 'none of these'));
+  const comment = el('textarea', { rows: 2, value: b.none ? b.none.comment : '' });
+  const exact = el('input', { type: 'checkbox', checked: !!(b.none && b.none.exact) });
+  const why = el('div', { className: 'mine hide' }, el('label', {}, 'What is wrong, or the line as you would say it', comment), el('div', { className: 'row' }, el('label', { className: 'keep' }, exact, ' keep my words, fix only the grammar')));
+  const none = () => put({ none: true, comment: comment.value, exact: exact.checked }, { fill: false });
+  noneBtn.onclick = none;
+  comment.onchange = none;
+  exact.onchange = none;
+  body.append(noneBtn, why);
   // outside the box above: a refused first pick leaves that box hidden
   body.append(mine, msg);
   let cur = b;
   let want = 0;
   function show() {
-    buttons.forEach((x, i) => x.setAttribute('aria-pressed', String(b.versions[i].id === cur.picked)));
+    const none = cur.picked === null && !!cur.none && !cur.none.answered;
+    buttons.forEach((x, i) => x.setAttribute('aria-pressed', String(choices[i].id === cur.picked)));
+    noneBtn.setAttribute('aria-pressed', String(none));
+    why.classList.toggle('hide', !none);
     mine.classList.toggle('hide', cur.picked === null);
-    art.dataset.done = cur.picked === null ? '' : '1';
+    art.dataset.done = cur.picked === null && !none ? '' : '1';
+    byLabel.set(b.label, cur);
     length();
   }
   function length() {
@@ -130,7 +163,7 @@ function tile(b) {
       const got = await save(b, payload, msg);
       if (!got || mark !== want) return;
       cur = got;
-      if (fill) line.value = cur.edited || (b.versions.find((v) => v.id === cur.picked) || { text: '' }).text;
+      if (fill) line.value = cur.edited || (choices.find((v) => v.id === cur.picked) || { text: '' }).text;
       if (cur.picked === null) words.value = '';
       msg.textContent = cur.picked === null ? '' : 'Saved';
       show();
@@ -140,14 +173,14 @@ function tile(b) {
   undo.onclick = () => put({ picked: null });
   const typed = () => {
     if (cur.picked === null) return;
-    const v = b.versions.find((x) => x.id === cur.picked);
+    const v = choices.find((x) => x.id === cur.picked);
     put({ picked: v.id, seen: v.text, line: line.value, words: words.value }, { fill: false });
   };
   line.onchange = typed;
   words.onchange = typed;
   line.oninput = length;
   words.value = b.words;
-  line.value = b.edited || (b.versions.find((v) => v.id === b.picked) || { text: '' }).text;
+  line.value = b.edited || (choices.find((v) => v.id === b.picked) || { text: '' }).text;
   show();
   return art;
 }
@@ -157,6 +190,29 @@ function filter() {
   for (const a of $('list').children) a.classList.toggle('hide', only && a.dataset.done === '1' && !a.contains(document.activeElement));
 }
 $('open').onchange = filter;
+
+// every answer with its full text, so a pick read later can't mean an older wording
+$('copy').onclick = async () => {
+  const out = [];
+  for (const b of byLabel.values()) {
+    const name = `${b.n === null ? '' : `${b.n}. `}${b.label}`;
+    if (b.picked !== null) {
+      const own = b.versions.find((v) => v.id === b.picked);
+      const text = b.edited || (own ? own.text : '');
+      out.push(`${name}\n${b.picked === 'now' && text === b.now ? 'Keep now' : b.picked}${own && own.text !== text ? ' (edited)' : ''}: ${text}${b.words ? `\nWhy: ${b.words}` : ''}`);
+    } else if (b.none && !b.none.answered) out.push(`${name}\nNone${b.none.comment ? `${b.none.exact ? ', keep exactly' : ''}: ${b.none.comment}` : ''}`);
+  }
+  const text = out.join('\n\n');
+  try {
+    await navigator.clipboard.writeText(text);
+    $('copied').textContent = `${out.length} copied`;
+  } catch (e) {
+    $('out').classList.remove('hide');
+    $('out').value = text;
+    $('out').select();
+    $('copied').textContent = 'Press Cmd+C';
+  }
+};
 
 fetch('state').then((r) => r.json().then((j) => {
   if (!r.ok) throw new Error(j.error);

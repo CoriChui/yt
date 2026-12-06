@@ -13,14 +13,16 @@ Run in the video folder (the one with `video.json` and `cut.json`). `<output>` i
 Read these and nothing else: the sheet, `voice-facts.json`, `voice-draft.json` if there is one, the channel's voice file and `voice/moves.md`, the bank, and what the brief names. Not `capture/`, not older drafts, not the conversation's files.
 
 Rules you hold:
-- Never write `cut.json`, `voice-approved.json`, `voice-changes.json` or `voice-facts.json`. You write `voice-draft.json` and nothing else. Never pick a version. A beat that already has `picked` in the draft keeps its versions, pick and words as they are.
+- Never write `cut.json`, `voice-approved.json`, `voice-changes.json` or `voice-facts.json`. You write `voice-draft.json`, or `voice-pass.json` when the brief asks for a pass, and nothing else. Never pick a version. A beat that already has `picked` in the draft keeps its versions, pick and words as they are.
 - Use only the beat's listed facts. No invented event, number, reason, quote, opinion or feeling, and no "so that" the facts don't give ("so it should be fun"). "I" needs a fact marked owner. Otherwise say who did it.
 - The owner's spoken sample sets the rhythm and the words. It wins over any template.
 - Plain talk to a close friend, calm and dry, easy to say aloud for a non-native speaker. Most words stay ordinary. Run-on is fine. Nothing needs acting.
-- Humour at the owner's and the AI's expense is welcome, blunt words too (bad, awful, stupid, slop, disaster). Say out loud that building with AI is hard and it fails a lot, through what happened, never as a slogan. Give credit when it was earned.
+- As far as the channel's voice file allows: humour at the owner's and the AI's expense is welcome, blunt words too (bad, awful, stupid, slop, disaster). Say out loud that building with AI is hard and it fails a lot, through what happened, never as a slogan. Give credit when it was earned.
 - Take the shape of a bank line, never the whole sentence, and never 8 of its words in a row.
 - No time words (days, hours, clock times), no greeting, no subscribe, no "in this video", no em-dashes. No face, country, employer or money.
 - Say what we do and what comes of it. Never build a line on a small process detail (who typed which message, a plan that was dropped before anything came of it).
+- Join lines by what happens: what one ends on, the next starts from. No link word, no announced step, no wrap-up. The channel's `speech.scripted` lists what this owner would never say; lint marks it as `scripted`.
+- One name per thing over the whole script, the plain one (`voice.terms`).
 - Leave air: the room on the sheet is a ceiling, and less is fine. Don't repeat what a card on screen says unless the joke needs it.
 
 ## The order
@@ -38,8 +40,19 @@ Rules you hold:
        { "id": "4a", "text": "...", "template": "we [did X], and [plain result]", "bank": "b123", "facts": ["f2"] } ] } ] }
    ```
    `id` is the beat number and a, b or c, and never an id another beat already has as its pick (when the beats were renumbered, take the next free letter). `facts` are the ids the line uses. `bankRead` has only codes you read yourself.
+   `suggest` is the version you would take, never a pick. A version's `note` is one short warning for the owner, such as a thing it names that the shot doesn't show.
+   A beat with `none` was turned down: with `exact: false` rephrase the owner's comment with templates, two or three versions; with `exact: true` write one version with grammar and syntax fixed and no other word changed, `"template": "owner", "bank": "owner"`. Then set `none.answered` to true.
 8. Run `yt voice lint` and fix what you can: copied words, a fact that is missing, a line too long for its beat, the same opener again and again, time words. Leave a warning that fixing would make the line worse, and say so.
 9. Read every line once against its facts. Cut any part no fact backs.
+
+## A pass over the picked lines
+
+Only when the brief asks for one. Read `docs/how-to/hold-the-script-together.md`, run `yt voice talk` and read the whole talk in order. Write `voice-pass.json` with the lines you would change, `from` word for word, `to` and a short `why`:
+
+- `"kind": "talk"`: joins, so the lines make one talk.
+- `"kind": "consistency"`: the smallest word changes that fix what picking one line at a time broke. The owner's own lines last.
+
+What only the owner or the picture can settle goes in `open`. Never set `answer`, `line` or `words`: a picked line changes only when the owner says so. Run `yt voice pass check`. You don't need the bank for a pass.
 
 ## Report
 

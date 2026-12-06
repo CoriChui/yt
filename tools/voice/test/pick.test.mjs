@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 
 import { validate } from '../../core/lib/validate.mjs'
 import { PICKED_ON_PAGE, pickCount, pickView, withPick } from '../lib/pick.mjs'
+import { draftProblems } from '../lib/draft.mjs'
 import { startPick } from '../pick.mjs'
 
 const VOICE = fileURLToPath(new URL('../voice.mjs', import.meta.url))
@@ -57,7 +58,39 @@ test('a pick that can\'t be written is refused: a changed version, an unknown on
   assert.throws(() => withPick(draft(), pick({ label: 'b', picked: '1a' })), /draft changed/)
 })
 
-test('the count', () => assert.deepEqual(pickCount(withPick(draft(), pick())), { picked: 1, silent: 1, open: 1 }))
+test('keep the cut\'s line: the full text goes in the draft, so a later change of the cut can\'t change what was picked', () => {
+  const d = withPick(draft(), { label: 'a', picked: 'now', seen: 'now' }, beats)
+  assert.deepEqual([d.beats[0].picked, d.beats[0].edited], ['now', 'now'])
+  assert.deepEqual([validate('voice-draft', d), draftProblems(d)], [[], []])
+  assert.throws(() => withPick(draft(), { label: 'a', picked: 'now', seen: 'older words' }, beats), /draft changed/)
+  assert.throws(() => withPick(draft(), { label: 'b', picked: 'now', seen: '' }, beats), /draft changed/)
+  const bare = draft()
+  Object.assign(bare.beats[0], { picked: 'now', words: 'yes' })
+  assert.match(draftProblems(bare)[0], /picked "now"/)
+})
+
+test('none: the comment and the exact switch are kept, a pick goes, and it is the writer\'s turn', () => {
+  const d = withPick(withPick(draft(), pick()), { label: 'a', none: true, comment: ' I\'d say\n it broke ', exact: true })
+  assert.deepEqual([d.beats[0].none, 'picked' in d.beats[0]], [{ comment: 'I\'d say it broke', exact: true }, false])
+  assert.deepEqual(pickCount(d), { picked: 0, silent: 1, open: 1, none: 1 })
+  d.beats[0].versions = [{ ...v('1c', 'I\'d say it broke.'), bank: 'owner', template: 'owner' }]
+  d.beats[0].none.answered = true
+  assert.deepEqual([validate('voice-draft', d), draftProblems(d)], [[], []])
+  const after = withPick(d, { label: 'a', picked: '1c', seen: 'I\'d say it broke.' })
+  assert.deepEqual([validate('voice-draft', after), after.beats[0].picked], [[], '1c'])
+  d.beats[0].none.exact = false
+  assert.notDeepEqual(validate('voice-draft', d), [])
+})
+
+test('the view marks the scripted words, the suggestion and a version\'s own warning', () => {
+  const d = draft()
+  d.beats[0].suggest = '1b'
+  d.beats[0].versions[0].note = 'Names the net.'
+  const got = pickView(d, beats, [], { speech: { scripted: ['^now\\b', 'again'] } })[1]
+  assert.deepEqual([got.suggest, got.versions[0].note, got.nowMarks, got.versions[1].marks], ['1b', 'Names the net.', ['now'], ['again']])
+})
+
+test('the count', () => assert.deepEqual(pickCount(withPick(draft(), pick())), { picked: 1, silent: 1, open: 1, none: 0 }))
 
 const folder = () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-pick-'))

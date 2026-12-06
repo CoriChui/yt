@@ -45,6 +45,19 @@ error: beat 3 "Title card" at 0:05.0: "42" said at 0:05.8 is not on screen betwe
 
 Fix by moving the reveal earlier (`at` in the shot), moving the line in the voice (a retake, with the owner), or showing the thing in the picture. Do not add the number to `numbersShown` unless the picture really shows it.
 
+## Things a line names
+
+This check covers numbers and names. A thing (a weapon, a chart, a dish) is checked earlier, on the script: list it in `voice.terms` with `thing: true` and `yt voice lint` warns when a line says it and its beat's picture doesn't name it ([hold-the-script-together.md](hold-the-script-together.md)).
+
+## The built video's own sound
+
+```
+yt audio transcribe <the built video>
+yt audio said <words.json> [cut.json]
+```
+
+It listens to the video itself, so it also works on a draft with the guide voice. Per line: heard whole, inside its own beat, not twice. It exits 1 when a line isn't. A line passes with 80% of its words, because a transcript mishears names, so read the "heard differently" lines too.
+
 ## Known limits
 
 - A footage beat whose focus plan crops or dims the text is judged on the whole frame, not on the crop.

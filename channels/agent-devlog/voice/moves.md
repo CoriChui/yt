@@ -23,6 +23,8 @@ One more move, from the 2026-11-30 hook research: in a fail, blame the thing in 
 - Say how the game feels in plain words: floaty, slow, weird, hard to control, not fun. Only if the facts say it.
 - Expected one thing, got another, then one flat dry line. No wind-up.
 - Call back an earlier line once, when it pays off.
+- Let what happened join two lines: the next line starts from what the last one ended on.
+- A joke in about one beat in four, only where something really failed.
 - Say the bad thing flat, as information. No acted emotion.
 - Avoid: signposting ("now here's where it gets interesting"), "No X. No Y." fragments, "we" when it was the owner, programmer jokes.
 
