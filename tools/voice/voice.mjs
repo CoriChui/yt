@@ -26,6 +26,8 @@
 // yt voice bank [--part N | --situation <name>] | sheet [cut.json] | lint [voice-draft.json] | pick [voice-draft.json] [--port N]
 // Before a recording: the phrase bank, the sheet (the script writer's in lines mode, a talking sheet in free mode), the
 // warnings about a voice draft and the page the owner picks lines on. See draft.mjs, pick.mjs and docs/how-to/draft-the-voice.md.
+// yt voice edit set|replace|clear|show|render|apply, yt voice when <beat> "phrase" | --at <time>: word-level edits of recorded lines,
+// a new take for a line, and beat + phrase to timeline time (edit.mjs, docs/how-to/edit-voice-lines.md).
 // yt voice clone read|revoice|mark|apply|takes: the owner's cloned voice (clone.mjs, docs/how-to/clone-the-voice.md).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -184,9 +186,11 @@ else if (sub === 'assemble') assemble(rest)
 else if (sub === 'booth') await booth(rest)
 else if (sub === 'build-listener') buildListenerCmd()
 else if (sub === 'free') await (await import('./free.mjs')).runFree(rest)
+else if (sub === 'edit') await (await import('./edit.mjs')).runEdit(rest)
+else if (sub === 'when') await (await import('./edit.mjs')).runWhen(rest)
 else if (sub === 'clone') await (await import('./clone.mjs')).runClone(rest)
 else if (sub === 'bank') (await import('./draft.mjs')).runBank(rest)
 else if (sub === 'sheet') (await import('./draft.mjs')).runSheet(rest)
 else if (sub === 'lint') (await import('./draft.mjs')).runLint(rest)
 else if (sub === 'pick') await (await import('./draft.mjs')).runPick(rest)
-else fail('usage: yt voice approve [--base cut.json] [--changes file.json] [--out file.json] | yt voice claims [--cut cut.json] | yt voice booth [cut.json] [--port N] | yt voice assemble [--allow-missing] | yt voice build-listener | yt voice free record|trims|approve|reject|build|retime|status | yt voice clone read|revoice|mark|apply|takes | yt voice bank [--part N | --situation <name>] | yt voice sheet [cut.json] | yt voice lint [voice-draft.json] | yt voice pick [voice-draft.json] [--port N]')
+else fail('usage: yt voice approve [--base cut.json] [--changes file.json] [--out file.json] | yt voice claims [--cut cut.json] | yt voice booth [cut.json] [--port N] | yt voice assemble [--allow-missing] | yt voice build-listener | yt voice free record|trims|approve|reject|build|retime|status | yt voice edit set|replace|clear|show|render|apply | yt voice when <beat> "phrase" | yt voice clone read|revoice|mark|apply|takes | yt voice bank [--part N | --situation <name>] | yt voice sheet [cut.json] | yt voice lint [voice-draft.json] | yt voice pick [voice-draft.json] [--port N]')
