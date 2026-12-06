@@ -379,3 +379,22 @@ test('a script written with a visible browser launch is denied; docs and the rem
   ]
   for (const t of ok) assert.equal(decidePreWrite(t.file_path, ctx(), t).decision, 'allow', JSON.stringify(t))
 })
+
+test('yt instagram post is denied to agents in a video folder, a dry run and the other commands are not', () => {
+  for (const cmd of [
+    'yt instagram post shorts/a/short.mp4 --caption-file c.txt',
+    'cd ~/web/gta6 && yt instagram post short.mp4 --caption-file c.txt --yes',
+    'echo --dry-run; yt instagram post short.mp4 --caption-file c.txt',
+  ]) assert.equal(decidePreBash(cmd, ctx()).decision, 'deny', cmd)
+  for (const cmd of [
+    'yt instagram post short.mp4 --caption-file c.txt --dry-run',
+    'yt instagram whoami',
+    'yt instagram stats 17900000000000000',
+    'cat shorts/post-to-yt-instagram/post.md',
+  ]) assert.equal(decidePreBash(cmd, ctx()).decision, 'allow', cmd)
+})
+
+test('a video can lift the Instagram deny with its own guard.denyCommands', () => {
+  const lifted = ctx({ config: { ...ctx().config, guard: { ...ctx().config.guard, denyCommands: ctx().config.guard.denyCommands.filter(p => !p.includes('instagram')) } } })
+  assert.equal(decidePreBash('yt instagram post short.mp4 --caption-file c.txt --yes', lifted).decision, 'allow')
+})
