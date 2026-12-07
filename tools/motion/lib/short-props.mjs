@@ -1,6 +1,7 @@
 // What the one Short shot of a Short's motion list gets before it renders (Ruling 28): each beat's start and length on
 // the Short timeline, each footage beat's vertical render (its privacy patches and reframe already in it), the video's
 // style and the kit's geometry. The scene reads only its props, never the cut list or config.
+import { bandBox } from '../../roughcut/lib/reframe.mjs'
 import { beatFrames, rawSpan } from '../../roughcut/lib/timeline.mjs'
 import { labelsOf } from './short-label.mjs'
 import { kitOf, styleOf } from './short-style.mjs'
@@ -36,7 +37,9 @@ export function shortProps({ raw, config, shot, heroFile }) {
     if (!isFootage(b)) return
     const file = heroFile(i)
     if (!file) throw new Error(`${shot.name}: beat ${i + 1} "${b.label ?? ''}" has no vertical render yet; run yt cut focus`)
-    heroes[i + 1] = { file: `file:${file}`, sharp: raw.screens?.[b.src]?.sharp === true }
+    // a fit frame is a band wider than 9:16: the hero is that band alone, so the Short's own backdrop shows above and below
+    const band = b.frame?.mode === 'fit' ? bandBox(b.frame.crop, { width: raw.width ?? 1080, height: raw.height ?? 1920 }) : undefined
+    heroes[i + 1] = { file: `file:${file}`, sharp: raw.screens?.[b.src]?.sharp === true, ...(band ? { band } : {}) }
   })
   // the panel labels of each stack beat, drawn by the scene on the page
   const labels = {}

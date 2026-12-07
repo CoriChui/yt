@@ -666,6 +666,29 @@
                 "additionalProperties": false,
                 "required": [
                   "mode",
+                  "crop"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "fit"
+                  },
+                  "crop": {
+                    "type": "array",
+                    "minItems": 4,
+                    "maxItems": 4,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "description": "[x, y, w, h] in recording pixels, any aspect wider than the frame; w and h even. Shown full width and centred, the stage above and below."
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "mode",
                   "top",
                   "bottom"
                 ],

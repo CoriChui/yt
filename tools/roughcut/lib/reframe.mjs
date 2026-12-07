@@ -127,6 +127,29 @@ export function cropProblems(crop, src, box) {
   return out
 }
 
+/**
+ * The band a "fit" window fills: the window of any aspect wider than the frame's, scaled to the full frame width and centred
+ * vertically (height rounded to an even number), so the stage shows above and below. frame: { width, height }.
+ */
+export function bandBox(crop, frame) {
+  const [, , w, h] = crop
+  const bh = Math.round((frame.width * h) / w / 2) * 2
+  return { x: 0, y: Math.round((frame.height - bh) / 2), w: frame.width, h: bh }
+}
+
+/**
+ * Why a "fit" rect [x, y, w, h] cannot be a band, as sentences: sizes not even, a window as tall as the frame or taller (that is
+ * a crop), or (with the recording's size) a rect that runs outside the recording.
+ */
+export function fitProblems(crop, src, frame) {
+  const [x, y, w, h] = crop
+  const out = []
+  if (w % 2 || h % 2) out.push(`fit width and height must be even (${w}x${h})`)
+  if (w / h < (frame.width / frame.height) * 1.05) out.push(`fit ${w}x${h} is not clearly wider than the ${frame.width}x${frame.height} frame (needs 5% more), so it has no band; use mode crop`)
+  if (src && (x < 0 || y < 0 || x + w > src.w || y + h > src.h)) out.push(`fit [${x}, ${y}, ${w}, ${h}] runs outside the recording (${src.w}x${src.h})`)
+  return out
+}
+
 /** A rect in recording pixels as clip pixels, under a screens crop [x, y, w, h] (or none). */
 export function toClip(rect, screenCrop) {
   if (!screenCrop) return { ...rect }

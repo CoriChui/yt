@@ -91,16 +91,18 @@ A Short's list sits at `shorts/<name>/cut.json` in the video folder. It is a nor
 
 ### Portrait frames
 
-In a portrait list (taller than wide, a Short or not) every footage beat fills the 9:16 frame from its real recording with `frame`. A footage beat without one is an error, since its 16:9 picture would show with bars. `frame` on a landscape list is an error too. Rects are in recording pixels, like `screens.crop`; the focus step subtracts a screen crop itself. Three modes:
+In a portrait list (taller than wide, a Short or not) every footage beat fills the 9:16 frame from its real recording with `frame`. A footage beat without one is an error, since its 16:9 picture would show with bars. `frame` on a landscape list is an error too. Rects are in recording pixels, like `screens.crop`; the focus step subtracts a screen crop itself. Four modes:
 
 ```json
 { "frame": { "mode": "follow", "zoom": 1.2 }, "fx": { "target": "TIMER" } }
 { "frame": { "mode": "crop", "crop": [1312, 0, 1216, 2160] } }
+{ "frame": { "mode": "fit", "crop": [0, 0, 3840, 2160] } }
 { "frame": { "mode": "stack", "top": { "crop": [0, 0, 1024, 908] }, "bottom": { "src": "B", "in": 30, "from": { "beat": 5, "label": "Log" }, "follow": { "target": "passed" } } } }
 ```
 
 - `follow`: the window follows a target word through the beat, holding still while it stays near the middle. The target is `fx.target` or the first `verify` text. `zoom` (1 to 3) narrows the window by hand.
 - `crop`: one fixed window. Its aspect must be the view's within 1% (0.5625:1 on a full 1080x1920 frame), its width and height even.
+- `fit`: a window wider than the frame (any aspect wider than 9:16, width and height even), shown at the full frame width and centred, with the stage above and below it. Use it to zoom out past what 9:16 can hold (a whole arena): the type column sits on the top band and the captions on the bottom one. The band is cut from the beat's vertical render and drawn over the Short's own backdrop.
 - `stack`: two panels, one above the other with a thin rule between, split at `shorts.look.stack.split`. The top panel is the beat itself (its own `src`, `in`, `dur`, `from`, `fx` and sound): the result. `bottom` brings its own `src`, `in` and, in a Short, `from`, and plays muted: the process. Each panel takes `crop` or `follow`; a bottom `follow` names its own `target`. Each panel stays inside its long beat's span unless it carries its own `reach`. `apart: "<why>"` says the panels show different moments on purpose.
 - `label` on a stack panel (`frame.top.label`, `frame.bottom.label`): `{ "text": "REAL MIAMI", "pos": "top-left" }`. The Short scene draws it, so it names the panel in the video's own look. See [make-shorts.md](../how-to/make-shorts.md#name-the-stack-panels).
 - `frame` replaces `fx.zoom`, `fx.stage` and `fx.drift`, which a portrait beat refuses.

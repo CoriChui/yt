@@ -38,6 +38,15 @@ test('shortProps fills timing, the footage beats\' vertical renders, the style a
   assert.throws(() => shortProps({ raw, config: config(plainStyle()), shot, heroFile: () => null }), /beat 1 "Hook" has no vertical render yet; run yt cut focus/)
 })
 
+test('a fit frame makes the hero a centred band, and the scene refuses an under hero for it', async () => {
+  const fitRaw = { ...raw, beats: [{ ...raw.beats[0], frame: { mode: 'fit', crop: [0, 0, 3840, 2160] } }, raw.beats[1], raw.beats[2]] }
+  const shot = { name: 'short', composition: 'Short', props: { beats: {} } }
+  const p = shortProps({ raw: fitRaw, config: config(plainStyle()), shot, heroFile: (i) => `/m/focus/beat-${i}.mp4` })
+  assert.deepEqual(p.heroes[1].band, { x: 0, y: 656, w: 1080, h: 608 })
+  assert.equal(p.heroes[3].band, undefined)
+  await assert.rejects(() => build({ ...p, beats: { 1: { hero: 'under' }, 2: { counter: { to: 3, at: 0, fill: 'bar' } } }, format: { width: 1080, height: 1920, fps: 30 } }, { ...ctx, seconds: 6.5, media: { 'file:/m/focus/beat-0.mp4': '/nope.mp4' } }), /fit frame draws a band/)
+})
+
 const props = (style, beats, more = {}) => ({
   beats,
   timing: shortTiming(raw),

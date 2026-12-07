@@ -15,7 +15,7 @@ import { probeCreation } from './creation-time.mjs'
 import { rawPlacer } from './lint.mjs'
 import { mediaOutside, outsideText } from './qa-shorts.mjs'
 import { labelProblems } from '../../motion/lib/short-label.mjs'
-import { cropProblems, viewBoxes } from './reframe.mjs'
+import { cropProblems, fitProblems, viewBoxes } from './reframe.mjs'
 import { cutStampOf } from './stamp.mjs'
 import { shotsByBeat } from './shot-beats.mjs'
 import { parseTime } from './timeline.mjs'
@@ -76,7 +76,7 @@ function portraitProblems(raw, { config, where, motion, inShort }) {
     if (!b || typeof b !== 'object') return
     const at = where(i)
     if (b.meme !== undefined) problems.push(`${at}: memes are not in a portrait cut`)
-    if (hasSource(b) && !b.frame) problems.push(`${at}: a footage beat in a portrait cut needs frame (follow, crop or stack), or its 16:9 picture shows with bars`)
+    if (hasSource(b) && !b.frame) problems.push(`${at}: a footage beat in a portrait cut needs frame (follow, crop, fit or stack), or its 16:9 picture shows with bars`)
     const f = b.frame
     if (f && typeof f === 'object') {
       const fx = b.fx ?? {}
@@ -84,6 +84,7 @@ function portraitProblems(raw, { config, where, motion, inShort }) {
       const ownTarget = fx.target !== undefined || (b.verify !== undefined && [].concat(b.verify).length > 0)
       if (f.mode === 'follow' && !ownTarget) problems.push(`${at}: follow needs a target: fx.target or a verify text`)
       if (f.mode === 'crop' && Array.isArray(f.crop)) problems.push(...cropAspectProblems(f.crop, raw, config, 'full').map((m) => `${at}: ${m}`))
+      if (f.mode === 'fit' && Array.isArray(f.crop)) problems.push(...fitProblems(f.crop, null, { width: raw.width ?? config.timeline.width, height: raw.height ?? config.timeline.height }).map((m) => `${at}: ${m}`))
       problems.push(...labelProblems(f).map((m) => `${at}: ${m}`))
       if (f.mode === 'stack') {
         for (const panel of ['top', 'bottom']) {

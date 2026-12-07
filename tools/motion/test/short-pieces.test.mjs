@@ -153,3 +153,8 @@ test('shorts.style.grade filters the hero canvas only; no grade means no filter;
   assert.ok(styleProblems({ ...plainStyle(), grade: { saturation: 0.5 } }).length > 0)
   assert.ok(styleProblems({ ...plainStyle(), grade: { hue: 1 } }).length > 0)
 })
+
+test('coverRect cuts a centred band out of a full vertical render', () => {
+  assert.deepEqual(coverRect({ w: 1080, h: 1920 }, { x: 0, y: 656, w: 1080, h: 608 }), { x: 0, y: 656, w: 1080, h: 608 })
+  assert.deepEqual(coverRect({ w: 540, h: 960 }, { x: 0, y: 656, w: 1080, h: 608 }), { x: 0, y: 328, w: 540, h: 304 })
+})

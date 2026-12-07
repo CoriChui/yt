@@ -13,7 +13,7 @@ export function windowsOf(b) {
   const f = b.frame;
   if (!f || typeof f !== 'object' || !(b.durSec > 0) || !b.src) return [];
   const own = (src, rect, from) => (rectOk(rect) && from !== null ? [{ src, rect, from, to: from + b.durSec }] : []);
-  if (f.mode === 'crop') return own(b.src, f.crop, b.inSec);
+  if (f.mode === 'crop' || f.mode === 'fit') return own(b.src, f.crop, b.inSec);
   if (f.mode === 'stack') {
     const bottom = f.bottom ? own(f.bottom.src ?? b.src, f.bottom.crop, f.bottom.in === undefined ? b.inSec : num(f.bottom.in)) : [];
     return [...own(b.src, f.top?.crop, b.inSec), ...bottom];

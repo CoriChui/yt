@@ -24,7 +24,7 @@ import { lookFor } from '../motion/lib/shots.mjs';
 
 import { readCut } from './lib/cut.mjs';
 import { cropFilter, cropStamp } from './lib/screen.mjs';
-import { anchorOf, cropProblems, fillFit, followPath, panCams, scaleOf, toClip, upscaleOf, viewBoxes, windowSize } from './lib/reframe.mjs';
+import { anchorOf, bandBox, cropProblems, fillFit, fitProblems, followPath, panCams, scaleOf, toClip, upscaleOf, viewBoxes, windowSize } from './lib/reframe.mjs';
 import { fillCam, fitRect, namesRetiredEngine, plan, readFx, rowGrid, snapCam } from './lib/focus.mjs';
 import { readCaptions, wordStart } from './lib/qa-voice.mjs';
 import { coverOf, inkSpan, paneOf, regionOf, snapToInk } from './lib/ink.mjs';
@@ -255,6 +255,20 @@ export function reframePlan({ fx, samples, src, frame, beatFrame, shorts, planFn
   const flat = { ...fx, zoom: false };
   let path_;
   let k;
+  if (beatFrame.mode === 'fit') {
+    // the clip was cut to the window (focus() does it), so the whole clip is the window: it fills the band, centred in the frame
+    const band = bandBox(beatFrame.crop, frame);
+    const bad = fitProblems([0, 0, src.w, src.h], src, frame);
+    if (bad.length) throw new Error(bad.join('; '));
+    const r = { x: 0, y: 0, w: src.w, h: src.h };
+    path_ = samples.map((s) => ({ t: s.t, win: r, move: false, found: true }));
+    k = scaleOf(r, band);
+    const fit = fillFit(src, r, band);
+    const p = planFn(flat, samples, fit, frame.width, frame.height, opts);
+    p.samples.forEach((smp) => { smp.cam = { s: 1, tx: 0, ty: 0 }; });
+    const off = { x: beatFrame.crop[0], y: beatFrame.crop[1] };
+    return { fit, samples: p.samples, plan: p, reframe: { mode: 'fit', windows: [{ t: 0, x: off.x, y: off.y, w: r.w, h: r.h, move: false }], upscale: k, found: true, sharp: Boolean(sharp), band } };
+  }
   if (beatFrame.mode === 'crop') {
     const r = toClip({ x: beatFrame.crop[0], y: beatFrame.crop[1], w: beatFrame.crop[2], h: beatFrame.crop[3] }, screenCrop);
     const bad = cropProblems([r.x, r.y, r.w, r.h], src, vb).map((m) => (screenCrop ? m.replace(/^crop \[[^\]]*\]/, `crop [${beatFrame.crop.join(', ')}]`).replace(/\(\d+x\d+\)$/, `(${src.w}x${src.h} after the screens crop)`) : m));
@@ -366,9 +380,13 @@ export async function focus({ root, config, file: listFile, raw }, { only = null
     const clip = path.join(work, `${key}.mp4`);
     // a screen source is cut to its picture (no window margin or title bar), so the shot is the picture alone on the backdrop
     const screen = cut.screens?.[b.src] ?? null;
-    const cstamp = clipStamp(src, b.inSec, b.durSec) + cropStamp(screen?.crop);
+    // a fit frame (a band wider than 9:16) is cut to its window here, so the shot's picture is the window alone
+    const fitCrop = b.frame?.mode === 'fit' && !role ? toClip({ x: b.frame.crop[0], y: b.frame.crop[1], w: b.frame.crop[2], h: b.frame.crop[3] }, screen?.crop ?? null) : null;
+    const fitArr = fitCrop ? [fitCrop.x, fitCrop.y, fitCrop.w, fitCrop.h] : null;
+    const cstamp = clipStamp(src, b.inSec, b.durSec) + cropStamp(screen?.crop) + (fitArr ? `|fit${fitArr.join(',')}` : '');
+    const cutVf = [cropFilter(screen?.crop), cropFilter(fitArr)].filter(Boolean).join(',');
     if (!fs.existsSync(clip) || (fs.existsSync(`${clip}.src`) ? fs.readFileSync(`${clip}.src`, 'utf8') : '') !== cstamp) {
-      run('ffmpeg', ['-v', 'error', '-ss', String(b.inSec), '-i', src, '-t', String(b.durSec), ...(screen?.crop ? ['-vf', cropFilter(screen.crop)] : []), '-c:v', 'libx264', '-crf', '14', '-preset', 'fast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-y', clip]);
+      run('ffmpeg', ['-v', 'error', '-ss', String(b.inSec), '-i', src, '-t', String(b.durSec), ...(cutVf ? ['-vf', cutVf] : []), '-c:v', 'libx264', '-crf', '14', '-preset', 'fast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-y', clip]);
       fs.writeFileSync(`${clip}.src`, cstamp);
     }
     // OCR samples: a frame every STEP seconds of the clip, each taken with an exact seek

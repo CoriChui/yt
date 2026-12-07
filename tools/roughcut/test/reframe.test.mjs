@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
 import { loadConfig } from '../../core/lib/project.mjs'
-import { anchorOf, cropProblems, fillFit, followPath, panCams, placeWindow, toClip, upscaleOf, viewBoxes, windowSize } from '../lib/reframe.mjs'
+import { anchorOf, bandBox, cropProblems, fitProblems, fillFit, followPath, panCams, placeWindow, toClip, upscaleOf, viewBoxes, windowSize } from '../lib/reframe.mjs'
 
 const look = loadConfig(null).config.shorts
 const F = { width: 1080, height: 1920 }
@@ -103,4 +103,20 @@ test('a window a hair off the view aspect covers the box, centred, with no slive
   assert.ok(fit.y + win.y * k <= 0 && fit.y + (win.y + win.h) * k >= 1920)
   assert.ok(fit.x + win.x * k <= 0 && fit.x + (win.x + win.w) * k >= 1080)
   assert.equal(+upscaleOf(win, box).toFixed(4), 0.8889)
+})
+
+test('a fit window is a band: full width, centred, even height', () => {
+  assert.deepEqual(bandBox([0, 0, 3840, 2160], F), { x: 0, y: 656, w: 1080, h: 608 })
+  assert.deepEqual(bandBox([0, 0, 2160, 2160], F), { x: 0, y: 420, w: 1080, h: 1080 })
+  const b = bandBox([100, 0, 3240, 2160], F)
+  assert.equal(b.h, 720)
+  assert.equal(b.y + b.h / 2, 960)
+})
+
+test('a fit window must be wider than the frame, even-sized and inside the recording', () => {
+  assert.deepEqual(fitProblems([0, 0, 3840, 2160], SRC, F), [])
+  assert.match(fitProblems([0, 0, 1216, 2160], SRC, F).join(), /not clearly wider.*use mode crop/)
+  assert.match(fitProblems([0, 0, 3841, 2160], null, F).join(), /must be even/)
+  assert.match(fitProblems([100, 0, 3840, 2160], SRC, F).join(), /runs outside the recording/)
+  assert.deepEqual(fitProblems([100, 0, 3840, 2160], null, F), [])
 })

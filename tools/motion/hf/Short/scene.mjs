@@ -59,7 +59,7 @@ export async function build(props, ctx) {
     const until = depthOut ? next.start + style.motion.depthSec : p.end
     const c = pctx(p.beat)
     let inner = ''
-    if (p.hero) inner += heroHtml({ id: p.beat, box: heroBox(p.hero.box, props.kit, props.safe), at: p.start, until }, c)
+    if (p.hero) inner += heroHtml({ id: p.beat, box: boxOf(p, props), at: p.start, until }, c)
     if (props.labels?.[p.beat]) inner += labelsHtml(props.labels[p.beat], style, { at: p.start, until, fps })
     if (p.spec.standIn) inner += standInHtml({ ...p.spec.standIn, at: p.start + (p.spec.standIn.at ?? 0), until: p.start + (p.spec.standIn.until ?? p.dur) }, c)
     if (p.spec.counter) inner += counterHtml({ ...p.spec.counter, at: p.start + (p.spec.counter.at ?? 0), until: p.end }, c)
@@ -75,13 +75,21 @@ export async function build(props, ctx) {
   return { files: { ...(await shortPage(ctx, style, { body: `${layers.join('')}${block}${spine}`, faces: blockFaces(text) })), ...files } }
 }
 
+/** The hero's box: a fit beat's band (the footage alone, stage above and below), else the kit's full or under box. */
+function boxOf(p, props) {
+  const band = props.heroes[p.beat]?.band
+  if (!band) return heroBox(p.hero.box, props.kit, props.safe)
+  if (p.hero.box !== 'full') throw new Error(`beat ${p.beat}: a fit frame draws a band, so its hero must be "full", not "${p.hero.box}"`)
+  return band
+}
+
 /** Cuts one beat's hero frames from its vertical render (heroFilter) into the scratch folder: { entry, files }. */
 function prepareHero(p, props, ctx, scale) {
   const src = props.heroes[p.beat]
+  const box = boxOf(p, props)
   const file = ctx.media?.[src.file]
   if (!file) throw new Error(`beat ${p.beat}: its vertical render "${src.file}" is not a file the shot carries`)
   const info = clipInfo(file)
-  const box = heroBox(p.hero.box, props.kit, props.safe)
   const sharp = src.sharp === true
   // a pixel picture is cut at full size (whole-number pixels); anything else at the render's own scale
   const want = sharp ? { w: box.w, h: box.h } : { w: even(box.w * scale), h: even(box.h * scale) }
