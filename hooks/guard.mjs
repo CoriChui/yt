@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-// Guard hook entry: node hooks/guard.mjs <pre-bash|pre-write|session-start|prompt|pre-agent|agent-stop|stop>.
+// Guard hook entry: node hooks/guard.mjs <pre-bash|pre-write|pre-read|session-start|prompt|pre-agent|agent-stop|stop|post-tool>.
+// post-tool (PostToolUse) is the helper agents' context cap and pre-read their limit on big pictures, both in every folder,
+// and neither blocks on an error: see hooks/lib/agent-context.mjs and hooks/lib/image-gate.mjs.
 // Reads the hook's JSON from stdin. Prints nothing outside video folders and
 // this repo, so other projects are not touched. Inside a video folder an internal
 // error still denies a command that looks dangerous (see RISKY); a harmless one
@@ -105,6 +107,14 @@ async function flowOnly(input, ctx) {
 let input = null
 try {
   input = JSON.parse(readFileSync(0, 'utf8') || '{}')
+  if (event === 'pre-read') {
+    try { emit((await import('./lib/image-gate.mjs')).decideRead(input)) } catch {}
+    process.exit(0)
+  }
+  if (event === 'post-tool') {
+    try { note('PostToolUse', (await import('./lib/agent-context.mjs')).agentContextNote(input)) } catch {}
+    process.exit(0)
+  }
   const cwd = input.cwd ?? process.cwd()
   const file = input.tool_input?.file_path
   const ctx = buildContext({ cwd, env: process.env })

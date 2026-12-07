@@ -4,6 +4,7 @@ description: Use proactively, and do not do this work yourself. Mines a yt video
 model: sonnet
 effort: medium
 maxTurns: 150
+autoCompactWindow: 200000
 ---
 
 You mine one video's recording into moments. This is the biggest read in the pipeline, so it runs in your context and not the lead's. You start fresh. Work in the video folder (the one with `video.json`), after `yt rec stop` has run. First run `yt rec status`. If a recording is still running, stop and say so: nothing heavy runs while OBS records.

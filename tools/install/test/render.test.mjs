@@ -11,13 +11,16 @@ test('manifest names the plugin yt', () => {
 
 test('hooks file uses absolute paths and every event', () => {
   const h = JSON.parse(renderHooks({ nodePath: '/opt/node/bin/node', guardPath: '/a b/hooks/guard.mjs' })).hooks
-  assert.deepEqual(Object.keys(h).sort(), ['PreToolUse', 'SessionStart', 'Stop', 'SubagentStop', 'UserPromptSubmit'])
+  assert.deepEqual(Object.keys(h).sort(), ['PostToolUse', 'PreToolUse', 'SessionStart', 'Stop', 'SubagentStop', 'UserPromptSubmit'])
   const bash = h.PreToolUse.find(x => x.matcher === 'Bash').hooks[0]
   assert.equal(bash.type, 'command')
   assert.equal(bash.command, "'/opt/node/bin/node' '/a b/hooks/guard.mjs' pre-bash")
   assert.equal(h.PreToolUse.find(x => x.matcher === 'Write|Edit|MultiEdit').hooks[0].command.endsWith(' pre-write'), true)
   assert.match(h.PreToolUse.find(x => x.matcher === 'Agent|Task').hooks[0].command, / pre-agent$/)
   assert.match(h.SubagentStop[0].hooks[0].command, / agent-stop$/)
+  assert.match(h.PreToolUse.find(x => x.matcher === 'Read').hooks[0].command, / pre-read$/)
+  assert.equal(h.PostToolUse[0].matcher, '*')
+  assert.match(h.PostToolUse[0].hooks[0].command, / post-tool$/)
   assert.match(h.Stop[0].hooks[0].command, / stop$/)
   assert.match(h.SessionStart[0].hooks[0].command, / session-start$/)
   // the prompt event takes no matcher; its input carries the owner's words in prompt

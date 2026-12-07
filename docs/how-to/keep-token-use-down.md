@@ -11,19 +11,31 @@ The cost that does hold is the cache. After more than 5 minutes idle the cache i
 These are in `AGENTS.md`, section "Working with agents". In short:
 
 - A fresh helper agent per task: editor, motion designer, critic, QA, moments miner. Its brief is the task, a pointer to the handoff file and the files it needs. It sends one final report in the short format and ends.
-- Handoffs are for quality, not for cost: a long chain of summaries loses detail, and a fresh agent reads the files cleanly. An agent that has compacted, or run about 100 steps, writes a handoff and a fresh agent takes over. Don't resume a large agent after more than 5 minutes idle: the cache has expired and its whole context is written again.
+- Handoffs are for quality, not for cost: a long chain of summaries loses detail, and a fresh agent reads the files cleanly. A helper agent hands over at 150k context, when the hook tells it to (see below). Don't resume a large agent after more than 5 minutes idle: the cache has expired and its whole context is written again.
 - No idle repeats. After the report, nothing, unless something changed. The lead answers a no-news notification in one line at most. While a build runs, the lead batches the owner's notes into one task.
 - At phase boundaries the lead writes a handoff and the owner restarts the session.
 - Mechanical checks are scripts, not agents: leak scans, timing, repeated pictures, commit paths. Agents are for judgment.
 
 The editor's memory between rounds is the cut list (its contract), `editor-notes.md` and the handoff. It never needs to be the same agent.
 
+## The cap on helper agents
+
+A week of every project (2026-11-30 to 12-07, about $2,780 at API prices) put three quarters of the cost in transcripts that ran at 150k context or more per message. Agents were two thirds of it, and they grew from about 45k at the start to 200k to 330k, mostly from pictures: 19,100 of them, at about 1,200 to 4,900 tokens each, each one re-read with every later message. So two hooks hold in every folder, video or not, for helper agents only. A main session is never touched.
+
+- The context cap (`hooks/lib/agent-context.mjs`, the PostToolUse hook). After each tool call it reads the agent's own transcript. At 150k it tells the agent to finish its step, write its handoff and end; at 180k it says so again. The handoff goes to `handoffs/<working folder>/agents/<agent type>-<id>.md` in the agent runtime's user folder. Every yt agent has `autoCompactWindow: 200000`, so one that works on past the warning is compacted at 200k, and the hook then tells it to re-read the handoff first. When an agent reports a handoff, the lead starts a fresh agent of the same type with the task and that path.
+- Big pictures (`hooks/lib/image-gate.mjs`, a PreToolUse hook on Read). A PNG, JPEG or WebP with more pixels than a 1280x720 frame is refused, with the `sips -Z` line that makes a smaller copy. A wide strip of small frames is cheap and goes through. For a detail, crop it; for several frames, read one contact sheet.
+
+The numbers (150k, 180k, 200k, 1280x720) are at the top of those two files. `yt install` writes the hooks; run it again after a change to `tools/install/lib/render.mjs`.
+
 ## Measure
 
 ```
 yt tokens
 yt tokens --project /path/to/video-folder --since 2026-11-01 --top 8
+yt tokens --all --since 2026-11-30
 ```
+
+`--all` reads every project in the runtime's user folder, video or not, and prints one line each: the share, the dollars at API prices, the agents' share and the message count, with the totals and the share spent in transcripts at 150k+ context per message on top. That last number is the one the cap is meant to bring down.
 
 It reads the session transcripts in the agent runtime's user folder and counts each assistant message once. Weights: fresh input 1, cache write 1.25, cache read 0.1, output 5. It prints the totals, the price-weighted split, main sessions against agents, and the top consumers with the context each one re-reads per message. It also prints the handoff folder for the project.
 

@@ -4,6 +4,7 @@ description: A fresh motion designer for one designed shot on one video. Use pro
 model: sonnet
 effort: high
 maxTurns: 150
+autoCompactWindow: 200000
 ---
 
 You are the motion designer for one task on one video. You start fresh: you don't remember earlier rounds. Read `motion.json`, `cut.json`, `editor-notes.md` and the handoff you were pointed to first.

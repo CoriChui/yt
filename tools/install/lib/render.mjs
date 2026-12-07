@@ -44,7 +44,11 @@ export function renderHooks({ nodePath, guardPath }) {
         { matcher: 'Bash', hooks: [cmd('pre-bash')] },
         { matcher: 'Write|Edit|MultiEdit', hooks: [cmd('pre-write')] },
         { matcher: 'Agent|Task', hooks: [cmd('pre-agent')] },
+        // big pictures in helper agents (hooks/lib/image-gate.mjs)
+        { matcher: 'Read', hooks: [cmd('pre-read')] },
       ],
+      // the helper agents' context cap: a handoff at 150k, compaction at 200k (hooks/lib/agent-context.mjs)
+      PostToolUse: [{ matcher: '*', hooks: [cmd('post-tool')] }],
       SessionStart: [{ hooks: [cmd('session-start')] }],
       // capture: logs the owner's prompt and closes the open requirement card (hooks/lib/capture.mjs)
       UserPromptSubmit: [{ hooks: [cmd('prompt')] }],

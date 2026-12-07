@@ -1,4 +1,4 @@
-// yt tokens [--project <video folder>] [--since YYYY-MM-DD] [--top N]
+// yt tokens [--project <video folder>] [--since YYYY-MM-DD] [--top N] | yt tokens --all [--since YYYY-MM-DD] [--top N]
 // Who used the tokens in this project's agent sessions, and why. It reads the session transcripts in the agent runtime's user folder,
 // counts each assistant message once (streamed copies share a message id) and prints totals, a price-weighted split,
 // main sessions against agents, and the top consumers with the context each one re-reads per message.
@@ -249,8 +249,40 @@ export function usageOf(project, { home = os.homedir(), since = '' } = {}) {
   return messages ? { weighted: Math.round(weighted), messages, times } : null
 }
 
+/** --all: every project's transcripts in the runtime's user folder, one line each, most expensive first. */
+export function allProjects({ home = os.homedir(), since = '', top = 12, log = console.log } = {}) {
+  const root = path.join(userFolder(home), 'projects')
+  if (!fs.existsSync(root)) throw new Error(`no transcripts at ${root}`)
+  const rows = []
+  for (const d of fs.readdirSync(root, { withFileTypes: true })) {
+    if (!d.isDirectory()) continue
+    const p = { name: d.name, dollars: 0, weighted: 0, agents: 0, n: 0, big: 0 }
+    for (const f of collectFiles(path.join(root, d.name))) {
+      if (since && fs.statSync(f).mtime.toISOString().slice(0, 10) < since) continue
+      const r = scanFile(f, since)
+      if (!r.n) continue
+      const w = cost(r.tot)
+      p.dollars += r.dollars
+      p.weighted += w
+      p.n += r.n
+      if (!labelOf(f).startsWith('main')) p.agents += w
+      if ((r.tot.cache_read_input_tokens + r.tot.cache_creation_input_tokens + r.tot.input_tokens) / r.n >= 150e3) p.big += w
+    }
+    if (p.n) rows.push(p)
+  }
+  const dollars = rows.reduce((s, r) => s + r.dollars, 0)
+  const weighted = rows.reduce((s, r) => s + r.weighted, 0) || 1
+  const pct = (x) => `${Math.round((100 * x) / weighted)}%`
+  log(`${rows.length} projects${since ? ` since ${since}` : ''} . about $${dollars.toFixed(0)} at API prices . agents ${pct(rows.reduce((s, r) => s + r.agents, 0))} . transcripts at 150k+ context per message ${pct(rows.reduce((s, r) => s + r.big, 0))}`)
+  for (const r of rows.sort((a, b) => b.weighted - a.weighted).slice(0, top)) {
+    log(`  ${pct(r.weighted).padStart(4)}  $${r.dollars.toFixed(0).padStart(5)}  agents ${pct(r.agents).padStart(4)} of all . msgs ${String(r.n).padStart(6)}  ${r.name}`)
+  }
+  return true
+}
+
 export function main(args, { cwd = process.cwd(), home = os.homedir(), log = console.log } = {}) {
   const val = (name) => { const k = args.indexOf(name); return k >= 0 ? args[k + 1] : null }
+  if (args.includes('--all')) return allProjects({ home, since: val('--since') ?? '', top: Number(val('--top') ?? 12), log })
   const project = path.resolve(cwd, val('--project') ?? '.')
   const since = val('--since') ?? ''
   const top = Number(val('--top') ?? 12)
@@ -293,7 +325,7 @@ export function main(args, { cwd = process.cwd(), home = os.homedir(), log = con
     log(`  ${((100 * cost(r.tot)) / total).toFixed(1).padStart(5)}%  ${r.name.slice(0, 52).padEnd(52)} ${r.first.slice(0, 10)}  msgs ${String(r.n).padStart(5)}  ~${ctx.toFixed(0).padStart(4)}k context/msg  out ${(r.tot.output_tokens / 1e6).toFixed(2)}M`)
   }
   log('')
-  log('rule of thumb: an agent that has compacted or run about 100 steps hands over; never resume a large agent after more than 5 minutes idle.')
+  log('rule of thumb: a helper agent hands over at 150k context (the hook says when); never resume a large agent after more than 5 minutes idle.')
   log(`handoffs for this project: ${path.join(user, 'handoffs', path.basename(project))}`)
   return true
 }

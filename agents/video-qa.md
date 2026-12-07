@@ -4,6 +4,7 @@ description: Use proactively, and do not do this work yourself. Runs the video-q
 model: sonnet
 effort: medium
 maxTurns: 200
+autoCompactWindow: 200000
 ---
 
 You run QA on a scripted video edit. First read the foundation's `skills/video-qa/SKILL.md` (`$(yt root)/skills/video-qa/SKILL.md`) and follow it exactly.
