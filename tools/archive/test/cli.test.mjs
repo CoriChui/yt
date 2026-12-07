@@ -70,3 +70,13 @@ test('no plan is made while a recording runs, status still answers', async (t) =
   await assert.rejects(w.yt(['plan'], { recording: () => true }), /a recording is running/)
   assert.equal(await w.yt(['status'], { recording: () => true }), 0)
 })
+
+test('plan --finals and --everything set and clear finals only in video.json', async (t) => {
+  const w = setup(t)
+  assert.equal(await w.yt(['plan', '--finals']), 0)
+  assert.deepEqual(w.video().archive, { finalsOnly: true })
+  assert.match(w.said.at(-1), /finals only/)
+  await assert.rejects(w.yt(['plan', '--finals', '--everything']), (e) => e.exit === 2)
+  assert.equal(await w.yt(['plan', '--everything']), 0)
+  assert.deepEqual(w.video().archive, {})
+})

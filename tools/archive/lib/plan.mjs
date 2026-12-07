@@ -56,7 +56,7 @@ function sharedWith(repo, output, home, slug) {
 
 export const settingsOf = (config) => {
   const a = config.archive ?? {}
-  return { keep: (a.keep ?? []).map(clean), keepShorts: [...(a.keepShorts ?? [])] }
+  return { keep: (a.keep ?? []).map(clean), keepShorts: [...(a.keepShorts ?? [])], ...(a.finalsOnly ? { finalsOnly: true } : {}) }
 }
 
 export function headOf(root) {
@@ -170,6 +170,7 @@ export function survey({ root, config, home }) {
     const n = [...l.files].filter((abs) => { const rel = insideOf(abs); return rel !== null && leaving.has(same(rel)) }).length
     return { name: l.name, short: l.short, files: n, shipped: fs.existsSync(path.join(p.root, l.short ? `shorts/${l.short}` : '', 'measure', 'shipped.json')) }
   }).filter((l) => l.files)
+  if (cfg.finalsOnly) extras.clear() // a finals-only archive uploads nothing from outside the output folder
   return { ...p, cfg, entries, extras: [...extras.values()].map((x) => ({ ...x, ...(usesShort.has(x.path) ? { shorts: [...usesShort.get(x.path)].sort() } : {}) })).sort((a, b) => (a.path < b.path ? -1 : 1)), warnings: [...new Set(warnings)], missingKeep, lists }
 }
 
@@ -269,7 +270,7 @@ const groupOf = (rel) => { const p = rel.split('/'); return p[0] === 'shorts' &&
 
 export function planText(plan) {
   const c = plan.counts
-  const out = [`yt archive plan: ${plan.slug}, ${line(c.all)}`]
+  const out = [`yt archive plan: ${plan.slug}, ${line(c.all)}${plan.settings.finalsOnly ? ', finals only' : ''}`]
   out.push(`  to the bucket: ${line(c.upload)} (${costText(c.upload.bytes)})`)
   out.push(`  off the disk:  ${line(c.remove)}, of it ${line(c.rebuildable)} deleted with no upload`)
   out.push(`  kept on disk:  ${line(c.keep)}`)
@@ -296,6 +297,8 @@ export function planText(plan) {
     out.push('', 'These lists point at files that would leave the disk. Resolve or a new render needs a restore first:')
     for (const l of plan.lists) out.push(`  ${l.name}: ${l.files} files${l.shipped ? '' : ', NOT SHIPPED'}`)
   }
+  const locked = plan.entries.filter((e) => e.locked)
+  if (locked.length) out.push('', `LOCKED (uchg), never removed: ${line(tally(locked))}. Ask the owner; don't unlock them.`)
   for (const k of plan.missingKeep) out.push('', `KEEP PATH NOT FOUND: ${k}. clean refuses until it is right.`)
   if (plan.warnings.length) out.push('', ...plan.warnings.map((w) => `warning: ${w}`))
   return out.join('\n')

@@ -1,11 +1,13 @@
 #!/usr/bin/env node
-// yt archive plan [--keep <path>] [--keep-short <name>]   a dry run: what would go where, with sizes
+// yt archive plan [--keep <path>] [--keep-short <name>] [--finals | --everything]   a dry run: what would go where, with sizes
+//   --finals: keep and upload only the finals (exports, packaging, measure); the rest is deleted with no upload
 // yt archive push [--replace <path>]              uploads what the plan lists and checks every file by hash
 // yt archive clean --yes "<owner's words>" [--unshipped "<owner's words>"]   removes what the plan lists from the disk
 // yt archive status [--all]                       on disk, in the bucket, what can be freed; this video or every one
 // yt archive restore [--short <name>] [--outside <path>]   brings files back to where they were; never writes over a different file
 // Anything that can't be shown to be rebuildable is uploaded and checked before it leaves the disk. push and clean on a real
-// video need the owner's words for that video. --keep and --keep-short are stored in video.json (archive).
+// video need the owner's words for that video. --keep, --keep-short and --finals are stored in video.json (archive).
+// Locked files (uchg) are never removed.
 // See docs/how-to/archive-a-video.md.
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -23,9 +25,9 @@ import { push } from './lib/push.mjs'
 import { restore, restoreText } from './lib/restore.mjs'
 import { statusAll, statusOne } from './lib/status.mjs'
 
-const USAGE = 'usage: yt archive plan [--keep <path>] [--keep-short <name>] | push [--replace <path>] | clean --yes "<owner\'s words>" [--unshipped "<owner\'s words>"] | status [--all] | restore [--short <name>] [--outside <path>]'
+const USAGE = 'usage: yt archive plan [--keep <path>] [--keep-short <name>] [--finals | --everything] | push [--replace <path>] | clean --yes "<owner\'s words>" [--unshipped "<owner\'s words>"] | status [--all] | restore [--short <name>] [--outside <path>]'
 const FLAGS = {
-  plan: { '--keep': 'list', '--keep-short': 'list' },
+  plan: { '--keep': 'list', '--keep-short': 'list', '--finals': 'flag', '--everything': 'flag' },
   push: { '--replace': 'list' },
   clean: { '--yes': 'words', '--unshipped': 'words' },
   status: { '--all': 'flag' },
@@ -62,13 +64,17 @@ function store(root, config, flags, home) {
     return cleanPath(path.isAbsolute(abs) ? path.relative(output, real(abs) ?? abs) : abs)
   }
   const add = { keep: (flags.keep ?? []).map(inside), keepShorts: flags['keep-short'] ?? [] }
-  if (!Object.values(add).some((l) => l.length)) return false
+  if (flags.finals && flags.everything) throw fail(`--finals and --everything don't go together. ${USAGE}`, 2)
+  const mode = flags.finals ? true : flags.everything ? false : null
+  if (!Object.values(add).some((l) => l.length) && mode === null) return false
   for (const n of add.keepShorts) if (!/^[A-Za-z0-9][\w.-]*$/.test(n)) throw fail(`"${n}" is not a Short's name`)
   for (const rel of add.keep) if (!fs.existsSync(path.join(output, rel))) throw fail(`nothing at ${rel} in the output folder`)
   const file = path.join(root, 'video.json')
   const video = JSON.parse(fs.readFileSync(file, 'utf8'))
   video.archive ??= {}
   for (const [k, list] of Object.entries(add)) if (list.length) video.archive[k] = [...new Set([...(video.archive[k] ?? []), ...list])]
+  if (mode === true) video.archive.finalsOnly = true
+  if (mode === false) delete video.archive.finalsOnly
   writeWhole(real(file), `${JSON.stringify(video, null, 2)}\n`)
   return true
 }

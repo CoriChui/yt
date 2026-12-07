@@ -97,3 +97,18 @@ test('a list names files in its keys too, and one that is not JSON still names t
   assert.deepEqual(at(listValues('{ // a comment\n "x": "a b.mp4" }', false)), [`${w.output}/a b.mp4`])
   assert.equal(listValues('{"half', true), null)
 })
+
+test('finals only keeps and uploads the finals of the video and its Shorts and deletes the rest, keys and locked files stay', () => {
+  const finals = ['export/a.mp4', 'packaging/t.png', 'measure/7d.json', 'reels/c.png', 'shorts/one/export/one.mp4', 'shorts/one/reels/c.png']
+  const gone = ['OBS 1.mp4', 'clips/a.mp4', 'preview/parts/joined.mp4', 'cut.fcpxml', 'run/used.mp4', '.build/x.json', 'shorts/one/clips/a.mp4', 'export/sub/x.mp4']
+  const l = run([...finals, ...gone, 'secrets.txt', file('voice/t.wav', { locked: true }), 'kept/x.mp4'], { cfg: { finalsOnly: true, keep: ['kept'] }, timeline: ['run/used.mp4'], refs: ['clips/a.mp4'] })
+  for (const r of finals) assert.equal(l(r), 'keep+upload', r)
+  for (const r of gone) assert.equal(l(r), 'delete', r)
+  assert.equal(l('secrets.txt'), 'stay')
+  assert.equal(l('voice/t.wav'), 'stay')
+  assert.equal(l('kept/x.mp4'), 'keep+upload')
+})
+
+test('a locked file is uploaded but never removed in the normal archive', () => {
+  assert.equal(run([file('voice/t.wav', { locked: true })])('voice/t.wav'), 'stay')
+})

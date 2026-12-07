@@ -535,3 +535,32 @@ test('restore of many files that are all different is quick', async (t) => {
   assert.equal((await w.restore()).different.length, 20000)
   assert.ok(Date.now() - t0 < 20000)
 })
+
+test('finals only: the exports, packaging and records stay and go to the bucket, the rest is deleted with no upload', async (t) => {
+  const finals = ['export/ep 2026-12-05 00.27.mp4', 'packaging/thumb.png', 'measure/48h.json', 'shorts/one/export/one 21.07.mp4', 'shorts/one/reels/cover.png', 'shorts/one/packaging/t.png']
+  const w = setup(t, { archive: { finalsOnly: true }, files: [...finals, 'shorts/one/clips/a.mp4', 'clips-1203/b.mov', '.build/cache.json', 'shorts/one/.hyperframes/s.json', 'export/.DS_Store'] })
+  const p = w.plan()
+  assert.match(planText(p), /, finals only/)
+  assert.deepEqual(p.extras, [])
+  await w.push()
+  assert.deepEqual([...w.bucket.objects.keys()].filter((k) => !k.includes('/archive/')).sort(), [...finals, 'export/x-final.mp4'].map(w.key).sort())
+  await w.clean()
+  assert.deepEqual(w.all(), ['.env', ...finals, 'export/x-final.mp4'].sort())
+  assert.ok(fs.existsSync(path.join(w.home, 'Music/song.wav')))
+})
+
+test('a locked file is never removed, and the plan says so', { skip: process.platform !== 'darwin' }, async (t) => {
+  const w = setup(t, { archive: { finalsOnly: true }, files: ['voice/takes/t1.wav'] })
+  const take = path.join(w.output, 'voice/takes/t1.wav')
+  fs.chmodSync(take, 0o644)
+  const { spawnSync } = await import('node:child_process')
+  spawnSync('chflags', ['uchg', take])
+  try {
+    const p = w.plan()
+    assert.equal(p.entries.find((e) => e.rel === 'voice/takes/t1.wav').why, 'locked (uchg), ask the owner')
+    assert.match(planText(p), /LOCKED \(uchg\), never removed: 1 files/)
+    await w.push()
+    await w.clean()
+    assert.ok(w.has('voice/takes/t1.wav') && !w.has('OBS 1.mp4'))
+  } finally { spawnSync('chflags', ['nouchg', take]) }
+})

@@ -13,7 +13,7 @@ It also needs `rclone` (`brew install rclone`).
 ## The steps
 
 ```
-yt archive plan                        what would go where. Nothing moves.
+yt archive plan [--finals]             what would go where. Nothing moves.
 yt archive push [--replace <path>]     uploads, then checks every file by hash
 yt archive clean --yes "<your words>"  removes what the plan lists
 yt archive restore [--short <name>] [--outside <path>]   brings files back to where they were
@@ -42,6 +42,22 @@ yt archive plan --keep run/hero-take.mp4 --keep-short vehicles
 ```
 
 These are stored in `video.json` under `archive`. `--keep-short` keeps the Short's folder and everything its lists and timeline use. A kept file that can't be made again is uploaded all the same, as a copy.
+
+## Finals only
+
+The owner's default for a shipped video is to keep only the finals:
+
+```
+yt archive plan --finals
+```
+
+Kept on the disk and uploaded: everything in `export/`, `packaging/` and `measure/`, and in each Short's `export/`, `packaging/` and `reels/` (plus any `--keep` path). Everything else in the output folder is deleted with no upload: recordings, clips, previews, masters, drafts, caches and hidden files. Files that look like keys are still left alone. Nothing from outside the output folder is uploaded. The Resolve timelines can't be opened again after this, since their media is gone. The video folder itself (its lists, `measure/`, `scratchpad.md`) is never touched, so the 48 h and 7 d readings still work.
+
+The setting is stored in `video.json` (`archive.finalsOnly`). `yt archive plan --everything` sets it back to the normal archive. `push` and `clean` work the same either way.
+
+## Locked files
+
+A file with the macOS locked flag (`uchg` or `schg`, shown by `ls -lO`) is never removed, in either mode. Someone locked it on purpose, often the owner's own voice takes, so the plan lists it under LOCKED and leaves it for the owner. Don't unlock it to get past this.
 
 ## When the bucket has an older version
 

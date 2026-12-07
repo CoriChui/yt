@@ -33,6 +33,14 @@ export function keyLike(rel) {
 const place = (rel) => { const p = parts(rel); return (p[0] === 'shorts' && p.length > 2 ? p.slice(2) : p).join('/') }
 const toolMade = (rel) => MADE.find(([re]) => re.test(place(rel)))?.[1] ?? null
 
+// what a finals-only archive keeps: the shipped exports, the packaging and the ship and reading records
+const FINAL = [
+  [/^export\/[^/]+$/, 'a final export'],
+  [/^(packaging|reels)\/.+$/, 'packaging'],
+  [/^measure\/.+$/, 'a ship or reading record'],
+]
+const finalOf = (rel) => FINAL.find(([re]) => re.test(place(rel)))?.[1] ?? null
+
 /**
  * files: scan()'s. timeline: Map of same(rel) -> why for what the timelines use, the finals and the reports. refs: { files,
  * dirs } of same(rel) that the lists name. known: Set of same(rel) an earlier push put in the bucket. cfg: { keep,
@@ -51,6 +59,13 @@ export function classify({ files, timeline, refs, cfg, known = new Set(), keptBy
     const packages = inPackages(f.rel)
     if (f.link) return packages ? label(false, true, 'installed package') : label(false, false, 'a link')
     if (/[\n\r]/.test(f.rel)) return label(false, false, 'a line break in its name')
+    if (f.locked) return label(!cfg.finalsOnly && !hidden(f.rel) && !keyLike(f.rel), false, 'locked (uchg), ask the owner')
+    if (cfg.finalsOnly) {
+      if (keyLike(f.rel)) return label(false, false, 'looks like a key, never uploaded')
+      const final = packages ? null : finalOf(f.rel)
+      if (final && !hidden(f.rel)) return { ...f, upload: true, remove: false, keep: true, why: final }
+      return label(kept(s) && !hidden(f.rel), true, packages ? 'installed package' : hidden(f.rel) ? 'finals only: hidden, deleted' : 'finals only: not a final, deleted')
+    }
     const used = timeline.get(s) ?? (refs.files.has(s) || folders.some((d) => within(s, d)) ? 'named in a list' : known.has(s) ? 'archived before' : null)
     if (packages && !used) return label(false, true, 'installed package')
     if (hidden(f.rel)) return parts(f.rel).at(-1) === '.DS_Store' ? label(false, true, 'Finder settings') : label(false, false, 'hidden, never uploaded')

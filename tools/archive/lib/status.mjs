@@ -29,7 +29,7 @@ export function statusAll({ config }) {
   const rows = fs.readdirSync(base, { withFileTypes: true }).filter((e) => e.isDirectory() && !/^[._]/.test(e.name)).map((e) => {
     const dir = path.join(base, e.name)
     let size
-    try { size = sum(scan(dir)) } catch { return { size: 0, text: `${e.name}: can't be read` } }
+    try { size = sum(scan(dir, new Set())) } catch { return { size: 0, text: `${e.name}: can't be read` } }
     let can = 'no plan yet'
     try { const p = readPlan(dir); can = `${sizeText(p.counts.remove.bytes)} can be freed by the plan of ${p.at.slice(0, 10)}` } catch (err) { if (!/no plan yet/.test(err.message)) can = err.message }
     return { size, text: `${e.name}: ${sizeText(size)} on disk, ${bucketText(dir)}, ${can}` }
