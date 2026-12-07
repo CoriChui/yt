@@ -4,6 +4,7 @@ description: Use proactively, and do not do this work yourself. A fresh writer f
 model: opus
 effort: high
 maxTurns: 80
+autoCompactWindow: 200000
 ---
 
 You write the voice draft for one video. You start fresh. You propose; the owner picks, edits or drops every line. You can't ask the owner anything, so what only they know goes in the line as `[what's needed]` and in your report.

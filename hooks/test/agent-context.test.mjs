@@ -1,0 +1,82 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, writeFileSync, appendFileSync, existsSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { agentContextNote, agentTranscript, decide, handoffPath, readAgent, CAP, WARN_AT, URGENT_AT } from '../lib/agent-context.mjs'
+import { runtimeName } from '../../tools/core/lib/foundation.mjs'
+
+const guard = join(dirname(fileURLToPath(import.meta.url)), '..', 'guard.mjs')
+
+const msg = (id, context) => JSON.stringify({ type: 'assistant', message: { id, model: 'm', usage: { input_tokens: 10, cache_read_input_tokens: context - 1010, cache_creation_input_tokens: 1000, output_tokens: 5 } } })
+
+// a session transcript, and one helper agent's transcript in its subagents folder
+function session(t) {
+  const base = mkdtempSync(join(tmpdir(), 'yt-agent-ctx-'))
+  t.after(() => spawnSync('rm', ['-rf', base]))
+  const proj = join(base, 'projects', 'p')
+  const sub = join(proj, 's1', 'subagents')
+  mkdirSync(sub, { recursive: true })
+  writeFileSync(join(proj, 's1.jsonl'), msg('main', 300_000) + '\n')
+  const file = join(sub, 'agent-abc123def456.jsonl')
+  writeFileSync(file, '')
+  const input = { session_id: 's1', transcript_path: join(proj, 's1.jsonl'), agent_id: 'abc123def456', agent_type: 'yt:motion-designer', cwd: '/x/y/my-video' }
+  return { base, file, input, add: (line) => appendFileSync(file, line + '\n') }
+}
+
+test('the agent transcript is found next to the session, and a main session (no agent id) is never looked at', (t) => {
+  const s = session(t)
+  assert.equal(agentTranscript(s.input), s.file)
+  assert.equal(agentTranscript({ ...s.input, transcript_path: s.file }), s.file)
+  assert.equal(agentContextNote({ ...s.input, agent_id: undefined }, { home: s.base }), '')
+})
+
+test('the context is the last message: fresh input, cache read and cache write; compactions are counted', (t) => {
+  const s = session(t)
+  s.add(msg('a', 90_000)); s.add(msg('b', 120_000)); s.add(JSON.stringify({ type: 'system', subtype: 'compact_boundary' }))
+  assert.deepEqual(readAgent(s.file), { context: 120_000, compactions: 1 })
+})
+
+test('under 150k nothing; at 150k one handoff note; at 180k one stop note; never twice', () => {
+  const p = '/h.md'
+  let r = decide({ context: WARN_AT - 1, compactions: 0 }, {}, p)
+  assert.equal(r.text, '')
+  r = decide({ context: WARN_AT, compactions: 0 }, r.state, p)
+  assert.match(r.text, /150k of the 200k cap.*write your handoff to \/h\.md.*end/)
+  assert.equal(decide({ context: WARN_AT + 10_000, compactions: 0 }, r.state, p).text, '')
+  r = decide({ context: URGENT_AT, compactions: 0 }, r.state, p)
+  assert.match(r.text, /^yt: context 180k, near the 200k cap\. Stop after this step/)
+  assert.equal(decide({ context: CAP - 1, compactions: 0 }, r.state, p).text, '')
+})
+
+test('after a compaction the agent is told to re-read its handoff, once, and the marks start again', () => {
+  const p = '/h.md'
+  let r = decide({ context: 40_000, compactions: 1 }, { warned: 2, compactions: 0 }, p)
+  assert.match(r.text, /compacted\. Read your handoff \/h\.md before anything else/)
+  assert.deepEqual(r.state, { warned: 0, compactions: 1 })
+  assert.equal(decide({ context: 41_000, compactions: 1 }, r.state, p).text, '')
+  assert.match(decide({ context: WARN_AT, compactions: 1 }, r.state, p).text, /handoff/)
+})
+
+test('the handoff goes in the runtime handoffs folder, under the working folder name and the agent type', () => {
+  assert.equal(handoffPath({ cwd: '/a/b/my-video', agent_type: 'yt:pose-tracer', agent_id: 'abc123def456' }, '/home'),
+    join('/home', `.${runtimeName()}`, 'handoffs', 'my-video', 'agents', 'pose-tracer-abc123de.md'))
+})
+
+test('the guard prints the note as PostToolUse context in any folder, once, and nothing for a main session', (t) => {
+  const s = session(t)
+  s.add(msg('a', 160_000))
+  const run = (input) => spawnSync(process.execPath, [guard, 'post-tool'], { input: JSON.stringify(input), encoding: 'utf8', env: { ...process.env, HOME: s.base } })
+  const out = run({ ...s.input, cwd: s.base })
+  assert.equal(out.status, 0)
+  const j = JSON.parse(out.stdout)
+  assert.equal(j.hookSpecificOutput.hookEventName, 'PostToolUse')
+  assert.match(j.hookSpecificOutput.additionalContext, /160k of the 200k cap/)
+  assert.ok(existsSync(join(s.base, `.${runtimeName()}`, 'handoffs')))
+  assert.equal(run({ ...s.input, cwd: s.base }).stdout, '')
+  assert.equal(run({ ...s.input, agent_id: undefined, cwd: s.base }).stdout, '')
+  assert.equal(spawnSync(process.execPath, [guard, 'post-tool'], { input: 'not json', encoding: 'utf8' }).status, 0)
+})

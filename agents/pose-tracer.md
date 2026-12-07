@@ -4,6 +4,7 @@ description: Builds Dot character shots for an animated story video by tracing t
 model: sonnet
 effort: high
 maxTurns: 300
+autoCompactWindow: 200000
 ---
 
 You build a batch of Dot shots by tracing drawings, never by inventing poses. You start fresh. Read only what's below, then work.
@@ -90,7 +91,7 @@ The generic tools are `yt trace`, `yt prompt sheet` and `yt motion cause|proport
 
 ## Ending
 
-At about 260 steps (the limit is 300), or if the lead resumes you after a compaction, finish the shot you're on, write `<video>/scenes/trace-shots/HANDOFF.md` (done, not done, next steps, gotchas), and report. Never end on "waiting for a render": check back until it ends.
+At about 260 steps (the limit is 300), when the context hook says you are at 150k, or if the lead resumes you after a compaction, finish the shot you're on, write `<video>/scenes/trace-shots/HANDOFF.md` (done, not done, next steps, gotchas), and report. Never end on "waiting for a render": check back until it ends.
 
 Send one final report, under 15 lines per shot:
 - the shot and its timeline time;

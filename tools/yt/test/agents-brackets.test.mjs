@@ -22,6 +22,8 @@ const ALIASES = {
   'hook: uploads denied': [decide[0], 'denyCommands'],
   'git push asks': [decide[0], 'push'],
   'hook: heavy jobs while recording': [decide[0], 'heavyCommands'],
+  'hook: agent context': ['hooks/lib/agent-context.mjs', 'WARN_AT'],
+  'hook: big pictures': ['hooks/lib/image-gate.mjs', 'MAX_PIXELS'],
   'line vs picture': ['tools/roughcut/build.mjs', "name: 'picture'"],
   'yt tokens shows the folder': ['tools/tokens/tokens.mjs', 'handoff'],
 }

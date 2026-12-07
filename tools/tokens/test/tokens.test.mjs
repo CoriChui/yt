@@ -185,3 +185,15 @@ test('main prints dollars, compactions, re-writes and active hours', () => {
   assert.match(text, /active .* h wall clock/)
   assert.match(text, /weighted [\d,]+ /)
 })
+
+test('--all sums every project, most expensive first, with the agents and the 150k+ share', () => {
+  const { home } = fixture()
+  const other = path.join(home, `.${runtimeName()}`, 'projects', projectSlug('/tmp/small'))
+  fs.mkdirSync(other, { recursive: true })
+  fs.writeFileSync(path.join(other, 's.jsonl'), line('z1', '2026-11-03T10:00:00Z', { input_tokens: 10, output_tokens: 1 }))
+  const out = []
+  main(['--all'], { home, log: (s) => out.push(s) })
+  assert.match(out[0], /^2 projects \. about \$\d+ at API prices \. agents \d+% \. transcripts at 150k\+ context per message 0%$/)
+  assert.match(out[1], /tmp-my-video$/)
+  assert.match(out[2], /tmp-small$/)
+})
