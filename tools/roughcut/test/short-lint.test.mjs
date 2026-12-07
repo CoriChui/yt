@@ -47,7 +47,7 @@ test('a Short with no frame on its footage beats: one needs-frame problem per fo
   const r = lint(good(s.stamp), { config: s.sc, root: s.root, file: s.file })
   const need = r.problems.filter(w => /needs frame/.test(w))
   assert.equal(need.length, 3)
-  assert.match(need[0], /^beat 1 "Hook" at 0:00\.0.*: a footage beat in a portrait cut needs frame \(follow, crop or stack\), or its 16:9 picture shows with bars$/)
+  assert.match(need[0], /^beat 1 "Hook" at 0:00\.0.*: a footage beat in a portrait cut needs frame \(follow, crop, fit or stack\), or its 16:9 picture shows with bars$/)
   assert.deepEqual(r.problems.filter(w => !/needs frame/.test(w)), [])
 })
 

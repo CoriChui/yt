@@ -58,7 +58,7 @@ test('a footage beat with no frame in a portrait cut is an error', () => {
   const s = setup()
   const b = withFrames(good(s.stamp))
   delete b.beats[1].frame
-  assert.match(problemsOf(b, s), /beat 2 "Fail" at .*: a footage beat in a portrait cut needs frame \(follow, crop or stack\), or its 16:9 picture shows with bars/)
+  assert.match(problemsOf(b, s), /beat 2 "Fail" at .*: a footage beat in a portrait cut needs frame \(follow, crop, fit or stack\), or its 16:9 picture shows with bars/)
 })
 
 test('frame on a landscape cut is refused', () => {
