@@ -6,10 +6,15 @@
 import { earProblems, isFragment, isInterjection, trackSentences } from '../../core/lib/by-ear.mjs'
 import { isFree } from '../../core/lib/free-voice.mjs'
 import { countWords } from '../../core/lib/reading.mjs'
-import { bannedIn } from '../../core/lib/speech.mjs'
+import { bannedIn, notShown, repeatedOpeners, scriptedIn, termsIn } from '../../core/lib/speech.mjs'
 import { findEmDashes } from '../../core/lib/text-rules.mjs'
 import { voiceRuns } from '../../roughcut/lib/voice-runs.mjs'
 import { bankParts } from './bank.mjs'
+
+/** `picked` when the owner kept the line the cut has; the line itself is in `edited`, so the pick never means an older wording. */
+export const NOW = 'now'
+/** `bank` on a version that is the owner's own draft with its grammar fixed: there is no bank line behind it. */
+export const OWN = 'owner'
 
 const RUN = 8 // words in a row that count as copied
 const OPENERS = new Set(['look', 'okay', 'well'])
@@ -37,7 +42,9 @@ export function draftProblems(draft) {
       if (ids.has(v.id)) out.push(`beat "${b.label}": version id "${v.id}" is used twice`)
       ids.add(v.id)
     }
-    if (b.picked !== undefined && !b.versions.some((v) => v.id === b.picked)) out.push(`beat "${b.label}": picked "${b.picked}" is not one of its versions`)
+    for (const v of b.versions) if (v.bank === OWN && !b.none?.comment) out.push(`beat "${b.label}": version "${v.id}" says it is the owner's own draft, and the beat has no comment from the owner`)
+    if (b.suggest !== undefined && !b.versions.some((v) => v.id === b.suggest)) out.push(`beat "${b.label}": suggest "${b.suggest}" is not one of its versions`)
+    if (b.picked === NOW ? b.edited === undefined : b.picked !== undefined && !b.versions.some((v) => v.id === b.picked)) out.push(`beat "${b.label}": picked "${b.picked}" is not one of its versions`)
   }
   return out
 }
@@ -90,10 +97,23 @@ function copyIndex(bank) {
   return { runs, whole }
 }
 
+/** The line the owner picked for a drafted beat, as edited, or undefined. */
+export const saidIn = (d) => (d.picked === undefined ? undefined : d.edited ?? d.versions.find((v) => v.id === d.picked)?.text)
+
+/** What any one line is checked for, wherever it comes from: how it sounds, the video's names, the things the shot lacks. */
+export function lineWarnings(text, { speech, terms, picture = '' } = {}) {
+  const s = scriptedIn(text, speech)
+  return [
+    ...(s.length ? [{ id: 'scripted', detail: s.map((x) => `"${x}"`).join(', ') }] : []),
+    ...termsIn(text, terms).map((x) => ({ id: 'term', detail: `"${x.said}" is "${x.say}" in this video` })),
+    ...notShown(text, picture, terms).map((x) => ({ id: 'not-shown', detail: `names "${x}", which the beat's label, scene, note and shown text don't` })),
+  ]
+}
+
 const openers = (text) => sentences(text).map((s) => (LEAD_INS.has(s[0]) ? s[1] : s[0])).filter((w) => OPENERS.has(w)).length
 
 /** [{ id, beat, version, detail }]. bank null skips the bank checks and says so once. beats: sheetBeats. */
-export function lintDraft({ draft, beats, bank, opening, ear = {} }) {
+export function lintDraft({ draft, beats, bank, opening, ear = {}, speech, terms }) {
   const out = []
   const add = (id, beat, version, detail) => out.push({ id, beat, version, detail })
   const byLabel = new Map(beats.map((b) => [b.label, b]))
@@ -114,6 +134,7 @@ export function lintDraft({ draft, beats, bank, opening, ear = {} }) {
     for (const s of bannedIn(t, opening)) add('stock', b.label, id, `"${s}"`)
     if (findEmDashes(t).length) add('em-dash', b.label, id, 'has an em-dash')
     for (const p of earLine(t, ear)) add(p.id, b.label, id, p.detail)
+    for (const w of lineWarnings(t, { speech, terms, picture: b.picture })) add(w.id, b.label, id, w.detail)
   }
 
   for (const d of draft.beats) {
@@ -125,6 +146,7 @@ export function lintDraft({ draft, beats, bank, opening, ear = {} }) {
     const known = new Set(b.facts.map((f) => f.id))
     for (const v of d.versions) {
       text(b, v.id, v.text)
+      if (v.bank === OWN) continue
       if (!v.facts.length) add('no-fact', b.label, v.id, 'no fact is listed')
       for (const f of v.facts) if (!known.has(f)) add('unknown-fact', b.label, v.id, `"${f}" is not a fact of this beat`)
       if (!index) continue
@@ -140,7 +162,7 @@ export function lintDraft({ draft, beats, bank, opening, ear = {} }) {
     }
     if (d.picked === undefined) continue
     if (d.edited !== undefined) text(b, d.picked, d.edited)
-    const said = d.edited ?? d.versions.find((v) => v.id === d.picked)?.text ?? ''
+    const said = saidIn(d) ?? ''
     const hole = said.match(PLACEHOLDER)
     if (hole) add('placeholder', b.label, d.picked, `${hole[0]} still needs the owner's answer`)
   }
@@ -159,12 +181,19 @@ export function lintDraft({ draft, beats, bank, opening, ear = {} }) {
 
   // openers: over any ten beats in a row of the cut, in the lines the owner picked (as edited) and in each version letter
   const picked = (d) => {
-    const v = d.versions.find((x) => x.id === d.picked)
-    return v && { id: v.id, text: d.edited ?? v.text }
+    const text = saidIn(d)
+    return text === undefined ? undefined : { id: d.picked, text }
   }
   const warned = new Set()
   for (const line of [picked, ...['a', 'b', 'c'].map((l) => (d) => d.versions.find((x) => x.id.endsWith(l)))]) {
     const at = []
+    const inOrder = draft.beats.map((d) => ({ b: byLabel.get(d.label), v: line(d) })).filter((x) => x.b && x.v).sort((x, y) => x.b.beat - y.b.beat)
+    for (const { i, word } of repeatedOpeners(inOrder.map((x) => x.v.text))) {
+      const { b, v } = inOrder[i]
+      if (warned.has(`repeat ${b.label} ${v.id}`)) continue
+      warned.add(`repeat ${b.label} ${v.id}`)
+      add('repeat-opener', b.label, v.id, `opens on "${word}", and so does the line before`)
+    }
     for (const d of draft.beats) {
       const b = byLabel.get(d.label)
       const v = b && line(d)

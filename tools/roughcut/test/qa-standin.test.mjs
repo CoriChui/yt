@@ -14,6 +14,8 @@ import { checkWaivers, applyWaivers, isNeverWaivable, RULES } from '../lib/qa-wa
 import { withSlates } from '../build-timeline.mjs';
 import { readCut } from '../lib/cut.mjs';
 import { qa } from '../qa.mjs';
+import { standinProblems } from '../lib/qa-standin.mjs';
+import { planFrames } from '../../storyboard/lib/frames.mjs';
 import { ffFixture } from '../../core/test/ff-fixture.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -137,4 +139,15 @@ test('a build with a stand-in shot on a placeholder beat plays the slate, never 
   assert.ok(fs.existsSync(files[0]), 'the slate was made');
   assert.ok(!Object.values(cut.media).includes(path.join(motionOut, 's.mp4')));
   assert.equal(cut.beats[0].placeholder, true);
+});
+
+test('a beat marked as a stand-in: the storyboard says why and a final refuses it; an unmarked beat is as before', () => {
+  const { config } = loadConfig(null);
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-si-')), 'a.mp4');
+  fs.writeFileSync(file, 'x');
+  config.paths = { ...config.paths, output: path.dirname(file) };
+  const raw = { name: 'T', fps: 30, width: 320, height: 180, media: { A: file }, beats: [{ label: 'a', src: 'A', in: 0, dur: 2, standin: 'bot play' }, { label: 'b', src: 'A', in: 2, dur: 2 }] };
+  assert.deepEqual(planFrames(raw, { config }).map((p) => [p.status, p.why]), [['standin', 'not the real shot yet: bot play'], ['final', 'real footage']]);
+  const beats = [{ n: 1, i: 0, kind: 'clip' }, { n: 2, i: 1, kind: 'clip' }];
+  assert.deepEqual(standinProblems({ beats, shotFor: new Map(), raw }).map((p) => p.beat.n), [1]);
 });

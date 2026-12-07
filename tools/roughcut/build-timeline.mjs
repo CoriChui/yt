@@ -33,7 +33,7 @@ import { beatMarkers, importFile, importFileName } from './lib/resolve.mjs'
 import { probePaths } from './lib/probe-music.mjs'
 import { renderSpeed } from './lib/retime.mjs'
 import { backdropFile, slateArgs, slateFile, slateText } from './lib/slate.mjs'
-import { contentName, silentCopy } from './lib/stable.mjs'
+import { buildClipDir, contentName, silentCopy } from './lib/stable.mjs'
 import { cutStampOf } from './lib/stamp.mjs'
 import { lastTimelineFile, timelineRecord, writeRecord } from '../export/lib/records.mjs'
 import { renderSpec } from './lib/render-queue.mjs'
@@ -60,11 +60,11 @@ export { probeAudio }
  * The recorded voice for the timeline (config voice.file), cut into one piece per voiced beat at the times
  * yt audio retime found, or null when no voice file is set. Lines that run past their beat are named.
  */
-export function voiceTrack({ root, config, raw }, read) {
+export function voiceTrack({ root, config, raw, now = new Date() }, read) {
   const plan = voicePlan({ root, config, raw }, read)
   if (!plan) return null
   // a file in a raw folder is used as it is: nothing is written next to a recording
-  const named = outputProblem(plan.file, { root, config }) ? plan.file : contentName(plan.file)
+  const named = outputProblem(plan.file, { root, config }) ? plan.file : contentName(plan.file, null, { into: buildClipDir(path.dirname(plan.file), now) })
   return { ...plan, file: named }
 }
 
@@ -244,7 +244,7 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   const outFile = path.join(out, path.basename(file).replace(/\.json$/i, '') + '.fcpxml')
   let cut = readCut(raw, { config })
   // the voice is placed on the beats as written (speed, focus renders and slates keep each beat's frames)
-  const voice = voiceTrack({ root, config, raw }, cut)
+  const voice = voiceTrack({ root, config, raw, now }, cut)
   // the recordings as written: readable, and no clip runs past its file (named by its source time)
   const probes = {}
   const missing = []
@@ -331,7 +331,7 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
     : fs.existsSync(srt) ? captionOverlay(srt, timelineSec, config.captions, path.join(out, 'preview', 'captions-overlay.mov')) : null
   const overlayProblem = shortOverlayProblem({ config, noCaptions, captions })
   if (overlayProblem) throw new Error(overlayProblem)
-  if (captions) captions = { ...captions, file: contentName(captions.file, fs.readFileSync(`${captions.file}.key`, 'utf8')) }
+  if (captions) captions = { ...captions, file: contentName(captions.file, fs.readFileSync(`${captions.file}.key`, 'utf8'), { into: buildClipDir(path.dirname(captions.file), now) }) }
   const { xml, totalSec, problems } = buildFcpxml(cut, probes, captions, voice, { cues, beatGains: memes.gains, music: music.clips, masterGainDb: masterGain(config), ...(clip ? { clipSound: clip.files } : {}) })
   fs.mkdirSync(out, { recursive: true })
   fs.writeFileSync(outFile, xml)

@@ -14,6 +14,10 @@ yt cut preview --no-voice      # once per cut change; the preview the booth play
 yt voice booth [--port N]
 ```
 
+Before the booth the owner reads the whole talk aloud (`yt voice talk --aloud`, [hold-the-script-together.md](hold-the-script-together.md)).
+In lines mode the booth prints a warning when they haven't, or when a line changed since, and starts anyway. To record against a
+cut with more room around each line, see [pace-a-cut-before-the-voice.md](pace-a-cut-before-the-voice.md).
+
 It prints a link; open it in the browser on this Mac (the path holds a random token, and the page is only reachable from this
 Mac). The port is a free one unless you pass `--port`, so two video folders can be open at once. The booth does not mind OBS
 recording (it is the owner's own session); making guide readings does, and waits.

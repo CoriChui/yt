@@ -5,6 +5,9 @@
       "youtube": {
         "account": "agentdevlog"
       },
+      "instagram": {
+        "account": "agentdevlog"
+      },
       "scout": {
         "service": "agent-devlog-scout",
         "account": "youtube-analytics"
@@ -19,6 +22,18 @@
     "quota": 10000
   },
   "speech": {
+    "scripted": [
+      "^(and |okay,? |ok,? )?so now\\b",
+      "^now (it|that|there|they)['’]?(s|re)?\\b",
+      "^(and |so |okay,? |ok,? |now )*let['’]s\\b",
+      "\\bnow that\\b",
+      "\\bstep (one|two|three|four|five|\\d+)\\b",
+      "(^|[.!?] )(so,? |and )?done\\b",
+      "\\bturns out\\b",
+      "\\bto recap\\b",
+      "\\bone by one\\b",
+      "\\b(all fixed|that['’]s the idea)[.!]?$"
+    ],
     "opening": {
       "windowSec": 20,
       "longSec": 45,
@@ -68,6 +83,7 @@
       ]
     },
     "why": {
+      "scripted": "the owner read 47 picked lines aloud and 37 sounded scripted: 28 opened on a link to the line before, 12 said so now or now it's, 12 said let's. Lines join by what happens, not by a link word (voice.md). A warning; a line the owner keeps stays",
       "windowSec": "the 0:20 opening the shared rules already hold",
       "longSec": "more than twice the window. The owner's own one-take sample is about 108 words, 32 s at the hook pace, and the top creators' first 60 s run to 344 words, so this only flags a first line that has stopped being a first line",
       "hookWpmMax": "the pace used to turn words into seconds: the top of the 170 to 200 words a minute hook pace. It is not a cap",

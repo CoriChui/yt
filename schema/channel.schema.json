@@ -69,6 +69,40 @@
                 }
               }
             },
+            "instagram": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["account"],
+              "properties": {
+                "account": { "type": "string", "minLength": 1 },
+                "userId": { "type": "string", "pattern": "^[0-9]{5,30}$" },
+                "appId": { "type": "string", "pattern": "^[0-9]{5,30}$" },
+                "appSecret": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["service", "account"],
+                  "properties": { "service": { "type": "string", "minLength": 1 }, "account": { "type": "string", "minLength": 1 } }
+                },
+                "token": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["service", "account"],
+                  "properties": { "service": { "type": "string", "minLength": 1 }, "account": { "type": "string", "minLength": 1 } }
+                },
+                "times": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["service", "account"],
+                  "properties": { "service": { "type": "string", "minLength": 1 }, "account": { "type": "string", "minLength": 1 } }
+                },
+                "user": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["service", "account"],
+                  "properties": { "service": { "type": "string", "minLength": 1 }, "account": { "type": "string", "minLength": 1 } }
+                }
+              }
+            },
             "scout": {
               "type": "object",
               "additionalProperties": false,

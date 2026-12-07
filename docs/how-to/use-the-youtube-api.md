@@ -125,3 +125,5 @@ At the 48 h and 7 d check-ins (`/yt:after-publish`, which the `analyst` agent ru
 ```
 
 The output then says the exception is on, with the why. It counts only in the video's own `video.json`, and an agent never adds or edits it.
+
+For Instagram Reels see [post-to-instagram.md](post-to-instagram.md).

@@ -56,6 +56,8 @@ Some scenes do not depend on a recording: a diagram, a title card, a chart of nu
 
 A scene that does need a recording (a screen that has not been filmed) can have a stand-in: a `StandIn` shot, or any shot with `"standin": true` (true or false, nothing else; `yt cut lint` refuses `"true"` or `1`). A `StandIn` shot is a stand-in whatever its flag says. It is drawn, says "STAND-IN, illustration" in its heading and never points at footage. The page marks it "stand-in". One shot per beat.
 
+A footage beat can be a stand-in too: a scripted run where the owner's own is planned, a clip of the wrong build, a clip with no sound. Give the beat `standin` with the reason. The storyboard then counts it as a stand-in and shows why, instead of "real footage". A draft for the owner has every shot either real or marked with its reason.
+
 A stand-in is replaced, not kept. When the real scene exists, change the shot to it and remove the flag. A stand-in never reaches a final: `yt cut qa --final` and `yt build --final` refuse a cut where a stand-in (a `StandIn` shot, or a shot with `"standin": true`) draws a beat, or a placeholder is still in it, with the rule `standin-in-final`. No waiver covers it, not by name and not by the family name `standin`. Only a final refuses it. A build without `--final` may take a stand-in to Resolve: a placeholder beat plays its slate, but a `graphic` beat drawn by a `StandIn` shot or a `standin` shot plays that render in the preview and the FCPXML, like any working cut.
 
 ## The owner's verdict

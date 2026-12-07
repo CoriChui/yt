@@ -65,7 +65,8 @@ function project({ beats, lines = [], voiced = true, video = {} }) {
 }
 
 /** The FCPXML with the temp folder and the content hashes in file names made fixed. */
-const norm = (xml, dir) => xml.split(dir).join('/TMP').replace(/-[0-9a-f]{8,16}(?=\.)/g, '-HASH');
+// the voice sits in a per-build clips-<MMDD-HHMM> folder now (stable.mjs); the golden keeps the path without it
+const norm = (xml, dir) => xml.split(dir).join('/TMP').replace(/clips-\d{4}-\d{4}\//g, '').replace(/-[0-9a-f]{8,16}(?=\.)/g, '-HASH');
 
 function golden(name, xml) {
   const f = path.join(goldens, `${name}.fcpxml`);

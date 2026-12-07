@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Before and after</title>
+<style>
+:root { color-scheme: dark; --bg: #14161f; --fg: #e8e9f0; --mute: #9499b0; --card: #1e2130; --line: #343850; --ok: #4cc38a; --bad: #f0616d; --acc: #7c9cff; }
+@media (prefers-color-scheme: light) { :root { color-scheme: light; --bg: #f5f6fa; --fg: #1a1c28; --mute: #5b607a; --card: #fff; --line: #d6d9e6; --ok: #1f8a56; --bad: #c5303d; --acc: #3557d6; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, sans-serif; padding: 0 16px 60px; }
+header { position: sticky; top: 0; background: var(--bg); padding: 14px 0 10px; border-bottom: 1px solid var(--line); z-index: 1; }
+header > div, main { max-width: 1040px; margin: 0 auto; }
+header > div { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: baseline; }
+h1 { font-size: 20px; margin: 0; }
+#count { color: var(--mute); font-variant-numeric: tabular-nums; }
+header button { font: inherit; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 8px; padding: 4px 12px; cursor: pointer; }
+#out { margin-top: 12px; min-height: 180px; }
+header label { margin-left: auto; color: var(--mute); font-size: 14px; }
+article { padding: 22px 0; border-bottom: 1px solid var(--line); }
+h2 { font-size: 16px; margin: 0 0 10px; }
+h2 span { color: var(--mute); font-weight: 400; font-variant-numeric: tabular-nums; }
+.v { display: grid; grid-template-columns: auto 1fr; gap: 10px; width: 100%; text-align: left; font: inherit; color: inherit; background: var(--card); border: 2px solid transparent; border-radius: 8px; padding: 12px 14px; margin: 0 0 8px; cursor: pointer; }
+.v:hover { border-color: var(--line); }
+.v[aria-pressed="true"] { border-color: var(--ok); }
+.v b { color: var(--mute); font-weight: 500; }
+.v small { display: block; color: var(--mute); font-size: 13px; }
+.v mark { background: color-mix(in srgb, var(--bad) 28%, transparent); color: inherit; padding: 0 2px; border-radius: 3px; }
+.v u { text-decoration: none; color: var(--ok); font-size: 13px; margin-right: 6px; }
+.v small.w { color: var(--bad); }
+:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.mine { display: grid; gap: 8px; margin-top: 12px; }
+.mine label { display: grid; gap: 4px; color: var(--mute); font-size: 14px; }
+textarea, input[type="text"] { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; width: 100%; resize: vertical; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.row button { font: inherit; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+.msg { color: var(--mute); font-size: 14px; }
+.over { color: var(--bad); }
+.keep { display: inline-flex !important; gap: 8px; align-items: center; }
+.hide { display: none !important; }
+</style>
+</head>
+<body>
+<header><div><h1 id="title">Before and after</h1><span id="count"></span><label><input type="checkbox" id="open"> only the open ones</label><button type="button" id="copy">Copy answers</button><span class="msg" id="copied" role="status"></span></div></header>
+<main><textarea id="out" class="hide" readonly></textarea><div id="asks"></div><div id="list"></div></main>
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids.filter((k) => k !== null && k !== undefined));
+  return e;
+};
+const time = (s) => `${Math.floor(Math.round(s * 10) / 600)}:${((Math.round(s * 10) % 600) / 10).toFixed(1).padStart(4, '0')}`;
+const byLabel = new Map();
+
+function counter(state) {
+  const answered = state.lines.filter((l) => l.answer).length;
+  $('title').textContent = { talk: 'One talk: before and after', consistency: 'Consistency: before and after', swap: 'One word: before and after' }[state.kind] || 'Before and after';
+  $('count').textContent = `${answered} of ${state.lines.length} answered`;
+}
+
+function tile(l) {
+  const art = el('article');
+  art.append(el('h2', {}, `${l.label} `, el('span', { textContent: `${l.start === null ? '' : time(l.start)}${l.own ? ', your own words' : ''}` })), el('p', { className: 'msg', textContent: l.why }));
+  const msg = el('span', { className: 'msg' });
+  msg.setAttribute('role', 'status');
+  const line = el('textarea', { rows: 2, value: l.line || l.to });
+  const words = el('input', { type: 'text', placeholder: 'optional', value: l.words });
+  const button = (answer, name, text, warnings) => {
+    const t = el('span', {}, text);
+    for (const w of warnings) t.append(el('small', { className: 'w', textContent: w }));
+    const b = el('button', { className: 'v', type: 'button' }, el('b', { textContent: name }), t);
+    b.onclick = () => put(answer);
+    art.append(b);
+    return b;
+  };
+  const keep = button('keep', 'Mine', l.from, []);
+  const take = button('new', 'New', l.to, l.warnings);
+  const undo = el('button', { type: 'button', textContent: 'Take it back' });
+  undo.onclick = () => put(null);
+  const edit = el('label', {}, 'The new line (edit it here)', line);
+  const mine = el('div', { className: 'mine' }, edit, el('label', {}, 'Why, in your words', words), el('div', { className: 'row' }, undo));
+  art.append(mine, msg);
+  let cur = l;
+  function show() {
+    keep.setAttribute('aria-pressed', String(cur.answer === 'keep'));
+    take.setAttribute('aria-pressed', String(cur.answer === 'new'));
+    mine.classList.toggle('hide', !cur.answer);
+    edit.classList.toggle('hide', cur.answer !== 'new');
+    art.dataset.done = cur.answer ? '1' : '';
+    byLabel.set(l.label, cur);
+  }
+  let queue = Promise.resolve();
+  function put(answer) {
+    queue = queue.then(async () => {
+      msg.className = 'msg';
+      msg.textContent = 'Saving...';
+      try {
+        const r = await fetch('answer', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ label: l.label, answer, seen: l.to, line: line.value, words: words.value }) });
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.error || 'not saved');
+        counter(j);
+        cur = j.lines.find((x) => x.label === l.label);
+        msg.textContent = cur.answer ? 'Saved' : '';
+        show();
+        filter();
+      } catch (e) {
+        msg.className = 'msg over';
+        msg.textContent = e instanceof TypeError ? 'Not saved: the computer does not answer. Your text is still here.' : `Not saved: ${e.message}`;
+      }
+    });
+  }
+  const typed = () => { if (cur.answer) put(cur.answer); };
+  line.onchange = typed;
+  words.onchange = typed;
+  show();
+  return art;
+}
+
+function filter() {
+  const only = $('open').checked;
+  for (const a of $('list').children) a.classList.toggle('hide', only && a.dataset.done === '1' && !a.contains(document.activeElement));
+}
+$('open').onchange = filter;
+
+$('copy').onclick = async () => {
+  const out = [...byLabel.values()].filter((l) => l.answer).map((l) => `${l.label}\n${l.answer === 'keep' ? `Keep mine: ${l.from}` : `New: ${l.line || l.to}`}${l.words ? `\nWhy: ${l.words}` : ''}`);
+  const text = out.join('\n\n');
+  try {
+    await navigator.clipboard.writeText(text);
+    $('copied').textContent = `${out.length} copied`;
+  } catch (e) {
+    $('out').classList.remove('hide');
+    $('out').value = text;
+    $('out').select();
+    $('copied').textContent = 'Press Cmd+C';
+  }
+};
+
+fetch('state').then((r) => r.json().then((j) => {
+  if (!r.ok) throw new Error(j.error);
+  counter(j);
+  $('asks').replaceChildren(...j.problems.map((p) => el('p', { className: 'msg over', textContent: p })), ...j.open.map((o) => el('p', { className: 'msg', textContent: `For you to settle${o.label ? ` (${o.label})` : ''}: ${o.ask}` })));
+  $('list').replaceChildren(...j.lines.map(tile));
+})).catch((e) => { $('list').textContent = `The pass could not be read: ${e.message}`; });
+</script>
+</body>
+</html>

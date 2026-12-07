@@ -29,6 +29,7 @@ import { ConfigError, expandHome, loadConfig, resolveProjectRoot } from '../core
 import { defaultList, listConfig, listDir, shortOf } from '../core/lib/short.mjs'
 import { logRun, readStepStats, whyOf } from '../core/lib/timings.mjs'
 import { machine, runResolve } from './lib/resolve-click.mjs'
+import { pruneAfterImport } from './prune-resolve.mjs'
 import { ONCE_IMPORT, importFileName } from './lib/resolve.mjs'
 import { installedScriptText, scriptStateOf } from './lib/resolve-task.mjs'
 import { motionListFor } from './lib/shot-beats.mjs'
@@ -229,6 +230,7 @@ export async function importStep({ file, root, config, mineText, log }, {
   run = runResolve, machineFor = machine,
   installed = () => (fs.existsSync(INSTALLED) ? fs.readFileSync(INSTALLED, 'utf8').trim() : null),
   scriptText = () => installedScriptText(config),
+  prune = pruneAfterImport,
 } = {}) {
   const done = (r) => { fs.writeFileSync(log, r.output + '\n'); return r }
   const handoffName = importFileName(file, root)
@@ -273,6 +275,14 @@ export async function importStep({ file, root, config, mineText, log }, {
   }
   // only now is the built timeline in Resolve, so only now may yt export check use its record (under the name Resolve gave it)
   if (r.ok) markTimelineImported(config, h.timelineName, new Date(), r.timeline ?? null)
+  // resolve.prune.afterImport: drop the older timelines (the newest keepNewest per name prefix stay) once this one is in
+  if (r.ok && config.resolve.prune?.afterImport === true) {
+    const lines = []
+    let code = 1
+    try { code = await prune({ root, config, log: (l) => lines.push(l) }) } catch (e) { lines.push(`prune failed: ${e.message}`) }
+    const note = `prune after import ${code === 0 ? 'done' : 'did not finish (the import is fine; run yt cut prune-resolve)'}:\n${lines.join('\n')}`
+    r = { ...r, output: `${r.output}\n${note}`, notes: [...(r.notes ?? []), note] }
+  }
   if (stale) r = { ...r, output: `${r.output}\n${stale}`, notes: [...(r.notes ?? []), stale] }
   return done(r)
 }

@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 // yt meme search|fetch|process|vault <args>   run the meme scripts (python3, exit codes pass through)
+// yt meme gap --voice f --plan p.json [--out f]   silence gaps in the voice for meme sounds, sounds placed in them
+// yt meme overlap --voice f [cut.json]            flags any meme sound that plays over speech, by timeline time
 // Later stages add their own subcommands to HANDLERS.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
@@ -19,9 +21,10 @@ import { YouTubeBlocked, getMemes } from './lib/get.mjs'
 import { motionListFor } from '../roughcut/lib/shot-beats.mjs'
 import { PY_SCRIPTS, memeSettings, pyArgs } from './lib/py.mjs'
 import { cutStamp, cutStampOf } from '../roughcut/lib/stamp.mjs'
+import { gapCmd, overlapCmd } from './lib/gap-cmd.mjs'
 import { clipWindow, cutClips, pageHtml, previewClock, previewProblem } from './lib/page.mjs'
 
-const USAGE = 'usage: yt meme search|fetch|process|vault|beats|check|list|edit|get|cut|page|apply <args>'
+const USAGE = 'usage: yt meme search|fetch|process|vault|beats|check|list|edit|get|cut|page|apply|gap|overlap <args>'
 
 function passthrough(sub, args, { config }) {
   const { cmd, argv, env } = pyArgs(sub, args, { config })
@@ -259,6 +262,8 @@ export const HANDLERS = {
   cut: cutCmd,
   page: pageCmd,
   apply: applyCmd,
+  gap: guarded(gapCmd),
+  overlap: guarded(overlapCmd),
 }
 
 export async function main(argv) {

@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { DEFAULT_PATTERN, formatPlan, isRaw, listOf, parseInventory, planPrune } from '../lib/prune.mjs'
+import { DEFAULT_PATTERN, findClipFolders, formatPlan, isRaw, listOf, parseInventory, planPrune, prefixOf, unusedClipFolders } from '../lib/prune.mjs'
 import { luaValue, runTask } from '../lib/resolve-task.mjs'
 import { longNameOf, main, parseArgs, shortNamesOf } from '../prune-resolve.mjs'
 
@@ -99,8 +99,9 @@ test('luaValue writes strings, numbers, lists and tables', () => {
 })
 
 test('parseArgs: --keep needs a whole number', () => {
-  assert.deepEqual(parseArgs([], 3), { keep: 3, apply: false })
-  assert.deepEqual(parseArgs(['--keep', '5', '--apply'], 3), { keep: 5, apply: true })
+  assert.deepEqual(parseArgs([], 3), { keep: 3, apply: false, deleteFolders: false })
+  assert.deepEqual(parseArgs(['--keep', '5', '--apply'], 3), { keep: 5, apply: true, deleteFolders: false })
+  assert.equal(parseArgs(['--delete-old-clip-folders'], 3).deleteFolders, true)
   assert.throws(() => parseArgs(['--keep', '0'], 3), /1 or more/)
 })
 
@@ -180,7 +181,7 @@ test('the Resolve and text view how-tos name their commands and read like a pers
   }
 })
 
-const tl = (uid, name) => ({ uid, name, clips: [] })
+const tl = (uid, name, clips = []) => ({ uid, name, clips })
 
 test('three Short builds do not push the long video timelines out', () => {
   const inv = { project: 'p', current: null, clips: [], timelines: [
@@ -204,14 +205,14 @@ test('per list: the newest N of one Short stay and its older ones go', () => {
 })
 
 test('a long cut whose name has the word short in it is still the main list', () => {
-  assert.equal(listOf('My short film 2026-11-16 10:00', { shortNames: ['demo'] }), 'main')
+  assert.equal(listOf('My short film 2026-11-16 10:00', { shortNames: ['demo'] }), 'My short film')
   assert.equal(listOf('NES short demo 2026-11-16 10:00', { shortNames: ['demo'] }), 'short:demo')
-  assert.equal(listOf('NES short demo 2026-11-16 10:00', {}), 'main')
+  assert.equal(listOf('NES short demo 2026-11-16 10:00', {}), 'NES short demo')
 })
 
 test('the plan names the list of each row only when it holds more than one', () => {
   const inv = { project: 'p', current: null, clips: [], timelines: [tl('l1', 'NES 2026-11-10 10:00'), tl('l2', 'NES 2026-11-09 10:00'), tl('d1', 'NES short demo 2026-11-16 10:00')] }
-  const two = formatPlan(planPrune(inv, { keepNewest: 1, shortNames: ['demo'] })).join('\n')
+  const two = formatPlan(planPrune(inv, { keepNewest: 1, longName: 'NES', shortNames: ['demo'] })).join('\n')
   assert.match(two, /keep  NES 2026-11-10 10:00  \[main\]/)
   assert.match(two, /keep  NES short demo 2026-11-16 10:00  \[short:demo\]/)
   assert.match(two, /drop  NES 2026-11-09 10:00  \[main\]/)
@@ -239,7 +240,7 @@ test('a Short whose folder is gone still counts as its own list by the timeline 
   assert.deepEqual(plan.drop.map(x => x.uid), [])
   assert.equal(listOf('NES short demo 2026-11-16 10:00', { longName: 'NES' }), 'short:demo')
   assert.equal(listOf('My short film 2026-11-16 10:00', { longName: 'My short film' }), 'main')
-  assert.equal(listOf('Other short demo 2026-11-16 10:00', { longName: 'NES' }), 'main')
+  assert.equal(listOf('Other short demo 2026-11-16 10:00', { longName: 'NES' }), 'Other short demo')
 })
 
 test('prune reads the long cut name from the video folder', () => {
@@ -256,4 +257,36 @@ test('a timeline Resolve renamed on import (seconds added to the stamp) is still
   assert.ok(!re.test('Cut 2026-11-23 14:05 by hand'))
   assert.equal(listOf('Long short fast-fail 2026-11-23 14:05:37', { longName: 'Long' }), 'short:fast-fail')
   assert.equal(listOf('Long short fast-fail draft 2026-11-23 14:05', { longName: 'Long' }), 'short:fast-fail')
+})
+
+test('prefixOf drops the stamp and a draft', () => {
+  assert.equal(prefixOf('booth-retime-pvc 2026-12-03 22:10'), 'booth-retime-pvc')
+  assert.equal(prefixOf('Ep draft 2026-12-03 22:10:05-2'), 'Ep')
+})
+
+test('keep 1 counts per name prefix: a preview never costs the cut its newest timeline', () => {
+  const inv = { project: 'p', current: null, clips: [], timelines: [
+    tl('c1', 'booth-retime-pvc 2026-12-03 21:00'), tl('c2', 'booth-retime-pvc 2026-12-03 22:00'),
+    tl('p1', 'booth-retime-pvp 2026-12-03 20:00'), tl('p2', 'booth-retime-pvp draft 2026-12-03 20:30'),
+  ] }
+  const plan = planPrune(inv, { keepNewest: 1 })
+  assert.deepEqual(plan.keep.map((x) => x.uid).sort(), ['c2', 'p2'])
+  assert.deepEqual(plan.drop.map((x) => x.uid).sort(), ['c1', 'p1'])
+  assert.equal(plan.lists, 2)
+})
+
+test('clip folders no kept timeline uses are listed, and are found by their name', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prune-folders-'))
+  const a = path.join(dir, 'build', 'clips-1203-2100')
+  const b = path.join(dir, 'build', 'clips-1203-2200')
+  fs.mkdirSync(a, { recursive: true })
+  fs.mkdirSync(b, { recursive: true })
+  fs.mkdirSync(path.join(dir, 'build', 'clips'), { recursive: true })
+  assert.deepEqual(findClipFolders([dir]), [a, b])
+  const inv = { project: 'p', current: null, timelines: [tl('c1', 'X 2026-12-03 21:00', ['u1']), tl('c2', 'X 2026-12-03 22:00', ['u2'])], clips: [
+    { uid: 'u1', type: 'Video', file: path.join(a, 'voice-1.wav'), name: 'v1' }, { uid: 'u2', type: 'Video', file: path.join(b, 'voice-2.wav'), name: 'v2' },
+  ] }
+  const plan = planPrune(inv, { keepNewest: 1 })
+  assert.deepEqual(unusedClipFolders(inv, plan, findClipFolders([dir])), [a])
+  assert.match(formatPlan({ ...plan, oldFolders: [a] }).join('\n'), /1 old per-build clip folder\(s\).*\n.*clips-1203-2100/)
 })

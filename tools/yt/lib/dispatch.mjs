@@ -29,6 +29,7 @@ export const TOOLS = {
   eval: 'eval/eval.mjs',
   hook: 'hook/hook.mjs',
   init: 'init/init.mjs',
+  instagram: 'instagram/instagram.mjs',
   meme: 'meme/meme.mjs',
   moment: 'capture/moment.mjs',
   moments: 'moments/moments.mjs',
@@ -55,6 +56,7 @@ export const TOOLS = {
   voice: 'voice/voice.mjs',
   wall: 'wall/wall.mjs',
   youtube: 'youtube/youtube.mjs',
+  zoom: 'zoom/zoom.mjs',
 }
 
 export function resolveTool(name) {

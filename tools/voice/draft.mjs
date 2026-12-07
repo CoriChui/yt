@@ -1,4 +1,4 @@
-// yt voice bank [--part N | --situation <name>] | sheet [cut.json] | lint [voice-draft.json] | pick [voice-draft.json] [--port N]
+// yt voice bank [--part N | --situation <name>] | sheet [cut.json] | lint [voice-draft.json] | pick [voice-draft.json] [--port N] | talk | pass | swap
 // The steps before a recording: the phrase bank, the sheet (the writer's in lines mode, a talking sheet in free mode), the
 // warnings about a draft and the page the owner picks on (pick.mjs). None of them touches cut.json. See docs/how-to/draft-the-voice.md.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -102,7 +102,7 @@ export function runLint(args) {
   const { beats, problems } = loadBeats(p, join(p.root, 'cut.json'), 'lint')
   const f = bankFile(p.config)
   const bank = existsSync(f) ? orFail(() => loadBank(f)) : null
-  const found = lintDraft({ draft, beats, bank, opening: p.config.speech?.opening, ear: p.config.story?.thresholds })
+  const found = lintDraft({ draft, beats, bank, opening: p.config.speech?.opening, ear: p.config.story?.thresholds, speech: p.config.speech, terms: p.config.voice?.terms })
   for (const w of problems) console.log(`warning: ${w}`)
   const at = new Map(beats.map((b) => [b.label, fmtTimeline(b.start)]))
   for (const w of found) console.log([w.beat ? at.get(w.beat) ?? `"${w.beat}"` : null, w.version, `${w.id}: ${w.detail}`].filter(Boolean).join(' '))
@@ -113,3 +113,9 @@ export function runLint(args) {
 export async function runPick(args) {
   await (await import('./pick.mjs')).runPickPage(args, { fail, project, loadBeats })
 }
+
+const helpers = { fail, project, loadBeats }
+export const runTalk = async (args) => (await import('./pass.mjs')).runTalk(args, helpers)
+export const runSwap = async (args) => (await import('./pass.mjs')).runSwap(args, helpers)
+export const runPass = async (args) => (await import('./pass.mjs')).runPass(args, helpers)
+export const runPace = async (args) => (await import('./pace.mjs')).runPace(args, helpers)

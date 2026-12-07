@@ -9,7 +9,7 @@ import { loadConfig } from '../../core/lib/project.mjs';
 import { RULES } from '../lib/qa-waivers.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-const NEW = ['draft-voice-in-final', 'standin-in-final', 'banned-design-word', 'banned-voice-word', 'illustration-label', 'quote-source', 'replayed-footage', 'camera-move', 'caption-overlap', 'card-row', 'edge-text', 'empty-start', 'empty-end', 'real-footage-count', 'underline-offset', 'frame-height', 'backdrop-mismatch', 'one-stagger', 'linear-move', 'reference-distance', 'sound-off', 'overlay-blank', 'overlay-clipped', 'overlay-outside-safe', 'overlay-timing', 'overlay-size', 'same-moment-zoom'];
+const NEW = ['draft-voice-in-final', 'standin-in-final', 'banned-design-word', 'banned-voice-word', 'illustration-label', 'quote-source', 'replayed-footage', 'camera-move', 'caption-overlap', 'card-row', 'edge-text', 'empty-start', 'empty-end', 'real-footage-count', 'underline-offset', 'frame-height', 'backdrop-mismatch', 'one-stagger', 'linear-move', 'reference-distance', 'sound-off', 'overlay-blank', 'overlay-clipped', 'overlay-outside-safe', 'overlay-timing', 'overlay-size', 'same-moment-zoom', 'full-frame-flash', 'picture-loops-back', 'slow-mo-held-frames'];
 
 test('every ported rule is in the video-qa skill and is a known rule name', () => {
   const skill = fs.readFileSync(path.join(root, 'skills', 'video-qa', 'SKILL.md'), 'utf8');

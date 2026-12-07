@@ -6,7 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 
 import { importFile } from '../lib/resolve.mjs';
-import { contentName, fileHash8, silentCopy } from '../lib/stable.mjs';
+import { buildClipDir, contentName, fileHash8, silentCopy } from '../lib/stable.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'stable-test-'));
 
@@ -20,7 +20,7 @@ test('a generated file is handed to Resolve under a name that changes with its c
   fs.writeFileSync(f, 'new bed');
   const b = contentName(f);
   assert.notEqual(a, b);
-  assert.ok(!fs.existsSync(a), 'the older hashed name is removed so Resolve cannot pick it up');
+  assert.ok(fs.existsSync(a), 'the older hashed name stays: an older timeline in Resolve may point at it');
   assert.equal(contentName(f), b, 'same content, same name');
   assert.equal(fileHash8(f), path.basename(b).slice(4, 12));
 });
@@ -50,4 +50,18 @@ test('the Resolve script reports every audio item before the end of the hook and
   assert.match(lua, /GetItemListInTrack\("audio", ti\)/);
   assert.match(lua, /log\("hook_check"/);
   assert.match(lua, /hook_a1_items/);
+});
+
+test('buildClipDir is stamped like the timeline name, and into puts the link in that folder without removing older ones', () => {
+  const dir = tmp();
+  assert.equal(buildClipDir(dir, new Date(2026, 11, 3, 22, 5)), path.join(dir, 'clips-1203-2205'));
+  const f = path.join(dir, 'voice.wav');
+  fs.writeFileSync(f, 'one');
+  const a = contentName(f, null, { into: buildClipDir(dir, new Date(2026, 11, 3, 21, 0)) });
+  fs.rmSync(f); // a rebuild writes a new file (a new inode), as the renders do
+  fs.writeFileSync(f, 'two');
+  const b = contentName(f, null, { into: buildClipDir(dir, new Date(2026, 11, 3, 22, 0)) });
+  assert.notEqual(path.dirname(a), path.dirname(b));
+  assert.equal(fs.readFileSync(a, 'utf8'), 'one', 'the older build keeps its file');
+  assert.equal(fs.readFileSync(b, 'utf8'), 'two');
 });

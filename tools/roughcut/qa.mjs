@@ -76,6 +76,8 @@ import { checkHeadingOverlap } from './lib/qa-heading.mjs';
 import { checkReplay } from './lib/qa-replay.mjs';
 import { checkSameMoment } from './lib/qa-same-moment.mjs';
 import { checkSpeedNotes } from './lib/qa-speed.mjs';
+import { checkFlash, colourMeans } from './lib/qa-flash.mjs';
+import { checkLoop, checkSlowHold } from './lib/qa-loop.mjs';
 import { checkChapterAhead } from './lib/qa-chapter-ahead.mjs';
 import { checkCutNames } from './lib/qa-cut-names.mjs';
 import { checkUnderlineRows, hexRgb, phraseLine, underlineBelow } from './lib/qa-underline.mjs';
@@ -112,7 +114,7 @@ export function layout({ raw, config }) {
     const r = raw.beats[i] ?? {};
     const { start, len } = spans[i];
     const o = {
-      n: i + 1, i, label: b.label, scene: b.scene, kind: b.kind, type: r.type ?? 'footage', refrain: !!r.refrain, fx: b.fx, verify: b.verify,
+      n: i + 1, i, label: b.label, scene: b.scene, kind: b.kind, type: r.type ?? 'footage', refrain: !!r.refrain, slowmo: !!r.slowmo, flashOk: !!r.flashOk, fx: b.fx, verify: b.verify,
       speed: b.speed ?? 1, speedBy: b.speedBy ?? null, src: b.src, b, start, len, end: start + len, tlStart: starts[i].start, tlEnd: starts[i].end,
       held: r.held ?? null, evidence: r.evidence ?? null, about: r.about ?? '', shows: r.shows ?? null, peak: r.peak ?? null, voice: r.voice ?? '',
       allow: [].concat(r.qa?.allow ?? []), why: r.qa?.why ?? '', source: b.kind === 'clip' ? cut.media[b.src] : null,
@@ -758,6 +760,9 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
     out.frameFiles = frameFiles;
     const small = { w: gray.w, h: gray.h, frames: frameFiles.map((_, i) => xt.grayAt(gray, i / P.qaFps)) };
     const { freeze, black } = gray;
+    // the mean colour of every frame, for the whole-frame flash rule (a few bytes a frame; a read that fails only drops that rule)
+    let colours = null;
+    try { colours = colourMeans(preview, th.flash); } catch { colours = null; }
     // samples per beat: index k is the frame at k / fps
     const at = (k) => k / P.qaFps;
     const perBeat = beats.map((b) => {
@@ -849,6 +854,10 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
             const big = j.share >= th.inBeat.jumpErrorShare;
             flag(b, 'in-beat-jump', big ? 'error' : 'warn', j.kind === 'flash' ? `the picture flashes to something else for ${j.frames} frames at ${(j.t - b.start).toFixed(1)} s into the beat (${(j.share * 100).toFixed(0)}% of it changes) and comes back` : `the picture changes by ${(j.share * 100).toFixed(0)}% at ${(j.t - b.start).toFixed(1)} s into the beat, which the camera and spotlight do not explain`, j.t);
           }
+          // the whole frame flashing for a few frames, the picture jumping back to an earlier frame, and held frames in a slow-mo beat (lib/qa-flash.mjs, lib/qa-loop.mjs)
+          if (colours) for (const f of checkFlash(colours.means, { fps: colours.fps, start: b.start, end: b.end, n: b.n, flashOk: b.flashOk }, th.flash)) flag(b, f.rule, f.severity, f.evidence, f.t);
+          for (const f of checkLoop(gray, { start: b.start, end: b.end, n: b.n, refrain: b.refrain }, th.loopBack)) flag(b, f.rule, f.severity, f.evidence, f.t);
+          for (const f of checkSlowHold(gray, { start: b.start, end: b.end, n: b.n, slowmo: b.slowmo, speed: b.speed }, th.slowHold)) flag(b, f.rule, f.severity, f.evidence, f.t);
           // something new arriving in the last half second of the beat (lateElement does this for motion shots)
           for (const f of lateFootage(gray, { start: b.start, end: b.end, guards: th.guards, inBeat: th.inBeat })) flag(b, f.rule, f.severity, f.evidence, f.t);
           if (sparse) {
@@ -1204,7 +1213,7 @@ export async function check(I) {
     // music ducking under a draft speech file is not the recorded voice: a warning, so a final never has it silently
     if (musicSettings(I.config).draftSpeech) flag(beats[0], 'draft-speech-in-final', 'warn', `audio.music.draftSpeech is set (${musicSettings(I.config).draftSpeech}): the music ducks under that file, not the recorded voice; remove it once the voice is timed`, 0);
     // a stand-in shot or a leftover placeholder never reaches a final (not waivable)
-    for (const p of standinProblems({ beats, shotFor: I.shotFor })) flag(p.beat, 'standin-in-final', 'error', p.evidence);
+    for (const p of standinProblems({ beats, shotFor: I.shotFor, raw: I.raw })) flag(p.beat, 'standin-in-final', 'error', p.evidence);
     const scanned = await finalLeakScan(I, flag, flags.slice(), (items) => readText(I, items));
     if (scanned) meta.finalScan = scanned;
   }

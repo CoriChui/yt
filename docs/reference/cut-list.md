@@ -36,6 +36,7 @@ Timecodes (`in`, `out`, `dur`, `pad`, `search`) are `h:mm:ss`, `m:ss` or seconds
 
 ## Fields the checks read
 
+- `standin`: the beat's shot is not the real one yet, and why ("scripted play", "no sound"). The storyboard shows it as a stand-in with that reason and a final is refused (`standin-in-final`). Remove it when the real shot is in.
 - `evidence`: what the picture really is: `footage`, `cast`, `log`, `report`, `render`, `illustration` or `demo-later`.
 - `voice`: the spoken line. `voiceAt`: where it starts, in timeline seconds from the beat start (0 to 600). `yt audio retime --write` sets it.
 - `verify` (a text or a list) and `search` (seconds around the clip to look in): text that must be on screen during the clip.
