@@ -20,6 +20,7 @@ export const TOOLS = {
   cast: 'cast/cast.mjs',
   critic: 'critic/critic.mjs',
   export: 'export/export.mjs',
+  fal: 'fal/fal.mjs',
   flow: 'flow/flow.mjs',
   freeze: 'capture/freeze.mjs',
   cut: 'roughcut/cut.mjs',
