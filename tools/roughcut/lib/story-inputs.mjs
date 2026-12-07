@@ -11,6 +11,7 @@ import { motionFileFor, motionListFor } from './shot-beats.mjs'
 import { capturePaths, readCards } from '../../capture/lib/store.mjs'
 import { analyzeStory, storyOptions } from './story.mjs'
 import { timelineStarts } from './timeline.mjs'
+import { voiceoverScript } from '../../audio/lib/script.mjs'
 
 // One warning line on stderr: a broken input is said once, never skipped silently.
 function warn(file, why) {
@@ -117,7 +118,15 @@ export function analyzeCut(raw, { config, file, root }) {
   const spoken = freeMap ? voiceFromPhrases(raw, starts, freeMap) : raw
   // the capture cards, when a beat replays one: a replayOf naming no card is said, and card order is the cards' order
   const cardIds = beats.some(b => b?.replayOf) && root ? readCards(capturePaths(config, root)).map(c => c.id) : null
-  const found = analyzeStory(spoken, { ...storyOptions(config), starts, shownText, readText, cardIds })
+  // the pace check is yt audio script's own (audio.maxWpm), so the cue sheet and the story check agree on a squeezed line
+  const maxWpm = config.audio?.maxWpm ?? 180
+  let tooFast = []
+  try {
+    tooFast = voiceoverScript(spoken, { maxWpm, config }).lines.filter(l => l.flags.includes('too fast')).map(l => ({ n: l.beat, words: l.words, sec: l.length, wpm: l.wpm }))
+  } catch {
+    // a cut that does not read was refused above; a free-take voice that does not time is left to yt audio script
+  }
+  const found = analyzeStory(spoken, { ...storyOptions(config), starts, shownText, readText, cardIds, tooFast, maxWpm })
   const result = isFree(config) ? warnOnly(found) : found
   // a cut that grows with no brief behind it is how a story drifts: say so, never block
   const open = unansweredSpine(root)

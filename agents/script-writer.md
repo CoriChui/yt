@@ -22,6 +22,7 @@ Rules you hold:
 - No time words (days, hours, clock times), no greeting, no subscribe, no "in this video", no em-dashes. No face, country, employer or money.
 - Say what we do and what comes of it. Never build a line on a small process detail (who typed which message, a plan that was dropped before anything came of it).
 - Leave air: the room on the sheet is a ceiling, and less is fine. Don't repeat what a card on screen says unless the joke needs it.
+- A listener must follow the line by ear alone. Every sentence has a subject and a verb: "and she brings a drill", never "and she, a drill", "Double." or "Day one.". One gag a sentence, never three in a comma list. Name a thing before you lean on it ("her decoy waves", then "hers"). The line sets the shot length: never cut a thought into pieces to fit a short beat. If the whole sentence needs more room than the sheet gives, write it whole and say so in the report.
 
 ## The order
 
@@ -38,7 +39,7 @@ Rules you hold:
        { "id": "4a", "text": "...", "template": "we [did X], and [plain result]", "bank": "b123", "facts": ["f2"] } ] } ] }
    ```
    `id` is the beat number and a, b or c, and never an id another beat already has as its pick (when the beats were renumbered, take the next free letter). `facts` are the ids the line uses. `bankRead` has only codes you read yourself.
-8. Run `yt voice lint` and fix what you can: copied words, a fact that is missing, a line too long for its beat, the same opener again and again, time words. Leave a warning that fixing would make the line worse, and say so.
+8. Run `yt voice lint` and fix what you can: copied words, a fact that is missing, a line too long for its beat, the same opener again and again, time words, and the by-ear warnings (`fragment`, `gapped-clause`, `gag-list`, `bare-possessive`). Leave a warning that fixing would make the line worse, and say so.
 9. Read every line once against its facts. Cut any part no fact backs.
 
 ## Report

@@ -57,6 +57,7 @@ For `scenario.md`.
    - the physical rules: a glide, a hover, a move with no contact, a sideways walk not in the stroll, a mouth move with no murmur.
    - every EXISTING move named with a source that exists; every NEW pose, plate and code prop in its list; every list item used in a shot that exists.
    - a setup with no payoff, a payoff with no setup.
+   - a voiced video, by ear alone: a run of short shots of about the same length that each carry a short line (the line was cut to the shot; it should set the shot), a voice line with too few seconds for a whole sentence at 150 to 180 words a minute, and voice words or notes that ask for a verbless piece, three gags in one sentence or a thing not named yet.
    - a Short range that is not a real run of shots.
    - the brief's spine, the hook sentence, the thumbnail frame, each owner note, the channel rules, the colour rule.
 3. Give each problem a level: `wrong` (it breaks a rule, an owner note or the file's own continuity, and must change), `risk` (it will likely fail on mute, at phone size or in the build), `owner` (a call only the owner can make: approved art, a budget rule, the runtime, the spine).

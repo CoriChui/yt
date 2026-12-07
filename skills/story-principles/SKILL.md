@@ -34,6 +34,7 @@ An angle that wins clicks, talk and attention is safe to lead with; one that win
 
 - Reference editors cut with median shots of 1.7 to 20 s. Keep the median beat at 10 s or less; a long shot changes something every 1 to 2 s.
 - Speak at 150 to 180 words a minute where the voice speaks; every beat long enough for its line.
+- The narration must be followed by ear alone, with no picture. Every sentence has a subject and a verb ("and she, a drill" is not one). One gag a sentence, never three in a comma list. Name a thing before you lean on it ("her decoy" before "hers"). The line sets the shot length, not the reverse: a story cut into one short piece per 2 s shot was "hard to grasp the sense" (what-if-boss-ai, 2026-12-07) at a connective rate inside the range. `yt cut story` and `yt voice lint` warn on `fragments`, `gapped-clause`, `gag-list`, `bare-possessive`, `squeeze` and `shot-fit`.
 - Connective words (because, but, so, then) at 25 to 35 per 1,000 words in comparable scripts; bare status lines ("Built. Judged.") at about 0%. Strong evidence: all three comparison groups agree. `yt cut story` warns under 15 per 1,000, a floor under that range. Fix delivery, not content: a plain definition at the moment of need, a question before an explanation, a doubt before a reveal.
 - Pair each number with an object. Speak a number only when the picture shows it.
 - Creator advice for this stage, with grades: `creator-rules.md`, sections Script and Cut.

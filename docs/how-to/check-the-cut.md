@@ -23,6 +23,13 @@ Run them in a video folder. Reports name a beat as `beat 3 "label" at 0:07.5 (so
 - `explain-designed`: `explain` must be a graphic or footage with a highlight (error).
 - `end-card`: trailing cards over 6 s in total without `over: "artifact"` (warn).
 - `reading-time`: the words a beat puts on screen need longer than the beat is on screen (warn). Reading time is `readBaseSec` (2) plus one second per `readWordsPerSec` (3) words, defined once in `tools/core/lib/reading.mjs`. A graphic's words are the text its shots in `motion.json` draw; a footage beat's are its `held` label. `verify` text is proof for the OCR check, not reading, and the voice is never counted. Raise `readBaseSec` or lower `readWordsPerSec` for slower reading.
+- By ear (`tools/core/lib/by-ear.mjs`): can a listener follow the voice with no picture? Heuristics for plain English, all warnings. The beats' voice lines are read as one track, so a sentence may run over several beats; a finding sits on the beat its sentence starts in.
+  - `fragments`: more than `fragmentPctMax` (20) percent of sentences have no verb, once the cut has `fragmentMinSentences` (10). A verb is an auxiliary, a form of a common verb, a word after a subject pronoun, or a long word ending in -ed; one-word replies ("No.", "Who?") are not counted. The report prints the share.
+  - `gapped-clause`: a clause that skips its verb, "and she, a drill".
+  - `gag-list`: `gagSubjectsMin` (3) comma-joined clauses with different subjects in one sentence.
+  - `bare-possessive`: a clause led by hers, yours, theirs, mine, ours or "his" before a verb, with no "her X" or "your X" in it or the sentence before.
+  - `squeeze`: a reading over `audio.maxWpm` (180) words a minute, the same readings `yt audio script` flags too fast.
+  - `shot-fit`: `fitRunBeats` (8) voiced beats in a row, each with a line of `fitWordsMax` (8) words or fewer, on shots within `fitSpreadSec` (0.5 s) of each other. The lines were cut to the shots; the line should set the shot length. `fitRunBeats: null` turns it off.
 - `brief-template`: a spine section of `brief.md` (the question, the goal, the turn, the payoff, which is the Ending section) is missing, empty or still holds the template's own text (warn, never an error). The warning names each one. These are what a late change is checked against, so answer them before the cut grows. A video with no `brief.md` gets no warning (`tools/roughcut/lib/story-inputs.mjs`).
 
 These numbers are provisional. They change when the channel's own retention data replaces them.

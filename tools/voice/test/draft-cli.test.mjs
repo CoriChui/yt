@@ -90,7 +90,9 @@ test('lint warns by timeline time, never refuses, and counts', () => {
   const r = f.run('lint')
   assert.equal(r.code, 0, r.err)
   assert.match(r.out, /0:00\.0 1a copied-sentence: /)
-  assert.match(r.out, /1 warning on 2 versions/)
+  // "Only down. Very strategic." has no verb in either sentence: the by-ear fragment warning
+  assert.match(r.out, /0:00\.0 1a fragment: /)
+  assert.match(r.out, /2 warnings on 2 versions/)
 })
 
 test('lint with no bank says the bank checks were skipped and runs the rest', () => {

@@ -36,6 +36,9 @@ The sheet is a talking sheet: what is on screen and up to three prompts per beat
 - `time-word`, `stock`, `em-dash`, and `placeholder` on a picked line.
 - `beat-gone`, `beat-missing`: the cut changed since the draft.
 - `old-pick-id`: a version has the id of the line picked for another beat.
+- By ear (`tools/core/lib/by-ear.mjs`, heuristics for plain English): `fragment` (more than `story.thresholds.fragmentPctMax`, 20%, of the line's sentences have no verb: "Double.", "Day one."), `gapped-clause` ("and she, a drill"), `gag-list` (`gagSubjectsMin`, 3, comma-joined clauses with different subjects in one sentence), `bare-possessive` ("Hers waves" with no "her X" before it).
+
+`yt voice lint voice/lines.json` reads a guide lines file (`{ lines: [{ n, slug, text, slotStart, slotEnd }] }`, the guide voice's input) as one track: the by-ear checks, `fragments` over the whole track, and `squeeze` on a line over `audio.maxWpm` (180) words a minute of its slot.
 
 It can't hear whether a line is true or funny. Read every line against its facts.
 

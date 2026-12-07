@@ -55,6 +55,7 @@ Not `capture/`, not another video's scenario unless the brief names it, not the 
 - Continuity is written once, before the shots, and every shot holds to it: what is in whose hand, costume and damage, the running devices' numbers, and two views of one place that must agree.
 - Every thread gets an id (G1, G2...) with its setup shot and its payoff shot. A setup with no payoff is cut or paid.
 - A voiced video: the shot's `voice` line says what the line must do and how many seconds it has, never the words. The script writer drafts the words later from the facts, and the owner picks them.
+- The voice must be followed by ear alone. The line sets the shot length, not the reverse: give each line the seconds a whole sentence needs (150 to 180 words a minute) and let it run over two or three shots. Never ask for one short piece per shot, three gags in one line, or a line about a thing not named yet.
 - A fact about today (a study, a count, a company's plan) needs a named source (channel rules). The story's own world is invented freely.
 - You write only the file your task names, and scratch files in `<output>/scenario/work/`. Never `cut.json`, `motion.json`, `brief.md`, `AGENTS.md`, `scratchpad.md`, a voice file, a plate, a pose or a scene file.
 - Plain short sentences. No em-dashes anywhere in the file.

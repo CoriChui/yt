@@ -1,6 +1,9 @@
 // The voice draft (voice-draft.json, schema/voice-draft.schema.json): what a script can check about it. Every finding is a
 // warning; the owner picks the lines. The risks it looks for are the ones the writer test showed: a whole sentence lifted from
-// the phrase bank, a line no fact backs, too many words for the beat, and the same opener again and again.
+// the phrase bank, a line no fact backs, too many words for the beat, and the same opener again and again. The by-ear
+// checks (core/lib/by-ear.mjs) look for a line a listener can't follow: verbless pieces, a gapped clause, three gags in one
+// sentence, a possessive for a thing not named yet.
+import { earProblems, isFragment, isInterjection, trackSentences } from '../../core/lib/by-ear.mjs'
 import { isFree } from '../../core/lib/free-voice.mjs'
 import { countWords } from '../../core/lib/reading.mjs'
 import { bannedIn } from '../../core/lib/speech.mjs'
@@ -39,6 +42,42 @@ export function draftProblems(draft) {
   return out
 }
 
+/**
+ * The by-ear warnings on one line: [{ id, detail }]. ear: config story.thresholds. fragment: the line's verbless sentences,
+ * when they are more than fragmentPctMax of it; gapped-clause, gag-list and bare-possessive as in yt cut story.
+ */
+export function earLine(text, ear = {}) {
+  const sentences = trackSentences([{ text, at: 0 }])
+  const out = earProblems(sentences, { ...ear, fragmentPctMax: undefined }).problems.map((p) => ({ id: p.id, detail: p.detail }))
+  const counted = sentences.filter((s) => !isInterjection(s.text))
+  const frags = counted.filter((s) => isFragment(s.text))
+  const max = ear.fragmentPctMax ?? 20
+  if (frags.length && (frags.length / counted.length) * 100 > max) out.unshift({ id: 'fragment', detail: `no verb in ${frags.map((f) => `"${f.text}"`).join(', ')}; give it a subject and a verb, or join it to the sentence it belongs to` })
+  return out
+}
+
+/**
+ * A guide lines file (voice/lines.json, the guide voice's input: { lines: [{ n, slug, text, slotStart, slotEnd }] }) held
+ * to the by-ear checks as one track, and each line's pace over its slot against maxWpm (audio.maxWpm, as yt audio script).
+ * Returns [{ id, n, slug, detail }].
+ */
+export function lintLines(lines, { ear = {}, maxWpm = 180 } = {}) {
+  const out = []
+  const sorted = [...lines].sort((a, b) => a.n - b.n)
+  const { problems } = earProblems(trackSentences(sorted.map((l) => ({ text: l.text, at: l }))), ear)
+  for (const p of problems) {
+    if (p.id === 'fragments') out.push({ id: 'fragments', n: null, slug: null, detail: `${p.detail}: ${p.frags.slice(0, 8).map((f) => `"${f.text}" (${f.at.slug ?? f.at.n})`).join(', ')}${p.frags.length > 8 ? ', ...' : ''}` })
+    else out.push({ id: p.id, n: p.at.n, slug: p.at.slug, detail: `"${p.text}": ${p.detail}` })
+  }
+  for (const l of sorted) {
+    const sec = l.slotEnd - l.slotStart
+    const n = countWords(l.text)
+    const wpm = sec > 0 ? Math.round((n * 60) / sec) : null
+    if (wpm !== null && wpm > maxWpm) out.push({ id: 'squeeze', n: l.n, slug: l.slug, detail: `${n} words in ${sec.toFixed(1)} s is ${wpm} words a minute, over ${maxWpm}; give the line a longer slot or cut words` })
+  }
+  return out
+}
+
 /** For the copy check: every run of RUN words and every whole sentence of two words or more, each with its entry's key. */
 function copyIndex(bank) {
   const runs = new Map()
@@ -54,7 +93,7 @@ function copyIndex(bank) {
 const openers = (text) => sentences(text).map((s) => (LEAD_INS.has(s[0]) ? s[1] : s[0])).filter((w) => OPENERS.has(w)).length
 
 /** [{ id, beat, version, detail }]. bank null skips the bank checks and says so once. beats: sheetBeats. */
-export function lintDraft({ draft, beats, bank, opening }) {
+export function lintDraft({ draft, beats, bank, opening, ear = {} }) {
   const out = []
   const add = (id, beat, version, detail) => out.push({ id, beat, version, detail })
   const byLabel = new Map(beats.map((b) => [b.label, b]))
@@ -74,6 +113,7 @@ export function lintDraft({ draft, beats, bank, opening }) {
     if (time) add('time-word', b.label, id, `"${time[0]}"`)
     for (const s of bannedIn(t, opening)) add('stock', b.label, id, `"${s}"`)
     if (findEmDashes(t).length) add('em-dash', b.label, id, 'has an em-dash')
+    for (const p of earLine(t, ear)) add(p.id, b.label, id, p.detail)
   }
 
   for (const d of draft.beats) {

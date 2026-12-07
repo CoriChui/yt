@@ -4,6 +4,8 @@
 // lib/timeline.mjs, so beat times match the FCPXML frame for frame. numberAllow (config story.numberAllow) lists
 // phrases whose numbers need no picture; shownText is { beat number: text } the motion shots draw or OCR reads;
 // readText is { beat number: text } the viewer has to read (core/lib/reading.mjs beatReadText), for reading-time.
+// tooFast is [{ n, words, sec, wpm }]: the readings yt audio script flags over audio.maxWpm (story-inputs.mjs passes
+// them, with maxWpm), so the story check and the cue sheet never disagree on pace.
 //
 // Reads these optional fields (docs/how-to/make-a-rough-cut.md):
 //   top level  story: { artifact, use, claim, thresholds? }
@@ -22,12 +24,14 @@ export const STORY_RULES = [
   'ends-on-artifact', 'length', 'goal-early', 'peaks', 'status-line', 'connectives', 'number-without-picture',
   'plain-footage-narration', 'explain-designed', 'reading-time', 'hook-phrase', 'promise-first', 'ending-phrase', 'long-sentence', 'reading-level', 'voice-stock', 'speech-opening', 'speech-banned', 'shot-length',
   'replay-unsaid', 'replay-order', 'replay-card',
+  'fragments', 'gapped-clause', 'gag-list', 'bare-possessive', 'squeeze', 'shot-fit',
 ];
 
 import { fmtTimeline } from './timeline.mjs';
 import { countWords, readingSec } from '../../core/lib/reading.mjs';
 import { lineProblems } from '../../packaging/lib/check.mjs';
 import { bannedIn, openingProblems } from '../../core/lib/speech.mjs';
+import { earProblems, trackSentences } from '../../core/lib/by-ear.mjs';
 
 // fx keys that point at something on screen (a push-in, spotlight, chip or annotation)
 const POINTING_FX = ['zoom', 'isolate', 'target', 'lit', 'chips', 'spotlight', 'annotate', 'annotations'];
@@ -219,7 +223,7 @@ export function phraseHits(text, phrases) {
 const pct = (x) => Math.round(x * 10) / 10;
 
 /** Checks the story of a cut list. Returns { stats, findings }; each finding is { rule, level, beats: [{n, start, label}], detail }. */
-export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = null, numberAllow = [], shownText = {}, readText = {}, hookPhrases = [], endingPhrases = [], stockPhrases = [], speech = null, cardIds = null } = {}) {
+export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = null, numberAllow = [], shownText = {}, readText = {}, hookPhrases = [], endingPhrases = [], stockPhrases = [], speech = null, cardIds = null, tooFast = [], maxWpm = null } = {}) {
   const allowRes = numberAllowRes(numberAllow);
   const story = cut.story ?? {};
   const T = { ...thresholds, ...(story.thresholds ?? {}) };
@@ -502,6 +506,50 @@ export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = 
     if (rank(cur.card) < rank(prev.card)) add('replay-order', 'warn', `the replay of ${cur.card} at ${mmss(cur.beats[0].start)} comes after the replay of ${prev.card} at ${mmss(prev.beats[0].start)}; replays sit where their change happened, in card order`, [prev.beats[0], cur.beats[0]]);
   }
 
+  // 20 by ear (core/lib/by-ear.mjs): narration a listener can follow with no picture. Heuristics, warnings only. A sentence
+  // that runs on from one beat into the next is read whole; each finding sits on the beat its sentence starts in.
+  const voiced = bs.filter((b) => (b.voice ?? '').trim());
+  const ear = earProblems(trackSentences(voiced.map((b) => ({ text: b.voice, at: b }))), T);
+  stats.fragmentPct = ear.stats.fragmentPct;
+  const said = (p) => `"${p.text}" at ${mmss(p.at.start)}`;
+  for (const p of ear.problems) {
+    if (p.id === 'fragments') {
+      const eg = p.frags.slice(0, 6).map((f) => `"${f.text}" at ${mmss(f.at.start)}`).join(', ');
+      add('fragments', 'warn', `${p.detail}: ${eg}${p.frags.length > 6 ? ', ...' : ''}`, [...new Set(p.frags.map((f) => f.at))]);
+    } else if (p.id === 'gapped-clause') add('gapped-clause', 'warn', `${said(p)}: ${p.detail}`, [p.at]);
+    else if (p.id === 'gag-list') add('gag-list', 'warn', `${said(p)}: ${p.detail}`, [p.at]);
+    else if (p.id === 'bare-possessive') add('bare-possessive', 'warn', `${said(p)}: ${p.detail}`, [p.at]);
+  }
+
+  // 21 squeeze: a reading faster than a person speaks (the readings yt audio script flags, over audio.maxWpm)
+  for (const r of tooFast) {
+    const b = bs[r.n - 1];
+    if (b) add('squeeze', 'warn', `${r.words} words in ${pct(r.sec)} s at ${mmss(b.start)} is ${r.wpm} words a minute, over ${maxWpm}; lengthen the shot to the line, or cut words that carry nothing`, [b]);
+  }
+
+  // 22 shot-fit: a run of beats where every line is short and every shot about the same length. The lines were cut to the
+  // shots, so the story is told in pieces; the line should set the shot length, not the reverse.
+  if (typeof T.fitRunBeats === 'number') {
+    const fits = (b) => (b.voice ?? '').trim() && b.voiceSpan === undefined && spokenWords(b.voice) <= T.fitWordsMax;
+    let run = [];
+    const close = () => {
+      if (run.length >= T.fitRunBeats) {
+        const lens = run.map((b) => b.len);
+        const a = run[0];
+        const z = run.at(-1);
+        add('shot-fit', 'warn', `beats ${a.n} to ${z.n} (${mmss(a.start)} to ${mmss(z.start + z.len)}): ${run.length} lines in a row of ${T.fitWordsMax} words or fewer on shots of ${pct(Math.min(...lens))} to ${pct(Math.max(...lens))} s, so the lines were cut to fit the shots. Write each line as a whole thought first, then cut the shots to the line (a line may run over two shots with voiceSpan)`, [a, z]);
+      }
+      run = [];
+    };
+    for (const b of bs) {
+      if (!fits(b)) { close(); continue; }
+      const lens = [...run, b].map((x) => x.len);
+      if (Math.max(...lens) - Math.min(...lens) > T.fitSpreadSec + 1e-6) { close(); }
+      run.push(b);
+    }
+    close();
+  }
+
   findings.sort((a, b) => (a.level === b.level ? 0 : a.level === 'error' ? -1 : 1));
   return { stats, findings };
 }
@@ -521,7 +569,7 @@ export function formatReport(result) {
   lines.push('');
   lines.push(`summary: ${mmss(s.totalSec)}, ${s.beats} beats (${s.untagged} untagged); artifact ${s.artifactPct}%, process ${s.processPct}%, explain ${s.explainPct}%, card ${s.cardPct}%, person ${s.personPct}%`);
   lines.push(`         first artifact ${s.firstArtifactSec === null ? 'none' : mmss(s.firstArtifactSec)}, first built ${s.firstBuiltSec === null ? 'none' : mmss(s.firstBuiltSec)}, goal ${s.goalSec === null ? 'none' : mmss(s.goalSec)}, peaks ${s.peaks.length} (${s.peaks.map((p) => `${mmss(p.start)} ${p.peak}`).join(', ') || 'none'}), connectives ${s.connectivesPer1000}/1000 words`);
-  lines.push(`         shots: median ${s.medianShotSec} s, ${s.shortShots} of ${s.beats} (${s.shortShotPct}%) under ${s.shortShotSec} s`);
+  lines.push(`         shots: median ${s.medianShotSec} s, ${s.shortShots} of ${s.beats} (${s.shortShotPct}%) under ${s.shortShotSec} s; sentences with no verb ${s.fragmentPct ?? 0}%`);
   lines.push(`         ${errors} error(s), ${warns} warning(s). Thresholds are provisional.`);
   return lines.join('\n');
 }

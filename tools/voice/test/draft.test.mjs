@@ -161,3 +161,21 @@ test('a version with the id of the line picked for another beat is named; the pi
   d.draft.beats[1].picked = '1a'
   assert.deepEqual(lintDraft(d).filter((w) => w.id === 'old-pick-id'), [])
 })
+
+test('by ear: a version with a gapped gag list or a verbless piece is warned about, a whole sentence is not', async () => {
+  const { lintLines } = await import('../lib/draft.mjs')
+  const ear = { fragmentPctMax: 20, fragmentMinSentences: 10, gagSubjectsMin: 3 }
+  const ids = (text) => lintDraft({ ...one(text), ear }).map((w) => w.id)
+  const gag = ids('You tape your mouse to a fan, he brings a woodpecker, and she, a drill.')
+  assert.ok(gag.includes('gag-list') && gag.includes('gapped-clause'))
+  assert.ok(ids('Day one. No work got done.').includes('fragment'))
+  assert.ok(ids('Hers waves on a string.').includes('bare-possessive'))
+  const clean = ids('By lunch the new guy has taped his mouse to a desk fan.')
+  for (const id of ['fragment', 'gag-list', 'gapped-clause', 'bare-possessive']) assert.ok(!clean.includes(id), id)
+  // a guide lines file: the track as a whole, and the pace of each line over its slot
+  const found = lintLines([
+    { n: 1, slug: 'S1', text: 'Hers waves on a string, his is a mannequin, and yours holds real coffee.', slotStart: 0, slotEnd: 6 },
+    { n: 2, slug: 'S2', text: 'One two three four five six seven eight nine ten eleven twelve thirteen.', slotStart: 6, slotEnd: 8 },
+  ], { ear, maxWpm: 180 })
+  assert.deepEqual(found.map((w) => [w.id, w.slug]), [['gag-list', 'S1'], ['bare-possessive', 'S1'], ['squeeze', 'S2']])
+})

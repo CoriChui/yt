@@ -10,7 +10,7 @@ import { expandHome, loadConfigOrExit, resolveProjectRoot } from '../core/lib/pr
 import { validate } from '../core/lib/validate.mjs'
 import { fmtTimeline } from '../roughcut/lib/timeline.mjs'
 import { bankFile, bankText, loadBank } from './lib/bank.mjs'
-import { draftProblems, lintDraft } from './lib/draft.mjs'
+import { draftProblems, lintDraft, lintLines } from './lib/draft.mjs'
 import { factProblems, sampleFrom, sheetBeats, sheetText } from './lib/sheet.mjs'
 import { shortRefusal } from './lib/short-guard.mjs'
 
@@ -83,11 +83,18 @@ export function runSheet(args) {
 }
 
 export function runLint(args) {
-  if (args.length > 1 || args[0]?.startsWith('--')) fail('usage: yt voice lint [voice-draft.json]')
+  if (args.length > 1 || args[0]?.startsWith('--')) fail('usage: yt voice lint [voice-draft.json | lines.json]')
   const p = project()
   const file = resolve(p.root, expandHome(args[0] ?? 'voice-draft.json'))
   if (!existsSync(file)) fail(`no voice draft at ${file}`)
   const draft = readJson(file, 'the voice draft')
+  // a guide lines file (the guide voice's input): only the by-ear and pace checks apply
+  if (Array.isArray(draft?.lines) && !draft.beats) {
+    const found = lintLines(draft.lines, { ear: p.config.story?.thresholds, maxWpm: p.config.audio?.maxWpm })
+    for (const w of found) console.log([w.slug ?? (w.n != null ? `line ${w.n}` : null), `${w.id}: ${w.detail}`].filter(Boolean).join(' '))
+    console.log(`${found.length} warning${found.length === 1 ? '' : 's'} on ${draft.lines.length} line${draft.lines.length === 1 ? '' : 's'}`)
+    return
+  }
   const bad = validate('voice-draft', draft)
   if (bad.length) fail(bad.slice(0, 8).join('\n'))
   const wrong = draftProblems(draft)
@@ -95,7 +102,7 @@ export function runLint(args) {
   const { beats, problems } = loadBeats(p, join(p.root, 'cut.json'), 'lint')
   const f = bankFile(p.config)
   const bank = existsSync(f) ? orFail(() => loadBank(f)) : null
-  const found = lintDraft({ draft, beats, bank, opening: p.config.speech?.opening })
+  const found = lintDraft({ draft, beats, bank, opening: p.config.speech?.opening, ear: p.config.story?.thresholds })
   for (const w of problems) console.log(`warning: ${w}`)
   const at = new Map(beats.map((b) => [b.label, fmtTimeline(b.start)]))
   for (const w of found) console.log([w.beat ? at.get(w.beat) ?? `"${w.beat}"` : null, w.version, `${w.id}: ${w.detail}`].filter(Boolean).join(' '))

@@ -23,7 +23,7 @@ The skill (`skills/build/SKILL.md`) does this:
 In order, stopping at the first failure:
 
 - `lint`: the cut list against its schema; every problem names the beat and its timeline time.
-- `story`: the story's shape (artifact share, goal by 0:30, peaks, status lines, connectives), thresholds from `config/defaults.json` (`story`).
+- `story`: the story's shape (artifact share, goal by 0:30, peaks, status lines, connectives, and the by-ear checks: fragments, gag lists, lines cut to the shot), thresholds from `config/defaults.json` (`story`).
 - `coverage`: every decision in `scratchpad.md`'s Decisions list maps to a beat (`decisions` on the beat) or an explicit cut (`cuts`, with the reason).
 - `verify`: the text each clip names (`verify`) is on screen, and the text inside each voiced clip is read for the next step.
 - `honesty`: every beat says what it shows (`evidence`); an illustration or a later demo says so; spoken numbers and names are on screen.
