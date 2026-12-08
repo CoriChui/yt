@@ -93,7 +93,7 @@ export async function startPick({ config, draftFile, beats, frames = new Map(), 
 const USAGE = 'usage: yt voice pick [voice-draft.json] [--port N]'
 
 /** The command. project and loadBeats come from draft.mjs, which shares them with sheet and lint. */
-export async function runPickPage(args, { fail, project, loadBeats }) {
+export async function runPickPage(args, { fail, project, loadBeats, styleFor = () => ({}), roomOf = () => undefined }) {
   let port = 0
   const pos = []
   for (let i = 0; i < args.length; i++) {
@@ -108,7 +108,7 @@ export async function runPickPage(args, { fail, project, loadBeats }) {
   const draftFile = resolve(p.root, expandHome(pos[0] ?? 'voice-draft.json'))
   if (!existsSync(draftFile)) fail(`no voice draft at ${draftFile}: run /yt:script`)
   const cutFile = join(p.root, 'cut.json')
-  const { beats, problems } = loadBeats(p, cutFile, 'pick')
+  const { beats, problems } = loadBeats(p, cutFile, 'pick', { wordsPerSec: roomOf(styleFor(p)) })
   for (const w of problems) console.log(`warning: ${w}`)
   const raw = JSON.parse(readFileSync(cutFile, 'utf8'))
   const frames = framesOf({ ...p, cutFile, raw, log: (m) => console.log(m) })

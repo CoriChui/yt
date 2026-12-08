@@ -4,7 +4,7 @@ A video folder with `"flow": {}` in its `video.json` tells its session where the
 
 ## Where it stops for you
 
-- the picks: hook, title and thumbnail, voice lines, music, sound effects
+- the picks: hook, title and thumbnail, voice style, voice lines, music, sound effects
 - the storyboard, with the story brief shown beside it
 - the final watch in Resolve
 - art and other creative calls
@@ -15,10 +15,11 @@ After an approved storyboard and after a finished build the session writes a han
 
 ## The stages
 
-The stages are read from the files the tools already write (`tools/flow/lib/stages.mjs`), so nothing is ticked by hand: start, hook, title and thumbnail, story brief, data check, recording, moments, cut, voice draft, voice lines, storyboard, voice, music and effects, build and final watch, readings. Each one is done, stale, missing, failed, skipped, or waiting for you. A video planned in another file than `cut.json` names it in `flow.beats`.
+The stages are read from the files the tools already write (`tools/flow/lib/stages.mjs`), so nothing is ticked by hand: start, hook, title and thumbnail, story brief, data check, recording, moments, cut, voice style, voice draft, voice lines, storyboard, voice, music and effects, build and final watch, readings. Each one is done, stale, missing, failed, skipped, or waiting for you. A video planned in another file than `cut.json` names it in `flow.beats`.
 
 ## What is held back
 
+- `yt flow start draft` refuses until the voice style stage is done: the owner picks with `yt voice style pick <id> --words "<their words>"` (`pick-a-voice-style.md`). A video already past the script reads as its channel's style and isn't held. The baseline never skips this stage.
 - `yt storyboard approve` refuses while a section of `brief.md` is blank or the beats were not checked against the data. Before a recording the `yt:beat-checker` agent makes that check and writes `flow/data-check.json`; after one it is `yt hook check`. A `wrong` finding stays open until the beats change, or the lead writes `"settled": true` on it with the owner's words in `words`.
 - `yt build --final` refuses a voice line with no source, and names the beat by its timeline time. A draft build only warns. A line has a source when the owner picked or edited it in `voice-draft.json`, or when its words are the owner's own: a fact of kind `owner`, the words of a voice change, the free take, or the hook sentence you picked. Case, spaces and punctuation don't count; one changed word does.
 - Lines that were in the cut when the flow was switched on are in `flow/baseline.json` and are left alone until they change. They count once you have seen that file.

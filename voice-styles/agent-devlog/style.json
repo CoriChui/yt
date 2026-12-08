@@ -1,0 +1,15 @@
+{
+  "id": "agent-devlog",
+  "title": "Agent Devlog",
+  "about": "The owner talking a friend through what an AI built and how it went: calm, dry, first person only for what the owner did. The voice every Agent Devlog video had before styles.",
+  "wpm": { "max": 138, "why": "2.3 words a second, the room per beat yt voice sheet and lint gave before styles (tools/voice/lib/sheet.mjs). Kept so older videos check the same way" },
+  "source": {
+    "made": "2026-11-30",
+    "category": "AI building and playing games and apps",
+    "videos": 78,
+    "channels": 61,
+    "notes": "The bank and moves come from the captions of 78 videos on 61 channels (channels/agent-devlog/voice/moves.md); the model naming counts from 22 outlier videos (channels/agent-devlog/voice.md)"
+  },
+  "files": { "rules": "channels/agent-devlog/voice.md", "moves": "channels/agent-devlog/voice/moves.md" },
+  "bank": "channels/agent-devlog/voice/bank.json"
+}
