@@ -341,7 +341,7 @@
     "verdict": "ADAPT",
     "alias": "R21",
     "owner": "voice-style",
-    "enforced": "yt cut story: long-sentence, reading-level"
+    "enforced": "[yt cut story: long-sentence, reading-level]"
   },
   {
     "id": "VS9",
@@ -1451,7 +1451,7 @@
     "verdict": "ADOPT",
     "alias": "R149",
     "owner": "voice-style",
-    "enforced": "yt cut story: ending-phrase"
+    "enforced": "[yt cut story: ending-phrase]"
   },
   {
     "id": "VS37",
@@ -1482,7 +1482,7 @@
     "stage": "Script",
     "verdict": "ADOPT",
     "alias": "Gap 9",
-    "enforced": "yt cut story: voice-stock"
+    "enforced": "[yt cut story: voice-stock]"
   },
   {
     "id": "VS38",

@@ -2422,7 +2422,7 @@
     "stage": "Packaging",
     "verdict": "ADOPT",
     "alias": "R123",
-    "enforced": "yt packaging candidates, check"
+    "enforced": "[yt packaging candidates, check]"
   },
   {
     "id": "TI42",

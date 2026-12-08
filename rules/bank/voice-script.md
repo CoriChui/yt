@@ -93,7 +93,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Detail: Three speakers, the same level. Hoyos scraped the scripts of thousands of shorts, including all of MrBeast's and Ryan Trahan's, and found the most popular ones sit around first grade, so fifth grade or lower is the range. She pastes her script into a free readability checker. The checker can be off: one word like business can lift the score from fifth to eighth grade. So she avoids business or finance and explains profit each time instead of saying the word. Humm: many viewers are not native English speakers, are half asleep or are scrolling fast. After the first draft, paste it into a readability tool or an AI assistant and ask the grade. Grade 7 to 9 means simplify a lot, grade 4 or 5 is right. His marathon-in-illegal-shoes example was written at fifth-grade level. Kallaway asks for simpler words, ideally sixth grade, in hooks. Our use (November audit, ADAPT): the narrator is non-native, so measure mean sentence length and the share of long words, not a grade formula, because tech terms skew grades. Read the script aloud once. Grade kept at B: Hoyos's data is scraped Shorts, the long-form use is opinion. Full notes by source. Philipp Humm (38:42): Many viewers are not native English speakers, are half asleep, or are scrolling fast. After the first draft, paste it into a readability tool or AI and ask the grade level. Grade 7 to 9 means simplify a lot; grade 4 or 5 is right. The marathon-in-illegal-shoes example was written at fifth-grade level. Jenny Hoyos (3:54): She puts her script into a readability checker (readabilityformulas.com, which she does not pay for). She scraped the scripts of thousands of shorts, including all of MrBeast's and Ryan Trahan's, and found that the most popular shorts, MrBeast especially, are around first grade level, so fifth grade or under is the range. She says the checker can be off: one word like business can jump the score from fifth to eighth grade, so she avoids words like business or finance and explains the meaning of profit each time instead of saying the word. To get transcripts: open the short, change the URL to watch?v=ID, then copy the transcript. Kallaway (4:48): Confusion means comprehension loss: you removed the delay, but the phrasing is unclear so the viewer cannot tell if the video is for them. Bad example: 'These guys built a $30 million empire and the online money they made is most difficult to earn if you don't develop a journaling practice like they did.' Fixed: 'These guys built a $30 million empire and their secret for earning money online was their insane journaling practice.' Tactics: use fewer words but enough that nobody can misunderstand; use simpler words, ideally at a sixth-grade reading level; use direct active voice instead of passive ('the dog jumped' not 'the jump of the dog'). Tip one: paste the hook into ChatGPT or an AI assistant and ask for a rewrite at a sixth-grade level with the same meaning. Tip two: read the hook alone, the one or two sentences in isolation, and ask whether the viewer could misunderstand it or read it more than one way. If so, rewrite until only the one meaning remains.
 - Status: active, grade B, ADAPT, stage Script, checkable script
 - alias: R21
-- enforced: yt cut story: long-sentence, reading-level
+- enforced: [yt cut story: long-sentence, reading-level]
 - owner: voice-style
 - Format build: yes
 - Format commentary: yes
@@ -429,7 +429,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Detail: Galloway: if you say 'at the end of the day' or other conclusion language in the middle, viewers subconsciously hear that it is finishing and leave, whether core, casual or new. Cut ending language mid-video. His test example was a podcast: 'look, at the end of the day this was a great podcast', cut that out. Only one creator says it (November grade C, ADOPT). No raw line teaches it in a script-side form; the basis is the November cluster text (inference).
 - Status: active, grade C, ADOPT, stage Script, checkable script
 - alias: R149
-- enforced: yt cut story: ending-phrase
+- enforced: [yt cut story: ending-phrase]
 - owner: voice-style
 - Format build: yes
 - Format commentary: yes
@@ -442,7 +442,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Detail: This is a house rule from today's creator-rules file (Script section, 'Gap 9'), not a creator lesson. It comes from AGENTS.md: Honesty ('feelings and the owner's lines come only from the record') and Outward text (no em-dashes, no stock phrases, short plain wording, because the owner is a non-native speaker and reacts badly to text that sounds AI-written). The check is a word list in `yt cut story` (voice-stock). It also backs the 'know and do, never feel' change on the know-and-do entry and the limit on invented reaction lines.
 - Status: active, grade D, ADOPT, stage Script, checkable script
 - alias: Gap 9
-- enforced: yt cut story: voice-stock
+- enforced: [yt cut story: voice-stock]
 - Format build: yes
 - Format commentary: yes
 - Format character: yes

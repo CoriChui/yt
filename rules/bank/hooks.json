@@ -108,7 +108,7 @@
     "stage": "Hook",
     "verdict": "ADAPT",
     "alias": "R6",
-    "enforced": "yt cut story: promise-first",
+    "enforced": "[yt cut story: promise-first]",
     "ourData": {
       "verdict": "supported",
       "note": "Roguelike video: title and thumbnail say roguelike, but the first 8 s said previous episode, then survival game, then \"boring\". Viewers still watching fell by 31.3 points between 0:03.9 and 0:15.6. One video. The report names the opening as the likeliest cause but the data does not test it.",
@@ -433,7 +433,7 @@
     "stage": "Hook",
     "verdict": "ADOPT",
     "alias": "R15",
-    "enforced": "yt cut story: hook-phrase"
+    "enforced": "[yt cut story: hook-phrase]"
   },
   {
     "id": "HK7",
@@ -1745,7 +1745,7 @@
     "stage": "Hook",
     "verdict": "ADAPT",
     "alias": "R91",
-    "enforced": "yt cut honesty"
+    "enforced": "[yt cut honesty]"
   },
   {
     "id": "HK32",

@@ -1921,7 +1921,7 @@
     "stage": "Packaging",
     "verdict": "ADOPT",
     "alias": "R12",
-    "enforced": "yt packaging check"
+    "enforced": "[yt packaging check]"
   },
   {
     "id": "TH34",
@@ -2817,7 +2817,8 @@
     "checkable": "judge",
     "stage": "Packaging",
     "verdict": "ADAPT",
-    "alias": "R10"
+    "alias": "R10",
+    "enforced": "[yt packaging candidates, check]"
   },
   {
     "id": "TH48",

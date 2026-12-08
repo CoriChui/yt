@@ -540,7 +540,7 @@ Alter (0TolBiTrUg4 1:19): after 36 days and 73 pages of notes from interviews, t
 - Detail: Galloway: capitalise the first letter of each word except connecting words (and, is, on). All caps makes every letter the same height, which is less readable: if you show a sheet in all caps for a second, people remember less than in title case. Any video with over 100 million views has a title you understand right away. He also bolds certain words in his podcast notes so he can glance down quickly. YouTube Creators (staff): limit all caps and emojis. They can be great elements but use them sparingly to highlight important parts. For us: a cheap script warning for shouting words and an exclamation mark, with no cost if wrong.
 - Status: active, grade C, ADOPT, stage Packaging, checkable script
 - alias: R123
-- enforced: yt packaging candidates, check
+- enforced: [yt packaging candidates, check]
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
