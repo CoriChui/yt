@@ -67,6 +67,8 @@
             "subscribePhrases": { "type": "array", "items": { "type": "string", "minLength": 1 } },
             "introPhrases": { "type": "array", "items": { "type": "string", "minLength": 1 } },
             "sponsorPhrases": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+            "recapPhrases": { "type": "array", "description": "a recap of an earlier episode in the opening window is a warning", "items": { "type": "string", "minLength": 1 } },
+            "negativeWords": { "type": "array", "description": "a word that runs down the subject in the opening window is a warning", "items": { "type": "string", "minLength": 1 } },
             "bannedPhrases": { "type": "array", "items": { "type": "string", "minLength": 1 } },
             "bannedPatterns": { "type": "array", "items": { "type": "string", "minLength": 1 } }
           }
