@@ -3,19 +3,15 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs'
+import { loadBank, resolveId } from '../../rules/lib/bank.mjs'
+import { renderCreatorRules } from '../../rules/lib/render.mjs'
 import { findBannedWord, findEmDashes } from '../../core/lib/text-rules.mjs'
 
 const skillsDir = join(FOUNDATION_ROOT, 'skills')
-const AUDIT = join(FOUNDATION_ROOT, 'workspace/features/learning-material/rules/audit.md')
 const rulesText = readFileSync(join(skillsDir, 'story-principles', 'creator-rules.md'), 'utf8')
-
-// [{ id, topic, grade, verdict, kind }] from audit.md section 1. The topic is greedy: R25 and R107 have brackets inside it.
-export function auditEntries() {
-  const t = readFileSync(AUDIT, 'utf8')
-  return [...t.matchAll(/^R(\d+) \((.*)\)\. Grade (\w)\. (\w+)\. Kind: (\w+)\./gm)]
-    .map(m => ({ id: Number(m[1]), topic: m[2], grade: m[3], verdict: m[4], kind: m[5] }))
-}
-const gradeOf = id => auditEntries().find(e => e.id === id).grade
+const bank = loadBank()
+const live = () => [...bank.principles.values()].filter(p => p.status !== 'merged')
+const labelOf = p => p.alias ?? p.id
 
 const STAGES = ['Idea', 'Hook', 'Script', 'Cut', 'Shorts', 'Packaging', 'After publish']
 
@@ -30,53 +26,58 @@ function stageLines() {
   const out = []
   for (const st of STAGES) {
     for (const l of section(st)) {
-      const m = l.match(/^- R(\d+) \(grade ([A-D]), (ADOPT|ADAPT)\): .+/)
-      if (m) out.push({ id: Number(m[1]), grade: m[2], verdict: m[3], stage: st, line: l })
+      const m = l.match(/^- ([A-Z]{1,2}\d+) \(grade ([A-D]), (ADOPT|ADAPT)\): .+/)
+      if (m) out.push({ label: m[1], grade: m[2], verdict: m[3], stage: st, line: l })
     }
   }
   return out
 }
-const idsIn = (name, re) => section(name).map(l => l.match(re)).filter(Boolean).map(m => Number(m[1])).sort((a, b) => a - b)
-const testingIds = () => idsIn('Testing', /^- R(\d+) \(grade [A-D]\): .+ Measure: .+/)
-const rejectedIds = () => idsIn('Rejected', /^- R(\d+) \(grade [A-D]\): .+ Why not: .+/)
+const labelsIn = (name, re) => section(name).map(l => l.match(re)).filter(Boolean).map(m => m[1])
+const testingLabels = () => labelsIn('Testing', /^- ([A-Z]{1,2}\d+) \(grade [A-D]\): .+ Measure: .+/)
+const rejectedLabels = () => labelsIn('Rejected', /^- ([A-Z]{1,2}\d+) \(grade [A-D]\): .+ Why not: .+/)
 
-test('audit.md parses into 150 clusters', () => assert.equal(auditEntries().length, 150))
+test('creator-rules.md is what the bank renders', () => {
+  assert.equal(rulesText, renderCreatorRules(bank))
+})
 
-test('every ADOPT and ADAPT cluster outside Shorts has exactly one line in a stage section, at its audit grade', () => {
-  const want = auditEntries().filter(e => ['ADOPT', 'ADAPT'].includes(e.verdict) && !e.topic.startsWith('shorts'))
-  assert.equal(want.length, 79)
+test('every active principle with an alias has exactly one stage line, at its stage grade and verdict', () => {
+  const want = live().filter(p => p.status === 'active' && p.alias && !/^Gap /.test(p.alias) && STAGES.includes(p.stage))
+  assert.ok(want.length >= 70, `${want.length} aliased active principles`)
   const lines = stageLines()
-  for (const e of want) {
-    assert.equal(lines.filter(l => l.id === e.id).length, 1, `R${e.id}`)
-    assert.equal(lines.find(l => l.id === e.id).verdict, e.verdict, `R${e.id} verdict`)
+  for (const p of want) {
+    assert.equal(lines.filter(l => l.label === p.alias).length, 1, p.alias)
+    assert.equal(lines.find(l => l.label === p.alias).grade, p.stageGrade ?? p.evidence, `${p.alias} grade`)
+    assert.equal(lines.find(l => l.label === p.alias).verdict, p.verdict, `${p.alias} verdict`)
+    assert.equal(lines.find(l => l.label === p.alias).stage, p.stage, `${p.alias} stage`)
   }
-  for (const l of lines) assert.equal(l.grade, gradeOf(l.id), `R${l.id} grade`)
 })
 
-test('every TEST cluster is in Testing with a measure, every REJECT in Rejected with a reason', () => {
-  assert.deepEqual(testingIds(), [44, 46, 49, 54, 69, 70, 72, 111, 121, 135, 145])
-  assert.deepEqual(rejectedIds(), [37, 59, 93, 98, 108, 122, 133, 141, 142, 143, 148])
-  const all = auditEntries()
-  for (const id of testingIds()) assert.equal(all.find(e => e.id === id).verdict, 'TEST', `R${id}`)
-  for (const id of rejectedIds()) assert.equal(all.find(e => e.id === id).verdict, 'REJECT', `R${id}`)
+test('every testing principle is in Testing with a measure, every rejected one in Rejected with a reason', () => {
+  const want = status => live().filter(p => p.status === status).map(labelOf).sort()
+  assert.deepEqual(testingLabels().sort(), want('testing'))
+  assert.deepEqual(rejectedLabels().sort(), want('rejected'))
+  assert.ok(testingLabels().length > 0 && rejectedLabels().length > 0)
 })
 
-test('no ALREADY cluster gets a line, and every list line has a known format and 40 words at most', () => {
-  const already = new Set(auditEntries().filter(e => e.verdict === 'ALREADY').map(e => e.id))
-  const known = [/^- R\d+ \(grade [A-D], (ADOPT|ADAPT)\): .+/, /^- Gap 9: .+/, /^- R\d+ \(grade [A-D]\): .+ Measure: .+/, /^- R\d+ \(grade [A-D]\): .+ Why not: .+/, /^- Shorts rules come in once/]
+test('every list line has a known format and 40 words at most, and no merged principle gets a line', () => {
+  const merged = new Set([...bank.principles.values()].filter(p => p.status === 'merged').flatMap(p => [p.id, p.alias].filter(Boolean)))
+  const known = [/^- [A-Z]{1,2}\d+ \(grade [A-D], (ADOPT|ADAPT)\): .+/, /^- Gap 9: .+/, /^- [A-Z]{1,2}\d+ \(grade [A-D]\): .+ Measure: .+/, /^- [A-Z]{1,2}\d+ \(grade [A-D]\): .+ Why not: .+/]
   for (const l of rulesText.split('\n').filter(x => x.startsWith('- '))) {
     assert.ok(known.some(re => re.test(l)), `unknown format: ${l}`)
-    const m = l.match(/^- R(\d+)/)
-    if (m) assert.ok(!already.has(Number(m[1])), `R${m[1]} is ALREADY`)
+    const m = l.match(/^- ([A-Z]{1,2}\d+) /)
+    if (m) assert.ok(!merged.has(m[1]), `${m[1]} is merged`)
     assert.ok(l.split(/\s+/).length <= 40, `over 40 words: ${l}`)
   }
 })
 
-test('the sections come in order and Shorts waits', () => {
+test('the sections come in order, Shorts holds lines, and R130 resolves to the R81 line', () => {
   const heads = [...rulesText.matchAll(/^## (.+)$/gm)].map(m => m[1])
   assert.deepEqual(heads, [...STAGES, 'Testing', 'Rejected'])
-  assert.match(section('Shorts').join('\n'), /Shorts rules come in once the Shorts work is on main/)
+  assert.ok(section('Shorts').filter(l => l.startsWith('- ')).length >= 7)
   assert.match(section('Script').join('\n'), /^- Gap 9: /m)
+  assert.ok(!/^- R130 /m.test(rulesText))
+  assert.equal(resolveId(bank, 'R130'), resolveId(bank, 'R81'))
+  assert.match(rulesText, /^- R81 \(/m)
 })
 
 test('creator-rules.md reads like a person wrote it, and SKILL.md points at it', () => {

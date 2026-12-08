@@ -1,0 +1,45 @@
+{
+  "cap": 6000,
+  "formats": {
+    "agent-devlog": "build",
+    "ai-commentary": "commentary",
+    "story": "character",
+    "ai-stories": "character"
+  },
+  "steps": {
+    "idea": ["ideas", "formats-series", "titles", "thumbnails"],
+    "hook": ["hooks", "titles", "thumbnails"],
+    "storyboard": ["story-structure", "stakes-escalation", "hooks"],
+    "scenario": ["story-structure", "stakes-escalation", "pacing-retention"],
+    "script": ["voice-script", "story-structure"],
+    "build": ["editing", "pacing-retention", "story-structure", "stakes-escalation"],
+    "music": ["sound-music"],
+    "sfx": ["sound-music"],
+    "packaging": ["titles", "thumbnails", "style-brand"],
+    "shorts": ["shorts", "hooks"],
+    "after-publish": ["after-upload"]
+  },
+  "flowStages": {
+    "start": "idea",
+    "hook": "hook",
+    "candidates": "packaging",
+    "scenario": "scenario",
+    "draft": "script",
+    "storyboard": "storyboard",
+    "build": "build",
+    "readings": "after-publish"
+  },
+  "docs": {
+    "idea": ["commands/idea.md"],
+    "hook": ["commands/hook.md"],
+    "storyboard": ["skills/paper-edit/SKILL.md"],
+    "scenario": ["skills/scenario/SKILL.md"],
+    "script": ["skills/script/SKILL.md"],
+    "build": ["skills/build/SKILL.md"],
+    "music": ["skills/music/SKILL.md"],
+    "sfx": ["skills/sfx/SKILL.md"],
+    "packaging": ["commands/candidates.md", "commands/packaging.md"],
+    "shorts": ["skills/shorts/SKILL.md"],
+    "after-publish": ["skills/after-publish/SKILL.md"]
+  }
+}

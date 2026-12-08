@@ -1,0 +1,254 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "rules/bank/<concept>.json, one principle",
+  "description": "One craft principle. A concept file is an array of these. The tiers are computed from sources and rules/sources.json, never stored.",
+  "type": "object",
+  "required": [
+    "id",
+    "concept",
+    "rule",
+    "short",
+    "detail",
+    "why",
+    "sources",
+    "evidence",
+    "formats",
+    "status",
+    "related",
+    "checkable",
+    "stage",
+    "verdict"
+  ],
+  "additionalProperties": false,
+  "definitions": {
+    "format": {
+      "type": "object",
+      "required": [
+        "fit"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "fit": {
+          "enum": [
+            "yes",
+            "adapt",
+            "no"
+          ]
+        },
+        "how": {
+          "type": "string"
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "video",
+        "speaker",
+        "at"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "video": {
+          "type": "string",
+          "minLength": 1
+        },
+        "speaker": {
+          "type": "string",
+          "minLength": 1
+        },
+        "at": {
+          "type": "string",
+          "pattern": "^\\d+:\\d{2}(:\\d{2})?$"
+        },
+        "quote": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Z]{2}\\d+$"
+    },
+    "concept": {
+      "type": "string",
+      "minLength": 1
+    },
+    "rule": {
+      "type": "string",
+      "minLength": 1
+    },
+    "short": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The checklist line, 15 words at most."
+    },
+    "detail": {
+      "type": "string"
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/source"
+      }
+    },
+    "evidence": {
+      "enum": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ]
+    },
+    "formats": {
+      "type": "object",
+      "required": [
+        "build",
+        "commentary",
+        "character"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "build": {
+          "$ref": "#/definitions/format"
+        },
+        "commentary": {
+          "$ref": "#/definitions/format"
+        },
+        "character": {
+          "$ref": "#/definitions/format"
+        }
+      }
+    },
+    "status": {
+      "enum": [
+        "active",
+        "testing",
+        "rejected",
+        "merged",
+        "dropped"
+      ]
+    },
+    "mergedInto": {
+      "type": "string",
+      "pattern": "^[A-Z]{2}\\d+$"
+    },
+    "stageText": {
+      "type": "string"
+    },
+    "stageGrade": {
+      "enum": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ]
+    },
+    "measure": {
+      "type": "string"
+    },
+    "whyNot": {
+      "type": "string"
+    },
+    "alias": {
+      "type": "string",
+      "pattern": "^(R\\d+|Gap \\d+)$"
+    },
+    "enforced": {
+      "type": "string"
+    },
+    "ourData": {
+      "type": "object",
+      "required": [
+        "verdict",
+        "note",
+        "source",
+        "date"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "verdict": {
+          "enum": [
+            "supported",
+            "contradicted",
+            "untested"
+          ]
+        },
+        "note": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        }
+      }
+    },
+    "owner": {
+      "const": "voice-style"
+    },
+    "related": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "checkable": {
+      "enum": [
+        "script",
+        "judge",
+        "none"
+      ]
+    },
+    "stage": {
+      "enum": [
+        "Idea",
+        "Hook",
+        "Script",
+        "Cut",
+        "Shorts",
+        "Packaging",
+        "After publish",
+        "none"
+      ]
+    },
+    "verdict": {
+      "enum": [
+        "ADOPT",
+        "ADAPT"
+      ]
+    },
+    "why": {
+      "type": "object",
+      "required": [
+        "text",
+        "basis"
+      ],
+      "additionalProperties": false,
+      "description": "The reason the rule exists: what it does for the viewer or the algorithm.",
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "basis": {
+          "enum": [
+            "creator",
+            "staff",
+            "ourData",
+            "inference"
+          ]
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/source"
+          }
+        }
+      }
+    }
+  }
+}

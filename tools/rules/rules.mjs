@@ -1,0 +1,239 @@
+#!/usr/bin/env node
+// yt rules checklist <step> [--format build|commentary|character] [--json]   the capped checklist of one step; in a video folder the format comes from the channel
+// yt rules show <id> [--short]                                               one principle in full (a new id or an old R id); --short is id, rule, why, grade, tier and formats
+// yt rules list <concept> [--all]                                            every id and short line of one concept, capped like a checklist unless --all
+// yt rules lint [--audit <file>]                                             problems in the bank, one per line; exit 1 when there are any
+// yt rules render [--write] [--creator-rules <file>]                         prints creator-rules.md; --write also writes bank/<concept>.md and creator-rules.md
+// yt rules cite-check [<concept>] [--raw <file.jsonl>] [--window <sec>]     checks every cited video, time and quote against the transcripts; exit 1 on any problem
+// yt rules check <step> <file>                                              checks a rules/<step>.json against the schema and the step's checklist ids; exit 1 on any problem
+// yt rules raw-check <file.jsonl> [more files]                              problems in raw extraction files, one per line, then a per-concept summary; exit 1 on any problem
+// --rules-dir <dir> reads the bank from another folder (tests). The bank lives in rules/.
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { FOUNDATION_ROOT } from '../core/lib/foundation.mjs'
+import { RULES_DIR, loadBank, resolveId, tierOf } from './lib/bank.mjs'
+import { capLines, checklist, lineOf } from './lib/checklist.mjs'
+import { checkCites, checkRawCites, defaultRoots } from './lib/cites.mjs'
+import { videoContext } from './lib/context.mjs'
+import { checkRaw } from './lib/raw.mjs'
+import { validate } from '../core/lib/validate.mjs'
+import { lint, renderConcept, renderCreatorRules } from './lib/render.mjs'
+
+const USAGE = 'usage: yt rules checklist <step> [--format f] [--json] | yt rules show <id> [--short] | yt rules list <concept> [--all] | yt rules lint | yt rules render [--write] | yt rules cite-check [<concept>] [--raw <file.jsonl>] | yt rules check <step> <file> | yt rules raw-check <file.jsonl> [more]'
+
+function fail(msg, code = 1) {
+  console.error(`yt rules: ${msg}`)
+  process.exit(code)
+}
+
+function option(args, name, hasValue = true) {
+  const i = args.indexOf(name)
+  if (i < 0) return undefined
+  if (!hasValue) return args.splice(i, 1) && true
+  const v = args[i + 1]
+  if (v === undefined || v.startsWith('--')) fail(`${name} needs a value`)
+  args.splice(i, 2)
+  return v
+}
+
+function cmdChecklist(bank, args) {
+  const json = option(args, '--json', false)
+  const flag = option(args, '--format')
+  const [step] = args
+  if (!step) fail(USAGE)
+  const notes = []
+  const ctx = videoContext(bank, notes)
+  let result
+  try {
+    result = checklist(bank, step, { format: flag ?? ctx.format, voiceStyle: ctx.voiceStyle })
+  } catch (e) {
+    fail(e.message)
+  }
+  result.notes.unshift(...notes)
+  if (json) return console.log(JSON.stringify(result, null, 2))
+  for (const n of result.notes) console.log(`note: ${n}`)
+  console.log(result.text)
+}
+
+function sourceText(bank, label, s) {
+  const title = bank.sources.videos?.[s.video]?.title
+  return `${label}: ${s.speaker}, ${s.video}${title ? ` (${title})` : ''} at ${s.at}${s.quote ? `: "${s.quote}"` : ''}`
+}
+
+/** The short form of show: id, rule, why, grade, tier and the formats, one line each. */
+function shortText(bank, p, asked) {
+  const out = []
+  if (asked !== p.id) out.push(`${asked} is now ${p.id}`)
+  out.push(`${p.id} (grade ${p.evidence}, best source ${tierOf(bank, p).best})`, `rule: ${p.rule}`, `why: ${p.why.text}`)
+  for (const [f, v] of Object.entries(p.formats ?? {})) out.push(`format ${f}: ${v.fit}${v.how ? `, ${v.how}` : ''}`)
+  return out.join('\n')
+}
+
+function fullText(bank, p, asked) {
+  const out = []
+  if (asked !== p.id) out.push(`${asked} is now ${p.id}`)
+  const tier = tierOf(bank, p)
+  out.push(`${p.id} (${p.concept}, ${p.status}, grade ${p.evidence}, best source ${tier.best})`)
+  out.push(`rule: ${p.rule}`, `short: ${p.short}`, `detail: ${p.detail}`)
+  out.push(`why (${p.why.basis}): ${p.why.text}`)
+  for (const s of p.why.sources ?? []) out.push(sourceText(bank, 'why source', s))
+  for (const s of p.sources ?? []) out.push(sourceText(bank, 'source', s))
+  for (const [f, v] of Object.entries(p.formats ?? {})) out.push(`format ${f}: ${v.fit}${v.how ? `, ${v.how}` : ''}`)
+  if (p.ourData) out.push(`our data: ${p.ourData.verdict}, ${p.ourData.note} (${p.ourData.source}, ${p.ourData.date})`)
+  for (const k of ['measure', 'whyNot', 'mergedInto', 'alias', 'enforced', 'owner']) if (p[k]) out.push(`${k}: ${p[k]}`)
+  out.push(`related: ${(p.related ?? []).join(', ') || 'none'}`)
+  out.push(`checkable: ${p.checkable}, stage: ${p.stage}, verdict: ${p.verdict}`)
+  return out.join('\n')
+}
+
+function cmdShow(bank, args) {
+  const short = option(args, '--short', false)
+  const [id] = args
+  if (!id) fail(USAGE)
+  const p = resolveId(bank, id)
+  if (!p) fail(`no principle ${id}`)
+  console.log((short ? shortText : fullText)(bank, p, id))
+}
+
+function cmdList(bank, args) {
+  const all = option(args, '--all', false)
+  const [concept] = args
+  if (!concept) fail(USAGE)
+  if (!bank.concepts.includes(concept)) fail(`no concept "${concept}" in the bank (concepts: ${bank.concepts.join(', ') || 'none'})`)
+  const lines = [...bank.principles.values()].filter((p) => p.concept === concept).map((p) => lineOf(bank, p))
+  if (all) return console.log(lines.join('\n'))
+  const cap = bank.steps?.cap ?? 6000
+  const { kept, cut } = capLines(lines, cap, (c) => `${c} more not shown: yt rules list ${concept} --all`)
+  console.log([...kept, ...(cut ? [`${cut} more not shown: yt rules list ${concept} --all`] : [])].join('\n'))
+}
+
+function cmdLint(bank, args) {
+  const auditFile = option(args, '--audit')
+  const problems = lint(bank, { auditFile, dir })
+  for (const p of problems) console.log(p)
+  if (problems.length) process.exit(1)
+  console.log('bank is clean')
+}
+
+function cmdRender(bank, args) {
+  const write = option(args, '--write', false)
+  const target = option(args, '--creator-rules') ?? join(FOUNDATION_ROOT, 'skills/story-principles/creator-rules.md')
+  const text = renderCreatorRules(bank)
+  if (!write) return process.stdout.write(text)
+  for (const c of bank.concepts) writeFileSync(join(dir, 'bank', `${c}.md`), renderConcept(bank, c))
+  console.log(`wrote ${bank.concepts.length} concept files in ${join(dir, 'bank')}`)
+  if (!bank.principles.size) return console.log('bank is empty, so creator-rules.md is left as it is')
+  writeFileSync(target, text)
+  console.log(`wrote ${target}`)
+}
+
+function cmdCiteCheck(bank, args) {
+  const rawFile = option(args, '--raw')
+  const win = option(args, '--window')
+  const windowSec = win === undefined ? 60 : Number(win)
+  if (!Number.isFinite(windowSec) || windowSec < 0) fail('--window needs a number of seconds')
+  const [concept] = args
+  if (concept && !rawFile && !bank.concepts.includes(concept)) fail(`no concept "${concept}" in the bank (concepts: ${bank.concepts.join(', ') || 'none'})`)
+  const roots = defaultRoots()
+  let problems
+  if (rawFile) {
+    let lines
+    try {
+      lines = readFileSync(rawFile, 'utf8').split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l))
+    } catch (e) {
+      fail(`${rawFile} cannot be read: ${e.message}`)
+    }
+    problems = checkRawCites(lines, roots, { windowSec }).map((p) => `line ${p.line + 1}: ${p.video} at ${p.at}: ${p.problem}`)
+  } else {
+    problems = checkCites(bank, roots, { windowSec, concept }).map((p) => `${p.id}: ${p.video} at ${p.at}: ${p.problem}`)
+  }
+  for (const p of problems) console.log(p)
+  if (problems.length) process.exit(1)
+  console.log('all citations check out')
+}
+
+function cmdCheck(bank, args) {
+  const [step, file] = args
+  if (!step || !file) fail(USAGE)
+  let entries
+  try {
+    entries = JSON.parse(readFileSync(file, 'utf8'))
+  } catch (e) {
+    fail(`${file} cannot be read: ${e.message}`)
+  }
+  const problems = validate('rules-check', entries)
+  if (!problems.length) {
+    const ctx = videoContext(bank, [])
+    let result
+    try {
+      result = checklist(bank, step, { format: ctx.format, voiceStyle: ctx.voiceStyle })
+    } catch (e) {
+      fail(e.message)
+    }
+    const wanted = result.lines.map((l) => l.split(' ')[0])
+    const have = new Map()
+    for (const e of entries) {
+      if (have.has(e.id)) problems.push(`${e.id} appears more than once`)
+      have.set(e.id, e)
+    }
+    for (const id of wanted) if (!have.has(id)) problems.push(`${id} is on the ${step} checklist and has no entry`)
+    for (const id of have.keys()) if (!wanted.includes(id)) problems.push(`${id} is not on the ${step} checklist`)
+  }
+  for (const p of problems) console.log(p)
+  if (problems.length) process.exit(1)
+  console.log(`${file} covers the ${step} checklist`)
+  const n = { pass: 0, fail: 0, na: 0 }
+  for (const e of entries) if (e.verdict in n) n[e.verdict]++
+  console.log(`${n.pass} pass, ${n.fail} fail, ${n.na} na`)
+  if (entries.length && n.na > entries.length / 3) console.log(`warning: ${n.na} of ${entries.length} entries are na, more than a third; check they really do not apply`)
+}
+
+function cmdRawCheck(files) {
+  if (!files.length) fail(USAGE)
+  let bad = 0
+  let count = 0
+  const perConcept = {}
+  for (const file of files) {
+    let lines
+    try {
+      lines = readFileSync(file, 'utf8').split('\n')
+    } catch (e) {
+      fail(`${file} cannot be read: ${e.message}`)
+    }
+    for (const p of checkRaw(lines)) {
+      console.log(`${file}:${p.replace(/^line /, '')}`)
+      bad++
+    }
+    for (const l of lines) {
+      if (!l.trim()) continue
+      count++
+      try {
+        const c = JSON.parse(l)?.concept
+        if (typeof c === 'string') perConcept[c] = (perConcept[c] ?? 0) + 1
+      } catch {}
+    }
+  }
+  const per = Object.entries(perConcept).sort(([a], [b]) => a.localeCompare(b)).map(([c, n]) => `${c} ${n}`).join(', ')
+  console.log(`${count} lines${per ? ` (${per})` : ''}, ${bad} problems`)
+  if (bad) process.exit(1)
+}
+
+const args = process.argv.slice(2)
+const dir = option(args, '--rules-dir') ?? RULES_DIR
+const [sub, ...rest] = args
+if (!sub) fail(USAGE, 2)
+if (sub === 'raw-check') {
+  cmdRawCheck(rest)
+  process.exit(0)
+}
+if (!['checklist', 'show', 'list', 'lint', 'render', 'cite-check', 'check'].includes(sub)) fail(`unknown subcommand "${sub}". ${USAGE}`, 2)
+if (!existsSync(dir)) fail(`no bank folder at ${dir}`)
+const bank = loadBank(dir)
+for (const p of bank.problems) console.error(`yt rules: bank problem: ${p}`)
+if (sub === 'checklist') cmdChecklist(bank, rest)
+else if (sub === 'show') cmdShow(bank, rest)
+else if (sub === 'lint') cmdLint(bank, rest)
+else if (sub === 'render') cmdRender(bank, rest)
+else if (sub === 'cite-check') cmdCiteCheck(bank, rest)
+else if (sub === 'check') cmdCheck(bank, rest)
+else cmdList(bank, rest)

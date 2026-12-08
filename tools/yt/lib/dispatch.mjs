@@ -45,6 +45,7 @@ export const TOOLS = {
   reels: 'reels/reels.mjs',
   replay: 'capture/replay.mjs',
   root: 'core/root.mjs',
+  rules: 'rules/rules.mjs',
   scout: { exec: 'scout/bin/scout' },
   session: 'session/session.mjs',
   shipped: 'measure/shipped.mjs',

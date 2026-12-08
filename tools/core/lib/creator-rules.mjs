@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { FOUNDATION_ROOT } from './foundation.mjs'
+import { loadBank, resolveId } from '../../rules/lib/bank.mjs'
 
 export const RULES_FILE = join(FOUNDATION_ROOT, 'skills', 'story-principles', 'creator-rules.md')
 
@@ -15,7 +16,15 @@ export function ruleSection(name, file = RULES_FILE) {
   const part = readFileSync(file, 'utf8').split(/^## /m).slice(1).find(p => p.split('\n')[0].trim() === name)
   if (!part) throw new Error(`${file} has no "${name}" section`)
   const lines = part.split('\n').slice(1)
-  return { name, text: lines.join('\n').trim(), ids: lines.flatMap(l => l.match(/^- (R\d+) \(/)?.[1] ?? []) }
+  return { name, text: lines.join('\n').trim(), ids: lines.flatMap(l => l.match(/^- ([A-Z]{1,2}\d+) \(/)?.[1] ?? []) }
+}
+
+/** True when a cited id is a line of the section, or an old or merged id of a principle whose line is. */
+function inSection(cited, ids, bank) {
+  const id = cited.trim()
+  if (ids.includes(id)) return true
+  const p = resolveId(bank, id)
+  return !!p && (ids.includes(p.id) || ids.includes(p.alias))
 }
 
 /**
@@ -24,10 +33,11 @@ export function ruleSection(name, file = RULES_FILE) {
  */
 export function citeProblem(cited, section, { command, slash }) {
   const ids = section.ids
+  const bank = loadBank()
   let why = null
   if (!Array.isArray(cited) || cited.length === 0) why = `needs "rulesApplied": the ${section.name} rule ids you applied (${ids.join(', ')})`
   else {
-    const bad = cited.find(c => typeof c !== 'string' || !ids.includes(c.trim()))
+    const bad = cited.find(c => typeof c !== 'string' || !inSection(c, ids, bank))
     if (bad !== undefined) why = `"rulesApplied" cites "${bad}", which is not a rule in the ${section.name} section (${ids.join(', ')})`
   }
   if (!why) return null

@@ -13,6 +13,8 @@ Read first: `$(yt channel path profile)` (the channel and its rules) and `$(yt r
 
 Also read the Idea section of `$(yt root)/skills/story-principles/creator-rules.md`. Two rules change what this stage makes: each idea gets a rough package (R1), and says why the outlier it leans on worked and what our twist is (R4). R35 keeps AI out of the headline of a title. Code checks these (and R41) in `idea-score`, and the scorer's brief holds the whole section, so running a raw scout recipe cannot skip them.
 
+Run `yt rules checklist idea` in the video folder. Check the video's own files against every line; read a line's detail with `yt rules show <id>` only when you need it. Write `rules/idea.json` (one entry per id: pass, fail or n/a, the reason, a timeline time where it applies). Name the fails in the report.
+
 Say how long it will take before starting: about 3 to 9 minutes of searching per idea, more for a scout run. First run `yt channel` in this folder and keep the channel id (its first word). Every scout command runs as `yt scout --channel <id> <recipe>`: a scout recipe takes its channel only from `--channel`, never from the folder, so leaving it off would score a story idea with Agent Devlog's settings. Pass absolute paths to the idea recipes: they run in the scout's own folder.
 
 ## Write an idea input
