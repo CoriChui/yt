@@ -16,6 +16,7 @@ import { leaseHolder } from './lib/lease.mjs'
 import { overCap, runSpent, totalsOf, transcriptsOf, units } from './lib/spend.mjs'
 import { boundaryAt, endRun, ensureBaseline, isStage, newestHandoff, noteSpent, readState, startRun, writeState } from './lib/state.mjs'
 import { nextStep, ORDER, readStages, RETRY_ONLY } from './lib/stages.mjs'
+import { rulesWarnings } from './lib/rules-check.mjs'
 import { flowText } from './lib/text.mjs'
 
 const USAGE = 'usage: yt flow [--json] | start <stage> | end <stage> [--failed "<why>"] | pause "<the owner\'s words>" | resume ["<the owner\'s words>"] | accept <stage> "<the owner\'s words>"'
@@ -61,6 +62,7 @@ export function main(argv, { cwd = process.cwd(), env = process.env, log = conso
     if (sub) log(JSON.stringify({ on: true, root, paused: state.paused, spent: totals, over, boundary: boundary?.id ?? null, next: nextStep(stages), beats, stages }, null, 2))
     else {
       log(flowText(stages, { baseline, paused: state.paused, over, boundary, max: 6000 }))
+      for (const w of rulesWarnings({ root, stages })) log(w)
       log(`spent by the flow: ${units(totals.between)} of ${units(flow.cap.between)} since the owner's last message, ${units(totals.video)} of ${units(flow.cap.video)} on this video`)
     }
     return 0

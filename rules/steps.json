@@ -19,6 +19,16 @@
     "shorts": ["shorts", "hooks"],
     "after-publish": ["after-upload"]
   },
+  "flowStages": {
+    "start": "idea",
+    "hook": "hook",
+    "candidates": "packaging",
+    "scenario": "scenario",
+    "draft": "script",
+    "storyboard": "storyboard",
+    "build": "build",
+    "readings": "after-publish"
+  },
   "docs": {
     "idea": ["commands/idea.md"],
     "hook": ["commands/hook.md"],

@@ -10,12 +10,11 @@
 // --rules-dir <dir> reads the bank from another folder (tests). The bank lives in rules/.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { ChannelError, channelId } from '../core/lib/channel.mjs'
-import { resolveProjectRoot } from '../core/lib/project.mjs'
 import { FOUNDATION_ROOT } from '../core/lib/foundation.mjs'
 import { RULES_DIR, loadBank, resolveId, tierOf } from './lib/bank.mjs'
 import { capLines, checklist, lineOf } from './lib/checklist.mjs'
 import { checkCites, checkRawCites, defaultRoots } from './lib/cites.mjs'
+import { videoContext } from './lib/context.mjs'
 import { checkRaw } from './lib/raw.mjs'
 import { validate } from '../core/lib/validate.mjs'
 import { lint, renderConcept, renderCreatorRules } from './lib/render.mjs'
@@ -35,37 +34,6 @@ function option(args, name, hasValue = true) {
   if (v === undefined || v.startsWith('--')) fail(`${name} needs a value`)
   args.splice(i, 2)
   return v
-}
-
-/** The format and voice style of the video folder the command runs in, with a note for anything that cannot be read. */
-function videoContext(bank, notes) {
-  let root
-  try {
-    root = resolveProjectRoot({ cwd: process.cwd(), env: process.env })
-  } catch (e) {
-    notes.push(e.message)
-    return {}
-  }
-  if (!root) return {}
-  let video
-  try {
-    video = JSON.parse(readFileSync(join(root, 'video.json'), 'utf8'))
-  } catch (e) {
-    notes.push(`video.json cannot be read (${e.message}), so no format filter`)
-    return {}
-  }
-  const voiceStyle = video?.voice?.style || undefined
-  let channel
-  try {
-    channel = channelId(video)
-  } catch (e) {
-    if (!(e instanceof ChannelError)) throw e
-    notes.push(`${e.message}, so no format filter`)
-    return { voiceStyle }
-  }
-  const format = bank.steps?.formats?.[channel]
-  if (!format) notes.push(`channel "${channel}" has no format in rules/steps.json, so no format filter`)
-  return { format, voiceStyle }
 }
 
 function cmdChecklist(bank, args) {
