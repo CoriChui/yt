@@ -89,7 +89,7 @@ Define who the channel is for as a north star, list the topics that fit, and be 
 Jake Trinder (1:57:59): Trinder says Neil Patel's channel is hit or miss. Some videos have good strategy (he did the new rules of SEO) but he also makes videos on completely different topics. Viewers who come through one video do not click on the others because those are for a different audience, and the algorithm is unsure who to push the channel to. Define who the channel is for as a north star, list the topics that fit under it, and be picky about the packaging of each.
 
 Todd Beaupre (23:34): If the same diners will like both topics, put them on the same channel. If the two have different value propositions (upscale omakase versus quick grab and go pasta), use a different brand. Make it easy for the audience to know whether to expect the same thing. But the system still works if you choose wrong: it recommends across channels from viewer overlap, and inside one channel it tells videos apart. If a viewer only watches your short content or only your accessibility topic, it focuses on that. This also holds for long-form with shorts, podcasts and live streams on one channel. Avoid black and white thinking.
-- Status: active, grade B, ADOPT, stage none, checkable none
+- Status: active, grade B, ADAPT, stage Idea, checkable none
 - alias: R8
 - Format build: adapt, Games and tools may share a build audience; check before mixing in unrelated topics.
 - Format commentary: yes, Keep explainers for one audience.

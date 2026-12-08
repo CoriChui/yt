@@ -2815,8 +2815,8 @@
       "TI9"
     ],
     "checkable": "judge",
-    "stage": "none",
-    "verdict": "ADOPT",
+    "stage": "Packaging",
+    "verdict": "ADAPT",
     "alias": "R10"
   },
   {
