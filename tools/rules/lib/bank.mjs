@@ -1,0 +1,92 @@
+// The rules bank: one JSON file per concept, each an array of principles. Loads and checks them,
+// resolves ids (new, old R ids, merges) and decides which principles may reach a checklist.
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs'
+import { validateIssues } from '../../core/lib/validate.mjs'
+
+export const RULES_DIR = join(FOUNDATION_ROOT, 'rules')
+
+const TIER_RANK = { staff: 2, top: 1, other: 0 }
+const GRADE_RANK = { A: 3, B: 2, C: 1, D: 0 }
+const FORMAT_KEY = { build: 'build', commentary: 'commentary', character: 'character' }
+
+const readJson = (file, fallback, problems) => {
+  if (!existsSync(file)) return fallback
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'))
+  } catch (e) {
+    problems.push(`${file}: ${e.message}`)
+    return fallback
+  }
+}
+
+/** Reads <dir>/bank/*.json plus sources.json, steps.json and aliases.json. Problems are listed, never thrown. */
+export function loadBank(dir = RULES_DIR) {
+  const problems = []
+  const principles = new Map()
+  const concepts = []
+  const bankDir = join(dir, 'bank')
+  const files = existsSync(bankDir) ? readdirSync(bankDir).filter((f) => f.endsWith('.json')).sort() : []
+  for (const file of files) {
+    const concept = file.replace(/\.json$/, '')
+    concepts.push(concept)
+    const list = readJson(join(bankDir, file), [], problems)
+    if (!Array.isArray(list)) {
+      problems.push(`${file}: must be an array of principles`)
+      continue
+    }
+    for (const p of list) {
+      const id = p?.id ?? '(no id)'
+      for (const issue of validateIssues('rules-bank', p)) {
+        problems.push(`${file}: ${id}: ${issue.message.replace(/^rules-bank\.json: /, '')}`)
+      }
+      if (principles.has(p?.id)) problems.push(`${file}: ${id}: duplicate id, also in ${principles.get(p.id).file}`)
+      else if (p?.id) principles.set(p.id, { ...p, file })
+    }
+  }
+  const sources = readJson(join(dir, 'sources.json'), { videos: {}, speakers: {} }, problems)
+  const steps = readJson(join(dir, 'steps.json'), {}, problems)
+  const aliases = readJson(join(dir, 'aliases.json'), {}, problems)
+  return { principles, concepts, sources, steps, aliases, problems }
+}
+
+/** The principle an id points to: a new id, an old R id through the aliases, following mergedInto. Null when none. */
+export function resolveId(bank, id) {
+  let cur = bank.aliases[id] ?? id
+  const seen = new Set()
+  while (cur && !seen.has(cur)) {
+    seen.add(cur)
+    const p = bank.principles.get(cur)
+    if (!p) return null
+    if (!p.mergedInto) return p
+    cur = p.mergedInto
+  }
+  return null
+}
+
+/** The best speaker tier among a principle's sources and the count per tier. An unknown speaker counts as other. */
+export function tierOf(bank, p) {
+  const counts = { staff: 0, top: 0, other: 0 }
+  for (const s of p.sources ?? []) {
+    const tier = bank.sources.speakers?.[s.speaker]?.tier
+    counts[tier in counts ? tier : 'other']++
+  }
+  const best = counts.staff ? 'staff' : counts.top ? 'top' : 'other'
+  return { best, counts }
+}
+
+/** Whether a principle may be printed on a checklist for this format (build, commentary, character). */
+export function eligible(bank, p, { format, voiceStyle } = {}) {
+  if (p.status !== 'active') return false
+  if (p.ourData?.verdict === 'contradicted') return false
+  if (format && p.formats?.[FORMAT_KEY[format]]?.fit === 'no') return false
+  if (voiceStyle && p.owner === 'voice-style') return false
+  const best = tierOf(bank, p).best
+  return best !== 'other' || p.evidence === 'A' || p.evidence === 'B' || p.ourData?.verdict === 'supported'
+}
+
+/** Sort key, strongest first when sorted descending: tier rank, grade rank, source count. */
+export function strength(bank, p) {
+  return [TIER_RANK[tierOf(bank, p).best], GRADE_RANK[p.evidence] ?? 0, p.sources?.length ?? 0]
+}
