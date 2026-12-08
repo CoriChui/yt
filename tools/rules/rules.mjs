@@ -2,21 +2,23 @@
 // yt rules checklist <step> [--format build|commentary|character] [--json]   the capped checklist of one step; in a video folder the format comes from the channel
 // yt rules show <id>                                                         one principle in full (a new id or an old R id)
 // yt rules list <concept> [--all]                                            every id and short line of one concept, capped like a checklist unless --all
-// yt rules lint                                                              not built yet
-// yt rules render --write                                                    not built yet
+// yt rules lint [--audit <file>]                                             problems in the bank, one per line; exit 1 when there are any
+// yt rules render [--write] [--creator-rules <file>]                         prints creator-rules.md; --write also writes bank/<concept>.md and creator-rules.md
 // yt rules cite-check [<concept>]                                            not built yet
 // yt rules check                                                             not built yet
 // yt rules raw-check                                                         not built yet
 // --rules-dir <dir> reads the bank from another folder (tests). The bank lives in rules/.
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ChannelError, channelId } from '../core/lib/channel.mjs'
 import { resolveProjectRoot } from '../core/lib/project.mjs'
+import { FOUNDATION_ROOT } from '../core/lib/foundation.mjs'
 import { RULES_DIR, loadBank, resolveId, tierOf } from './lib/bank.mjs'
 import { capLines, checklist, lineOf } from './lib/checklist.mjs'
+import { lint, renderConcept, renderCreatorRules } from './lib/render.mjs'
 
-const USAGE = 'usage: yt rules checklist <step> [--format f] [--json] | yt rules show <id> | yt rules list <concept> [--all] | yt rules lint | yt rules render --write | yt rules cite-check [<concept>] | yt rules check | yt rules raw-check'
-const NOT_BUILT = ['lint', 'render', 'cite-check', 'check', 'raw-check']
+const USAGE = 'usage: yt rules checklist <step> [--format f] [--json] | yt rules show <id> | yt rules list <concept> [--all] | yt rules lint | yt rules render [--write] | yt rules cite-check [<concept>] | yt rules check | yt rules raw-check'
+const NOT_BUILT = ['cite-check', 'check', 'raw-check']
 
 function fail(msg, code = 1) {
   console.error(`yt rules: ${msg}`)
@@ -123,6 +125,26 @@ function cmdList(bank, args) {
   console.log([...kept, ...(cut ? [`${cut} more not shown: yt rules list ${concept} --all`] : [])].join('\n'))
 }
 
+function cmdLint(bank, args) {
+  const auditFile = option(args, '--audit')
+  const problems = lint(bank, { auditFile, dir })
+  for (const p of problems) console.log(p)
+  if (problems.length) process.exit(1)
+  console.log('bank is clean')
+}
+
+function cmdRender(bank, args) {
+  const write = option(args, '--write', false)
+  const target = option(args, '--creator-rules') ?? join(FOUNDATION_ROOT, 'skills/story-principles/creator-rules.md')
+  const text = renderCreatorRules(bank)
+  if (!write) return process.stdout.write(text)
+  for (const c of bank.concepts) writeFileSync(join(dir, 'bank', `${c}.md`), renderConcept(bank, c))
+  console.log(`wrote ${bank.concepts.length} concept files in ${join(dir, 'bank')}`)
+  if (!bank.principles.size) return console.log('bank is empty, so creator-rules.md is left as it is')
+  writeFileSync(target, text)
+  console.log(`wrote ${target}`)
+}
+
 const args = process.argv.slice(2)
 const dir = option(args, '--rules-dir') ?? RULES_DIR
 const [sub, ...rest] = args
@@ -131,10 +153,12 @@ if (NOT_BUILT.includes(sub)) {
   console.error(`yt rules ${sub}: not built yet`)
   process.exit(2)
 }
-if (!['checklist', 'show', 'list'].includes(sub)) fail(`unknown subcommand "${sub}". ${USAGE}`, 2)
+if (!['checklist', 'show', 'list', 'lint', 'render'].includes(sub)) fail(`unknown subcommand "${sub}". ${USAGE}`, 2)
 if (!existsSync(dir)) fail(`no bank folder at ${dir}`)
 const bank = loadBank(dir)
 for (const p of bank.problems) console.error(`yt rules: bank problem: ${p}`)
 if (sub === 'checklist') cmdChecklist(bank, rest)
 else if (sub === 'show') cmdShow(bank, rest)
+else if (sub === 'lint') cmdLint(bank, rest)
+else if (sub === 'render') cmdRender(bank, rest)
 else cmdList(bank, rest)

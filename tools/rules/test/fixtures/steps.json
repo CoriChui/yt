@@ -3,6 +3,7 @@
   "formats": { "agent-devlog": "build" },
   "steps": {
     "hook": ["hooks", "thumbnails"],
+    "script": ["hooks"],
     "later": ["hooks", "no-such-concept"]
   }
 }

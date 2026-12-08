@@ -1,6 +1,6 @@
 // The yt rules CLI, run as a child process against the fixture bank.
 import assert from 'node:assert/strict'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
@@ -55,7 +55,7 @@ test('checklist with an unknown channel prints a note and uses no format filter'
   assert.match(r.stdout, /^HK6 /m)
 })
 
-test('checklist in a video folder takes the format from the channel and drops voice-style on script', () => {
+test('checklist in a video folder takes the format from the channel and drops the build-unfit rule on hook', () => {
   const dir = videoFolder({ channel: 'agent-devlog', voice: { style: 'x' } })
   const r = run(['checklist', 'hook'], dir)
   assert.equal(r.status, 0, r.stderr)
@@ -63,8 +63,32 @@ test('checklist in a video folder takes the format from the channel and drops vo
   assert.doesNotMatch(r.stdout, /^HK6 /m)
 })
 
+test('checklist on the script step drops an owner voice-style principle when video.json has voice.style', () => {
+  const styled = run(['checklist', 'script'], videoFolder({ channel: 'agent-devlog', voice: { style: 'x' } }))
+  assert.equal(styled.status, 0, styled.stderr)
+  assert.match(styled.stdout, /^HK1 /m)
+  assert.doesNotMatch(styled.stdout, /^HK7 /m)
+  const plain = run(['checklist', 'script'], videoFolder({ channel: 'agent-devlog' }))
+  assert.match(plain.stdout, /^HK7 /m)
+})
+
+test('yt rules lint lists problems and exits 1, render --write writes the md files', () => {
+  const l = run(['lint', '--audit', join(FIX, 'audit', 'audit.md')])
+  assert.equal(l.status, 1)
+  assert.match(l.stdout, /audit R2 has no alias/)
+  const dir = mkdtempSync(join(tmpdir(), 'rules-cli-'))
+  cpSync(join(FIX, 'render'), dir, { recursive: true })
+  const out = join(dir, 'out.md')
+  const w = spawnSync(process.execPath, [CLI, 'render', '--write', '--rules-dir', dir, '--creator-rules', out], { encoding: 'utf8' })
+  assert.equal(w.status, 0, w.stderr)
+  assert.equal(readFileSync(out, 'utf8'), readFileSync(join(FIX, 'creator-rules.expected.md'), 'utf8'))
+  assert.ok(existsSync(join(dir, 'bank', 'hooks.md')))
+  const again = spawnSync(process.execPath, [CLI, 'lint', '--rules-dir', dir, '--audit', join(FIX, 'audit', 'audit.md')], { encoding: 'utf8' })
+  assert.doesNotMatch(again.stdout, /\.md/)
+})
+
 test('the later subcommands are registered and exit 2 until built', () => {
-  for (const sub of ['lint', 'render', 'cite-check', 'check', 'raw-check']) {
+  for (const sub of ['cite-check', 'check', 'raw-check']) {
     const r = run([sub])
     assert.equal(r.status, 2, sub)
     assert.match(r.stderr, new RegExp(`yt rules ${sub}: not built yet`))
