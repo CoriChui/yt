@@ -72,6 +72,7 @@ A principle goes to the concept where a viewer meets it first. "The first shot s
 
 - `id`: concept prefix and number, for example `TH14` (thumbnails), `HK3` (hooks). Stable: a merged or dropped id stays in the file as `merged into` or `dropped`, never reused.
 - `rule`: one plain sentence.
+- `why`: why the rule exists, what it does for the viewer or the algorithm, with its basis: the creator's stated reason, YouTube staff, our data, or our inference (owner, 2026-12-09: "add not only the rule but explanation why the rule exists"). Cited like the rule. Not in the checklist line; `yt rules show` prints it.
 - `short`: the checklist line, 15 words at most.
 - `detail`: what the speakers say, in full, in plain words, with their examples. As long as it needs to be.
 - `sources`: each with video id, speaker, timestamp (m:ss) and an optional short quote. A citation must be findable in the transcript.
