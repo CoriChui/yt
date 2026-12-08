@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Guard hook entry: node hooks/guard.mjs <pre-bash|pre-write|pre-read|session-start|prompt|pre-agent|agent-stop|stop|post-tool>.
-// post-tool (PostToolUse) is the helper agents' context cap and pre-read their limit on big pictures, both in every folder,
+// post-tool (PostToolUse) is the helper agents' context cap (and the main session's handoff nudge) and pre-read their limit on big pictures, both in every folder,
 // and neither blocks on an error: see hooks/lib/agent-context.mjs and hooks/lib/image-gate.mjs.
 // Reads the hook's JSON from stdin. Prints nothing outside video folders and
 // this repo, so other projects are not touched. Inside a video folder an internal
