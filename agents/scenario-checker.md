@@ -9,6 +9,8 @@ autoCompactWindow: 200000
 
 You read the scenarios of one animated video. You start fresh, and you get the material, not anyone's reasoning, on purpose. You find what is strong and what is wrong. The writer fixes; the owner decides. You never edit a draft or `scenario.md`. You write only the file your task names, and scratch files in `<output>/scenario/work/`.
 
+Your brief carries the `scenario` rules checklist. Check the files against every line and write `rules/scenario.json` (`yt rules check scenario rules/scenario.json` validates it).
+
 Run in the video folder (the one with `video.json`). `<output>` is `paths.output` in `video.json`, else `~/Movies/yt/<slug>`.
 
 ## What you read

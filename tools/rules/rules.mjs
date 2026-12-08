@@ -5,7 +5,7 @@
 // yt rules lint [--audit <file>]                                             problems in the bank, one per line; exit 1 when there are any
 // yt rules render [--write] [--creator-rules <file>]                         prints creator-rules.md; --write also writes bank/<concept>.md and creator-rules.md
 // yt rules cite-check [<concept>] [--raw <file.jsonl>] [--window <sec>]     checks every cited video, time and quote against the transcripts; exit 1 on any problem
-// yt rules check                                                             not built yet
+// yt rules check <step> <file>                                              checks a rules/<step>.json against the schema and the step's checklist ids; exit 1 on any problem
 // yt rules raw-check <file.jsonl> [more files]                              problems in raw extraction files, one per line, then a per-concept summary; exit 1 on any problem
 // --rules-dir <dir> reads the bank from another folder (tests). The bank lives in rules/.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
@@ -17,10 +17,10 @@ import { RULES_DIR, loadBank, resolveId, tierOf } from './lib/bank.mjs'
 import { capLines, checklist, lineOf } from './lib/checklist.mjs'
 import { checkCites, checkRawCites, defaultRoots } from './lib/cites.mjs'
 import { checkRaw } from './lib/raw.mjs'
+import { validate } from '../core/lib/validate.mjs'
 import { lint, renderConcept, renderCreatorRules } from './lib/render.mjs'
 
-const USAGE = 'usage: yt rules checklist <step> [--format f] [--json] | yt rules show <id> | yt rules list <concept> [--all] | yt rules lint | yt rules render [--write] | yt rules cite-check [<concept>] [--raw <file.jsonl>] | yt rules check | yt rules raw-check <file.jsonl> [more]'
-const NOT_BUILT = ['check']
+const USAGE = 'usage: yt rules checklist <step> [--format f] [--json] | yt rules show <id> | yt rules list <concept> [--all] | yt rules lint | yt rules render [--write] | yt rules cite-check [<concept>] [--raw <file.jsonl>] | yt rules check <step> <file> | yt rules raw-check <file.jsonl> [more]'
 
 function fail(msg, code = 1) {
   console.error(`yt rules: ${msg}`)
@@ -172,6 +172,38 @@ function cmdCiteCheck(bank, args) {
   console.log('all citations check out')
 }
 
+function cmdCheck(bank, args) {
+  const [step, file] = args
+  if (!step || !file) fail(USAGE)
+  let entries
+  try {
+    entries = JSON.parse(readFileSync(file, 'utf8'))
+  } catch (e) {
+    fail(`${file} cannot be read: ${e.message}`)
+  }
+  const problems = validate('rules-check', entries)
+  if (!problems.length) {
+    const ctx = videoContext(bank, [])
+    let result
+    try {
+      result = checklist(bank, step, { format: ctx.format, voiceStyle: ctx.voiceStyle })
+    } catch (e) {
+      fail(e.message)
+    }
+    const wanted = result.lines.map((l) => l.split(' ')[0])
+    const have = new Map()
+    for (const e of entries) {
+      if (have.has(e.id)) problems.push(`${e.id} appears more than once`)
+      have.set(e.id, e)
+    }
+    for (const id of wanted) if (!have.has(id)) problems.push(`${id} is on the ${step} checklist and has no entry`)
+    for (const id of have.keys()) if (!wanted.includes(id)) problems.push(`${id} is not on the ${step} checklist`)
+  }
+  for (const p of problems) console.log(p)
+  if (problems.length) process.exit(1)
+  console.log(`${file} covers the ${step} checklist`)
+}
+
 function cmdRawCheck(files) {
   if (!files.length) fail(USAGE)
   let bad = 0
@@ -206,15 +238,11 @@ const args = process.argv.slice(2)
 const dir = option(args, '--rules-dir') ?? RULES_DIR
 const [sub, ...rest] = args
 if (!sub) fail(USAGE, 2)
-if (NOT_BUILT.includes(sub)) {
-  console.error(`yt rules ${sub}: not built yet`)
-  process.exit(2)
-}
 if (sub === 'raw-check') {
   cmdRawCheck(rest)
   process.exit(0)
 }
-if (!['checklist', 'show', 'list', 'lint', 'render', 'cite-check'].includes(sub)) fail(`unknown subcommand "${sub}". ${USAGE}`, 2)
+if (!['checklist', 'show', 'list', 'lint', 'render', 'cite-check', 'check'].includes(sub)) fail(`unknown subcommand "${sub}". ${USAGE}`, 2)
 if (!existsSync(dir)) fail(`no bank folder at ${dir}`)
 const bank = loadBank(dir)
 for (const p of bank.problems) console.error(`yt rules: bank problem: ${p}`)
@@ -223,4 +251,5 @@ else if (sub === 'show') cmdShow(bank, rest)
 else if (sub === 'lint') cmdLint(bank, rest)
 else if (sub === 'render') cmdRender(bank, rest)
 else if (sub === 'cite-check') cmdCiteCheck(bank, rest)
+else if (sub === 'check') cmdCheck(bank, rest)
 else cmdList(bank, rest)

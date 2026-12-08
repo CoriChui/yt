@@ -13,6 +13,8 @@ Run this in a video folder (one with `video.json`). Use after mode when the owne
 
 The packaging is decided before the build. The tools never write a title; you write the candidates, `yt packaging candidates` checks them, and the owner picks. The details are in `$(yt root)/docs/how-to/write-packaging-candidates.md`. Read the Packaging section of `$(yt root)/skills/story-principles/creator-rules.md` too.
 
+Run `yt rules checklist packaging` in the video folder. Check the video's own files against every line; read a line's detail with `yt rules show <id>` only when you need it. Write `rules/packaging.json` (one entry per id: pass, fail or n/a, the reason, a timeline time where it applies). Name the fails in the report.
+
 ## Before recording
 
 1. `hook/pick.json` must exist (the owner's hook pick). If it does not, say the next step is `/yt:hook` and stop.

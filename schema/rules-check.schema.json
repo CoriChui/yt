@@ -1,0 +1,17 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "rules/<step>.json",
+  "description": "The verdict on each line of a step's rules checklist (yt rules checklist <step>): one entry per id. yt rules check <step> <file> also holds the ids against the checklist as it stands now.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["id", "verdict", "why"],
+    "additionalProperties": false,
+    "properties": {
+      "id": { "type": "string", "minLength": 1 },
+      "verdict": { "enum": ["pass", "fail", "na"] },
+      "why": { "type": "string", "minLength": 1 },
+      "at": { "description": "A timeline time where the verdict applies, like 0:42.", "type": "string", "minLength": 1 }
+    }
+  }
+}

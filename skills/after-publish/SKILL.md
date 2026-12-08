@@ -12,6 +12,8 @@ Run this in a video folder after the owner has uploaded and run `/yt:shipped`. `
 
 Hand the job to the analyst agent (never run the yt tools for these questions in this session) so this session stays light. Brief it with the video folder, the reading (`$ARGUMENTS`, or the one that is due when empty), and the owner's words if they asked a question. Don't take the reading yourself.
 
+Run `yt rules checklist after-publish` in the video folder. Check the video's own files against every line; read a line's detail with `yt rules show <id>` only when you need it. Write `rules/after-publish.json` (one entry per id: pass, fail or n/a, the reason, a timeline time where it applies). Name the fails in the report. Put the checklist text in the agent's brief.
+
 When its report comes back, show it to the owner as it is. If they ask for the full list of dips and replays, open `measure/<label>-readout.md`, which the analyst names in its report. Log any tool error it reports in the scratchpad. Then:
 - If it stopped on a sign-in (`yt scout --channel <id> auth-youtube`, `yt youtube login`) or on a missing `/yt:shipped`, tell the owner what to run. Start a fresh analyst after they have.
 - For each proposal, ask the owner yes or no. On a yes, change that one value in `config/defaults.json` and commit it on its own with the proposal's line as the message. A no goes in the scratchpad with the owner's words.

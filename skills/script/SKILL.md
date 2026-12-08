@@ -16,6 +16,8 @@ If `voice.mode` is `free` in `video.json`: no lines are drafted. Do step 1, run 
 
 Before anything: `yt voice style show` must name a style. If it says to pick one first, show the owner every style from `yt voice style list` in full (title, speed, bank, source, and what `yt voice style show <id>` says it is for) and stop for their pick; record it with `yt voice style pick <id> --words "<their words>"`. Never pick for them.
 
+Run `yt rules checklist script` in the video folder. Check the video's own files against every line; read a line's detail with `yt rules show <id>` only when you need it. Write `rules/script.json` (one entry per id: pass, fail or n/a, the reason, a timeline time where it applies). Name the fails in the report. Put the checklist text in the agent's brief.
+
 In lines mode:
 
 1. **Facts.** The lead fills `voice-facts.json`: per beat label, what can be said, each with an id and a source (the brief, a scratchpad decision, a moment, a log, the change list). The owner's own messages go in word for word with `"kind": "owner"`; they are the only ground for an "I". Nothing from a draft or an old line counts as a fact. Ask the owner only for what no source has.

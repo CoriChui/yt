@@ -17,6 +17,8 @@ Read the channel's voice file first: `yt channel path voice` prints `voice.md` (
 
 Read the Hook section of `$(yt root)/skills/story-principles/creator-rules.md` first. Two rules matter most: no throat-clearing in the first 20 seconds (R15), and the first 10 seconds show the picture the thumbnail promised (R6).
 
+Run `yt rules checklist hook` in the video folder. Check the video's own files against every line; read a line's detail with `yt rules show <id>` only when you need it. Write `rules/hook.json` (one entry per id: pass, fail or n/a, the reason, a timeline time where it applies). Name the fails in the report.
+
 ## Score mode (before recording)
 
 1. Read `video.json` and run `yt pitch <pitch id>`. The pitch's search is `packaging.query`. Note its `evidence` refs and `packaging.outliers` refs: a fact can point at those.

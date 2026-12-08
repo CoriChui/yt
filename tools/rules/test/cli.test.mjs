@@ -87,12 +87,7 @@ test('yt rules lint lists problems and exits 1, render --write writes the md fil
   assert.doesNotMatch(again.stdout, /\.md/)
 })
 
-test('the later subcommands are registered and exit 2 until built', () => {
-  for (const sub of ['check']) {
-    const r = run([sub])
-    assert.equal(r.status, 2, sub)
-    assert.match(r.stderr, new RegExp(`yt rules ${sub}: not built yet`))
-  }
+test('an unknown subcommand exits 2', () => {
   assert.equal(run(['bogus']).status, 2)
 })
 
@@ -104,4 +99,51 @@ test('yt rules cite-check --raw prints a problem per bad line and exits 1', () =
   assert.equal(r.status, 1, r.stderr)
   assert.match(r.stdout, /^line 2: AAAAAAAAAAA at 0:30: quote not found/m)
   assert.doesNotMatch(r.stdout, /line 1/)
+})
+
+const writeVerdicts = (entries) => {
+  const f = join(mkdtempSync(join(tmpdir(), 'rules-check-')), 'hook.json')
+  writeFileSync(f, JSON.stringify(entries))
+  return f
+}
+const inVideo = videoFolder({ channel: 'agent-devlog' })
+const hookIds = () => run(['checklist', 'hook'], inVideo).stdout.split('\n').filter((l) => /^[A-Z]+\d+ /.test(l)).map((l) => l.split(' ')[0])
+
+test('yt rules check passes a file with one entry for every checklist id of the video', () => {
+  const ids = hookIds()
+  assert.ok(ids.length > 0)
+  const f = writeVerdicts(ids.map((id) => ({ id, verdict: 'pass', why: 'fine' })))
+  const r = run(['check', 'hook', f], inVideo)
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.match(r.stdout, /covers the hook checklist/)
+})
+
+test('yt rules check leaves out ids the video format filters out', () => {
+  const ids = hookIds()
+  const all = run(['checklist', 'hook']).stdout.split('\n').filter((l) => /^[A-Z]+\d+ /.test(l)).map((l) => l.split(' ')[0])
+  const extra = all.find((id) => !ids.includes(id))
+  assert.ok(extra, 'fixture has an id the build format drops')
+  const r = run(['check', 'hook', writeVerdicts([...ids, extra].map((id) => ({ id, verdict: 'pass', why: 'fine' })))], inVideo)
+  assert.equal(r.status, 1)
+  assert.match(r.stdout, new RegExp(`${extra} is not on the hook checklist`))
+})
+
+test('yt rules check names a missing id, an extra id, a repeat and a bad verdict, and exits 1', () => {
+  const ids = hookIds()
+  const f = writeVerdicts([...ids.slice(1).map((id) => ({ id, verdict: 'pass', why: 'fine' })), { id: 'ZZ9', verdict: 'fail', why: 'x' }, { id: ids[1], verdict: 'na', why: 'x' }])
+  const r = run(['check', 'hook', f], inVideo)
+  assert.equal(r.status, 1)
+  assert.match(r.stdout, new RegExp(`${ids[0]} is on the hook checklist and has no entry`))
+  assert.match(r.stdout, /ZZ9 is not on the hook checklist/)
+  assert.match(r.stdout, new RegExp(`${ids[1]} appears more than once`))
+  const bad = run(['check', 'hook', writeVerdicts([{ id: ids[0], verdict: 'maybe', why: 'x' }])], inVideo)
+  assert.equal(bad.status, 1)
+  assert.match(bad.stdout, /verdict/)
+})
+
+test('yt rules check exits 1 on an unknown step or missing arguments', () => {
+  const f = writeVerdicts([])
+  assert.equal(run(['check', 'nope', f], inVideo).status, 1)
+  assert.equal(run(['check', 'hook'], inVideo).status, 1)
+  assert.equal(run(['check', 'hook', '/no/such/file.json'], inVideo).status, 1)
 })

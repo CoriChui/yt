@@ -18,5 +18,18 @@
     "packaging": ["titles", "thumbnails", "style-brand"],
     "shorts": ["shorts", "hooks"],
     "after-publish": ["after-upload"]
+  },
+  "docs": {
+    "idea": ["commands/idea.md"],
+    "hook": ["commands/hook.md"],
+    "storyboard": ["skills/paper-edit/SKILL.md"],
+    "scenario": ["skills/scenario/SKILL.md"],
+    "script": ["skills/script/SKILL.md"],
+    "build": ["skills/build/SKILL.md"],
+    "music": ["skills/music/SKILL.md"],
+    "sfx": ["skills/sfx/SKILL.md"],
+    "packaging": ["commands/candidates.md", "commands/packaging.md"],
+    "shorts": ["skills/shorts/SKILL.md"],
+    "after-publish": ["skills/after-publish/SKILL.md"]
   }
 }

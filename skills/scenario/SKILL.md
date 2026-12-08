@@ -14,6 +14,8 @@ The brief has beats; the cut needs shots. The scenario is the step between them.
 
 Before you start: `yt flow` says the hook, the title and thumbnail and the brief are done. A blank brief section is filled first. `video.json` has `"scenario": "scenario.md"`, which tells the flow this video is animated (a scenario stage after the brief, no recording, no moments). A wordless video also has `"voice": {"mode": "none"}`. Add either only on the owner's yes.
 
+Run `yt rules checklist scenario` in the video folder. Check the video's own files against every line; read a line's detail with `yt rules show <id>` only when you need it. Write `rules/scenario.json` (one entry per id: pass, fail or n/a, the reason, a timeline time where it applies). Name the fails in the report. Put the checklist text in the agent's brief.
+
 ## The mode
 
 The first word of the arguments. With none: `full` when this channel has no approved scenario of this video's format yet, else `light`.
