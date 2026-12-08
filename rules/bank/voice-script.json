@@ -523,7 +523,13 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "supported",
+      "note": "The roguelike (episode 2) opened \"In the previous episode, we focused on reverse engineering\". Viewers still watching fell from 97% to 66% in its first 15.6 s, and its 30 s retention (45%) was the lowest of the long videos. Round 1: hooks that point at a series or earlier episode, hit 6, weak 10 of 40, not significant. One video.",
+      "source": "2026-12-08-agent-devlog-why-low-views.md; 2026-12-06-hits-vs-weak.md",
+      "date": "2026-12-08"
+    }
   },
   {
     "id": "VS13",

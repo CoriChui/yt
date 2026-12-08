@@ -723,7 +723,13 @@
     ],
     "checkable": "none",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "supported",
+      "note": "Click rate in the first 3 days fell from 4.7% and 6.1% (first two long videos) to 2.0% and 1.5% (last two), and viewers still watching at 30 s fell from 60% and 56% to 45% and 50%. Both the click and the watch dropped together.",
+      "source": "2026-12-08-agent-devlog-why-low-views.md",
+      "date": "2026-12-08"
+    }
   },
   {
     "id": "ID14",
@@ -947,7 +953,13 @@
     "related": [],
     "checkable": "none",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "untested",
+      "note": "Coders' blind whole-video watchability: hit better in 22, weak in 8 of 40 pairs (p about 0.016, not corrected). Skeptics called it circular and partly a format mismatch; 1 of 3 held.",
+      "source": "2026-12-06-hits-vs-weak.md",
+      "date": "2026-12-06"
+    }
   },
   {
     "id": "ID18",
@@ -2210,7 +2222,13 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "untested",
+      "note": "Before/after or comparison thumbnail: hit 23, weak 11 of 129 pairs (p 0.029), not significant after Holm correction (0.17). Round 1 had 11 vs 4 of 40. A lean measured on thumbnails, not on the idea.",
+      "source": "2026-12-06-hits-vs-weak-r2/report.md",
+      "date": "2026-12-06"
+    }
   },
   {
     "id": "ID38",
@@ -3537,7 +3555,13 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "supported",
+      "note": "15 outliers at 10x or more of their channel median came from channels under 20k subscribers (views 8.9k to 1.34M), so the topic can reach a view goal without an audience. Descriptive, no control group.",
+      "source": "2026-12-08-agent-devlog-niche-benchmark.md",
+      "date": "2026-12-08"
+    }
   },
   {
     "id": "ID63",

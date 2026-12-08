@@ -1,4 +1,3 @@
-id	concept	alias	status	short
 AU1	after-upload		active	Publish only after HD and 4K processing and the copyright check finish.
 AU2	after-upload		active	Check a written release list before going public: title, thumbnail, description, chapters, links, pin.
 AU3	after-upload		active	Few accurate tags, closest category, first description line as a teaser.
@@ -85,14 +84,14 @@ ED10	editing		active	Let the edit show your personality so it is part of your ch
 ED11	editing		active	Edit by instinct for what makes it funny or needs emphasis.
 ED12	editing		active	Editing presents a path through a built story for the audience's best experience.
 ED13	editing		active	Master juxtaposition: each shot should answer the shots before and after.
-ED14	editing	R40	active	Cut any line the picture already says and trust the viewer to fill the gap.
+ED14	editing		merged	Cut any line the picture already says and trust the viewer to fill the gap.
 ED15	editing		active	When a script line is vague, sketch it by brainstorming and acting it out.
 ED16	editing		active	Use stutters, still frames and compression to retime takes and hide cuts in screen footage.
 ED17	editing		active	Set the normal rules first, then break them for fun once accepted.
 ED18	editing		active	Build screen graphics as vector layers so you can zoom in without losing sharpness.
 ED19	editing		active	Shoot a screen scene as one wide and make the shots with a virtual camera.
 ED20	editing		active	Treat the cursor and typing as a character and time them to show emotion.
-ED21	editing	R52	active	Change the shot at least every 3 to 5 seconds; never hold one static shot.
+ED21	editing		merged	Change the shot at least every 3 to 5 seconds; never hold one static shot.
 ED22	editing		active	Make the intro the fastest part, with very frequent cuts.
 ED23	editing		active	Cut to another camera angle while one person talks.
 ED24	editing		active	Fake a second camera by flipping and zooming the same shot.
@@ -107,7 +106,7 @@ ED32	editing		active	Cut over 70 percent of what you film and keep the best 30 p
 ED33	editing		active	Remove everything between two points; if they still make sense, cut the middle.
 ED34	editing		active	Murder your darlings: cut footage you love if it undermines the edit.
 ED35	editing		active	Cut scenes that do not justify their length and cameos that add nothing.
-ED36	editing	R126	active	Speed up long work footage and show the result, not real-time typing.
+ED36	editing		merged	Speed up long work footage and show the result, not real-time typing.
 ED37	editing		active	Cut shots long enough to scan, and keep montage movement in one direction.
 ED38	editing		active	Hold an emotional beat for a few seconds, then cut to others to widen it.
 ED39	editing		active	Cut from a big wide to a big close, and repeat the pattern.
@@ -153,13 +152,13 @@ ED78	editing		active	Put keywords on screen so the viewer reads while they liste
 ED79	editing		active	Base visuals on A-roll and B-roll, using five shot types.
 ED80	editing		active	Add text, screens, images, clips and motion graphics where footage cannot carry it.
 ED81	editing		active	Use screenshots and photos with text and motion to carry the story without filming.
-ED82	editing	R143	rejected	Put text on screenshots to show the timeline, such as what day it is.
+ED82	editing		merged	Put text on screenshots to show the timeline, such as what day it is.
 ED83	editing	R148	rejected	Add slow, subtle keyframed movement to every static B-roll clip.
 ED84	editing		active	Be on screen talking for only about a third of the video.
 ED85	editing		active	If you have nothing to film for B-roll, act out your own scenes.
 ED86	editing		active	Cover bad footage with B-roll, images or text.
 ED87	editing		active	Add more characters to a one-person video.
-ED88	editing		active	Show the story instead of telling it; pick the one thing to look at.
+ED88	editing		merged	Show the story instead of telling it; pick the one thing to look at.
 ED89	editing		active	Show what is said literally instead of cutting back to the person telling it.
 ED90	editing	R97	active	Show each thing the moment the voice says it; the words motivate the shot.
 ED91	editing		active	Use visual references to show a feeling, such as fast extreme close-ups for obsession.
@@ -181,12 +180,12 @@ ED106	editing		active	Work with editors who cut jokes and confusing parts that d
 ED107	editing		active	Use AI tools as part of the workflow to make complex content faster.
 ED108	editing		active	Get clean audio first: audio quality matters more than video quality.
 ED109	editing		active	Do not use memes and stock gags that date the video.
-ED110	editing	R76	active	For an educational point, show it simply and give people time to process it.
+ED110	editing		merged	For an educational point, show it simply and give people time to process it.
 FS1	formats-series		active	Hold the lane for 10 videos; change it only if 50 show nothing.
-FS2	formats-series		active	Start in a small niche; widen it later.
+FS2	formats-series		merged	Start in a small niche; widen it later.
 FS3	formats-series		active	Find an underserved sub-niche; avoid crowded broad topics.
 FS4	formats-series		active	Niche = market (fixed) plus format (the container you choose).
-FS5	formats-series		active	Stay in one audience; adjacent topics only, no wide contrasts.
+FS5	formats-series	R8	active	Stay in one audience; adjacent topics only, no wide contrasts.
 FS6	formats-series		active	80% of viewers of the last video should want the next one.
 FS7	formats-series		active	Specific content, broader title and thumbnail.
 FS8	formats-series		active	Different content type or audience gets its own channel.
@@ -208,8 +207,8 @@ FS23	formats-series		active	Outlier becomes a recipe: audience, value, format, v
 FS24	formats-series		active	Repeat a format to learn its shape and shoot less.
 FS25	formats-series		active	Vary a repeated format; retire it before it feels old.
 FS26	formats-series		active	Few core themes across all formats keep one channel identity.
-FS27	formats-series		active	Take a proven format from another niche.
-FS28	formats-series		active	Merge two proven formats or themes into one video.
+FS27	formats-series		merged	Take a proven format from another niche.
+FS28	formats-series		merged	Merge two proven formats or themes into one video.
 FS29	formats-series		active	Remix a proven video: keep the structure, add your own twist.
 FS30	formats-series		active	Be significantly better or significantly different, never the same.
 FS31	formats-series		active	'Every' format: a whole-thing promise the viewer will not do.
@@ -232,11 +231,11 @@ FS47	formats-series		active	Run several videos in parallel; batch the work.
 FS48	formats-series		active	Film a batch of dated videos in one session and schedule.
 FS49	formats-series		active	Let subjects discover on their own; the expert explains after.
 FS50	formats-series		active	Choose a story format over a personality format.
-FS51	formats-series		active	Study the whole vertical and plan about a year of titles.
+FS51	formats-series		merged	Study the whole vertical and plan about a year of titles.
 FS52	formats-series		active	Plan 5 to 10 first videos, mixed formats, each linked to the next.
 FS53	formats-series		active	Use a growth catalyst: send an existing audience to the new channel.
 FS54	formats-series	R93	rejected	Launch with several videos at once.
-FS55	formats-series		active	Follow the audience, not a guessed algorithm.
+FS55	formats-series		merged	Follow the audience, not a guessed algorithm.
 FS56	formats-series		active	Repeat hits; one viral video is luck.
 FS57	formats-series		active	Open ways for viewers to take part.
 FS58	formats-series		active	Communities found online; real-life meetings matter most.
@@ -384,7 +383,7 @@ ID86	ideas		active	Let viewers be named or acknowledged in the video.
 ID87	ideas		active	No single meta; several styles win at once.
 ID88	ideas		active	Packaging cannot carry a video with no substance.
 ID89	ideas		active	Add to the viewer's life, do not only exploit retention.
-ID90	ideas	R72	testing	Test dubbing language-light stories for more reach.
+ID90	ideas		merged	Test dubbing language-light stories for more reach.
 ID91	ideas		active	Pack more into each video; an old idea is now one segment.
 ID92	ideas		active	If it is fun live, it will be fun edited.
 ID93	ideas		active	Show the real research and failed attempts, not just the win.
@@ -407,8 +406,8 @@ PR13	pacing-retention		active	Deliver value steadily; never give a stretch where
 PR14	pacing-retention		active	Keep a new problem or step arriving; fast cuts do not fix a stalled scene.
 PR15	pacing-retention		active	Rehook at each segment change: name the next problem right after the last ends.
 PR16	pacing-retention		active	Signpost what the viewer waits for; flag every payoff and fix long gaps.
-PR17	pacing-retention		active	In a long video, plan a side story or twist around the halfway mark.
-PR18	pacing-retention		active	Explain a little, act, explain a little more; no long lumps of exposition.
+PR17	pacing-retention		merged	In a long video, plan a side story or twist around the halfway mark.
+PR18	pacing-retention		merged	Explain a little, act, explain a little more; no long lumps of exposition.
 PR19	pacing-retention		active	Promise what is next without giving it away; hint more often than TV does.
 PR20	pacing-retention		active	Hold the main answer to the end; do not give it in the first seconds.
 PR21	pacing-retention		active	Change the scene or setting often so the video keeps moving.
@@ -429,14 +428,14 @@ PR35	pacing-retention	R126	active	Show the build as a short montage; spend the t
 PR36	pacing-retention		active	Fail, replay the best moment once in slow motion, move on.
 PR37	pacing-retention	R143	rejected	Hand-hold passing time with a countdown or timeline (rejected: say it in the voice).
 PR38	pacing-retention		active	Say plainly that the last round has no more twists.
-PR39	pacing-retention		active	Wrap up within about 30 seconds after the reveal.
-PR40	pacing-retention		active	End: link to a point in this video, open a gap, promise the next video.
+PR39	pacing-retention		merged	Wrap up within about 30 seconds after the reveal.
+PR40	pacing-retention		merged	End: link to a point in this video, open a gap, promise the next video.
 PR41	pacing-retention	R66	active	No goodbye or merch asks; one soft ask only at the end, after a payoff.
 PR42	pacing-retention	R80	active	Keep the second half as strong as the first; no outro.
 PR43	pacing-retention		active	Post less; do not rush an edit to make a schedule.
 PR44	pacing-retention		active	Pace is flow not speed; match viewers' words per minute.
 PR45	pacing-retention		active	Ask: can I look away, and does every step make sense?
-PR46	pacing-retention	R103	active	Have a few real viewers watch the hook and first minute; note where they drift.
+PR46	pacing-retention		merged	Have a few real viewers watch the hook and first minute; note where they drift.
 PR47	pacing-retention		active	Fit tactics to the audience; teases and short edits can hurt niche viewers.
 PR48	pacing-retention	R137	active	Do not pad to reach a length; quality of time over minutes.
 PR49	pacing-retention	R70	testing	Let a strong story run long; do not shrink it out of fear.
@@ -472,6 +471,7 @@ SH23	shorts		active	Use Shorts to try many things first, then build a long-form 
 SH24	shorts		active	Leave remixing on; let others clip you. Clips are a funnel.
 SH25	shorts		active	Be on every short-form medium; one craft carries across them.
 SH26	shorts		active	Shorts money comes from sponsors and products, not ads.
+SH27	shorts		active	Cut clips from long videos and post them as separate vertical posts.
 SM1	sound-music		active	Choose music per section by the feeling you want.
 SM2	sound-music		active	Audition several tracks per scene; never settle for generic stock.
 SM3	sound-music		active	Try a specific song at the key emotional moment, not stock.
@@ -532,7 +532,7 @@ SE11	stakes-escalation		active	Before the reveal, show what could fail and what 
 SE12	stakes-escalation		active	Let the opponent beat several fixes, each worse, before the real plan.
 SE13	stakes-escalation		active	When a step is beaten, make the next one harder.
 SE14	stakes-escalation		active	Cut away before the answer that would remove the doubt.
-SE15	stakes-escalation		active	Link beats with therefore or but; alternate progress and setback.
+SE15	stakes-escalation		merged	Link beats with therefore or but; alternate progress and setback.
 SE16	stakes-escalation		active	Show wins and setbacks as they happened; do not summarise them.
 SE17	stakes-escalation		active	Include the low points and the turn, not only good results.
 SE18	stakes-escalation		active	Promise a payoff at the end that carries viewers through slow parts.
@@ -648,8 +648,11 @@ SS95	story-structure		active	Short bonus clip at the end for people who stayed.
 SS96	story-structure	R33	active	Write the last line first; set it up in the intro.
 SS97	story-structure		active	End with a callback to something from the start.
 SS98	story-structure	R133	rejected	Borrow from film and TV.
+SS99	story-structure		active	Teach through the moment you learned it, not a list of tips.
+SS100	story-structure		active	Tell how you helped one person succeed, not a bare testimonial.
+SS101	story-structure		active	Pair the spectacle idea with a story of how the person changes.
 SB1	style-brand		active	One written lens for the channel; every video sits inside it.
-SB2	style-brand		active	Each channel has one named audience; topics outside it go elsewhere.
+SB2	style-brand		merged	Each channel has one named audience; topics outside it go elsewhere.
 SB3	style-brand		active	The tone of the videos matches the audience the channel is for.
 SB4	style-brand		active	Name the one thing we offer that the others in the space cannot copy.
 SB5	style-brand		active	Own a format of our own, not the same video everyone makes.
@@ -673,8 +676,8 @@ SB22	style-brand		active	Camera style matches who the channel is.
 SB23	style-brand		active	The backdrop is chosen for the story, not reused by habit.
 SB24	style-brand		active	Spend setup time on the story, not on the set.
 SB25	style-brand		active	One style per video; check music, grade, effects and type match the tone.
-SB26	style-brand		active	Graphic polish matches the tone of the video.
-SB27	style-brand		active	The look of the video matches what the packaging promised.
+SB26	style-brand		merged	Graphic polish matches the tone of the video.
+SB27	style-brand		merged	The look of the video matches what the packaging promised.
 SB28	style-brand		active	Pick how far to push text, sound and motion by what the viewer likes.
 SB29	style-brand		active	Do not polish away the organic moments; stay below TV gloss.
 SB30	style-brand		active	Each video has a written art-direction page before design starts.
@@ -692,7 +695,7 @@ SB41	style-brand		active	Know the formulas, then edit by feel.
 SB42	style-brand		active	One video in four or five is honest and ours, not fully optimised.
 SB43	style-brand		active	Finish, then redo better; do not settle.
 SB44	style-brand		active	Give viewers an identity to join, not only a button to press.
-SB45	style-brand		active	A channel can run on a character or voice, with no face.
+SB45	style-brand	R96	active	A channel can run on a character or voice, with no face.
 SB46	style-brand		active	Never read an ad; a product shows up inside a story moment.
 SB47	style-brand		active	Few, matched sponsors; none at the earliest stage.
 SB48	style-brand		active	Do not run a channel halfway.
@@ -755,7 +758,7 @@ TH43	thumbnails		active	Go against the grain of the neighbours: minimalist among
 TH44	thumbnails	R54	testing	Test bright, saturated colour against the neighbours in a search grid.
 TH45	thumbnails	R49	testing	Two to five words on the thumbnail. Test zero words against three or four.
 TH46	thumbnails		active	Text must add scope, context, clarity or curiosity. Otherwise leave it out.
-TH47	thumbnails		active	Thumbnail text and image add to the title. They never repeat it.
+TH47	thumbnails	R10	active	Thumbnail text and image add to the title. They never repeat it.
 TH48	thumbnails		active	Text big, bold, centred or dominant, plain sans-serif font, readable at small size.
 TH49	thumbnails		active	Write alternative words for the thumbnail text and test them.
 TH50	thumbnails		active	Entertainment: pour effort into the thumbnail. Educational: into the title.
@@ -777,8 +780,8 @@ TH65	thumbnails		rejected	Rejected. A believable fake photo of a moment that nev
 TH66	thumbnails		rejected	Rejected. Do not distort real facts in the picture for tension.
 TH67	thumbnails		active	AI may polish a thumbnail only with elements that are really in the video.
 TH68	thumbnails	R57	active	Plan thumbnail frames before recording. Mark real thumbnail frames in the scratchpad as they happen.
-TH69	thumbnails		active	Settle the thumbnail idea before the video, and give it real time.
-TH70	thumbnails		active	If there is no good thumbnail sketch, drop or change the idea before filming.
+TH69	thumbnails		merged	Settle the thumbnail idea before the video, and give it real time.
+TH70	thumbnails		merged	If there is no good thumbnail sketch, drop or change the idea before filming.
 TH71	thumbnails		active	For a series, plan each episode's thumbnail first, as a standalone challenge frame.
 TH72	thumbnails		active	Sketch 10 to 15 rough concepts fast. Narrow to three. Then build.
 TH73	thumbnails	R43	active	Three truly different thumbnail concepts, not colour swaps. Log the variants ourselves.
@@ -790,6 +793,7 @@ TH78	thumbnails		active	Study what gets clicked in this niche and market first.
 TH79	thumbnails		active	Use AI for many rough options. Do not ship AI as the final.
 TH80	thumbnails		active	Redo old thumbnails now and then. Zoom in so the content is visible.
 TH81	thumbnails	R117	active	Packaging is half the game. Plan it in one pass with the video.
+TH82	thumbnails		active	Thumbnail rules are guidelines. Know them, then bend or break on purpose.
 TI1	titles		active	No click, no watch: treat title and thumbnail as half the work.
 TI2	titles	R5	active	Title and thumbnail promise something the video delivers; accurate, not baiting.
 TI3	titles		active	Spend real time on packaging; never make the thumbnail an hour before upload.
@@ -797,12 +801,12 @@ TI4	titles		active	A slightly better title can mean several times the views; kee
 TI5	titles		active	Titles cost five to ten words; the gain can be large.
 TI6	titles		active	Cap title overthinking at an hour or two, then publish.
 TI7	titles		active	Settle title and thumbnail before scripting or filming.
-TI8	titles		active	No picturable title and thumbnail, or no reason to click: drop the idea.
+TI8	titles		merged	No picturable title and thumbnail, or no reason to click: drop the idea.
 TI9	titles		active	Write the title first; the thumbnail then adds to it.
 TI10	titles	R65	active	Write 10 to 50 titles; pick three by a human vote.
 TI11	titles		active	Ask real viewers which package they would click; trust them over yourself.
 TI12	titles	R42	active	Re-package a weak video once, with a big change, and log it.
-TI13	titles	R10	active	Thumbnail words and title words must do different jobs; no repeats.
+TI13	titles		merged	Thumbnail words and title words must do different jobs; no repeats.
 TI14	titles		active	Add a contradiction so the viewer asks why.
 TI15	titles		active	Use a superlative, versus, three-step ladder or exclusive access shape.
 TI16	titles		active	Put a clear comparison or contrast in the title.
@@ -868,7 +872,7 @@ VS25	voice-script		active	Name the viewer's worry first and settle it with a num
 VS26	voice-script		active	One short voiced reaction line per attempt, never invented thoughts.
 VS27	voice-script		active	Jokes only if natural; a dry running gag can ease a failure.
 VS28	voice-script		active	AI may polish words and flow; it must not write the script.
-VS29	voice-script		active	Cut any narration the picture or an earlier line already gave.
+VS29	voice-script		merged	Cut any narration the picture or an earlier line already gave.
 VS30	voice-script		rejected	Reorder an interviewee's sentences into the clearest order.
 VS31	voice-script		active	Mix short, medium and long sentences; one per line should look jagged.
 VS32	voice-script		active	Do not rush; say it in few words, then let it land.

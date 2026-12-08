@@ -1145,7 +1145,13 @@
     "checkable": "judge",
     "stage": "After publish",
     "verdict": "ADOPT",
-    "alias": "R39"
+    "alias": "R39",
+    "ourData": {
+      "verdict": "supported",
+      "note": "The roguelike had a 2.0% click rate and the lowest average viewed of the long videos (20.4%), so the watch side was weak too. A thumbnail swap judged on click rate alone would have missed that.",
+      "source": "2026-12-08-agent-devlog-why-low-views.md",
+      "date": "2026-12-08"
+    }
   },
   {
     "id": "AU22",
@@ -1388,7 +1394,13 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "supported",
+      "note": "At least 3 of 4 long videos were retitled or retrimmed after upload, and the roguelike and Fable were repackaged in their first days. Their click rates blend several packagings and cannot show which change worked.",
+      "source": "2026-12-08-agent-devlog-why-low-views.md",
+      "date": "2026-12-08"
+    }
   },
   {
     "id": "AU26",
@@ -2583,7 +2595,13 @@
     "checkable": "none",
     "stage": "After publish",
     "verdict": "ADOPT",
-    "alias": "R112"
+    "alias": "R112",
+    "ourData": {
+      "verdict": "supported",
+      "note": "Shorts brought 41% of views, 0 subscribers and 1 view to the long video. The report reads this as agreeing with keeping long form and not chasing Shorts.",
+      "source": "2026-12-08-agent-devlog-why-low-views.md",
+      "date": "2026-12-08"
+    }
   },
   {
     "id": "AU47",
@@ -3208,7 +3226,13 @@
     "checkable": "judge",
     "stage": "After publish",
     "verdict": "ADOPT",
-    "alias": "R63"
+    "alias": "R63",
+    "ourData": {
+      "verdict": "supported",
+      "note": "At least 3 of 4 long videos were retitled or retrimmed after upload, and the roguelike and Fable were repackaged in their first days. Their click rates blend several packagings and cannot show which change worked.",
+      "source": "2026-12-08-agent-devlog-why-low-views.md",
+      "date": "2026-12-08"
+    }
   },
   {
     "id": "AU57",

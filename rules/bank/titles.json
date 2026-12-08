@@ -1443,7 +1443,13 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "untested",
+      "note": "Digits in titles: hit 0.55, weak 0.45 (11 vs 8 of 40 pairs, p 0.38 or higher). Money in the title was too rare to test (4 vs 2). Of 50 niche outliers, 34 had a digit in the title, with no baseline to compare.",
+      "source": "2026-12-06-hits-vs-weak.md; 2026-12-08-agent-devlog-niche-benchmark.md",
+      "date": "2026-12-08"
+    }
   },
   {
     "id": "TI25",
@@ -2117,7 +2123,13 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "supported",
+      "note": "108 of 6,624 views (1.6%) came from subscribed viewers, and the channel has 26 subscribers. 71% to 85% of long-video views came from the home feed, so videos live or die on strangers.",
+      "source": "2026-12-08-agent-devlog-why-low-views.md",
+      "date": "2026-12-08"
+    }
   },
   {
     "id": "TI38",
@@ -2278,7 +2290,13 @@
     "checkable": "script",
     "stage": "none",
     "verdict": "ADOPT",
-    "alias": "R68"
+    "alias": "R68",
+    "ourData": {
+      "verdict": "supported",
+      "note": "The median title of 15 small-channel outliers (10x or more) was 56 characters (range 21 to 84); the earlier study's median winner was 50. Title word count did not separate hits from weak, 9.92 vs 9.5 words (17 vs 15 of 40).",
+      "source": "2026-12-08-agent-devlog-niche-benchmark.md; 2026-12-06-hits-vs-weak.md",
+      "date": "2026-12-08"
+    }
   },
   {
     "id": "TI40",
@@ -2719,7 +2737,13 @@
     "related": [],
     "checkable": "none",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "untested",
+      "note": "Naming the AI in the title: hit 3, weak 4 where pairs differ (87 of 129 tied), a secondary result not corrected. Inside AI channels both videos name it (18 pairs), so it picks who clicks, not how many. AI as the headline angle lifts 0.56 (n=107). A famous game or name in titles leans to hits, 6 vs 3 of 40, not significant.",
+      "source": "2026-12-06-hits-vs-weak-r2/report.md; story-principles SKILL.md, Three signals",
+      "date": "2026-12-06"
+    }
   },
   {
     "id": "TI48",

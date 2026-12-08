@@ -2357,7 +2357,13 @@
     "checkable": "none",
     "stage": "none",
     "verdict": "ADOPT",
-    "alias": "R96"
+    "alias": "R96",
+    "ourData": {
+      "verdict": "untested",
+      "note": "Facecam in the video: hit 0.33, weak 0.38 (1 vs 2 of 40 pairs, 37 ties). No detectable difference at this n, not pre-registered.",
+      "source": "2026-12-06-hits-vs-weak.md",
+      "date": "2026-12-06"
+    }
   },
   {
     "id": "SB46",
@@ -2727,7 +2733,13 @@
     ],
     "checkable": "none",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "untested",
+      "note": "Narrator personality score: hit 2.47, weak 2.33 (11 vs 9 of 40 pairs). No detectable difference at this n, not pre-registered.",
+      "source": "2026-12-06-hits-vs-weak.md",
+      "date": "2026-12-06"
+    }
   },
   {
     "id": "SB52",

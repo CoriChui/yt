@@ -2623,7 +2623,13 @@
     "stage": "Packaging",
     "verdict": "ADAPT",
     "alias": "R49",
-    "measure": "3 or 4 words against 0 words once Test and Compare gives data; 3 to 5 stays the default."
+    "measure": "3 or 4 words against 0 words once Test and Compare gives data; 3 to 5 stays the default.",
+    "ourData": {
+      "verdict": "untested",
+      "note": "The earlier study found 3 to 5 thumbnail words beat 0 to 2. Round 1 thumbnail words, hit 2.98 vs weak 2.77 (19 vs 13 of 40), no significant difference.",
+      "source": "story-principles SKILL.md, Packaging; 2026-12-06-hits-vs-weak.md",
+      "date": "2026-12-06"
+    }
   },
   {
     "id": "TH46",
@@ -2993,7 +2999,13 @@
     "checkable": "none",
     "stage": "none",
     "verdict": "ADOPT",
-    "alias": "R50"
+    "alias": "R50",
+    "ourData": {
+      "verdict": "untested",
+      "note": "A face in the thumbnail was rare on both sides (hit 0.12, weak 0.15, 1 vs 2 of 40 pairs). Round 1 treated it as untestable at this n.",
+      "source": "2026-12-06-hits-vs-weak.md",
+      "date": "2026-12-06"
+    }
   },
   {
     "id": "TH52",
@@ -3038,7 +3050,13 @@
     "related": [],
     "checkable": "none",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "untested",
+      "note": "A face in the thumbnail was rare on both sides (hit 0.12, weak 0.15, 1 vs 2 of 40 pairs). Round 1 treated it as untestable at this n.",
+      "source": "2026-12-06-hits-vs-weak.md",
+      "date": "2026-12-06"
+    }
   },
   {
     "id": "TH53",

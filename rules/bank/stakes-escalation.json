@@ -43,7 +43,13 @@
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT",
-    "alias": "R22"
+    "alias": "R22",
+    "ourData": {
+      "verdict": "untested",
+      "note": "A stake in the hook: hit 10, weak 4 of 40 pairs (p about 0.18), refuted by skeptics. 45% of hits had no stake in the hook, so it is not necessary for a hit.",
+      "source": "2026-12-06-hits-vs-weak.md",
+      "date": "2026-12-06"
+    }
   },
   {
     "id": "SE2",
@@ -147,7 +153,13 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "supported",
+      "note": "Time span stated in the title (\"in 7 days\", \"I spent 2 years\"): hit 35, weak 11 of 129 same-channel pairs, held after Holm correction. Round 1 leaned the same way, 6 vs 1 of 40. It was measured as a time frame in the title, and it has to be a true one.",
+      "source": "2026-12-06-hits-vs-weak-r2/report.md; 2026-12-06-hits-vs-weak.md",
+      "date": "2026-12-06"
+    }
   },
   {
     "id": "SE4",
@@ -415,7 +427,13 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "untested",
+      "note": "A hard, simple constraint: hit 10, weak 5 of 40 pairs (p about 0.3), refuted by skeptics. Time boxes were 31% of hits and 20% of weak videos. Coder agreement on constraint was not reported.",
+      "source": "2026-12-06-hits-vs-weak.md",
+      "date": "2026-12-06"
+    }
   },
   {
     "id": "SE10",
@@ -570,7 +588,13 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "untested",
+      "note": "Escalation score: hit better in 13, weak in 8 of 40 pairs. A changelog-style middle: hit 10, weak 15 (p about 0.4). Round 1 only, refuted by skeptics.",
+      "source": "2026-12-06-hits-vs-weak.md",
+      "date": "2026-12-06"
+    }
   },
   {
     "id": "SE14",
@@ -662,7 +686,13 @@
     "checkable": "script",
     "stage": "none",
     "verdict": "ADOPT",
-    "mergedInto": "SS36"
+    "mergedInto": "SS36",
+    "ourData": {
+      "verdict": "supported",
+      "note": "Connective words (because, but, so, then) run 25 to 35 per 1,000 words in comparable scripts, and all three comparison groups agree. Bare status lines sit near 0%.",
+      "source": "story-principles SKILL.md, Pacing and voice",
+      "date": "2026-11-09"
+    }
   },
   {
     "id": "SE16",
@@ -709,7 +739,13 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "contradicted",
+      "note": "Setbacks per 10 minutes: hit better in 64 pairs, weak better in 60 of 125 decided (pre-registered, p 0.39, no effect). Raw setback counts were higher in hits (69 vs 39), but hits were longer in 85 of 129 pairs, so that is length.",
+      "source": "2026-12-06-hits-vs-weak-r2/report.md",
+      "date": "2026-12-06"
+    }
   },
   {
     "id": "SE17",
@@ -756,7 +792,13 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "contradicted",
+      "note": "Setbacks per 10 minutes: hit better in 64 pairs, weak better in 60 of 125 decided (pre-registered, p 0.39, no effect). Raw setback counts were higher in hits (69 vs 39), but hits were longer in 85 of 129 pairs, so that is length.",
+      "source": "2026-12-06-hits-vs-weak-r2/report.md",
+      "date": "2026-12-06"
+    }
   },
   {
     "id": "SE18",

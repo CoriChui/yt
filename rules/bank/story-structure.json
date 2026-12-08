@@ -474,7 +474,13 @@
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT",
-    "alias": "R17"
+    "alias": "R17",
+    "ourData": {
+      "verdict": "contradicted",
+      "note": "Setbacks per 10 minutes: hit better in 64 pairs, weak better in 60 of 125 decided (pre-registered, p 0.39, no effect). Raw setback counts were higher in hits (69 vs 39), but hits were longer in 85 of 129 pairs, so that is length.",
+      "source": "2026-12-06-hits-vs-weak-r2/report.md",
+      "date": "2026-12-06"
+    }
   },
   {
     "id": "SS12",
@@ -3572,7 +3578,13 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "untested",
+      "note": "Ending on a test or verdict: hit 13, weak 10 of 40 pairs (p about 0.7). Several cited weak endings actually belonged to hits. Round 1 only.",
+      "source": "2026-12-06-hits-vs-weak.md",
+      "date": "2026-12-06"
+    }
   },
   {
     "id": "SS86",
@@ -3644,7 +3656,13 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "untested",
+      "note": "The strongest endings in comparable videos hold on the result with nothing said over it. Our NES end beat (\"Next episode, I'll show...\") lost 5.6 points in its last 10 s. One video, and a next-episode teaser was not tested.",
+      "source": "story-principles SKILL.md, Endings; 2026-12-08-agent-devlog-why-low-views.md",
+      "date": "2026-12-08"
+    }
   },
   {
     "id": "SS88",
@@ -3881,7 +3899,13 @@
     ],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "untested",
+      "note": "Ending on a test or verdict: hit 13, weak 10 of 40 pairs (p about 0.7). Several cited weak endings actually belonged to hits. Round 1 only.",
+      "source": "2026-12-06-hits-vs-weak.md",
+      "date": "2026-12-06"
+    }
   },
   {
     "id": "SS93",

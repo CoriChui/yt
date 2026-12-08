@@ -178,7 +178,13 @@
     "related": [],
     "checkable": "none",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "untested",
+      "note": "The \"AI builds X\" angle is busy: 62 of 84 videos in a top-of-month sample name an AI model in the title (median 231k views, sample biased high). The report reads it as demand as much as saturation, and says to differ by premise and stake.",
+      "source": "2026-12-08-agent-devlog-niche-benchmark.md",
+      "date": "2026-12-08"
+    }
   },
   {
     "id": "FS4",
@@ -1065,7 +1071,13 @@
     "checkable": "none",
     "stage": "Idea",
     "verdict": "ADOPT",
-    "alias": "R128"
+    "alias": "R128",
+    "ourData": {
+      "verdict": "supported",
+      "note": "Time span stated in the title (\"in 7 days\", \"I spent 2 years\"): hit 35, weak 11 of 129 same-channel pairs, held after Holm correction. Round 1 leaned the same way, 6 vs 1 of 40. It was measured as a time frame in the title, and it has to be a true one.",
+      "source": "2026-12-06-hits-vs-weak-r2/report.md; 2026-12-06-hits-vs-weak.md",
+      "date": "2026-12-06"
+    }
   },
   {
     "id": "FS19",
@@ -1166,7 +1178,13 @@
     "checkable": "judge",
     "stage": "Hook",
     "verdict": "ADOPT",
-    "alias": "R140"
+    "alias": "R140",
+    "ourData": {
+      "verdict": "supported",
+      "note": "The roguelike (episode 2) opened \"In the previous episode, we focused on reverse engineering\". Viewers still watching fell from 97% to 66% in its first 15.6 s, and its 30 s retention (45%) was the lowest of the long videos. Round 1: hooks that point at a series or earlier episode, hit 6, weak 10 of 40, not significant. One video.",
+      "source": "2026-12-08-agent-devlog-why-low-views.md; 2026-12-06-hits-vs-weak.md",
+      "date": "2026-12-08"
+    }
   },
   {
     "id": "FS21",
@@ -2644,7 +2662,13 @@
     "related": [],
     "checkable": "none",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "supported",
+      "note": "67% of 42 first videos showed a prototype, and 82% of those beat their channel's median; nobody complained it was unfinished. This covers the start-messy half only, no deadline was tested.",
+      "source": "story-principles SKILL.md, Unfinished work",
+      "date": "2026-11-09"
+    }
   },
   {
     "id": "FS46",

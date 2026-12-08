@@ -122,7 +122,13 @@
     "checkable": "none",
     "stage": "Shorts",
     "verdict": "ADOPT",
-    "alias": "R84"
+    "alias": "R84",
+    "ourData": {
+      "verdict": "supported",
+      "note": "The three Shorts hold 41% of channel views (2,947 of 7,252) and gained 0 subscribers. The long video they named got 1 view from Shorts links in its life, with no step up in daily views. They lift the total and hide how few people watch the long videos.",
+      "source": "2026-12-08-agent-devlog-why-low-views.md",
+      "date": "2026-12-08"
+    }
   },
   {
     "id": "SH3",
@@ -316,7 +322,13 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "supported",
+      "note": "The three Shorts hold 41% of channel views (2,947 of 7,252) and gained 0 subscribers. The long video they named got 1 view from Shorts links in its life, with no step up in daily views. They lift the total and hide how few people watch the long videos.",
+      "source": "2026-12-08-agent-devlog-why-low-views.md",
+      "date": "2026-12-08"
+    }
   },
   {
     "id": "SH6",
@@ -604,7 +616,13 @@
     "checkable": "judge",
     "stage": "Shorts",
     "verdict": "ADAPT",
-    "alias": "R114"
+    "alias": "R114",
+    "ourData": {
+      "verdict": "untested",
+      "note": "The Shorts descriptions named the long video (from a scratchpad, not checked in Studio) and the long video got 1 view from Shorts links. Whether the Shorts themselves opened a loop in the picture was not checked.",
+      "source": "2026-12-08-agent-devlog-why-low-views.md",
+      "date": "2026-12-08"
+    }
   },
   {
     "id": "SH11",

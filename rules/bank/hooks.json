@@ -108,7 +108,13 @@
     "stage": "Hook",
     "verdict": "ADAPT",
     "alias": "R6",
-    "enforced": "yt cut story: promise-first"
+    "enforced": "yt cut story: promise-first",
+    "ourData": {
+      "verdict": "supported",
+      "note": "Roguelike video: title and thumbnail say roguelike, but the first 8 s said previous episode, then survival game, then \"boring\". Viewers still watching fell by 31.3 points between 0:03.9 and 0:15.6. One video. The report names the opening as the likeliest cause but the data does not test it.",
+      "source": "2026-12-08-agent-devlog-why-low-views.md",
+      "date": "2026-12-08"
+    }
   },
   {
     "id": "HK2",
@@ -789,7 +795,13 @@
     "related": [],
     "checkable": "script",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "supported",
+      "note": "The Fable video opened on a list of what was coming (four tools, kinetic type, a robot story) with no finished result and lost 38.5 points between 0:05.5 and 0:22.0. Only 71 viewers, so one small video's note.",
+      "source": "2026-12-08-agent-devlog-why-low-views.md",
+      "date": "2026-12-08"
+    }
   },
   {
     "id": "HK14",
@@ -862,7 +874,13 @@
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT",
-    "alias": "R75"
+    "alias": "R75",
+    "ourData": {
+      "verdict": "untested",
+      "note": "Open loop in the first 60 s: hit 33, weak 21 of 129 pairs (p 0.067, Holm 0.33), so a lean that did not survive correction. Round 1 had 15 vs 5 of 40, but coder agreement was 73% and skeptics refuted it.",
+      "source": "2026-12-06-hits-vs-weak-r2/report.md; 2026-12-06-hits-vs-weak.md",
+      "date": "2026-12-06"
+    }
   },
   {
     "id": "HK15",
@@ -989,7 +1007,13 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "untested",
+      "note": "Specific payoff promised in the first 30 s: hit 24, weak 15 of 129 pairs (p 0.10, secondary, not corrected). Round 1: 11 vs 4 of 40.",
+      "source": "2026-12-06-hits-vs-weak-r2/report.md; 2026-12-06-hits-vs-weak.md",
+      "date": "2026-12-06"
+    }
   },
   {
     "id": "HK18",
@@ -1147,7 +1171,13 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "untested",
+      "note": "Hook has a contrast or surprise: hit 12, weak 7 of 40 pairs, coder agreement 82%. A lean, not tested further.",
+      "source": "2026-12-06-hits-vs-weak.md",
+      "date": "2026-12-06"
+    }
   },
   {
     "id": "HK22",
@@ -1251,7 +1281,13 @@
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT",
-    "alias": "R32"
+    "alias": "R32",
+    "ourData": {
+      "verdict": "contradicted",
+      "note": "Fewer setup sentences before the stake: hit better in 44 pairs, weak better in 48 of 129 (pre-registered, p 0.70, no effect). Round 1 leaned 20 vs 10 of 40, but a few very long weak intros drove it.",
+      "source": "2026-12-06-hits-vs-weak-r2/report.md; 2026-12-06-hits-vs-weak.md",
+      "date": "2026-12-06"
+    }
   },
   {
     "id": "HK24",
@@ -1318,7 +1354,13 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "untested",
+      "note": "Our GTA video opened on the finished city flyover and still lost 35.0 points of viewers between 0:04.9 and 0:19.5, the worst early drop on the channel. NES lost 13.9 points at its Mesen demo beat. Round 2 coded the subject filling the opening frame higher in hits, 55 vs 28 of 129 (exploratory, p 0.002 one-sided, not corrected). One video each, so notes.",
+      "source": "2026-12-08-agent-devlog-why-low-views.md; 2026-12-06-hits-vs-weak-r2/report.md",
+      "date": "2026-12-08"
+    }
   },
   {
     "id": "HK25",
@@ -1379,7 +1421,13 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "untested",
+      "note": "A clear goal stated: hit 0.96, weak 0.88 (5 vs 2 of 40 pairs). At ceiling, so not testable here.",
+      "source": "2026-12-06-hits-vs-weak.md",
+      "date": "2026-12-06"
+    }
   },
   {
     "id": "HK26",
@@ -1426,7 +1474,13 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "contradicted",
+      "note": "Fewer setup sentences before the stake: hit better in 44 pairs, weak better in 48 of 129 (pre-registered, p 0.70, no effect). Round 1 leaned 20 vs 10 of 40, but a few very long weak intros drove it.",
+      "source": "2026-12-06-hits-vs-weak-r2/report.md; 2026-12-06-hits-vs-weak.md",
+      "date": "2026-12-06"
+    }
   },
   {
     "id": "HK27",
@@ -2481,7 +2535,13 @@
     ],
     "checkable": "none",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "supported",
+      "note": "All four long videos lost 35 to 50 points of viewers in the first 20 s, and the biggest drop sat there in each. Viewers still watching at 30 s fell 60%, 56%, 50%, 45% from the first to the newest long video.",
+      "source": "2026-12-08-agent-devlog-why-low-views.md",
+      "date": "2026-12-08"
+    }
   },
   {
     "id": "HK48",

@@ -1052,7 +1052,13 @@
     "checkable": "script",
     "stage": "none",
     "verdict": "ADOPT",
-    "mergedInto": "PR10"
+    "mergedInto": "PR10",
+    "ourData": {
+      "verdict": "untested",
+      "note": "Reference editors cut with median shots of 1.7 to 20 s, and a long shot changes something every 1 to 2 s. Descriptive; no outcome was tested against shot length.",
+      "source": "story-principles SKILL.md, Pacing and voice",
+      "date": "2026-11-09"
+    }
   },
   {
     "id": "ED22",

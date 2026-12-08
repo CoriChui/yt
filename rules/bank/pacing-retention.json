@@ -830,7 +830,13 @@
     ],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "untested",
+      "note": "Seconds to the first show of the result: hits were faster in 18 pairs, slower in 14 of 40 (p about 0.6, not significant). The means (12.4 s vs 22.4 s) are unreliable because they include codes for never shown.",
+      "source": "2026-12-06-hits-vs-weak.md",
+      "date": "2026-12-06"
+    }
   },
   {
     "id": "PR13",
@@ -2428,7 +2434,13 @@
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT",
-    "mergedInto": "FS38"
+    "mergedInto": "FS38",
+    "ourData": {
+      "verdict": "untested",
+      "note": "The strongest endings in comparable videos hold on the result with nothing said over it. Our NES end beat (\"Next episode, I'll show...\") lost 5.6 points in its last 10 s. One video, and a next-episode teaser was not tested.",
+      "source": "story-principles SKILL.md, Endings; 2026-12-08-agent-devlog-why-low-views.md",
+      "date": "2026-12-08"
+    }
   },
   {
     "id": "PR41",
@@ -2498,7 +2510,13 @@
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT",
-    "alias": "R66"
+    "alias": "R66",
+    "ourData": {
+      "verdict": "supported",
+      "note": "In comparable videos the attention cliff sits at credits or a sponsor read, not at the last story beat, and stacked asks keep attention at the floor.",
+      "source": "story-principles SKILL.md, Endings",
+      "date": "2026-11-09"
+    }
   },
   {
     "id": "PR42",
@@ -2543,7 +2561,13 @@
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT",
-    "alias": "R80"
+    "alias": "R80",
+    "ourData": {
+      "verdict": "supported",
+      "note": "In comparable videos the attention cliff sits at credits or a sponsor read, not at the last story beat, and stacked asks keep attention at the floor.",
+      "source": "story-principles SKILL.md, Endings",
+      "date": "2026-11-09"
+    }
   },
   {
     "id": "PR43",
@@ -2635,7 +2659,13 @@
     "checkable": "script",
     "stage": "none",
     "verdict": "ADOPT",
-    "owner": "voice-style"
+    "owner": "voice-style",
+    "ourData": {
+      "verdict": "untested",
+      "note": "Comparable scripts run 150 to 180 words a minute. Round 1 words per second in the first 60 s: hit 3.28, weak 3.02 (22 vs 18 of 40, p about 0.64, not significant).",
+      "source": "story-principles SKILL.md, Pacing and voice; 2026-12-06-hits-vs-weak.md",
+      "date": "2026-12-06"
+    }
   },
   {
     "id": "PR45",
