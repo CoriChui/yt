@@ -4,7 +4,7 @@
 // yt rules list <concept> [--all]                                            every id and short line of one concept, capped like a checklist unless --all
 // yt rules lint [--audit <file>]                                             problems in the bank, one per line; exit 1 when there are any
 // yt rules render [--write] [--creator-rules <file>]                         prints creator-rules.md; --write also writes bank/<concept>.md and creator-rules.md
-// yt rules cite-check [<concept>]                                            not built yet
+// yt rules cite-check [<concept>] [--raw <file.jsonl>] [--window <sec>]     checks every cited video, time and quote against the transcripts; exit 1 on any problem
 // yt rules check                                                             not built yet
 // yt rules raw-check                                                         not built yet
 // --rules-dir <dir> reads the bank from another folder (tests). The bank lives in rules/.
@@ -15,10 +15,11 @@ import { resolveProjectRoot } from '../core/lib/project.mjs'
 import { FOUNDATION_ROOT } from '../core/lib/foundation.mjs'
 import { RULES_DIR, loadBank, resolveId, tierOf } from './lib/bank.mjs'
 import { capLines, checklist, lineOf } from './lib/checklist.mjs'
+import { checkCites, checkRawCites, defaultRoots } from './lib/cites.mjs'
 import { lint, renderConcept, renderCreatorRules } from './lib/render.mjs'
 
-const USAGE = 'usage: yt rules checklist <step> [--format f] [--json] | yt rules show <id> | yt rules list <concept> [--all] | yt rules lint | yt rules render [--write] | yt rules cite-check [<concept>] | yt rules check | yt rules raw-check'
-const NOT_BUILT = ['cite-check', 'check', 'raw-check']
+const USAGE = 'usage: yt rules checklist <step> [--format f] [--json] | yt rules show <id> | yt rules list <concept> [--all] | yt rules lint | yt rules render [--write] | yt rules cite-check [<concept>] [--raw <file.jsonl>] | yt rules check | yt rules raw-check'
+const NOT_BUILT = ['check', 'raw-check']
 
 function fail(msg, code = 1) {
   console.error(`yt rules: ${msg}`)
@@ -145,6 +146,31 @@ function cmdRender(bank, args) {
   console.log(`wrote ${target}`)
 }
 
+function cmdCiteCheck(bank, args) {
+  const rawFile = option(args, '--raw')
+  const win = option(args, '--window')
+  const windowSec = win === undefined ? 60 : Number(win)
+  if (!Number.isFinite(windowSec) || windowSec < 0) fail('--window needs a number of seconds')
+  const [concept] = args
+  if (concept && !rawFile && !bank.concepts.includes(concept)) fail(`no concept "${concept}" in the bank (concepts: ${bank.concepts.join(', ') || 'none'})`)
+  const roots = defaultRoots()
+  let problems
+  if (rawFile) {
+    let lines
+    try {
+      lines = readFileSync(rawFile, 'utf8').split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l))
+    } catch (e) {
+      fail(`${rawFile} cannot be read: ${e.message}`)
+    }
+    problems = checkRawCites(lines, roots, { windowSec }).map((p) => `line ${p.line + 1}: ${p.video} at ${p.at}: ${p.problem}`)
+  } else {
+    problems = checkCites(bank, roots, { windowSec, concept }).map((p) => `${p.id}: ${p.video} at ${p.at}: ${p.problem}`)
+  }
+  for (const p of problems) console.log(p)
+  if (problems.length) process.exit(1)
+  console.log('all citations check out')
+}
+
 const args = process.argv.slice(2)
 const dir = option(args, '--rules-dir') ?? RULES_DIR
 const [sub, ...rest] = args
@@ -153,7 +179,7 @@ if (NOT_BUILT.includes(sub)) {
   console.error(`yt rules ${sub}: not built yet`)
   process.exit(2)
 }
-if (!['checklist', 'show', 'list', 'lint', 'render'].includes(sub)) fail(`unknown subcommand "${sub}". ${USAGE}`, 2)
+if (!['checklist', 'show', 'list', 'lint', 'render', 'cite-check'].includes(sub)) fail(`unknown subcommand "${sub}". ${USAGE}`, 2)
 if (!existsSync(dir)) fail(`no bank folder at ${dir}`)
 const bank = loadBank(dir)
 for (const p of bank.problems) console.error(`yt rules: bank problem: ${p}`)
@@ -161,4 +187,5 @@ if (sub === 'checklist') cmdChecklist(bank, rest)
 else if (sub === 'show') cmdShow(bank, rest)
 else if (sub === 'lint') cmdLint(bank, rest)
 else if (sub === 'render') cmdRender(bank, rest)
+else if (sub === 'cite-check') cmdCiteCheck(bank, rest)
 else cmdList(bank, rest)

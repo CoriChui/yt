@@ -88,10 +88,20 @@ test('yt rules lint lists problems and exits 1, render --write writes the md fil
 })
 
 test('the later subcommands are registered and exit 2 until built', () => {
-  for (const sub of ['cite-check', 'check', 'raw-check']) {
+  for (const sub of ['check', 'raw-check']) {
     const r = run([sub])
     assert.equal(r.status, 2, sub)
     assert.match(r.stderr, new RegExp(`yt rules ${sub}: not built yet`))
   }
   assert.equal(run(['bogus']).status, 2)
+})
+
+test('yt rules cite-check --raw prints a problem per bad line and exits 1', () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'rules-raw-')), 'raw.jsonl')
+  writeFileSync(file, `${JSON.stringify({ video: 'AAAAAAAAAAA', at: '0:30', quote: 'one face' })}\n${JSON.stringify({ video: 'AAAAAAAAAAA', at: '0:30', quote: 'nope nope' })}\n`)
+  const env = { ...process.env, YT_PROJECT: '', YT_RULES_TRANSCRIPTS: join(FIX, 'transcripts') }
+  const r = spawnSync(process.execPath, [CLI, 'cite-check', '--raw', file, '--rules-dir', FIX], { encoding: 'utf8', cwd: '/', env })
+  assert.equal(r.status, 1, r.stderr)
+  assert.match(r.stdout, /^line 2: AAAAAAAAAAA at 0:30: quote not found/m)
+  assert.doesNotMatch(r.stdout, /line 1/)
 })
