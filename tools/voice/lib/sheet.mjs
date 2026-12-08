@@ -7,7 +7,7 @@ import { voiceRuns } from '../../roughcut/lib/voice-runs.mjs'
 
 const shownText = (b) => [b.label, b.scene, b.note, b.held, b.about, b.verify, b.namesShown].flat().filter((x) => typeof x === 'string').join(' ')
 
-/** Words a second that still sound like talk, not reading. */
+/** Words a second that still sound like talk, not reading: the room a video with no voice style gets. A style's wpm.max sets its own. */
 export const WORDS_PER_SEC = 2.3
 const PROMPTS = 3
 
@@ -16,7 +16,7 @@ const PROMPTS = 3
  * used twice. A run-on line (voiceSpan) has the time of every beat it runs over; those beats are covered and take no line.
  * picture is everything the cut says is on screen while the line runs.
  */
-export function sheetBeats(raw, config, facts) {
+export function sheetBeats(raw, config, facts, { wordsPerSec = WORDS_PER_SEC } = {}) {
   const seen = new Set()
   ;(raw.beats ?? []).forEach((b, i) => {
     if (!b?.label) throw new Error(`beat ${i + 1} has no label`)
@@ -30,7 +30,7 @@ export function sheetBeats(raw, config, facts) {
     const end = runs.groupEnd[i] >= 0 ? runs.groupEnd[i] : i
     const sec = starts[end].end - starts[i].start
     return {
-      beat: i + 1, label: b.label, start: starts[i].start, sec, maxWords: Math.floor(sec * WORDS_PER_SEC + 1e-6),
+      beat: i + 1, label: b.label, start: starts[i].start, sec, maxWords: Math.floor(sec * wordsPerSec + 1e-6),
       scene: b.scene ?? '', note: b.note ?? '', picture: raw.beats.slice(i, end + 1).map(shownText).join(' '), voice: b.voice ?? '', ownSound: b.ownSound === true, covered, facts: facts[b.label] ?? [],
     }
   })

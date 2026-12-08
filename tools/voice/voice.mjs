@@ -34,6 +34,8 @@
 // yt voice pace [cut.json] [--booth] [--shots <file>] [--estimate] [--write]   beat lengths from the guide voice: room in the
 // booth, pauses by kind, shots cut to the phrase (pace.mjs, docs/how-to/pace-a-cut-before-the-voice.md).
 // yt voice clone read|revoice|mark|apply|takes: the owner's cloned voice (clone.mjs, docs/how-to/clone-the-voice.md).
+// yt voice style list|show|pick|new|check: the voice styles a video picks from (style.mjs, docs/how-to/pick-a-voice-style.md).
+// yt voice measure text|pace|lexicon: narrator measures over caption files for a new style (measure.mjs, docs/how-to/make-a-voice-style.md).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
@@ -205,6 +207,8 @@ else if (sub === 'free') await (await import('./free.mjs')).runFree(rest)
 else if (sub === 'edit') await (await import('./edit.mjs')).runEdit(rest)
 else if (sub === 'when') await (await import('./edit.mjs')).runWhen(rest)
 else if (sub === 'clone') await (await import('./clone.mjs')).runClone(rest)
+else if (sub === 'style') (await import('./style.mjs')).runStyle(rest)
+else if (sub === 'measure') (await import('./measure.mjs')).runMeasure(rest)
 else if (sub === 'bank') (await import('./draft.mjs')).runBank(rest)
 else if (sub === 'sheet') (await import('./draft.mjs')).runSheet(rest)
 else if (sub === 'lint') (await import('./draft.mjs')).runLint(rest)
@@ -213,4 +217,4 @@ else if (sub === 'talk') await (await import('./draft.mjs')).runTalk(rest)
 else if (sub === 'pass') await (await import('./draft.mjs')).runPass(rest)
 else if (sub === 'pace') await (await import('./draft.mjs')).runPace(rest)
 else if (sub === 'swap') await (await import('./draft.mjs')).runSwap(rest)
-else fail('usage: yt voice approve [--base cut.json] [--changes file.json] [--out file.json] | yt voice claims [--cut cut.json] | yt voice booth [cut.json] [--port N] | yt voice assemble [--allow-missing] | yt voice build-listener | yt voice free record|trims|approve|reject|build|retime|status | yt voice edit set|replace|clear|show|render|apply | yt voice when <beat> "phrase" | yt voice clone read|revoice|mark|apply|takes | yt voice bank [--part N | --situation <name>] | yt voice sheet [cut.json] | yt voice lint [voice-draft.json] | yt voice pick [voice-draft.json] [--port N] | yt voice talk [--aloud "<words>"] | yt voice pass [check | yes --words "<words>" | apply [--write]] [--port N] | yt voice swap "<old>" "<new>" | yt voice pace [cut.json] [--booth] [--shots <file>] [--estimate] [--write]')
+else fail('usage: yt voice approve [--base cut.json] [--changes file.json] [--out file.json] | yt voice claims [--cut cut.json] | yt voice booth [cut.json] [--port N] | yt voice assemble [--allow-missing] | yt voice build-listener | yt voice free record|trims|approve|reject|build|retime|status | yt voice edit set|replace|clear|show|render|apply | yt voice when <beat> "phrase" | yt voice clone read|revoice|mark|apply|takes | yt voice style list|show|pick|new|check | yt voice measure text|pace|lexicon | yt voice bank [--part N | --situation <name>] | yt voice sheet [cut.json] | yt voice lint [voice-draft.json] | yt voice pick [voice-draft.json] [--port N] | yt voice talk [--aloud "<words>"] | yt voice pass [check | yes --words "<words>" | apply [--write]] [--port N] | yt voice swap "<old>" "<new>" | yt voice pace [cut.json] [--booth] [--shots <file>] [--estimate] [--write]')
