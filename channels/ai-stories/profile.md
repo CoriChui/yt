@@ -6,10 +6,10 @@ The scout reads this file before writing pitches. Draft until the owner edits it
 
 A second animated channel, separate from Happy Nothingness (`story`, host Dot), with a different look and host. Animated commentary on the AI future: what AI does to ordinary jobs and daily life in the next 10 to 15 years, good and bad. The owner's words: "More like animated commentary about ai future", "But I want different easthetics and the character".
 
-- Format: animated commentary carried by a recurring host, plus a new guest worker each episode in the same art style (recommendation, not an owner verdict).
+- Format: animated commentary, either carried by a recurring host or told in plain second-person "you" with no host (owner, 2026-12-08, for doing-something-worse). The host format adds a new guest worker each episode in the same art style (recommendation, not an owner verdict).
 - No face, like every channel here (shared rules in AGENTS.md). A cartoon character is fine.
 - Name: not decided. YouTube channel: not created.
-- Host: The Mug (owner "ok", 2026-12-02; art not locked). See `mug/CHARACTER.md`.
+- Host: The Mug, when a video has a host (owner "ok", 2026-12-02; art not locked). See `mug/CHARACTER.md`.
 
 ## Audience
 
