@@ -92,7 +92,7 @@ An angle that wins clicks, talk and attention is safe to lead with; one that win
 
 ## Hits against weak videos (2026-12-06)
 
-Two studies of same-channel pairs (a hit at 3x or more of its channel's median against a weak video at 0.5x or less, same format), coded blind to views. Round 1: 40 pairs, about 45 features, nothing survived correction. Round 2: 129 new pairs from 165 game-dev and AI-build channels, 7 pre-registered hypotheses, one-sided sign test, Holm correction. Report: `~/.claude/reports/2026-12-06-hits-vs-weak-r2/report.md`. These are long videos; for Shorts they are a guess.
+Two studies of same-channel pairs (a hit at 3x or more of its channel's median against a weak video at 0.5x or less, same format), coded blind to views. Round 1: 40 pairs, about 45 features, nothing survived correction. Round 2: 129 new pairs from 165 game-dev and AI-build channels, 7 pre-registered hypotheses, one-sided sign test, Holm correction. Report: `2026-12-06-hits-vs-weak-r2/report.md` in the owner's reports folder. These are long videos; for Shorts they are a guess.
 
 - Holds: a time frame in the title (above, Packaging).
 - Exploratory, worth acting on: the subject fills the opening frame (hit 55, weak 28). A busy opening frame did not help (weak busier 77 vs 51), brightness made no difference. So in the first seconds make the hero big, not the effects many.

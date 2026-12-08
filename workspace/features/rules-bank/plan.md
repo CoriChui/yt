@@ -131,7 +131,7 @@
 - Create: `tools/rules/lib/cites.mjs`, `tools/rules/test/cites.test.mjs`, fixtures `fixtures/transcripts/AAAAAAAAAAA.md` (November shape) and `fixtures/captions/BBBBBBBBBBB.en-orig.vtt` (December shape, rolling duplicates)
 
 **Interfaces:**
-- Produces: `readTranscript(videoId, roots) -> [{ t: seconds, text }] | null`; `checkCites(bank, roots, { windowSec = 60 }) -> [{ id, video, at, problem }]`; `checkRawCites(rawLines, roots, opts)` the same for raw extraction lines (Task 5). Default roots: the main checkout's `workspace/features/learning-material/transcripts/` and `~/.claude/reports/2026-12-08-creator-lessons/data/*/`, overridable by `YT_RULES_TRANSCRIPTS` (colon-separated).
+- Produces: `readTranscript(videoId, roots) -> [{ t: seconds, text }] | null`; `checkCites(bank, roots, { windowSec = 60 }) -> [{ id, video, at, problem }]`; `checkRawCites(rawLines, roots, opts)` the same for raw extraction lines (Task 5). Default roots: the main checkout's `workspace/features/learning-material/transcripts/` and `<reports>/2026-12-08-creator-lessons/data/*/`, overridable by `YT_RULES_TRANSCRIPTS` (colon-separated).
 
 - [ ] **Step 1: Write the failing tests**:
   - `reads both transcript shapes`
@@ -166,7 +166,7 @@
 - [ ] **Step 2:** Run the 14 merge agents, 4 at a time. After each: `yt rules lint` and `yt rules cite-check <concept>`; failures back to a fresh agent once.
 - [ ] **Step 3:** Cross-concept agent: reads every `short` and `related`, moves any principle that sits in two concepts to one, fixes `related`.
 - [ ] **Step 4:** Our-data agent: fills `ourData` (with dates) from the round 1 and 2 reports, the Agent Devlog readings and the niche benchmark.
-- [ ] **Step 5:** Thumbnail spot check: every one of the 48 concepts in `~/.claude/reports/2026-12-09-thumbnail-deep-dive.md` maps to a thumbnails principle; list any gap and add it.
+- [ ] **Step 5:** Thumbnail spot check: every one of the 48 concepts in `<reports>/2026-12-09-thumbnail-deep-dive.md` maps to a thumbnails principle; list any gap and add it.
 - [ ] **Step 6:** `yt rules render --write`, `yt rules lint` clean, `yt rules cite-check` clean. Print every step's checklist for each format and check each is under the cap.
 - [ ] **Step 7: Commit** `Rules bank: 14 concept files`.
 

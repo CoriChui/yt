@@ -6,7 +6,7 @@ Status: draft, 2026-12-09, waiting for the owner's approval. Branch `feature/rul
 
 The owner wants every craft principle from the how-to-YouTube videos we have studied, in depth, as a data bank for yt, and each yt step to check the video against the principles that matter for it, as a checklist.
 
-Two things went wrong before. The November study (51 videos, 970 rules, 150 clusters, `workspace/features/learning-material/rules/`) was grouped by stage and cut down to about 100 one-line rules in `skills/story-principles/creator-rules.md`. The December study (72 videos, `~/.claude/reports/2026-12-08-creator-lessons/`) was merged into a 45-rule playbook, and a 30-minute thumbnail masterclass shrank to three lines. The owner noticed ("there is more for thumbnails ... psychology, content, composition, main character"). Depth was lost both times at the merge step.
+Two things went wrong before. The November study (51 videos, 970 rules, 150 clusters, `workspace/features/learning-material/rules/`) was grouped by stage and cut down to about 100 one-line rules in `skills/story-principles/creator-rules.md`. The December study (72 videos, `<reports>/2026-12-08-creator-lessons/`) was merged into a 45-rule playbook, and a 30-minute thumbnail masterclass shrank to three lines. The owner noticed ("there is more for thumbnails ... psychology, content, composition, main character"). Depth was lost both times at the merge step.
 
 The owner is also worried that weaker creators put misleading advice in. Checked: most of the old 51 speakers are top strategists or YouTube staff, and a handful are smaller channels. So sources are kept but weighted by who speaks.
 
@@ -35,6 +35,8 @@ Owner decisions so far (2026-12-09): one bank rebuilt from all videos, replacing
 - Invented citations: a quote, a number or a timestamp that is not in the transcript.
 
 ## Constraints
+
+- `<reports>` below is the owner's reports folder in the agent runtime's user folder (outside the repo).
 
 - Transcripts are other creators' words and stay local and gitignored, as today. The bank holds short quotes (a sentence at most) and timestamps, like the existing notes files.
 - AGENTS.md loads in every session, so nothing from the bank goes there. Step docs get one short instruction each.
@@ -132,7 +134,7 @@ The idea, hook and packaging steps keep their `rulesApplied` refusal. It now acc
 
 ### Research (how the bank is filled)
 
-Inputs: the 52 November transcripts in the main checkout (`~/Desktop/web/youtube/video-editing/workspace/features/learning-material/transcripts/`, with `data/how-to-youtube.tsv`) and the 72 December caption files (`~/.claude/reports/2026-12-08-creator-lessons/data/<creator>/`). Agents get absolute paths.
+Inputs: the 52 November transcripts in the main checkout (`~/Desktop/web/youtube/video-editing/workspace/features/learning-material/transcripts/`, with `data/how-to-youtube.tsv`) and the 72 December caption files (`<reports>/2026-12-08-creator-lessons/data/<creator>/`). Agents get absolute paths.
 
 1. Extract, by video. Fresh agents, about 9 transcripts each (about 13 agents, at most 4 at once). Each reads every transcript in full and writes every principle it finds as raw entries (concept, rule, detail, speaker, timestamp, quote, backing) to `workspace/features/rules-bank/raw/<batch>.jsonl`. No merging at this step. The November notes and December reports are not used as input, so depth comes from the transcripts.
 2. Merge, by concept. A fresh agent per concept (14) reads only its raw entries and the existing rules that map to it, merges duplicates into principles, keeps all distinct detail, assigns ids and grades, maps old R ids, and writes `rules/bank/<concept>.json`.
@@ -165,4 +167,4 @@ The bank becomes the source in one commit: the generated `creator-rules.md` repl
 - `yt rules checklist` for every step under the cap, with real content.
 - `creator-rules.md` generated, and all existing tests pass (scout idea rules, hook cites, packaging, creator-rules tests, brackets).
 - Each step doc has its checklist step, and one real video folder has been run through two steps as a check.
-- A thumbnail spot check: every concept in the thumbnail deep dive (`~/.claude/reports/2026-12-09-thumbnail-deep-dive.md`, 48 concepts) is in the bank.
+- A thumbnail spot check: every concept in the thumbnail deep dive (`<reports>/2026-12-09-thumbnail-deep-dive.md`, 48 concepts) is in the bank.
