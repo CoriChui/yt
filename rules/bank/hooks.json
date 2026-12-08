@@ -114,7 +114,9 @@
       "note": "Roguelike video: title and thumbnail say roguelike, but the first 8 s said previous episode, then survival game, then \"boring\". Viewers still watching fell by 31.3 points between 0:03.9 and 0:15.6. One video. The report names the opening as the likeliest cause but the data does not test it.",
       "source": "2026-12-08-agent-devlog-why-low-views.md",
       "date": "2026-12-08"
-    }
+    },
+    "stageText": "The first 10 s show the picture the thumbnail promised. Our hard limit stays 20 s for the artifact.",
+    "stageGrade": "B"
   },
   {
     "id": "HK2",
@@ -319,7 +321,9 @@
     "checkable": "judge",
     "stage": "Hook",
     "verdict": "ADAPT",
-    "alias": "R13"
+    "alias": "R13",
+    "stageText": "Open with a picture that works on mute. The first frames echo the thumbnail. The critic watches the opening with sound off.",
+    "stageGrade": "B"
   },
   {
     "id": "HK5",
@@ -433,7 +437,9 @@
     "stage": "Hook",
     "verdict": "ADOPT",
     "alias": "R15",
-    "enforced": "[yt cut story: hook-phrase]"
+    "enforced": "[yt cut story: hook-phrase]",
+    "stageText": "No throat-clearing in the first 20 s: no \"welcome back\", no \"like and subscribe\", no \"let's get started\". Start on the result.",
+    "stageGrade": "B"
   },
   {
     "id": "HK7",
@@ -753,7 +759,9 @@
     "checkable": "judge",
     "stage": "Hook",
     "verdict": "ADAPT",
-    "alias": "R124"
+    "alias": "R124",
+    "stageText": "The hook may speak to the viewer's own question. \"I\" stays for the owner's decisions.",
+    "stageGrade": "C"
   },
   {
     "id": "HK13",
@@ -1745,7 +1753,9 @@
     "stage": "Hook",
     "verdict": "ADAPT",
     "alias": "R91",
-    "enforced": "[yt cut honesty]"
+    "enforced": "[yt cut honesty]",
+    "stageText": "A short preview of the end is allowed, if it is real footage and the voice says plainly it is where this ends up. No label chip.",
+    "stageGrade": "B"
   },
   {
     "id": "HK32",
@@ -1868,7 +1878,9 @@
     "checkable": "judge",
     "stage": "Hook",
     "verdict": "ADAPT",
-    "alias": "R119"
+    "alias": "R119",
+    "stageText": "A hook holds a promise, proof, a plan and a persona. Proof is the real run, the persona is the lane sentence, the plan is the roadmap (R61).",
+    "stageGrade": "B"
   },
   {
     "id": "HK34",
@@ -2596,7 +2608,9 @@
     "stage": "none",
     "verdict": "ADAPT",
     "alias": "R142",
-    "whyNot": "Real chronology stays. Use a short, plainly spoken preview instead (HK31, R91)."
+    "whyNot": "Real chronology stays. Use a short, plainly spoken preview instead (R91).",
+    "stageText": "Re-cut the order and move a later section up.",
+    "stageGrade": "C"
   },
   {
     "id": "HK49",

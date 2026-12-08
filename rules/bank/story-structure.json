@@ -623,7 +623,9 @@
     "checkable": "judge",
     "stage": "Script",
     "verdict": "ADAPT",
-    "alias": "R58"
+    "alias": "R58",
+    "stageText": "Tie a dull topic to a result the viewer wants. Use the owner's decisions with their reasons.",
+    "stageGrade": "C"
   },
   {
     "id": "SS15",
@@ -878,7 +880,9 @@
     "checkable": "judge",
     "stage": "Script",
     "verdict": "ADAPT",
-    "alias": "R61"
+    "alias": "R61",
+    "stageText": "Show the roadmap as a designed map of attempts, only from the plan on record at that time. The voice says it, not a label chip.",
+    "stageGrade": "B"
   },
   {
     "id": "SS21",
@@ -3186,7 +3190,9 @@
     "checkable": "judge",
     "stage": "Script",
     "verdict": "ADOPT",
-    "alias": "R78"
+    "alias": "R78",
+    "stageText": "Give each point one concrete image. This echoes a plain definition at the moment of need.",
+    "stageGrade": "C"
   },
   {
     "id": "SS76",
@@ -3298,7 +3304,9 @@
     "checkable": "judge",
     "stage": "Script",
     "verdict": "ADAPT",
-    "alias": "R34"
+    "alias": "R34",
+    "stageText": "Story comes first in the order of work: no motion polish before the story is locked. Drop \"handmade\".",
+    "stageGrade": "C"
   },
   {
     "id": "SS79",
@@ -3861,7 +3869,9 @@
     "stage": "none",
     "verdict": "ADAPT",
     "alias": "R46",
-    "measure": "Last-minute retention of our first videos, and the tail after the last payoff (about 45 s), in hypotheses.md."
+    "measure": "last-minute retention of our first videos, and the tail after the last payoff (about 45 s), in hypotheses.md.",
+    "stageText": "End soon after the reveal, and keep the tail short.",
+    "stageGrade": "B"
   },
   {
     "id": "SS92",
@@ -4139,7 +4149,9 @@
     "stage": "none",
     "verdict": "ADOPT",
     "alias": "R133",
-    "whyNot": "It overlaps R7 and R30. Nothing to build."
+    "whyNot": "It overlaps R7 and R30. Nothing to build.",
+    "stageText": "Borrow from film and TV.",
+    "stageGrade": "C"
   },
   {
     "id": "SS99",

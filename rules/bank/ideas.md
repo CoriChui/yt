@@ -409,7 +409,7 @@ Ali Abdaal (0:00): Level one of his framework: three videos, maybe shorts, maybe
 Ali Abdaal (2:56): Level two, get good enough: seven videos about whatever you love (his examples: pastel highlighters, a phone case, the book Show Your Work). The aim is to improve at titles, thumbnails, filming, talking to camera, structure, storytelling, research, editing and analytics. Ten videos in total across levels one and two, then decide hobby or business on a 0 to 10 scale, with no picking 5.
 - Status: rejected, grade C, ADOPT, stage none, checkable none
 - alias: R37
-- whyNot: Reject the weekly and 100 targets. Keep "improve one thing per video" (R63), which is in the after-upload concept.
+- whyNot: Reject the weekly and 100 targets. Keep "improve one thing per video" (R63).
 - Format build: no, Our builds are long and slow; a weekly or 100-video target does not fit.
 - Format commentary: no, Animated explainers take long to make; a weekly target does not fit.
 - Format character: no, Animated character stories take long to make; a weekly target does not fit.

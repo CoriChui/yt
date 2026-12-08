@@ -147,3 +147,41 @@ test('yt rules check exits 1 on an unknown step or missing arguments', () => {
   assert.equal(run(['check', 'hook'], inVideo).status, 1)
   assert.equal(run(['check', 'hook', '/no/such/file.json'], inVideo).status, 1)
 })
+
+test('yt rules show prints why sources like sources, and --short prints one line each', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'rules-show-'))
+  cpSync(FIX, dir, { recursive: true })
+  const file = join(dir, 'bank', 'hooks.json')
+  const list = JSON.parse(readFileSync(file, 'utf8'))
+  list.find((p) => p.id === 'HK2').why.sources = [{ video: 'v1', speaker: 'Randy', at: '0:42', quote: 'Say it first.' }]
+  writeFileSync(file, JSON.stringify(list))
+  const full = spawnSync(process.execPath, [CLI, 'show', 'HK2', '--rules-dir', dir], { encoding: 'utf8', cwd: '/' })
+  assert.equal(full.status, 0, full.stderr)
+  assert.match(full.stdout, /^why source: Randy, v1 \(First video\) at 0:42: "Say it first\."$/m)
+  assert.doesNotMatch(full.stdout, /object Object/)
+  const short = spawnSync(process.execPath, [CLI, 'show', 'HK2', '--short', '--rules-dir', dir], { encoding: 'utf8', cwd: '/' })
+  assert.equal(short.status, 0, short.stderr)
+  const lines = short.stdout.trim().split('\n')
+  assert.match(lines[0], /^HK2 \(grade C, best source /)
+  assert.deepEqual(lines.slice(1).map((l) => l.split(':')[0]), ['rule', 'why', 'format build', 'format commentary', 'format character'])
+  assert.doesNotMatch(short.stdout, /detail|source:/)
+})
+
+test('yt rules check prints pass, fail and na counts and warns when na is over a third', () => {
+  const ids = JSON.parse(run(['checklist', 'hook', '--format', 'build', '--json']).stdout).lines.map((l) => l.split(' ')[0])
+  const dir = mkdtempSync(join(tmpdir(), 'rules-check-'))
+  const write = (verdicts) => {
+    const file = join(dir, 'hook.json')
+    writeFileSync(file, JSON.stringify(ids.map((id, i) => ({ id, verdict: verdicts(i), why: 'because' }))))
+    return file
+  }
+  const cwd = videoFolder({ channel: 'agent-devlog' })
+  const ok = run(['check', 'hook', write((i) => (i % 2 ? 'pass' : 'fail'))], cwd)
+  assert.equal(ok.status, 0, ok.stderr)
+  assert.match(ok.stdout, new RegExp(`^${Math.floor(ids.length / 2)} pass, ${Math.ceil(ids.length / 2)} fail, 0 na$`, 'm'))
+  assert.doesNotMatch(ok.stdout, /warning/)
+  const na = run(['check', 'hook', write(() => 'na')], cwd)
+  assert.equal(na.status, 0, na.stderr)
+  assert.match(na.stdout, new RegExp(`^0 pass, 0 fail, ${ids.length} na$`, 'm'))
+  assert.match(na.stdout, /^warning: .* na, more than a third/m)
+})

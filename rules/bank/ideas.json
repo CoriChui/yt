@@ -59,7 +59,9 @@
     "checkable": "judge",
     "stage": "Idea",
     "verdict": "ADOPT",
-    "alias": "R41"
+    "alias": "R41",
+    "stageText": "Write one lane sentence: who watches and what they get. The owner keeps or rewrites it.",
+    "stageGrade": "C"
   },
   {
     "id": "ID2",
@@ -228,7 +230,9 @@
     "checkable": "none",
     "stage": "Idea",
     "verdict": "ADAPT",
-    "alias": "R146"
+    "alias": "R146",
+    "stageText": "Read comments for what viewers doubted, not for the next topic.",
+    "stageGrade": "C"
   },
   {
     "id": "ID5",
@@ -282,7 +286,9 @@
     "checkable": "none",
     "stage": "Idea",
     "verdict": "ADOPT",
-    "alias": "R9"
+    "alias": "R9",
+    "stageText": "Gate question for the owner: could we make ten of these?.",
+    "stageGrade": "C"
   },
   {
     "id": "ID6",
@@ -476,7 +482,9 @@
     "checkable": "judge",
     "stage": "Idea",
     "verdict": "ADOPT",
-    "alias": "R26"
+    "alias": "R26",
+    "stageText": "Put what only we offer in the lane sentence (R41): agents building real things, shown live.",
+    "stageGrade": "C"
   },
   {
     "id": "ID9",
@@ -617,7 +625,9 @@
     "checkable": "none",
     "stage": "Idea",
     "verdict": "ADOPT",
-    "alias": "R29"
+    "alias": "R29",
+    "stageText": "No sponsor deals or money asks in early videos. Credits and sponsor reads are the retention cliff.",
+    "stageGrade": "C"
   },
   {
     "id": "ID12",
@@ -906,7 +916,9 @@
     "checkable": "none",
     "stage": "Idea",
     "verdict": "ADAPT",
-    "alias": "R113"
+    "alias": "R113",
+    "stageText": "Our cost is tokens, not hours. Do a fixed packaging pass: rough at the idea gate, finalists at cut lock.",
+    "stageGrade": "B"
   },
   {
     "id": "ID17",
@@ -1018,7 +1030,9 @@
     "stage": "none",
     "verdict": "ADOPT",
     "alias": "R37",
-    "whyNot": "Reject the weekly and 100 targets. Keep \"improve one thing per video\" (R63), which is in the after-upload concept."
+    "whyNot": "Reject the weekly and 100 targets. Keep \"improve one thing per video\" (R63).",
+    "stageText": "Publish weekly, aim for about 100 videos early.",
+    "stageGrade": "C"
   },
   {
     "id": "ID19",
@@ -1078,7 +1092,9 @@
     "checkable": "none",
     "stage": "Idea",
     "verdict": "ADOPT",
-    "alias": "R104"
+    "alias": "R104",
+    "stageText": "Stop collecting rules. Ship, then measure.",
+    "stageGrade": "C"
   },
   {
     "id": "ID20",
@@ -1126,7 +1142,9 @@
     "checkable": "none",
     "stage": "Idea",
     "verdict": "ADOPT",
-    "alias": "R132"
+    "alias": "R132",
+    "stageText": "Plan 18 to 24 months. Set the first review point after about 12 videos.",
+    "stageGrade": "C"
   },
   {
     "id": "ID21",
@@ -1181,7 +1199,9 @@
     "checkable": "none",
     "stage": "Idea",
     "verdict": "ADOPT",
-    "alias": "R56"
+    "alias": "R56",
+    "stageText": "Fewer, much better videos. Hold a steady slot, not a fast one.",
+    "stageGrade": "B"
   },
   {
     "id": "ID22",
@@ -1361,7 +1381,9 @@
     "checkable": "script",
     "stage": "Idea",
     "verdict": "ADOPT",
-    "alias": "R81"
+    "alias": "R81",
+    "stageText": "One video in five tries a new hook family or format. Pairs with R130.",
+    "stageGrade": "B"
   },
   {
     "id": "ID25",
@@ -1457,7 +1479,9 @@
     "checkable": "none",
     "stage": "Idea",
     "verdict": "ADOPT",
-    "alias": "R16"
+    "alias": "R16",
+    "stageText": "Keep the scout outlier file as the swipe file. Add a short note on why we liked each saved item.",
+    "stageGrade": "C"
   },
   {
     "id": "ID27",
@@ -1802,7 +1826,9 @@
     "checkable": "judge",
     "stage": "Idea",
     "verdict": "ADOPT",
-    "alias": "R4"
+    "alias": "R4",
+    "stageText": "Each pitch says why the outlier it leans on worked, and what our twist is.",
+    "stageGrade": "B"
   },
   {
     "id": "ID32",
@@ -2180,7 +2206,9 @@
     "checkable": "judge",
     "stage": "Idea",
     "verdict": "ADOPT",
-    "alias": "R47"
+    "alias": "R47",
+    "stageText": "Name the borrowed format in the brief: a race, a duel, a countdown, a versus.",
+    "stageGrade": "B"
   },
   {
     "id": "ID37",
@@ -2658,7 +2686,9 @@
     "checkable": "judge",
     "stage": "Idea",
     "verdict": "ADAPT",
-    "alias": "R35"
+    "alias": "R35",
+    "stageText": "Ride a known non-AI thing, such as a famous game or a known puzzle. The AI headline is ours already.",
+    "stageGrade": "B"
   },
   {
     "id": "ID46",
@@ -3158,7 +3188,9 @@
     "checkable": "judge",
     "stage": "Idea",
     "verdict": "ADAPT",
-    "alias": "R11"
+    "alias": "R11",
+    "stageText": "Say the idea to one non-dev in one line. Narrow lane, broad framing: the title names a result a stranger wants.",
+    "stageGrade": "B"
   },
   {
     "id": "ID56",
@@ -3362,7 +3394,9 @@
     "checkable": "judge",
     "stage": "Idea",
     "verdict": "ADOPT",
-    "alias": "R85"
+    "alias": "R85",
+    "stageText": "Start with a narrow lane, and use broad framing in each title.",
+    "stageGrade": "B"
   },
   {
     "id": "ID59",
@@ -3507,7 +3541,9 @@
     "checkable": "script",
     "stage": "Idea",
     "verdict": "ADOPT",
-    "alias": "R116"
+    "alias": "R116",
+    "stageText": "Run a scout query on similar videos: median and top views. Judge by eye that the demand is real and recent.",
+    "stageGrade": "B"
   },
   {
     "id": "ID62",
@@ -3782,7 +3818,9 @@
     "checkable": "judge",
     "stage": "Idea",
     "verdict": "ADAPT",
-    "alias": "R1"
+    "alias": "R1",
+    "stageText": "Write a rough one-line title and a thumbnail sketch at the idea gate. Final art waits for the cut and uses a real frame. Drop an idea whose promise has no visible result.",
+    "stageGrade": "B"
   },
   {
     "id": "ID66",
@@ -4010,7 +4048,9 @@
     "checkable": "none",
     "stage": "Idea",
     "verdict": "ADAPT",
-    "alias": "R38"
+    "alias": "R38",
+    "stageText": "Show the idea and title to one real non-dev, and the hook to a peer at our size, before we commit.",
+    "stageGrade": "C"
   },
   {
     "id": "ID71",
@@ -4379,7 +4419,9 @@
     "checkable": "none",
     "stage": "Cut",
     "verdict": "ADAPT",
-    "alias": "R20"
+    "alias": "R20",
+    "stageText": "Cap the edit loops. \"Repeat until clean\" has no stop, so the owner picks a round limit.",
+    "stageGrade": "C"
   },
   {
     "id": "ID79",
@@ -5084,6 +5126,8 @@
     "stage": "none",
     "verdict": "ADOPT",
     "alias": "R108",
-    "whyNot": "Nothing to build or check."
+    "whyNot": "Nothing to build or check.",
+    "stageText": "Build loyalty, not trend views.",
+    "stageGrade": "D"
   }
 ]

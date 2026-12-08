@@ -13,9 +13,8 @@ const MAX_SHORT_WORDS = 15
 const header = (videos, lines) => `# Creator rules by stage
 
 Advice pulled from ${videos} how-to-YouTube videos, merged into ${lines} principles listed here. Each line says where it comes from: its id and its grade. The full bank is in \`rules/bank/\`, and \`yt rules show <id>\` prints one principle with its sources.
-Grade A to D comes from \`workspace/features/learning-material/rules/audit.md\`: A is numbers from two creators or from YouTube staff, B is numbers from one creator or named examples, C is experience, D is opinion. The evidence is thin, so none of this blocks a build.
+Grade A to D comes from the bank (\`rules/bank/\`): A is numbers from two creators or from YouTube staff, B is numbers from one creator or named examples, C is experience, D is opinion. The evidence is thin, so none of this blocks a build.
 A line moves from Testing to its stage only when two of our videos agree and the owner says yes.`
-const SHORTS_WAIT = '- Shorts rules come in once the Shorts work is on main.'
 const TESTING_INTRO = 'Open claims. Each has a measure written in `workspace/features/creator-rules/hypotheses.md`.'
 const REJECTED_INTRO = 'Do not propose these again.'
 
@@ -34,12 +33,15 @@ function byLabel(a, b) {
 const inStatus = (bank, status) => [...bank.principles.values()].filter((p) => p.status === status).sort(byLabel)
 
 /** One line of the stage file, with the format of its section. */
+// The stage file prints stageText and stageGrade (the wording the owner adapted) when a principle has them.
+const textOf = (p) => p.stageText ?? p.rule
+const gradeOf = (p) => p.stageGrade ?? p.evidence
 function stageLine(p) {
-  if (/^Gap \d+$/.test(p.alias ?? '')) return `- ${p.alias}: ${p.rule}${p.enforced ? ` ${p.enforced}` : ''}`
-  return `- ${label(p)} (grade ${p.evidence}, ${p.verdict}): ${p.rule}${p.enforced ? ` ${p.enforced}` : ''}`
+  if (/^Gap \d+$/.test(p.alias ?? '')) return `- ${p.alias}: ${textOf(p)}${p.enforced ? ` ${p.enforced}` : ''}`
+  return `- ${label(p)} (grade ${gradeOf(p)}, ${p.verdict}): ${textOf(p)}${p.enforced ? ` ${p.enforced}` : ''}`
 }
-const testingLine = (p) => `- ${label(p)} (grade ${p.evidence}): ${p.rule} Measure: ${p.measure}`
-const rejectedLine = (p) => `- ${label(p)} (grade ${p.evidence}): ${p.rule} Why not: ${p.whyNot}`
+const testingLine = (p) => `- ${label(p)} (grade ${gradeOf(p)}): ${textOf(p)} Measure: ${p.measure}`
+const rejectedLine = (p) => `- ${label(p)} (grade ${gradeOf(p)}): ${textOf(p)} Why not: ${p.whyNot}`
 
 /** Every line the stage file would hold, as { line, id }. */
 function creatorRuleLines(bank) {
@@ -55,7 +57,7 @@ export function renderCreatorRules(bank) {
   const out = [header(Object.keys(bank.sources.videos ?? {}).length, creatorRuleLines(bank).length), '']
   for (const st of STAGES) {
     const lines = inStatus(bank, 'active').filter((p) => p.stage === st).map(stageLine)
-    out.push(`## ${st}`, ...(lines.length ? lines : st === 'Shorts' ? [SHORTS_WAIT] : []), '')
+    out.push(`## ${st}`, ...lines, '')
   }
   out.push('## Testing', '', TESTING_INTRO, '', ...inStatus(bank, 'testing').map(testingLine), '')
   out.push('## Rejected', '', REJECTED_INTRO, '', ...inStatus(bank, 'rejected').map(rejectedLine))
@@ -79,7 +81,7 @@ export function renderConcept(bank, concept) {
   return `${out.join('\n')}\n`
 }
 
-const TEXT_FIELDS = ['rule', 'short', 'detail', 'measure', 'whyNot', 'enforced']
+const TEXT_FIELDS = ['rule', 'stageText', 'short', 'detail', 'measure', 'whyNot', 'enforced']
 
 /** Problems in the bank: schema, links, text rules, sources, generated files, audit ids. Empty means clean. */
 export function lint(bank, { auditFile = AUDIT_FILE, dir } = {}) {

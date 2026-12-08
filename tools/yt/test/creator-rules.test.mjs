@@ -40,13 +40,13 @@ test('creator-rules.md is what the bank renders', () => {
   assert.equal(rulesText, renderCreatorRules(bank))
 })
 
-test('every active principle with an alias has exactly one stage line, at its bank grade and verdict', () => {
+test('every active principle with an alias has exactly one stage line, at its stage grade and verdict', () => {
   const want = live().filter(p => p.status === 'active' && p.alias && !/^Gap /.test(p.alias) && STAGES.includes(p.stage))
   assert.ok(want.length >= 70, `${want.length} aliased active principles`)
   const lines = stageLines()
   for (const p of want) {
     assert.equal(lines.filter(l => l.label === p.alias).length, 1, p.alias)
-    assert.equal(lines.find(l => l.label === p.alias).grade, p.evidence, `${p.alias} grade`)
+    assert.equal(lines.find(l => l.label === p.alias).grade, p.stageGrade ?? p.evidence, `${p.alias} grade`)
     assert.equal(lines.find(l => l.label === p.alias).verdict, p.verdict, `${p.alias} verdict`)
     assert.equal(lines.find(l => l.label === p.alias).stage, p.stage, `${p.alias} stage`)
   }

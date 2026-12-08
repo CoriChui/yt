@@ -322,7 +322,9 @@
     "checkable": "none",
     "stage": "Idea",
     "verdict": "ADAPT",
-    "alias": "R8"
+    "alias": "R8",
+    "stageText": "Keep each video inside one lane, written as one sentence (R41). Drop the fear of a category penalty. No need to hide old videos.",
+    "stageGrade": "B"
   },
   {
     "id": "FS6",
@@ -890,7 +892,9 @@
     "checkable": "judge",
     "stage": "Idea",
     "verdict": "ADOPT",
-    "alias": "R48"
+    "alias": "R48",
+    "stageText": "Define one show shell: constraint, artifact, attempts, result. Use a fixed title pattern and thumbnail frame.",
+    "stageGrade": "B"
   },
   {
     "id": "FS16",
@@ -1005,7 +1009,9 @@
     "checkable": "none",
     "stage": "Idea",
     "verdict": "ADAPT",
-    "alias": "R127"
+    "alias": "R127",
+    "stageText": "Keep two to four loose buckets, such as game builds, tool builds and agent duels. Every episode stands alone.",
+    "stageGrade": "B"
   },
   {
     "id": "FS18",
@@ -1077,7 +1083,9 @@
       "note": "Time span stated in the title (\"in 7 days\", \"I spent 2 years\"): hit 35, weak 11 of 129 same-channel pairs, held after Holm correction. Round 1 leaned the same way, 6 vs 1 of 40. It was measured as a time frame in the title, and it has to be a true one.",
       "source": "2026-12-06-hits-vs-weak-r2/report.md; 2026-12-06-hits-vs-weak.md",
       "date": "2026-12-06"
-    }
+    },
+    "stageText": "Give each build a real goal, a time frame and stakes, taken only from the record.",
+    "stageGrade": "B"
   },
   {
     "id": "FS19",
@@ -1110,7 +1118,9 @@
     "checkable": "judge",
     "stage": "Idea",
     "verdict": "ADAPT",
-    "alias": "R129"
+    "alias": "R129",
+    "stageText": "Running jokes and rivalries only when they really happened. Never engineer one.",
+    "stageGrade": "C"
   },
   {
     "id": "FS20",
@@ -1184,7 +1194,9 @@
       "note": "The roguelike (episode 2) opened \"In the previous episode, we focused on reverse engineering\". Viewers still watching fell from 97% to 66% in its first 15.6 s, and its 30 s retention (45%) was the lowest of the long videos. Round 1: hooks that point at a series or earlier episode, hit 6, weak 10 of 40, not significant. One video.",
       "source": "2026-12-08-agent-devlog-why-low-views.md; 2026-12-06-hits-vs-weak.md",
       "date": "2026-12-08"
-    }
+    },
+    "stageText": "Each episode stands alone. Give a one-line catch-up in the hook, never \"as we said last time\".",
+    "stageGrade": "B"
   },
   {
     "id": "FS21",
@@ -1266,7 +1278,9 @@
     "checkable": "none",
     "stage": "Idea",
     "verdict": "ADOPT",
-    "alias": "R45"
+    "alias": "R45",
+    "stageText": "TV viewing grows, which backs long form. It is not a reason to pad (R137). The phone-size text check already covers TV.",
+    "stageGrade": "A"
   },
   {
     "id": "FS22",
@@ -1349,7 +1363,9 @@
     "checkable": "none",
     "stage": "Idea",
     "verdict": "ADAPT",
-    "alias": "R79"
+    "alias": "R79",
+    "stageText": "After a win against our own last 10 (R100), repeat the format with a new subject, not the same story.",
+    "stageGrade": "B"
   },
   {
     "id": "FS23",
@@ -2188,7 +2204,9 @@
     "checkable": "judge",
     "stage": "Idea",
     "verdict": "ADAPT",
-    "alias": "R23"
+    "alias": "R23",
+    "stageText": "End on what is next, and point the end screen at our best related video. Track its click rate. A fixed upload slot waits for R135.",
+    "stageGrade": "B"
   },
   {
     "id": "FS39",
@@ -3174,7 +3192,9 @@
     "stage": "none",
     "verdict": "ADOPT",
     "alias": "R93",
-    "whyNot": "Not required, and our builds are slow. Keep only this: the first video shows the lane."
+    "whyNot": "Not required, and our builds are slow. Keep only this: the first video shows the lane.",
+    "stageText": "Launch with several videos at once.",
+    "stageGrade": "B"
   },
   {
     "id": "FS55",

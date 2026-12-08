@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // yt rules checklist <step> [--format build|commentary|character] [--json]   the capped checklist of one step; in a video folder the format comes from the channel
-// yt rules show <id>                                                         one principle in full (a new id or an old R id)
+// yt rules show <id> [--short]                                               one principle in full (a new id or an old R id); --short is id, rule, why, grade, tier and formats
 // yt rules list <concept> [--all]                                            every id and short line of one concept, capped like a checklist unless --all
 // yt rules lint [--audit <file>]                                             problems in the bank, one per line; exit 1 when there are any
 // yt rules render [--write] [--creator-rules <file>]                         prints creator-rules.md; --write also writes bank/<concept>.md and creator-rules.md
@@ -19,7 +19,7 @@ import { checkRaw } from './lib/raw.mjs'
 import { validate } from '../core/lib/validate.mjs'
 import { lint, renderConcept, renderCreatorRules } from './lib/render.mjs'
 
-const USAGE = 'usage: yt rules checklist <step> [--format f] [--json] | yt rules show <id> | yt rules list <concept> [--all] | yt rules lint | yt rules render [--write] | yt rules cite-check [<concept>] [--raw <file.jsonl>] | yt rules check <step> <file> | yt rules raw-check <file.jsonl> [more]'
+const USAGE = 'usage: yt rules checklist <step> [--format f] [--json] | yt rules show <id> [--short] | yt rules list <concept> [--all] | yt rules lint | yt rules render [--write] | yt rules cite-check [<concept>] [--raw <file.jsonl>] | yt rules check <step> <file> | yt rules raw-check <file.jsonl> [more]'
 
 function fail(msg, code = 1) {
   console.error(`yt rules: ${msg}`)
@@ -55,6 +55,20 @@ function cmdChecklist(bank, args) {
   console.log(result.text)
 }
 
+function sourceText(bank, label, s) {
+  const title = bank.sources.videos?.[s.video]?.title
+  return `${label}: ${s.speaker}, ${s.video}${title ? ` (${title})` : ''} at ${s.at}${s.quote ? `: "${s.quote}"` : ''}`
+}
+
+/** The short form of show: id, rule, why, grade, tier and the formats, one line each. */
+function shortText(bank, p, asked) {
+  const out = []
+  if (asked !== p.id) out.push(`${asked} is now ${p.id}`)
+  out.push(`${p.id} (grade ${p.evidence}, best source ${tierOf(bank, p).best})`, `rule: ${p.rule}`, `why: ${p.why.text}`)
+  for (const [f, v] of Object.entries(p.formats ?? {})) out.push(`format ${f}: ${v.fit}${v.how ? `, ${v.how}` : ''}`)
+  return out.join('\n')
+}
+
 function fullText(bank, p, asked) {
   const out = []
   if (asked !== p.id) out.push(`${asked} is now ${p.id}`)
@@ -62,11 +76,8 @@ function fullText(bank, p, asked) {
   out.push(`${p.id} (${p.concept}, ${p.status}, grade ${p.evidence}, best source ${tier.best})`)
   out.push(`rule: ${p.rule}`, `short: ${p.short}`, `detail: ${p.detail}`)
   out.push(`why (${p.why.basis}): ${p.why.text}`)
-  for (const s of p.why.sources ?? []) out.push(`  why source: ${s}`)
-  for (const s of p.sources ?? []) {
-    const title = bank.sources.videos?.[s.video]?.title
-    out.push(`source: ${s.speaker}, ${s.video}${title ? ` (${title})` : ''} at ${s.at}${s.quote ? `: "${s.quote}"` : ''}`)
-  }
+  for (const s of p.why.sources ?? []) out.push(sourceText(bank, 'why source', s))
+  for (const s of p.sources ?? []) out.push(sourceText(bank, 'source', s))
   for (const [f, v] of Object.entries(p.formats ?? {})) out.push(`format ${f}: ${v.fit}${v.how ? `, ${v.how}` : ''}`)
   if (p.ourData) out.push(`our data: ${p.ourData.verdict}, ${p.ourData.note} (${p.ourData.source}, ${p.ourData.date})`)
   for (const k of ['measure', 'whyNot', 'mergedInto', 'alias', 'enforced', 'owner']) if (p[k]) out.push(`${k}: ${p[k]}`)
@@ -76,11 +87,12 @@ function fullText(bank, p, asked) {
 }
 
 function cmdShow(bank, args) {
+  const short = option(args, '--short', false)
   const [id] = args
   if (!id) fail(USAGE)
   const p = resolveId(bank, id)
   if (!p) fail(`no principle ${id}`)
-  console.log(fullText(bank, p, id))
+  console.log((short ? shortText : fullText)(bank, p, id))
 }
 
 function cmdList(bank, args) {
@@ -170,6 +182,10 @@ function cmdCheck(bank, args) {
   for (const p of problems) console.log(p)
   if (problems.length) process.exit(1)
   console.log(`${file} covers the ${step} checklist`)
+  const n = { pass: 0, fail: 0, na: 0 }
+  for (const e of entries) if (e.verdict in n) n[e.verdict]++
+  console.log(`${n.pass} pass, ${n.fail} fail, ${n.na} na`)
+  if (entries.length && n.na > entries.length / 3) console.log(`warning: ${n.na} of ${entries.length} entries are na, more than a third; check they really do not apply`)
 }
 
 function cmdRawCheck(files) {

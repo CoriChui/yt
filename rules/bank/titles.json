@@ -720,7 +720,9 @@
     "checkable": "judge",
     "stage": "Packaging",
     "verdict": "ADAPT",
-    "alias": "R65"
+    "alias": "R65",
+    "stageText": "Write 10 titles. Pick three by a human vote, a non-dev, not by one judge. Judge scores under 8 points apart are a tie.",
+    "stageGrade": "C"
   },
   {
     "id": "TI11",
@@ -823,7 +825,9 @@
     "checkable": "none",
     "stage": "Packaging",
     "verdict": "ADAPT",
-    "alias": "R42"
+    "alias": "R42",
+    "stageText": "Re-package an old underperformer once, with a big change, and log it. Test and Compare is desktop only and slow on a small channel.",
+    "stageGrade": "B"
   },
   {
     "id": "TI13",
@@ -1295,7 +1299,9 @@
     "checkable": "judge",
     "stage": "Packaging",
     "verdict": "ADAPT",
-    "alias": "R25"
+    "alias": "R25",
+    "stageText": "Keep a title shape (contradiction, superlative, every X) only when the video proves it with a number it shows. \"Every X\" only if countable.",
+    "stageGrade": "C"
   },
   {
     "id": "TI22",
@@ -2067,7 +2073,9 @@
     "checkable": "judge",
     "stage": "Packaging",
     "verdict": "ADAPT",
-    "alias": "R86"
+    "alias": "R86",
+    "stageText": "Name the result in plain words. No tool jargon in the title.",
+    "stageGrade": "B"
   },
   {
     "id": "TI37",
@@ -2422,7 +2430,9 @@
     "stage": "Packaging",
     "verdict": "ADOPT",
     "alias": "R123",
-    "enforced": "[yt packaging candidates, check]"
+    "enforced": "[yt packaging candidates, check]",
+    "stageText": "Titles in normal case: no shouting words, no exclamation mark. A cheap warning with no cost if wrong.",
+    "stageGrade": "C"
   },
   {
     "id": "TI42",
@@ -2498,7 +2508,9 @@
     "stage": "none",
     "verdict": "ADOPT",
     "alias": "R69",
-    "measure": "The traffic-source tab after 10 videos; until then write for people, with the plain nouns they would type, in hypotheses.md."
+    "measure": "the traffic-source tab after 10 videos; until then write for people, with the plain nouns they would type, in hypotheses.md.",
+    "stageText": "Do not write titles for search.",
+    "stageGrade": "B"
   },
   {
     "id": "TI43",

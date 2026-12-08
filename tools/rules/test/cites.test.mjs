@@ -96,3 +96,12 @@ test('hyphens and dashes match as spaces', () => {
 test('defaultRoots reads YT_RULES_TRANSCRIPTS, colon-separated', () => {
   assert.deepEqual(defaultRoots({ YT_RULES_TRANSCRIPTS: '/a/b:/c' }), ['/a/b', '/c'])
 })
+
+test('a why source with a bad quote is a problem tagged why', () => {
+  const bank = { principles: new Map([['P1', { id: 'P1', concept: 'hooks', sources: [], why: { sources: [cite('0:30', 'never said this anywhere')] } }]]) }
+  const r = checkCites(bank, ROOTS)
+  assert.equal(r.length, 1)
+  assert.equal(r[0].id, 'P1 (why)')
+  const ok = { principles: new Map([['P1', { id: 'P1', concept: 'hooks', sources: [], why: { sources: [cite('0:30', 'one face and three words')] } }]]) }
+  assert.deepEqual(checkCites(ok, ROOTS), [])
+})

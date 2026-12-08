@@ -13,10 +13,23 @@ function byStrength(bank) {
   }
 }
 
-/** One checklist line: id, the short line, grade and best source tier. A status other than active is shown. */
-export function lineOf(bank, p) {
+const MAX_HOW_WORDS = 14
+
+/** The format note of a line: the principle's `how` for a format it adapts to, cut to 14 words. Empty otherwise. */
+function adaptation(p, format) {
+  const f = format ? p.formats?.[format] : undefined
+  if (f?.fit !== 'adapt' || !f.how?.trim()) return ''
+  const how = f.how.trim().split(/\s+/).slice(0, MAX_HOW_WORDS).join(' ').replace(/[.,;:]+$/, '')
+  return ` (${format}: ${how})`
+}
+
+/**
+ * One checklist line: id, the short line, grade and best source tier. A status other than active is shown.
+ * With a format, an adapt fit adds how this video should use the line.
+ */
+export function lineOf(bank, p, format) {
   const status = p.status === 'active' ? '' : ` [${p.status}]`
-  return `${p.id} ${p.short} (grade ${p.evidence}, ${tierOf(bank, p).best})${status}`
+  return `${p.id} ${p.short} (grade ${p.evidence}, ${tierOf(bank, p).best})${status}${adaptation(p, format)}`
 }
 
 /**
@@ -45,20 +58,20 @@ export function checklist(bank, step, { format, voiceStyle, cap = bank.steps?.ca
   if (note) notes.push(note)
   const useFormat = note ? undefined : format
   const missing = concepts.filter((c) => !bank.concepts.includes(c))
-  const seen = new Set()
   const picked = []
   for (const p of bank.principles.values()) {
-    if (!concepts.includes(p.concept) || seen.has(p.id)) continue
-    seen.add(p.id)
+    if (!concepts.includes(p.concept)) continue
     if (eligible(bank, p, { format: useFormat, voiceStyle: step === 'script' ? voiceStyle : false })) picked.push(p)
   }
   picked.sort(byStrength(bank))
-  const all = picked.map((p) => lineOf(bank, p))
+  const all = picked.map((p) => lineOf(bank, p, useFormat))
   const tailConcepts = (cut) => [...new Set(picked.slice(picked.length - cut).map((p) => p.concept))].join(' or ')
   const extra = missing.length ? [`no bank file yet: ${missing.join(', ')}`] : []
-  const { kept, cut } = capLines(all, cap, (c) => `${c} more in the bank: yt rules list ${tailConcepts(c)}`, extra)
-  const out = [...kept]
-  if (cut) out.push(`${cut} more in the bank: yt rules list ${tailConcepts(cut)}`)
+  const headerOf = (n) => `${step}: ${n} of ${all.length} lines for ${useFormat ?? 'all formats'}`
+  const tail = (c) => `${c} more in the bank (weaker tier or grade): yt rules list ${tailConcepts(c)}`
+  const { kept, cut } = capLines(all, cap - headerOf(all.length).length - 1, tail, extra)
+  const out = [headerOf(kept.length), ...kept]
+  if (cut) out.push(tail(cut))
   out.push(...extra)
   return { lines: kept, cut, missing, notes, text: out.join('\n') }
 }

@@ -716,7 +716,9 @@
     "stage": "none",
     "verdict": "ADOPT",
     "alias": "R121",
-    "measure": "Engaged views with the loop against without it, in hypotheses.md."
+    "measure": "engaged views with the loop against without it, in hypotheses.md.",
+    "stageText": "Looping the end of a Short into its start lifts engaged views.",
+    "stageGrade": "B"
   },
   {
     "id": "SH13",
@@ -765,7 +767,9 @@
     "stage": "none",
     "verdict": "ADOPT",
     "alias": "R122",
-    "whyNot": "No target. Keep reading the second-by-second curve."
+    "whyNot": "No target. Keep reading the second-by-second curve.",
+    "stageText": "Aim for 90 to 100% average view on Shorts.",
+    "stageGrade": "C"
   },
   {
     "id": "SH14",
@@ -832,7 +836,9 @@
     "stage": "none",
     "verdict": "ADOPT",
     "alias": "R111",
-    "measure": "Our own length curve after 10 Shorts, in hypotheses.md."
+    "measure": "our own length curve after 10 Shorts, in hypotheses.md.",
+    "stageText": "Keep Shorts at a similar length and find the best one.",
+    "stageGrade": "B"
   },
   {
     "id": "SH15",
@@ -1097,7 +1103,9 @@
     "stage": "none",
     "verdict": "ADOPT",
     "alias": "R98",
-    "whyNot": "Our motion bar and long builds forbid it. Use a weekly Short from the long video."
+    "whyNot": "Our motion bar and long builds forbid it. Use a weekly Short from the long video.",
+    "stageText": "Post Shorts about daily and judge by uploads.",
+    "stageGrade": "C"
   },
   {
     "id": "SH20",

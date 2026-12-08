@@ -43,7 +43,7 @@ test('checklist stays under the cap and says how many were cut', () => {
   assert.ok(r.text.length <= 6000, String(r.text.length))
   assert.ok(r.cut > 0)
   const last = r.text.split('\n').at(-1)
-  assert.match(last, /^\d+ more in the bank: yt rules list a$/)
+  assert.match(last, /^\d+ more in the bank \(weaker tier or grade\): yt rules list a$/)
   assert.equal(r.lines.length + r.cut, 80)
 })
 
@@ -53,10 +53,10 @@ test('checklist keeps the strongest when it cuts', () => {
     make('AA2', 'a', 'Staffer', 'A'),
     make('AA3', 'a', 'Toppy', 'B'),
   ]
-  const r = checklist(fake(list, { steps: { s: ['a'] } }), 's', { cap: 80 + 40 })
+  const r = checklist(fake(list, { steps: { s: ['a'] } }), 's', { cap: 195 })
   assert.deepEqual(r.lines.map((l) => l.split(' ')[0]), ['AA2'])
   assert.equal(r.cut, 2)
-  const wider = checklist(fake(list, { steps: { s: ['a'] } }), 's', { cap: 200 })
+  const wider = checklist(fake(list, { steps: { s: ['a'] } }), 's', { cap: 250 })
   assert.deepEqual(wider.lines.map((l) => l.split(' ')[0]), ['AA2', 'AA3'])
 })
 
@@ -86,4 +86,33 @@ test('checklist leaves voice-style principles out of the script step only', () =
 
 test('checklist on an unknown step throws with the known steps', () => {
   assert.throws(() => checklist(bank, 'nope'), /unknown step "nope".*hook/)
+})
+
+test('the first line says how many of the lines are shown and for which format', () => {
+  const list = Array.from({ length: 80 }, (_, i) => make(`AA${i + 1}`, 'a', 'Toppy', 'B'))
+  const r = checklist(fake(list, { steps: { s: ['a'] } }), 's')
+  assert.equal(r.text.split('\n')[0], `s: ${r.lines.length} of 80 lines for all formats`)
+  const f = checklist(fake([make('AA1', 'a', 'Toppy', 'B')], { steps: { s: ['a'] } }), 's', { format: 'build' })
+  assert.equal(f.text.split('\n')[0], 's: 1 of 1 lines for build')
+})
+
+const adapt = (how) => ({ build: { fit: 'adapt', how }, commentary: { fit: 'yes' }, character: { fit: 'no' } })
+
+test('a known format adds the how of an adapt fit, cut to 14 words', () => {
+  const how = 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen.'
+  const b = fake([make('AA1', 'a', 'Toppy', 'B', { formats: adapt(how) })], { steps: { s: ['a'] } })
+  const build = checklist(b, 's', { format: 'build' }).lines[0]
+  assert.ok(build.endsWith(' (build: one two three four five six seven eight nine ten eleven twelve thirteen fourteen)'), build)
+  assert.ok(!checklist(b, 's', { format: 'commentary' }).lines[0].includes('commentary:'))
+  assert.ok(!checklist(b, 's').lines[0].includes('build:'))
+})
+
+test('the added how counts against the cap', () => {
+  const how = 'word '.repeat(14).trim()
+  const list = Array.from({ length: 80 }, (_, i) => make(`AA${i + 1}`, 'a', 'Toppy', 'B', { formats: adapt(how) }))
+  const b = fake(list, { steps: { s: ['a'] } })
+  const plain = checklist(b, 's')
+  const withHow = checklist(b, 's', { format: 'build' })
+  assert.ok(withHow.text.length <= 6000, String(withHow.text.length))
+  assert.ok(withHow.lines.length < plain.lines.length)
 })

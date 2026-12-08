@@ -80,7 +80,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Detail: In the visibility step of the upload workflow, a tool recommends scheduling the video for when your audience is actually online, using channel data. Do not forget to wait for HD and 4K processing to finish first. Conflict: Kallaway says posting time does not matter (see the posting hacks principle). Until our own card has data, hold a steady slot.
 - Status: testing, grade C, ADOPT, stage After publish, checkable none
 - alias: R135
-- measure: The "when your viewers are on YouTube" card after 10 videos; hold a steady slot until then.
+- measure: the "when your viewers are on YouTube" card after 10 videos; hold a steady slot until then, in hypotheses.md.
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
@@ -205,7 +205,7 @@ Jenny Hoyos (43:18): To aim at 100 million views a video needs very broad appeal
 MrBeast (c8VcUnz3nVc at 1:52:31), moved here from the formats-series raw file: He says the Spanish channel is getting two plus million views per video with the same videos dubbed, which is wild for dubbed content, and that the Hindi channel could have more people watching though it would not pass the main one because it is dubbed. He calls it a classic strategy for entertainers. He adds that visual storytelling is so important because it needs no language.
 - Status: testing, grade A, ADOPT, stage After publish, checkable none
 - alias: R72
-- measure: Multi-language audio after the first video with real traffic; a dubbed AI voice may need the synthetic-content box.
+- measure: multi-language audio after the first video with real traffic; a dubbed AI voice may need the synthetic-content box, in hypotheses.md.
 - Format build: adapt, The narrator is the owner's cloned voice; a dub must be marked synthetic at upload.
 - Format commentary: adapt, Narration can be dubbed. Visual stories travel without language.
 - Format character: yes
@@ -378,7 +378,7 @@ MrBeast (c8VcUnz3nVc at 1:52:31), moved here from the formats-series raw file: H
 - Detail: Jake Trinder calls positive organic comments per thousand views probably the strongest leading indicator. Jake Trinder (UVsIqkkPLYU at 1:20:20): If you get a lot of organic, not botted, comments like 'this was the best video I watched' or 'nobody has ever spoken about this in this way' relative to your views, he calls it probably the strongest leading indicator, before views confirm it. His own video had many comments saying it was the best advice, and with that, plus a title and thumbnail he trusted, he predicted it would do well and it reached about 460,000 views. Likes per 100 or 1000 views compared with your usual is another early sign, and subscribers are a vanity metric but still a signal the video resonated. Jake Trinder (Dx-c19qXdxM at 13:30): Early on you are predicting one thing: are viewers satisfied. The strongest signal, he says, is the positive comment to view ratio, plus reading what people actually say (for example comments like in search of gold I found diamond). Like to view ratio and subscriber to view ratio back it up. A view graph that looks exponential and sits above your usual average shape is another signal. When all are positive the video is likely to blow up.
 - Status: testing, grade C, ADOPT, stage After publish, checkable script
 - alias: R145
-- measure: Likes and comments per 1,000 views on our first 10 videos, against their later views.
+- measure: likes and comments per 1,000 views on our first 10 videos, against their later views, in hypotheses.md.
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
@@ -750,7 +750,7 @@ Paddy Galloway (1:53:09): Videos that hold people a long time and leave them sat
 - Detail: Rob (vidIQ) says a bad or missing end screen can send viewers off YouTube, and the voice should talk to the end screen. A channel maker adds playlists in a logical order with an end screen pointing at the playlist. YouTube Creators say the end screen data shows which elements resonate. MrBeast says people should feel they have to see the next video, so they watch ten. Audit note: the Ed Lawrence 70 to 80 percent end-screen figure is one channel. Channel Makers host (SqbfQgq0w08 at 7:20): With more videos you can use more YouTube features to keep people on your channel longer: playlists, pinned comments, cards and end screens. Put related videos (for the example, trauma, sleep, OCD) into playlists and, if there is a logical order, put them in that order, not just by publish date. In every video of the playlist put an end screen that points to the playlist, not just another video in it. People are more likely to keep watching if closely related videos are what is recommended to them. If another video on your channel would be great to watch next, write a comment on your own video, pin it to the top and link the next video. He adds it does not help to link or have end screens if nobody makes it to the end or likes the video in the first place. Rob (vidIQ) (PjWgg0h24dg at 5:50): Most creators treat end screens as an afterthought, two random videos or none. A viewer who reaches the end is likely satisfied and ready for more, and the algorithm asks whether the viewer keeps watching, on your channel or at least on YouTube. If not, it may suppress discovery of content on the whole channel. So have an end screen with a clear goal (a related video, a playlist) that keeps them watching your content. Address it directly in the voice: do not leave a plain background, tell people why they should watch that video. YouTube Creators (J1t34uTT0iA at 3:44): The end screen data shows which end screen elements are best resonating with your audience. At the video level it also shows audience retention, likes versus dislikes and the end screen element click rate if you added them. MrBeast (9DBJXRy5dvk at 14:09): A big thing everyone underestimates is their experience of your last video. You do not want okay, that is enough of you for the day; you want holy crap that was crazy and then ten videos watched. Data cannot describe that, and it is how high view counts come about.
 - Status: testing, grade B, ADOPT, stage After publish, checkable judge
 - alias: R44
-- measure: End-screen click rate and returning viewers on our first videos, before we build around it.
+- measure: end-screen click rate and returning viewers on our first videos, before we build around it, in hypotheses.md.
 - Format build: yes
 - Format commentary: yes
 - Format character: yes

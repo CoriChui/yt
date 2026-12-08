@@ -66,7 +66,9 @@
     "checkable": "judge",
     "stage": "Packaging",
     "verdict": "ADOPT",
-    "alias": "R89"
+    "alias": "R89",
+    "stageText": "Write the one feeling (curiosity, desire, fear) as a sentence before any thumbnail design.",
+    "stageGrade": "C"
   },
   {
     "id": "TH2",
@@ -672,7 +674,9 @@
     "checkable": "judge",
     "stage": "Packaging",
     "verdict": "ADOPT",
-    "alias": "R73"
+    "alias": "R73",
+    "stageText": "Pick a real frame just before the result happens. The frame must be real.",
+    "stageGrade": "B"
   },
   {
     "id": "TH12",
@@ -1484,7 +1488,9 @@
     "checkable": "judge",
     "stage": "Packaging",
     "verdict": "ADAPT",
-    "alias": "R94"
+    "alias": "R94",
+    "stageText": "A cropped real UI frame can stop the scroll. Cover keys and names. The owner makes the art call.",
+    "stageGrade": "B"
   },
   {
     "id": "TH28",
@@ -1921,7 +1927,9 @@
     "stage": "Packaging",
     "verdict": "ADOPT",
     "alias": "R12",
-    "enforced": "[yt packaging check]"
+    "enforced": "[yt packaging check]",
+    "stageText": "Judge the thumbnail at phone size, about 320x180, next to the top outlier thumbnails. Few elements, big words.",
+    "stageGrade": "B"
   },
   {
     "id": "TH34",
@@ -2000,7 +2008,9 @@
     "checkable": "judge",
     "stage": "Packaging",
     "verdict": "ADOPT",
-    "alias": "R88"
+    "alias": "R88",
+    "stageText": "Judge the thumbnail next to its competitors: build a strip of ours among the scout's thumbnails for the owner.",
+    "stageGrade": "B"
   },
   {
     "id": "TH35",
@@ -2521,7 +2531,9 @@
     "stage": "Packaging",
     "verdict": "ADAPT",
     "alias": "R54",
-    "measure": "Contrast against the neighbours in a search grid (R88); no colour rule changes."
+    "measure": "contrast against the neighbours in a search grid (R88); no colour rule changes, in hypotheses.md.",
+    "stageText": "Bright, saturated, high contrast thumbnails win.",
+    "stageGrade": "C"
   },
   {
     "id": "TH45",
@@ -2623,13 +2635,15 @@
     "stage": "Packaging",
     "verdict": "ADAPT",
     "alias": "R49",
-    "measure": "3 or 4 words against 0 words once Test and Compare gives data; 3 to 5 stays the default.",
+    "measure": "3 or 4 words against 0 words once Test and Compare gives data; 3 to 5 stays the default, in hypotheses.md.",
     "ourData": {
       "verdict": "untested",
       "note": "The earlier study found 3 to 5 thumbnail words beat 0 to 2. Round 1 thumbnail words, hit 2.98 vs weak 2.77 (19 vs 13 of 40), no significant difference.",
       "source": "story-principles SKILL.md, Packaging; 2026-12-06-hits-vs-weak.md",
       "date": "2026-12-06"
-    }
+    },
+    "stageText": "Thumbnails carry 2 to 5 words; zero words may do as well.",
+    "stageGrade": "C"
   },
   {
     "id": "TH46",
@@ -2818,7 +2832,9 @@
     "stage": "Packaging",
     "verdict": "ADAPT",
     "alias": "R10",
-    "enforced": "[yt packaging candidates, check]"
+    "enforced": "[yt packaging candidates, check]",
+    "stageText": "The thumbnail opens the gap and the title closes it, so they must not repeat each other. A judge reads whether the two do different jobs.",
+    "stageGrade": "B"
   },
   {
     "id": "TH48",
@@ -3520,7 +3536,9 @@
     "checkable": "judge",
     "stage": "Packaging",
     "verdict": "ADAPT",
-    "alias": "R77"
+    "alias": "R77",
+    "stageText": "A cropped real frame with a simple treatment can win. The owner makes the art call.",
+    "stageGrade": "B"
   },
   {
     "id": "TH62",
@@ -3605,7 +3623,9 @@
     "checkable": "judge",
     "stage": "Packaging",
     "verdict": "ADOPT",
-    "alias": "R51"
+    "alias": "R51",
+    "stageText": "Fix one thumbnail frame: backdrop, object position, text zone. Change one slot per video. The owner makes the art call.",
+    "stageGrade": "B"
   },
   {
     "id": "TH64",
@@ -3666,7 +3686,9 @@
     "stage": "Packaging",
     "verdict": "ADOPT",
     "alias": "R141",
-    "whyNot": "The honesty rules in AGENTS.md win."
+    "whyNot": "The honesty rules in AGENTS.md win.",
+    "stageText": "Show something in the thumbnail that is not in the video.",
+    "stageGrade": "D"
   },
   {
     "id": "TH65",
@@ -3857,7 +3879,9 @@
     "checkable": "judge",
     "stage": "Packaging",
     "verdict": "ADOPT",
-    "alias": "R57"
+    "alias": "R57",
+    "stageText": "Mark thumbnail frames in the scratchpad when they happen. Only real frames.",
+    "stageGrade": "B"
   },
   {
     "id": "TH69",
@@ -4196,7 +4220,9 @@
     "checkable": "judge",
     "stage": "Packaging",
     "verdict": "ADAPT",
-    "alias": "R43"
+    "alias": "R43",
+    "stageText": "Make three truly different thumbnail concepts, not colour swaps. A small channel often sees \"performed the same\", so log the variants ourselves.",
+    "stageGrade": "A"
   },
   {
     "id": "TH74",
@@ -4652,7 +4678,9 @@
     "checkable": "none",
     "stage": "Packaging",
     "verdict": "ADAPT",
-    "alias": "R117"
+    "alias": "R117",
+    "stageText": "Packaging is half the game. Treat it as one pass with R113, and hold it to one slogan with no number.",
+    "stageGrade": "B"
   },
   {
     "id": "TH82",

@@ -672,7 +672,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Detail: Galloway on Jesser's video busting 100 sports in 24 hours: the first sport was golf, testing how far guys hit the ball, but you could not see the ball (no tracking), and golf does not perform well with a younger audience because it is slow paced. He said the video would lose 40 to 50 percent of viewers in the first 30 seconds and needed 'open heart surgery'; they took a much better section from later and sewed it into the intro, connecting it so it still made sense. Result: 88 percent retention at 30 seconds, where the average fall-off is about 30 to 40 percent. He believes leading with golf would have got 600,000 views, a make or break in return on investment. He also says the team filmed it first and so put it first, and should have known it would not work.
 - Status: rejected, grade C, ADAPT, stage none, checkable judge
 - alias: R142
-- whyNot: Real chronology stays. Use a short, plainly spoken preview instead (HK31, R91).
+- whyNot: Real chronology stays. Use a short, plainly spoken preview instead (R91).
 - Format build: no, Reordering the real run breaks the chronology rule in AGENTS.md; use a short plainly spoken preview.
 - Format commentary: no, Same: no reordering of real events; a preview said plainly is allowed.
 - Format character: adapt, A fiction may order beats freely; only a documented real story keeps chronology.

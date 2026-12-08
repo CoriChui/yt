@@ -135,6 +135,17 @@
       "type": "string",
       "pattern": "^[A-Z]{2}\\d+$"
     },
+    "stageText": {
+      "type": "string"
+    },
+    "stageGrade": {
+      "enum": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ]
+    },
     "measure": {
       "type": "string"
     },

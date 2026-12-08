@@ -2138,7 +2138,9 @@
     "checkable": "judge",
     "stage": "Cut",
     "verdict": "ADAPT",
-    "alias": "R40"
+    "alias": "R40",
+    "stageText": "Cut any line the picture already says. Plain footage with voice and no change is a dip.",
+    "stageGrade": "C"
   },
   {
     "id": "PR35",
@@ -2206,7 +2208,9 @@
     "checkable": "judge",
     "stage": "Cut",
     "verdict": "ADAPT",
-    "alias": "R126"
+    "alias": "R126",
+    "stageText": "Speeding up boring footage is allowed, said plainly once in the voice. No clock chip.",
+    "stageGrade": "B"
   },
   {
     "id": "PR36",
@@ -2304,7 +2308,9 @@
     "stage": "none",
     "verdict": "ADOPT",
     "alias": "R143",
-    "whyNot": "AGENTS.md bans label chips. Say it in the voice."
+    "whyNot": "AGENTS.md bans label chips. Say it in the voice.",
+    "stageText": "Put text on screenshots to show the timeline.",
+    "stageGrade": "C"
   },
   {
     "id": "PR38",
@@ -2860,7 +2866,9 @@
     "checkable": "judge",
     "stage": "Script",
     "verdict": "ADOPT",
-    "alias": "R137"
+    "alias": "R137",
+    "stageText": "Do not pad to reach a length. The dips list in this skill already says so.",
+    "stageGrade": "C"
   },
   {
     "id": "PR49",
@@ -2933,7 +2941,9 @@
     "stage": "none",
     "verdict": "ADOPT",
     "alias": "R70",
-    "measure": "Length against average view duration on our videos; no target."
+    "measure": "length against average view duration on our videos; no target either way, in hypotheses.md.",
+    "stageText": "Let a strong video run long.",
+    "stageGrade": "B"
   },
   {
     "id": "PR50",

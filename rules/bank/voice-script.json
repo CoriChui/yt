@@ -70,7 +70,9 @@
     "checkable": "judge",
     "stage": "Script",
     "verdict": "ADAPT",
-    "alias": "R102"
+    "alias": "R102",
+    "stageText": "Write what the viewer should know and do. Never claim how they feel.",
+    "stageGrade": "C"
   },
   {
     "id": "VS3",
@@ -341,7 +343,9 @@
     "verdict": "ADAPT",
     "alias": "R21",
     "owner": "voice-style",
-    "enforced": "[yt cut story: long-sentence, reading-level]"
+    "enforced": "[yt cut story: long-sentence, reading-level]",
+    "stageText": "Keep sentences short for a non-native narrator. We measure sentence length and the share of long words, not a grade, because tech terms skew grades. Read the script aloud once.",
+    "stageGrade": "B"
   },
   {
     "id": "VS9",
@@ -427,7 +431,9 @@
     "stage": "Script",
     "verdict": "ADOPT",
     "alias": "R101",
-    "owner": "voice-style"
+    "owner": "voice-style",
+    "stageText": "Write short plain sentences, as if to one friend. Read the script aloud once and mark every stumble.",
+    "stageGrade": "C"
   },
   {
     "id": "VS11",
@@ -1451,7 +1457,9 @@
     "verdict": "ADOPT",
     "alias": "R149",
     "owner": "voice-style",
-    "enforced": "[yt cut story: ending-phrase]"
+    "enforced": "[yt cut story: ending-phrase]",
+    "stageText": "No ending words before the last story beat: \"in conclusion\", \"to wrap up\", \"at the end of the day\".",
+    "stageGrade": "C"
   },
   {
     "id": "VS37",
@@ -1482,7 +1490,8 @@
     "stage": "Script",
     "verdict": "ADOPT",
     "alias": "Gap 9",
-    "enforced": "[yt cut story: voice-stock]"
+    "enforced": "[yt cut story: voice-stock]",
+    "stageText": "no stock phrases and no em-dashes on voice lines, and no line that writes how something felt."
   },
   {
     "id": "VS38",

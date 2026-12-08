@@ -143,12 +143,13 @@ function run(items, roots, windowSec) {
   return out
 }
 
-/** Every source of every principle in the bank: [{ id, video, at, problem }]. */
+/** Every source and every why source of every principle in the bank: [{ id, video, at, problem }]. A why problem has " (why)" after the id. */
 export function checkCites(bank, roots, { windowSec = 60, concept } = {}) {
   const items = []
   for (const p of bank.principles.values()) {
     if (concept && p.concept !== concept) continue
     for (const s of p.sources ?? []) items.push({ key: { id: p.id }, video: s.video, at: s.at, quote: s.quote })
+    for (const s of p.why?.sources ?? []) items.push({ key: { id: `${p.id} (why)` }, video: s.video, at: s.at, quote: s.quote })
   }
   return run(items, roots, windowSec)
 }

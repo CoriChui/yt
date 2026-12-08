@@ -34,7 +34,7 @@ test('renderCreatorRules on the fixture matches the expected file', () => {
 test('the header counts come from the bank and point at it', () => {
   const bank = loadBank(RENDER)
   const text = renderCreatorRules(bank)
-  const lines = text.split('\n').filter((l) => l.startsWith('- ') && !l.startsWith('- Shorts rules')).length
+  const lines = text.split('\n').filter((l) => l.startsWith('- ')).length
   assert.match(text, new RegExp(`from ${Object.keys(bank.sources.videos).length} how-to-YouTube videos, merged into ${lines} principles`))
   assert.match(text, /rules\/bank\/.*yt rules show <id>/)
   assert.doesNotMatch(text, /51 how-to|150 clusters/)
@@ -143,4 +143,27 @@ test('a Gap stage line has no grade and verdict part, and lint is clean with it 
   assert.ok(renderCreatorRules(bank).split('\n').includes(`- Gap 9: ${list[2].rule} [yt cut story: voice-stock]`))
   assert.deepEqual(quiet(bank).filter((p) => /alias|Gap/.test(p)), [])
   assert.deepEqual(bank.problems, [])
+})
+
+test('the real bank renders every old R and Gap line of the stage file byte for byte', async () => {
+  const { RULES_DIR } = await import('../lib/bank.mjs')
+  const main = readFileSync(join(FIX, 'creator-rules.main-lines.md'), 'utf8').split('\n').filter((l) => /^- (R\d+|Gap \d+)\b/.test(l))
+  const now = renderCreatorRules(loadBank(RULES_DIR)).split('\n')
+  assert.ok(main.length > 100)
+  const missing = main.filter((l) => !now.includes(l) && !l.startsWith('- R130 '))
+  assert.deepEqual(missing, [])
+  let section = ''
+  const extra = now.filter((l) => {
+    if (l.startsWith('## ')) section = l
+    return /^- (R\d+|Gap \d+)\b/.test(l) && !main.includes(l) && section !== '## Shorts'
+  })
+  assert.deepEqual(extra, [])
+})
+
+test('a principle with stageText and stageGrade prints them on the stage line, and Testing and Rejected too', () => {
+  const { bank } = edited('hooks', (l) => {
+    l[0].stageText = 'Adapted wording.'
+    l[0].stageGrade = 'A'
+  })
+  assert.match(renderCreatorRules(bank), /^- R\d+ \(grade A, [A-Z]+\): Adapted wording\./m)
 })

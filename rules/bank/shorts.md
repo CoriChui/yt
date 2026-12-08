@@ -155,7 +155,7 @@ Jenny Hoyos (As7abwNhG7Y at 33:50), moved here from the formats-series raw file:
 - Detail: Kallaway: short form video is designed to loop, so the last line is a setup for the first lines as it replays, like the nine hitter setting the table. Jenny Hoyos: unlike long form, where the video ends and that is the end, a Short loops, so be intentional about what you say at the end, knowing it will flow into the hook. It does not always need to be a hook-style loop. You can introduce a new question at the end that people need to rewatch to answer. Her example: ask one question in the hook, then at the end say that in this experiment you also unintentionally answered something else, so people rewatch to find it. Twists and funny jokes at the end also raise rewatchability. Our audit adds a caveat: counting changed on 2025-03-31 (a replay counts as a view), so loops inflate views, not satisfaction. Compare loop and no-loop on engaged views.
 - Status: testing, grade B, ADOPT, stage none, checkable judge
 - alias: R121
-- measure: Engaged views with the loop against without it, in hypotheses.md.
+- measure: engaged views with the loop against without it, in hypotheses.md.
 - Format build: adapt, Last line of the Short leads back into the first picture; only a true line.
 - Format commentary: adapt, Same.
 - Format character: adapt, Same.
@@ -182,7 +182,7 @@ Jenny Hoyos (As7abwNhG7Y at 33:50), moved here from the formats-series raw file:
 - Detail: Jenny Hoyos: when you scroll Shorts you do not run into 5 seconds, then a minute, then 30 seconds, then 5 seconds. That is jarring. Consistent length makes the viewing smooth, and deviating too much from what your audience is used to might mean your video does not get pushed to that viewer. Her sweet spot is 35 to 45 seconds, aiming at 45. She has done 1:30 and the RPM was the same. She had mentioned this once on a podcast and says it flew by people. Pat Flynn: platforms now allow up to 3 minutes. He has done 90 and 120 seconds when there are more packs to open, but generally speaking it is 60 to 90 seconds. Hoyos on platform differences: TikTok did not like over 30 seconds and liked 10 to 20 seconds dense with information. Our audit: Hoyos says 34 to 45 s and Flynn 60 to 90 s, so there is no shared number. After 10 Shorts read our own length curve.
 - Status: testing, grade B, ADOPT, stage none, checkable script
 - alias: R111
-- measure: Our own length curve after 10 Shorts, in hypotheses.md.
+- measure: our own length curve after 10 Shorts, in hypotheses.md.
 - Format build: adapt, Pick one Short length for the channel; the build's Short fits it.
 - Format commentary: adapt, Same.
 - Format character: adapt, Same.

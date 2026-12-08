@@ -967,7 +967,7 @@ The source says to find the 10 most critical people you know. The November chang
 - Detail: Shelby's footage always has slight movement. He shows three static clips and then the same with movement; static looks okay and does not offend, but a tiny bit of movement makes it look better. Steps: put the B-roll in the editing software, enlarge the image by about 15 to 20% so it does not lose much quality, add a keyframe, move down the clip, add another keyframe, and on the last move the B-roll left or right. The other option is a small zoom in with keyframes. The movement must be slow and steady; if it looks fast it looks rubbish.
 - Status: rejected, grade C, ADOPT, stage none, checkable judge
 - alias: R148
-- whyNot: AGENTS.md says a hold stays still; a channel may allow a slow push up to its motion.drift cap.
+- whyNot: AGENTS.md says a hold stays still.
 - Format build: yes
 - Format commentary: yes
 - Format character: yes

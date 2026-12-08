@@ -543,7 +543,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Detail: Galloway (dAR3d6xnG0o 2:49): about 75 percent of users use YouTube on dark mode, so a bright thumbnail is naturally eye-catching. Colours can be enhanced but can still border on realistic. The Red Bull drag race example: you can see it is a race at once. Galloway (L4rXidEr248 5:34): strong colour contrast and saturation that stays realistic. The red headphones contrast against the light blue and green of the island. Many YouTubers would boost it to be brighter and more vibrant, but that makes the island look less realistic; MrBeast wants to show something that does not look overly fake. Galloway (EYah62QBLCQ 5:13): Ryan Trahan's thumbnails have a heavy focus on blue and green combinations, often correlated with higher click-through rate. MrBeast compilation by Alter (5wvmDSMH9AM 7:05): brighter rather than darker. Counterpoint: Trinder (UVsIqkkPLYU 41:38) says bright colours used to pull the eye, but viewers are now sceptical of clickbait, so it works less. MrBeast (4FRYox-sPP8 1:08:33) moved toward realism with earth tones and toned-down colours.
 - Status: testing, grade C, ADAPT, stage Packaging, checkable judge
 - alias: R54
-- measure: Contrast against the neighbours in a search grid (R88); no colour rule changes.
+- measure: contrast against the neighbours in a search grid (R88); no colour rule changes, in hypotheses.md.
 - Format build: adapt, Our look is the owner's dark stage; use contrast against neighbours, not louder colour.
 - Format commentary: yes
 - Format character: yes
@@ -561,7 +561,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Detail: The speakers differ by a word or two. vidIQ presenter (Yv6RLQv889M 11:19): three words, big, bold, direct, maybe four; no twelve arrows and five fonts. Galloway (dAR3d6xnG0o 7:58): about four or five short punchy words; many people use 10 words, but you have a second of attention and the viewer must also read the facial expression and the pointing. He thinks about character count: playbook is on the verge of too long. Galloway (UHhTKwclHCs 16:46): five or six at most, usually two to four; his own are two to four, like how he beat YouTube. Galloway (6Wuse0RBRiE 7:41): Mark Rober keeps text to four words or fewer. Alter (0TolBiTrUg4 16:54): a maximum of five words, never a block of text. Galloway disagrees with never use text, and does not accept that needing text means the thumbnail is not good enough. Galloway (HEiAiPGatwc 29:48): in Singapore, Malaysia and many Asian countries people click thumbnails with a lot more text than in the Western world, so think about culture and niche.
 - Status: testing, grade C, ADAPT, stage Packaging, checkable script
 - alias: R49
-- measure: 3 or 4 words against 0 words once Test and Compare gives data; 3 to 5 stays the default.
+- measure: 3 or 4 words against 0 words once Test and Compare gives data; 3 to 5 stays the default, in hypotheses.md.
 - Format build: yes
 - Format commentary: yes
 - Format character: yes

@@ -294,7 +294,9 @@
     "checkable": "script",
     "stage": "After publish",
     "verdict": "ADOPT",
-    "alias": "R147"
+    "alias": "R147",
+    "stageText": "Write the expected views before publishing: one line, 1 to 10 against our last 10.",
+    "stageGrade": "C"
   },
   {
     "id": "AU7",
@@ -331,7 +333,9 @@
     "stage": "After publish",
     "verdict": "ADOPT",
     "alias": "R135",
-    "measure": "The \"when your viewers are on YouTube\" card after 10 videos; hold a steady slot until then."
+    "measure": "the \"when your viewers are on YouTube\" card after 10 videos; hold a steady slot until then, in hypotheses.md.",
+    "stageText": "Posting when the audience is online helps.",
+    "stageGrade": "C"
   },
   {
     "id": "AU8",
@@ -888,7 +892,9 @@
     "stage": "After publish",
     "verdict": "ADOPT",
     "alias": "R72",
-    "measure": "Multi-language audio after the first video with real traffic; a dubbed AI voice may need the synthetic-content box."
+    "measure": "multi-language audio after the first video with real traffic; a dubbed AI voice may need the synthetic-content box, in hypotheses.md.",
+    "stageText": "Language-light stories can be dubbed for more reach.",
+    "stageGrade": "A"
   },
   {
     "id": "AU18",
@@ -1008,7 +1014,9 @@
     "stage": "After publish",
     "verdict": "ADOPT",
     "alias": "R62",
-    "enforced": "[yt measure ledger]"
+    "enforced": "[yt measure ledger]",
+    "stageText": "Do not judge in the first hours. Compare at the same age against our last 10, make no edits before that, and expect evergreen videos to peak late.",
+    "stageGrade": "A"
   },
   {
     "id": "AU20",
@@ -1151,7 +1159,9 @@
       "note": "The roguelike had a 2.0% click rate and the lowest average viewed of the long videos (20.4%), so the watch side was weak too. A thumbnail swap judged on click rate alone would have missed that.",
       "source": "2026-12-08-agent-devlog-why-low-views.md",
       "date": "2026-12-08"
-    }
+    },
+    "stageText": "Read click rate together with average view duration. Never swap a thumbnail on low click rate alone.",
+    "stageGrade": "A"
   },
   {
     "id": "AU22",
@@ -1640,7 +1650,9 @@
     "stage": "After publish",
     "verdict": "ADOPT",
     "alias": "R145",
-    "measure": "Likes and comments per 1,000 views on our first 10 videos, against their later views."
+    "measure": "likes and comments per 1,000 views on our first 10 videos, against their later views, in hypotheses.md.",
+    "stageText": "Likes and comments per 1,000 views predict later views.",
+    "stageGrade": "C"
   },
   {
     "id": "AU31",
@@ -1697,7 +1709,9 @@
     "checkable": "judge",
     "stage": "After publish",
     "verdict": "ADOPT",
-    "alias": "R150"
+    "alias": "R150",
+    "stageText": "Compare against the subscription feed to tell a content problem from a packaging problem.",
+    "stageGrade": "A"
   },
   {
     "id": "AU32",
@@ -1763,7 +1777,9 @@
     "stage": "After publish",
     "verdict": "ADOPT",
     "alias": "R100",
-    "enforced": "[yt measure rank]"
+    "enforced": "[yt measure rank]",
+    "stageText": "Compare each video's views to our own median at the same age. Flag 3x or more and write down why it worked.",
+    "stageGrade": "C"
   },
   {
     "id": "AU33",
@@ -2089,7 +2105,9 @@
     "checkable": "none",
     "stage": "After publish",
     "verdict": "ADOPT",
-    "alias": "R67"
+    "alias": "R67",
+    "stageText": "Satisfaction counts, not only watch time. This backs honest packaging and a clear ending.",
+    "stageGrade": "A"
   },
   {
     "id": "AU38",
@@ -2369,7 +2387,9 @@
     "checkable": "none",
     "stage": "After publish",
     "verdict": "ADOPT",
-    "alias": "R55"
+    "alias": "R55",
+    "stageText": "A small channel gets a small test pool. This fits a narrow lane (R41). No launch batch needed.",
+    "stageGrade": "B"
   },
   {
     "id": "AU42",
@@ -2601,7 +2621,9 @@
       "note": "Shorts brought 41% of views, 0 subscribers and 1 view to the long video. The report reads this as agreeing with keeping long form and not chasing Shorts.",
       "source": "2026-12-08-agent-devlog-why-low-views.md",
       "date": "2026-12-08"
-    }
+    },
+    "stageText": "YouTube has no long or short preference. This backs long form. Do not chase Shorts. Read the device mix.",
+    "stageGrade": "A"
   },
   {
     "id": "AU47",
@@ -2670,7 +2692,9 @@
     "checkable": "judge",
     "stage": "After publish",
     "verdict": "ADOPT",
-    "alias": "R71"
+    "alias": "R71",
+    "stageText": "Before diagnosing, read traffic source, device and country in Studio, for private use only. Add the TV share.",
+    "stageGrade": "B"
   },
   {
     "id": "AU48",
@@ -2793,7 +2817,9 @@
     "checkable": "judge",
     "stage": "After publish",
     "verdict": "ADOPT",
-    "alias": "R107"
+    "alias": "R107",
+    "stageText": "Diagnose a flop with three questions in the log: the click, the watch, the idea.",
+    "stageGrade": "B"
   },
   {
     "id": "AU50",
@@ -3026,7 +3052,9 @@
     "checkable": "none",
     "stage": "After publish",
     "verdict": "ADOPT",
-    "alias": "R131"
+    "alias": "R131",
+    "stageText": "A flop does not punish the next video. No panic repackaging.",
+    "stageGrade": "A"
   },
   {
     "id": "AU54",
@@ -3115,7 +3143,9 @@
     "checkable": "judge",
     "stage": "After publish",
     "verdict": "ADOPT",
-    "alias": "R74"
+    "alias": "R74",
+    "stageText": "Keep a post-publish log: result against expectation, likely cause, one lesson.",
+    "stageGrade": "B"
   },
   {
     "id": "AU55",
@@ -3232,7 +3262,9 @@
       "note": "At least 3 of 4 long videos were retitled or retrimmed after upload, and the roguelike and Fable were repackaged in their first days. Their click rates blend several packagings and cannot show which change worked.",
       "source": "2026-12-08-agent-devlog-why-low-views.md",
       "date": "2026-12-08"
-    }
+    },
+    "stageText": "Change one thing at a time. The value is the log, so record the one change per video.",
+    "stageGrade": "C"
   },
   {
     "id": "AU57",
@@ -3352,7 +3384,9 @@
     "stage": "After publish",
     "verdict": "ADOPT",
     "alias": "R44",
-    "measure": "End-screen click rate and returning viewers on our first videos, before we build around it."
+    "measure": "end-screen click rate and returning viewers on our first videos, before we build around it, in hypotheses.md.",
+    "stageText": "Making viewers watch another video lifts the whole channel.",
+    "stageGrade": "B"
   },
   {
     "id": "AU59",
@@ -3649,7 +3683,9 @@
     "checkable": "script",
     "stage": "After publish",
     "verdict": "ADAPT",
-    "alias": "R136"
+    "alias": "R136",
+    "stageText": "Pull reach data from the Studio bulk reports into the scout database, not by hand from the tabs.",
+    "stageGrade": "C"
   },
   {
     "id": "AU64",

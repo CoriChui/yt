@@ -135,7 +135,9 @@
     "checkable": "judge",
     "stage": "Cut",
     "verdict": "ADAPT",
-    "alias": "R138"
+    "alias": "R138",
+    "stageText": "The edit style keeps the promise of the package. The critic asks it as one question.",
+    "stageGrade": "C"
   },
   {
     "id": "ED3",
@@ -3301,7 +3303,9 @@
     "checkable": "none",
     "stage": "Cut",
     "verdict": "ADAPT",
-    "alias": "R103"
+    "alias": "R103",
+    "stageText": "Show the hook and the first minute to two or three real viewers. The owner picks them.",
+    "stageGrade": "B"
   },
   {
     "id": "ED69",
@@ -3967,7 +3971,9 @@
     "stage": "none",
     "verdict": "ADOPT",
     "alias": "R148",
-    "whyNot": "AGENTS.md says a hold stays still; a channel may allow a slow push up to its motion.drift cap."
+    "whyNot": "AGENTS.md says a hold stays still.",
+    "stageText": "Slow motion on still B-roll.",
+    "stageGrade": "C"
   },
   {
     "id": "ED84",

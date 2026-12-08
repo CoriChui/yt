@@ -2139,6 +2139,8 @@
     "stage": "none",
     "verdict": "ADOPT",
     "alias": "R59",
-    "whyNot": "Our cue budget in AGENTS.md stays. Neither side has data."
+    "whyNot": "Our cue budget in AGENTS.md stays. Neither side has data.",
+    "stageText": "Risers, hits and dense sound changes under the cut.",
+    "stageGrade": "C"
   }
 ]

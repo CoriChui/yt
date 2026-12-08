@@ -1116,7 +1116,7 @@ Folded from PR39 (pacing-retention): End soon after the big reveal; once it is s
 The emotional experience has to happen before and during the final performance or reveal; after it you have about 30 seconds. This is the same idea as the quick-wrap rule in story-structure. From audience retention they learned that once viewers see the big reveal at the end, the video is over for them. So the emotional experience has to happen before and during the final performance or reveal, and once you are done revealing you have about 30 seconds.
 - Status: testing, grade B, ADAPT, stage none, checkable script
 - alias: R46
-- measure: Last-minute retention of our first videos, and the tail after the last payoff (about 45 s), in hypotheses.md.
+- measure: last-minute retention of our first videos, and the tail after the last payoff (about 45 s), in hypotheses.md.
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
