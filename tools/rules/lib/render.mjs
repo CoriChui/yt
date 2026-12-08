@@ -109,7 +109,7 @@ export function lint(bank, { auditFile = AUDIT_FILE, dir } = {}) {
   for (const [old, id] of Object.entries(bank.aliases)) {
     const target = bank.principles.get(id)
     if (!target) problems.push(`aliases.json: ${old} points to ${id}, which is not in the bank`)
-    else if (target.status !== 'merged' && target.alias !== old) problems.push(`aliases.json: ${old} points to ${id}, whose alias field is ${target.alias ?? 'missing'}`)
+    else if (target.status !== 'merged' && !target.alias) problems.push(`aliases.json: ${old} points to ${id}, whose alias field is missing`)
   }
   if (!existsSync(auditFile)) problems.push(`audit file not found: ${auditFile}`)
   else {

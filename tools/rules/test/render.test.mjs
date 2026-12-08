@@ -108,3 +108,11 @@ test('lint finds an aliases.json entry whose principle has no matching alias fie
   const { bank } = edited('hooks', (l) => { delete l[0].alias })
   assert.ok(quiet(bank).some((p) => /aliases.json: R6 points to HK2, whose alias field is missing/.test(p)))
 })
+
+test('two R ids may point at one principle when one is its alias field', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'rules-render-'))
+  cpSync(RENDER, dir, { recursive: true })
+  writeFileSync(join(dir, 'aliases.json'), JSON.stringify({ R6: 'HK2', R7: 'HK2', R15: 'HK1', R41: 'ID1', R1: 'ID2' }))
+  const found = quiet(loadBank(dir))
+  assert.deepEqual(found.filter((p) => /alias/.test(p)), [])
+})
