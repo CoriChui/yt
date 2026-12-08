@@ -56,6 +56,6 @@ Where this comes from (2026-11-23): the auto-captions of 22 outlier videos on AI
 
 ## What the tools say
 
-`yt hook score` and `yt cut story` only warn, and only about the first 20 s: a hello, a subscribe ask, "in this video", a sponsor mention, or an opening that runs far past 20 s. A warning is a prompt to look, not a refusal. The owner decides.
+`yt hook score` and `yt cut story` only warn, and only about the first 20 s: a hello, a subscribe ask, "in this video", a recap of an earlier episode, a word that runs down the subject ("boring"), a sponsor mention, or an opening that runs far past 20 s. A warning is a prompt to look, not a refusal. The owner decides.
 
 Why it is built this way: `docs/explanation/channel-voice.md`.
