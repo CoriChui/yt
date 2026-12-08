@@ -53,7 +53,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "SB1"
+    ],
     "checkable": "judge",
     "stage": "Idea",
     "verdict": "ADOPT",
@@ -609,7 +611,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "SB47"
+    ],
     "checkable": "none",
     "stage": "Idea",
     "verdict": "ADOPT",
@@ -714,7 +718,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "AU38"
+    ],
     "checkable": "none",
     "stage": "none",
     "verdict": "ADOPT"
@@ -1778,7 +1784,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "AU32"
+    ],
     "checkable": "judge",
     "stage": "Idea",
     "verdict": "ADOPT",
@@ -1867,10 +1875,30 @@
     "concept": "ideas",
     "rule": "Build a new idea by combining parts of proven ones: the thumbnail from one outlier, the title from another, the concept from a third, or two niches together.",
     "short": "Combine proven parts from separate outliers or two niches.",
-    "detail": "Galloway's Noah Kagan example (thumbnail from a cooking video about 9 million views, title from a Hormozi billionaire title, concept from Daniel Mac asking supercar owners, a video that reached 5 million views) and his own channel (video essay breakdowns plus YouTube strategy). Hillier-Smith: most good ideas are two or three earlier ideas stitched together.\n\nPaddy Galloway (51:10): Example: Noah Kagan's channel was at about 5 to 10,000 views a video in 2021. The idea was asking millionaires how to make a million dollars, knocking on doors to ask how they got rich. The thumbnail came from a cooking video that went viral three years earlier (about 9 million views on a small channel), titled 'asking Canadians to cook them dinner in their kitchen': a guy who knocked on doors, a person answering the door shocked, text in the middle ('Can I cook in your kitchen?'), a backwards cap. They put Noah in the same pose with hands outstretched, backwards cap, a person shocked staring right at him, text in the middle ('How did you get rich?'), not too posed. The title came from a Hormozi title (something like I asked a billionaire how to make a billion dollars), adapted to 'I asked millionaires how to make a million dollars'. The concept came from Daniel Mac asking supercar owners how they got rich, a short-form idea made long form. The video got 5 million views and became one of the biggest trends in business on YouTube, the most viral business video of 2022. He saw the cooking video because he has tracked videos for decades and thought someday he would use it.\n\nPaddy Galloway (2:35): His own example of a blue ocean idea: he was looking at YouTube advice content and saw other niches with video essays about engineering or science, and asked what if we combine these together, which was the spark for his channel's videos. He says the Peter McKinnon video was one of his biggest resources and took about 50 to 60 hours for a 10 minute video.\n\nHillier Smith (4:56): Good music, montages and jump cuts mean nothing without a good idea, which is the hardest part. His answer is steal: when a piece of content resonates with you and has a profound effect, it is natural to want to copy it, so copy it. What you experience, enjoy and what influences you means you will not create an exact copy, since your voice and personality are unique, and it makes it your own. Most good ideas are two to three previous ideas stitched together, and every piece of new media is influenced by something seen before. Watch content looking for stuff to steal and stitch together: he constantly watches YouTube looking for stories, techniques and effects. Examples: a transition inspired by The Marvelous Mrs. Maisel, a scene by Scott Pilgrim, sound design copied from Batman. It does not matter if it has been done before, because you are the one doing it and you will make it unique.",
+    "detail": "Galloway's Noah Kagan example (thumbnail from a cooking video about 9 million views, title from a Hormozi billionaire title, concept from Daniel Mac asking supercar owners, a video that reached 5 million views) and his own channel (video essay breakdowns plus YouTube strategy). Hillier-Smith: most good ideas are two or three earlier ideas stitched together.\n\nPaddy Galloway (51:10): Example: Noah Kagan's channel was at about 5 to 10,000 views a video in 2021. The idea was asking millionaires how to make a million dollars, knocking on doors to ask how they got rich. The thumbnail came from a cooking video that went viral three years earlier (about 9 million views on a small channel), titled 'asking Canadians to cook them dinner in their kitchen': a guy who knocked on doors, a person answering the door shocked, text in the middle ('Can I cook in your kitchen?'), a backwards cap. They put Noah in the same pose with hands outstretched, backwards cap, a person shocked staring right at him, text in the middle ('How did you get rich?'), not too posed. The title came from a Hormozi title (something like I asked a billionaire how to make a billion dollars), adapted to 'I asked millionaires how to make a million dollars'. The concept came from Daniel Mac asking supercar owners how they got rich, a short-form idea made long form. The video got 5 million views and became one of the biggest trends in business on YouTube, the most viral business video of 2022. He saw the cooking video because he has tracked videos for decades and thought someday he would use it.\n\nPaddy Galloway (2:35): His own example of a blue ocean idea: he was looking at YouTube advice content and saw other niches with video essays about engineering or science, and asked what if we combine these together, which was the spark for his channel's videos. He says the Peter McKinnon video was one of his biggest resources and took about 50 to 60 hours for a 10 minute video.\n\nHillier Smith (4:56): Good music, montages and jump cuts mean nothing without a good idea, which is the hardest part. His answer is steal: when a piece of content resonates with you and has a profound effect, it is natural to want to copy it, so copy it. What you experience, enjoy and what influences you means you will not create an exact copy, since your voice and personality are unique, and it makes it your own. Most good ideas are two to three previous ideas stitched together, and every piece of new media is influenced by something seen before. Watch content looking for stuff to steal and stitch together: he constantly watches YouTube looking for stories, techniques and effects. Examples: a transition inspired by The Marvelous Mrs. Maisel, a scene by Scott Pilgrim, sound design copied from Batman. It does not matter if it has been done before, because you are the one doing it and you will make it unique.\n\nFolded from FS28 (formats-series): Build a new idea by merging two formats or viral themes that already work.\n\nGalloway on Red Bull: a mountain bike vs FPV drone video did about 5 to 10 million views, then they took the drag race format (a behind camera angle, car vs car) and put a drone against an F1 car for 28 million views, on a channel averaging about a million. Each part had proven demand. Galloway on MrBeast: most viral videos fall into at least one theme (money, reaction, pranks, challenges, drama, other popular YouTubers) and MrBeast blends several, for example Last YouTuber to Leave Wins $100,000 (37 million views): money, a challenge and everyone's reaction. You do not need 20 YouTubers and $100K. Alter's mixes: Ryan Trahan's 30-day penny series combined a proven challenge with a daily vlog and drew 311.2 million views and millions raised for Feeding America; Life of Reesa (tutorial plus cinematic vlog), Hot Ones (interview plus challenge), Mark Rober (challenges with breakdowns and commentary), Cleo Abram (breakdowns, vlogs, interviews). To pick the mix, go back to the value: to educate mix in tutorials or breakdowns, to connect mix in vlogs or commentary.\n\nPaddy Galloway (22:07): Red Bull first had a mountain bike versus world's best FPV drone video that did about 5 to 10 million views, which planted the seed that the versus format and fast camera drones work. F1 content already worked on the channel. They took inspiration from the drag race format (Carwow's Bugatti versus Ferrari type races with a behind camera angle), put a drone and an F1 car on the track, and got 28 million views. Paddy says he was never more confident uploading a video, though the channel averaged about a million views at that time. He notes the video is not really a race, the drone follows the car.\n\nPaddy Galloway (2:36): Most viral videos fall into at least one of these themes: money related, reaction based, pranks, challenges, drama, or featuring other popular YouTubers in the title or in a collaboration. What MrBeast does that is clever is blend multiple themes into one video. Example: Last YouTuber to Leave Wins $100,000, a collaboration with many popular YouTubers (37 million views): money-based, a challenge, and capturing everyone's reaction. He says you do not need 20 YouTubers and $100K; MrBeast figured this out early and his older small videos use the same method of blending popular formats. See where you can apply it to appeal to larger audiences.\n\nAprilynne Alter (11:38): Ryan Trahan's 30-day penny series (2022) combined a proven challenge (trading up from a penny, which he had done with success before) with a daily vlog format. Result: 311.2 million views combined, millions raised for Feeding America, fastest-growing YouTuber at the time. At that time daily vlogging was out of style and hyper-sensationalised challenges were growing stale; he took the best parts of each and made a challenge viewers could relate to, with surprises and suspense. Other mixes: Life of Reesa (tutorial plus cinematic vlog), Hot Ones (interview plus challenge), Mark Rober (challenges with breakdowns and commentary), Cleo Abram (breakdowns, vlogs, interviews). To choose a mix, go back to the value: to educate mix in tutorials or breakdowns, to connect personally mix in vlogs or commentary. Also break down what formats your favourite YouTubers use and why you enjoy them.\n\nGalloway (6:31): Ryan fused the daily vlog with the current optimised meta by making the series itself a high-stakes challenge. Galloway on the Red Bull video: he says it is not really a race, since the drone follows the car, and he was never more confident uploading a video. Alter: break down what formats your favourite YouTubers use and why you enjoy them.",
     "why": {
       "text": "Combining proven parts gives something new and fresh that is still backed by evidence.",
-      "basis": "creator"
+      "basis": "creator",
+      "sources": [
+        {
+          "video": "L9CO1FcRHCM",
+          "speaker": "Paddy Galloway",
+          "at": "22:07",
+          "quote": "Um and I think that planted a seed"
+        },
+        {
+          "video": "JJ-ogw8AZ3o",
+          "speaker": "Paddy Galloway",
+          "at": "2:36",
+          "quote": "the really clever thing mr beast does though is the fact that he blends multiple different viral themes into one video"
+        },
+        {
+          "video": "BSx1r5kj_OE",
+          "speaker": "Aprilynne Alter",
+          "at": "11:38",
+          "quote": "One of the most effective ways they do that is by combining formats."
+        }
+      ]
     },
     "sources": [
       {
@@ -1890,6 +1918,30 @@
         "speaker": "Hayden Hillier-Smith",
         "at": "4:56",
         "quote": "good ideas are two to three previous ideas that are stitched together"
+      },
+      {
+        "video": "L9CO1FcRHCM",
+        "speaker": "Paddy Galloway",
+        "at": "22:07",
+        "quote": "Um and I think that planted a seed"
+      },
+      {
+        "video": "JJ-ogw8AZ3o",
+        "speaker": "Paddy Galloway",
+        "at": "2:36",
+        "quote": "the really clever thing mr beast does though is the fact that he blends multiple different viral themes into one video"
+      },
+      {
+        "video": "BSx1r5kj_OE",
+        "speaker": "Aprilynne Alter",
+        "at": "11:38",
+        "quote": "One of the most effective ways they do that is by combining formats."
+      },
+      {
+        "video": "EYah62QBLCQ",
+        "speaker": "Paddy Galloway",
+        "at": "6:31",
+        "quote": "ryan has fused the daily vlog with the current optimized meta"
       }
     ],
     "evidence": "B",
@@ -1915,10 +1967,23 @@
     "concept": "ideas",
     "rule": "Compare your niche with other niches whose viewers share the same reason to watch, and bring over a pattern that wins there and is missing in yours.",
     "short": "Borrow winning patterns from niches with the same viewer intent.",
-    "detail": "Trinder (same viewers or similar intent; you can only spot a gap by comparison; check that the pattern is distinct and see why it works), Galloway (a client stuck at 1,500 to 11,000 views took the hour, 10 hour, 100 hour exposure format from a haircut video, 1.something million views, about 300 times his average; Ramit Sethi borrowed from fitness and diet), Cannell (some of the best ideas come outside your niche), Thomas (Dream 10: competitors on the same topic; Model 10: channels with the same style on other topics; pick competitive niches). Evidence A because several speakers give numbers.\n\nJake Trinder (36:16): The topic comes from your niche, but the way you frame it usually comes from a wider view of YouTube. Compare your niche with the whole platform and with niches whose viewers share age, job, behaviour, and above all the intent behind the view (why they watch, what they want underneath). Look for a distinct pattern in titles, thumbnail styles, language and video structures that wins there and is not yet done in your niche. Sometimes you copy something that works in your niche and make it better, but usually you look for what everyone else is missing. Trinder says you can only spot a gap by comparison, and that his team can do it because they run many channels and have a research team.\n\nJake Trinder (32:23): Two cases. Same viewers: in a Facebook ads niche the viewers are businesses, so a pattern that works in the general business niche can be taken over directly. Similar viewers: YouTube growth viewers are mostly not businesses, but they want to grow for the same reasons businesses want ads to scale, which is achievement, success and a brand. So the intent is the same and the same things grab attention. He says you must check that the pattern is distinct and then see why it works.\n\nJake Trinder (1:51:14): Research other niches first, then your own with the same process (outstanding videos, successful channels). Use what you learned to guess gaps. Common case: find a title that worked elsewhere, take it to your niche because you understand why it worked for those viewers and that the same reason applies to your viewers, and do the same for the thumbnail. The topic comes from demand you validated in your niche.\n\nSean Cannell (1:57): The third mistake is only studying creators in your own niche. The viral storytelling framework of a fitness creator might be the perfect inspiration for a tech channel, or vice versa. When searching later he says to look for outliers in your niche or even outside of it.\n\nJake Thomas (29:56): One of the first things he does when starting a channel or working with somebody. The Dream 10 are competitors talking about the same topics. The Model 10 have the same content style (talking head, education, vlog, faceless) but talk about different things, and that is where he gets a lot of inspiration. Pretty much any question about YouTube (how long intros should be, what thumbnails look like, how to monetize, how long videos should be) can be answered from the Dream 10 or Model 10. Choose competitive niches (finance, entrepreneurship, fitness) rather than a niche like basket weaving where one channel wins only because it has no competition; pick channels adjacent to yours, a few steps ahead, with the same style. Jay adds: use the Apple podcast chart categories to see how niches are segmented.\n\nPaddy Galloway (13:42): His company is called Outlier Strategy. He uses tools like ViewStats to find videos across multiple niches that are three or four times the channel average, which is how they define an outlier. Do not limit yourself to your own niche (a finance channel only looking at finance): Ramit Sethi's channel took big inspiration from fitness and diet channels, because both teach self-improvement. Think of adjacent niches: for fishing, golf, since it is a similar demographic, gear-heavy, with a lot of skill. A client stuck at 1,500 to 11,000 views took a format from a different category (an hour, 10 hour, 100 hour exposure photo, like a 10 second versus 10 hour haircut idea) and got 1.something million views, about 300 times his average. The pattern is 'you've been lied to' going from dodo to finance.\n\nJake Trinder (18:23): Videos have distinct structures that work too. Find what works across YouTube, then see what nobody is doing in your niche; he says most people in business niches are bad at YouTube.",
+    "detail": "Trinder (same viewers or similar intent; you can only spot a gap by comparison; check that the pattern is distinct and see why it works), Galloway (a client stuck at 1,500 to 11,000 views took the hour, 10 hour, 100 hour exposure format from a haircut video, 1.something million views, about 300 times his average; Ramit Sethi borrowed from fitness and diet), Cannell (some of the best ideas come outside your niche), Thomas (Dream 10: competitors on the same topic; Model 10: channels with the same style on other topics; pick competitive niches). Evidence A because several speakers give numbers.\n\nJake Trinder (36:16): The topic comes from your niche, but the way you frame it usually comes from a wider view of YouTube. Compare your niche with the whole platform and with niches whose viewers share age, job, behaviour, and above all the intent behind the view (why they watch, what they want underneath). Look for a distinct pattern in titles, thumbnail styles, language and video structures that wins there and is not yet done in your niche. Sometimes you copy something that works in your niche and make it better, but usually you look for what everyone else is missing. Trinder says you can only spot a gap by comparison, and that his team can do it because they run many channels and have a research team.\n\nJake Trinder (32:23): Two cases. Same viewers: in a Facebook ads niche the viewers are businesses, so a pattern that works in the general business niche can be taken over directly. Similar viewers: YouTube growth viewers are mostly not businesses, but they want to grow for the same reasons businesses want ads to scale, which is achievement, success and a brand. So the intent is the same and the same things grab attention. He says you must check that the pattern is distinct and then see why it works.\n\nJake Trinder (1:51:14): Research other niches first, then your own with the same process (outstanding videos, successful channels). Use what you learned to guess gaps. Common case: find a title that worked elsewhere, take it to your niche because you understand why it worked for those viewers and that the same reason applies to your viewers, and do the same for the thumbnail. The topic comes from demand you validated in your niche.\n\nSean Cannell (1:57): The third mistake is only studying creators in your own niche. The viral storytelling framework of a fitness creator might be the perfect inspiration for a tech channel, or vice versa. When searching later he says to look for outliers in your niche or even outside of it.\n\nJake Thomas (29:56): One of the first things he does when starting a channel or working with somebody. The Dream 10 are competitors talking about the same topics. The Model 10 have the same content style (talking head, education, vlog, faceless) but talk about different things, and that is where he gets a lot of inspiration. Pretty much any question about YouTube (how long intros should be, what thumbnails look like, how to monetize, how long videos should be) can be answered from the Dream 10 or Model 10. Choose competitive niches (finance, entrepreneurship, fitness) rather than a niche like basket weaving where one channel wins only because it has no competition; pick channels adjacent to yours, a few steps ahead, with the same style. Jay adds: use the Apple podcast chart categories to see how niches are segmented.\n\nPaddy Galloway (13:42): His company is called Outlier Strategy. He uses tools like ViewStats to find videos across multiple niches that are three or four times the channel average, which is how they define an outlier. Do not limit yourself to your own niche (a finance channel only looking at finance): Ramit Sethi's channel took big inspiration from fitness and diet channels, because both teach self-improvement. Think of adjacent niches: for fishing, golf, since it is a similar demographic, gear-heavy, with a lot of skill. A client stuck at 1,500 to 11,000 views took a format from a different category (an hour, 10 hour, 100 hour exposure photo, like a 10 second versus 10 hour haircut idea) and got 1.something million views, about 300 times his average. The pattern is 'you've been lied to' going from dodo to finance.\n\nJake Trinder (18:23): Videos have distinct structures that work too. Find what works across YouTube, then see what nobody is doing in your niche; he says most people in business niches are bad at YouTube.\n\nFolded from FS27 (formats-series): Borrow a format that already works in another niche and bring it to yours.\n\nGalloway: look at adjacent niches and ask which format they use that nobody in yours does yet. His golf example is a $1 vs $10 vs $100 golf club. The Milky Way video was built on a format that worked for others, like the 5 minute haircut vs 50 minute haircut. A format taken from your own niche invites 'I did that first', but one from another niche feels fresh. Colin and Samir call it the magician's rule: the magician does not need new tricks, only to show the tricks to audiences who have not seen them. His 731 Woodworks example: woodworking is all about tools, but many of its videos use viral formats (testing hacks, '99% of woodworkers get this wrong', a tool 'illegal in seven and a half states', the most expensive tool in the world), so the hardcore topic reaches hobbyists too.\n\nPaddy Galloway (15:20): Paddy says a creator is not limited to formats in their own niche. Instead of only looking at other golf channels, look at adjacent niches and ask which format they use that nobody in yours does yet, such as a one dollar versus ten dollar versus hundred dollar golf club. The Milky Way video was built on a format that had worked for others, like a 5 minute haircut versus a 50 minute haircut. Much of his consulting success is just seeing what works across niches and adapting it. Taking a format from your own niche invites 'I did that first', but a format imported from another niche feels fresh. Colin and Samir call this being a magician: a magician told them he does not need new tricks, only to show his tricks to audiences who haven't seen them.\n\nPaddy Galloway (24:36): Example: the 731 Woodworks channel. Woodworking looks like a niche you cannot make viral because it is all about tools, but many of his videos use viral formats: testing woodworking hacks, 99% of woodworkers get this thing wrong, this tool is now illegal in seven and a half states, the most expensive woodworking tool in the world, comparing a famous saw to a 500 dollar saw. The core is hardcore woodworkers, but the topics are made interesting to hobbyists and people who like making things. Instead of reviewing a specific saw model, the video says this tool is so good it should be illegal.",
     "why": {
       "text": "The reason for watching decides what makes someone click, so a pattern that works for the same intent will probably work in your niche, and your competitors do not see it.",
-      "basis": "creator"
+      "basis": "creator",
+      "sources": [
+        {
+          "video": "L9CO1FcRHCM",
+          "speaker": "Paddy Galloway",
+          "at": "15:20",
+          "quote": "Like is there other niches where you could take formats from that?"
+        },
+        {
+          "video": "HEiAiPGatwc",
+          "speaker": "Paddy Galloway",
+          "at": "24:36"
+        }
+      ]
     },
     "sources": [
       {
@@ -1960,6 +2025,17 @@
         "speaker": "Jake Trinder",
         "at": "18:23",
         "quote": "Then, you apply that same research process in order to find what's working on YouTube in the terms of title formats, thumbnail formats as well, even video structures,"
+      },
+      {
+        "video": "L9CO1FcRHCM",
+        "speaker": "Paddy Galloway",
+        "at": "15:20",
+        "quote": "Like is there other niches where you could take formats from that?"
+      },
+      {
+        "video": "HEiAiPGatwc",
+        "speaker": "Paddy Galloway",
+        "at": "24:36"
       }
     ],
     "evidence": "A",
@@ -1975,7 +2051,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "TH14"
+    ],
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT"
@@ -2909,10 +2987,18 @@
     "concept": "ideas",
     "rule": "Study the whole vertical before you enter it: hosts, length, titles, thumbnails, openings, formats, comments and sponsors, and look for the frustrations nobody covers.",
     "short": "Study the whole vertical and find what nobody covers.",
-    "detail": "Colin and Samir (the process of Matt Pat and Stephany: watch everything, colours, length, posting rate, opening lines, whether titles include punctuation; screenshot thumbnails and comments on a slide deck; their Airbnb-with-an-activity example found from a too-niche weekend-trips idea), Cannell (look up competitor videos on the topic: length, thumbnails, titles, content, how yours will differ; Sun Tzu), Ed (none of the competition covered his viewers' frustrations; the result also depended on a less competitive niche and years of skill).\n\nColin and Samir (8:15): From Matt Pat and Stephany's process, the most uptight launch process they heard of: watch everything in the vertical, understand how hosts talk to the audience, the colors, how long the episodes are, how often they post, opening lines, theme song or not, whether titles include punctuation, whether thumbnails have a white stroke around heads. Then decide: can we play here, where are people not saying what we want to say, are there enough collaborators to be part of a community. Then come up with a year's worth of content titles and log lines, about 100; with fewer than 100 you do not have enough content to launch. Also a couple of thumbnail mocks. It is like a market or niche analysis for any business.\n\nColin and Samir (10:19): Build the equivalent of a Pinterest board in a slide deck: screenshot a ton of thumbnails on one page; screenshot comments (positive and negative, what people like and dislike, and the most commented comments that drive conversation); look at first 7 seconds and first 30 second scripts in the niche, how people open videos (cooking example). Do not be afraid to start extremely niche. Screenshot every brand partner and sponsor in these videos to see common sponsors (a cookware brand sponsoring many cooking videos), which matters if you optimize for money. Look for common formats (this versus that, cooking challenges). Do it across mobile, connected TV and desktop. Example: Colin wanted weekend trips from LA, found it too niche with no real community, followed it to Ryan Trahan's Airbnb videos (20 million views) and landed on a channel about interesting Airbnbs with an activity, a tour of the house and then the activity.\n\nSean Cannell (4:53): For a video on fishing lures, look at what other videos exist: how long they are, what their thumbnails and titles look like, what the content is, and what you can learn. Think about how your video will be different and your unique take. He quotes Sun Tzu, every battle is won before it is fought: time spent on strategy, reverse engineering and research is winning the battle before it starts, so when you record you do it with more intentionality, insight and strategy.\n\nEd (Film Booth) (5:47): He researched other channels in the niche: what types of videos they made, how they produced content, what questions people asked in the comments. He found that none of the competition targeted the frustrations on his spreadsheet and he could not find one video about what he wanted to talk about. That means either there is zero market for the idea, or the more exciting option that he found a gap, because if there is some level of demand it might be a winner.\n\nEd (Film Booth) (10:17): He says that if he had not found the gap in the research phase this would not have happened as fast, which is why you should do the research. But the niche was far less competitive than Film Booth, where he competes with creators like Peter McKinnon, and he has been making videos for years, since age 14, so he did not need to learn to film, write, edit, produce and present before getting the retention and click through rates this needs. YouTube is not a level playing field, so learn to make the best videos you can.",
+    "detail": "Colin and Samir (the process of Matt Pat and Stephany: watch everything, colours, length, posting rate, opening lines, whether titles include punctuation; screenshot thumbnails and comments on a slide deck; their Airbnb-with-an-activity example found from a too-niche weekend-trips idea), Cannell (look up competitor videos on the topic: length, thumbnails, titles, content, how yours will differ; Sun Tzu), Ed (none of the competition covered his viewers' frustrations; the result also depended on a less competitive niche and years of skill).\n\nColin and Samir (8:15): From Matt Pat and Stephany's process, the most uptight launch process they heard of: watch everything in the vertical, understand how hosts talk to the audience, the colors, how long the episodes are, how often they post, opening lines, theme song or not, whether titles include punctuation, whether thumbnails have a white stroke around heads. Then decide: can we play here, where are people not saying what we want to say, are there enough collaborators to be part of a community. Then come up with a year's worth of content titles and log lines, about 100; with fewer than 100 you do not have enough content to launch. Also a couple of thumbnail mocks. It is like a market or niche analysis for any business.\n\nColin and Samir (10:19): Build the equivalent of a Pinterest board in a slide deck: screenshot a ton of thumbnails on one page; screenshot comments (positive and negative, what people like and dislike, and the most commented comments that drive conversation); look at first 7 seconds and first 30 second scripts in the niche, how people open videos (cooking example). Do not be afraid to start extremely niche. Screenshot every brand partner and sponsor in these videos to see common sponsors (a cookware brand sponsoring many cooking videos), which matters if you optimize for money. Look for common formats (this versus that, cooking challenges). Do it across mobile, connected TV and desktop. Example: Colin wanted weekend trips from LA, found it too niche with no real community, followed it to Ryan Trahan's Airbnb videos (20 million views) and landed on a channel about interesting Airbnbs with an activity, a tour of the house and then the activity.\n\nSean Cannell (4:53): For a video on fishing lures, look at what other videos exist: how long they are, what their thumbnails and titles look like, what the content is, and what you can learn. Think about how your video will be different and your unique take. He quotes Sun Tzu, every battle is won before it is fought: time spent on strategy, reverse engineering and research is winning the battle before it starts, so when you record you do it with more intentionality, insight and strategy.\n\nEd (Film Booth) (5:47): He researched other channels in the niche: what types of videos they made, how they produced content, what questions people asked in the comments. He found that none of the competition targeted the frustrations on his spreadsheet and he could not find one video about what he wanted to talk about. That means either there is zero market for the idea, or the more exciting option that he found a gap, because if there is some level of demand it might be a winner.\n\nEd (Film Booth) (10:17): He says that if he had not found the gap in the research phase this would not have happened as fast, which is why you should do the research. But the niche was far less competitive than Film Booth, where he competes with creators like Peter McKinnon, and he has been making videos for years, since age 14, so he did not need to learn to film, write, edit, produce and present before getting the retention and click through rates this needs. YouTube is not a level playing field, so learn to make the best videos you can.\n\nFolded from FS51 (formats-series): Before starting a channel, study the whole vertical and plan a year of titles and log lines.\n\nColin and Samir research every vertical before going in and watch everything in it: how hosts talk to the audience, colours, episode length, how often they post, opening lines, theme song, what titles include, punctuation in titles, white strokes around heads in thumbnails. Then they ask whether they can play in the space, where people are not saying what they want to say, and whether there are enough collaborators for a community. Then they write a year of titles and log lines, about 100.\n\nColin and Samir (4:15): Their channel launch process is very prepared. They research every vertical and watch everything in it: how hosts talk to the audience, the colors, episode length, how often they post, opening lines, whether there is a theme song, what titles include, whether titles use punctuation, whether thumbnails have a white stroke around heads. Then they ask whether they can play in the space, where people are not saying the things they want to say, and whether there are enough collaborators to be part of a community. Then they write a year's worth of content titles and log lines, about 100.",
     "why": {
       "text": "You gain audience inside a pre-existing community, so you need its visual language and tone. A gap with some demand could be a winner.",
-      "basis": "creator"
+      "basis": "creator",
+      "sources": [
+        {
+          "video": "8XSssH3B_Dk",
+          "speaker": "Colin and Samir",
+          "at": "4:15",
+          "quote": "we research every vertical that we go into"
+        }
+      ]
     },
     "sources": [
       {
@@ -2944,6 +3030,12 @@
         "speaker": "Film Booth",
         "at": "10:17",
         "quote": "that's why you should do the research right"
+      },
+      {
+        "video": "8XSssH3B_Dk",
+        "speaker": "Colin and Samir",
+        "at": "4:15",
+        "quote": "we research every vertical that we go into"
       }
     ],
     "evidence": "C",
@@ -3166,7 +3258,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "FS5"
+    ],
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT"
@@ -3176,10 +3270,24 @@
     "concept": "ideas",
     "rule": "Start with a narrow niche or sub-niche and expand from the core; frame each video broadly but keep the lane narrow.",
     "short": "Narrow lane, broad framing; expand outward from the core.",
-    "detail": "Galloway (his music channels started with French deep hip-hop and drum and bass, then grew to nearby genres; most channels at 100K to a million views a video started more niche; James Jani is survivorship bias), Channel Makers (focus on one or two aspects and become the go-to resource), Nate Black (deep niche viewers see small channels' videos), Ritchie (salsa videos, not just dance videos). The tension with broad appeal is resolved here: the lane is narrow, the framing of each title is broad.\n\nPaddy Galloway (37:36): His 12-step plan for growing a channel in 12 months has three phases: establishment, improvements, optimization. In establishment, it has always worked better for him to focus narrow at the core first and expand over time. You cannot start broad and then go narrow because that alienates viewers. It is also easier to get traction in a smaller niche. His music channels started with a very specific sub-genre (French deep hip-hop, drum and bass), then expanded to nearby genres like monkey bars, each overlapping the last. Most channels now at 100K to a million views a video started more niche. Starting broad and hitting right away (James Jani, whose first videos got millions) is the exception and survivorship bias.\n\nChannel Makers host (4:34): The example channel covers sleep, generational trauma, OCD, narcissism, borderline personality disorder and more, all under mental and emotional health. He says that is okay because they tie together, but he would focus on a couple or maybe one of these aspects of mental health and become the go-to resource for it.\n\nNate Black (6:29): Nate's theory: if you watch a lot of videos in one niche in a row and go back to the home feed, small channels with videos of 15 views pop up. So the deeper an audience member is into a niche, the more likely the algorithm shows them smaller channels' videos in that niche, which is one argument for niching down.\n\nRenee Ritchie (3:33): YouTube uses large language models that can hold many parameters and understand more parts of a video, including scripts and details. Renee uses Todd Beaupre's analogy: before, YouTube knew how to follow a recipe, now it is learning how to cook. A video has many nuanced topics, and serving similar videos that a viewer doesn't like shows up as low CTR for the creator. Now they can tell a viewer likes these specific ingredients, not just this kind of food, and give much more specific videos. Example: do you like dance videos or salsa, and recommend salsa. She says it is a viewer side change, more precision, with a better audience fit for the creator, and does not say creators must change strategy.",
+    "detail": "Galloway (his music channels started with French deep hip-hop and drum and bass, then grew to nearby genres; most channels at 100K to a million views a video started more niche; James Jani is survivorship bias), Channel Makers (focus on one or two aspects and become the go-to resource), Nate Black (deep niche viewers see small channels' videos), Ritchie (salsa videos, not just dance videos). The tension with broad appeal is resolved here: the lane is narrow, the framing of each title is broad.\n\nPaddy Galloway (37:36): His 12-step plan for growing a channel in 12 months has three phases: establishment, improvements, optimization. In establishment, it has always worked better for him to focus narrow at the core first and expand over time. You cannot start broad and then go narrow because that alienates viewers. It is also easier to get traction in a smaller niche. His music channels started with a very specific sub-genre (French deep hip-hop, drum and bass), then expanded to nearby genres like monkey bars, each overlapping the last. Most channels now at 100K to a million views a video started more niche. Starting broad and hitting right away (James Jani, whose first videos got millions) is the exception and survivorship bias.\n\nChannel Makers host (4:34): The example channel covers sleep, generational trauma, OCD, narcissism, borderline personality disorder and more, all under mental and emotional health. He says that is okay because they tie together, but he would focus on a couple or maybe one of these aspects of mental health and become the go-to resource for it.\n\nNate Black (6:29): Nate's theory: if you watch a lot of videos in one niche in a row and go back to the home feed, small channels with videos of 15 views pop up. So the deeper an audience member is into a niche, the more likely the algorithm shows them smaller channels' videos in that niche, which is one argument for niching down.\n\nRenee Ritchie (3:33): YouTube uses large language models that can hold many parameters and understand more parts of a video, including scripts and details. Renee uses Todd Beaupre's analogy: before, YouTube knew how to follow a recipe, now it is learning how to cook. A video has many nuanced topics, and serving similar videos that a viewer doesn't like shows up as low CTR for the creator. Now they can tell a viewer likes these specific ingredients, not just this kind of food, and give much more specific videos. Example: do you like dance videos or salsa, and recommend salsa. She says it is a viewer side change, more precision, with a better audience fit for the creator, and does not say creators must change strategy.\n\nFolded from FS2 (formats-series): Start narrow and expand outward over time; you cannot start broad and then go narrow.\n\nGalloway and Craig agree: the biggest topics are the most competitive, so the way in is a small one. Galloway's examples are Forest Galante and a stack of e-commerce operators before wider business operators. Craig adds a three-way test for the first niche: passion, proficiency and profit.\n\nPaddy Galloway (32:01): The biggest and most competitive topics are not where to start. Nearly every channel he has grown to massive size started in something small and expanded. Example: Forest Galante, now the most viewed wildlife channel, signed at 20 to 30,000 views a video in 2023. His niche within the niche of wildlife was extinct animals (lizards, dangerous animals, thylacines, the Tasmanian tiger). Now the channel does private tours of big zoos and videos with big cats, at millions of views, but did not start that way. The host agrees: start with deep, narrow e-commerce operators, then CPG operators, then expand to business operators.\n\nCraig (0:30): His mistake was making random videos about one thing one day and another the next, all under his own name, hoping people would like all of it. That did not work and he had to get clear on his channel topic. If you focus at least at first on a specific target audience, it is a lot easier to know who you are making videos for and what your next video should be. If starting today he would look for the intersection of passion (what you love talking about), proficiency (what you actually have experience in and can speak to with authority) and profit (what you could make money on, if you see YouTube as a business model).",
     "why": {
       "text": "Narrow is easier to get traction in, deeply niche viewers are shown small channels more, and YouTube now recommends on finer tastes. Going broad then narrow alienates viewers.",
-      "basis": "creator"
+      "basis": "creator",
+      "sources": [
+        {
+          "video": "Z2uoA3bhJT0",
+          "speaker": "Paddy Galloway",
+          "at": "32:01",
+          "quote": "You can start narrow and just gradually expand and grow outwards and grow outwards and grow outwards."
+        },
+        {
+          "video": "EiXCGhoA7jo",
+          "speaker": "Think Media",
+          "at": "0:30",
+          "quote": "if you can focus at least at first on a specific target audience, it's going to be a lot easier to figure out who you're making videos for and what your next video should even be to begin with"
+        }
+      ]
     },
     "sources": [
       {
@@ -3205,6 +3313,18 @@
         "speaker": "Rene Ritchie",
         "at": "3:33",
         "quote": "Now, we understand you like salsa, we're giving you salsa videos."
+      },
+      {
+        "video": "Z2uoA3bhJT0",
+        "speaker": "Paddy Galloway",
+        "at": "32:01",
+        "quote": "You can start narrow and just gradually expand and grow outwards and grow outwards and grow outwards."
+      },
+      {
+        "video": "EiXCGhoA7jo",
+        "speaker": "Think Media",
+        "at": "0:30",
+        "quote": "if you can focus at least at first on a specific target audience, it's going to be a lot easier to figure out who you're making videos for and what your next video should even be to begin with"
       }
     ],
     "evidence": "B",
@@ -3538,10 +3658,30 @@
     "concept": "ideas",
     "rule": "Write a rough title and thumbnail sketch at the idea gate, and drop an idea whose promise has no clear picture or clickable title.",
     "short": "Rough title and thumbnail sketch at the idea gate; no picture, no idea.",
-    "detail": "Galloway (if you cannot make a clickable title and thumbnail it is not an idea, it removes about two thirds of ideas; one-page idea slide with rough thumbnail, title, why it will work, log line), Alter (no curiosity gap for the thumbnail means the idea is not strong), Harris (two or three packaging designs while deciding the story; the packaging is one thing he knows he will answer), Dorman (close your eyes, imagine clicking, type the title, draw the thumbnail; about 50% of the time it works). Our change: final art waits for the cut and uses a real frame.\n\nPaddy Galloway (2:36): Packaging means title and thumbnail. If you cannot make a title and thumbnail that is clickable for your audience, it is not an idea anymore. People say they have an amazing, funny idea and just cannot make a thumbnail for it; his answer is that then it is not a good YouTube idea. It needs to tick that box: be very clickable, with a clear thumbnail around it.\n\nAprilynne Alter (6:30): She says she often hears 'I have an amazing idea, it's going to be so funny, I just can't think of a thumbnail', and answers that then it is not a good YouTube idea. The best thumbnails come from killer video ideas. Once you are 90 percent sure you have a curiosity gap you have the foundation for the thumbnail.\n\nPaddy Galloway (23:19): The third trait of viral videos: easy to convey in title and thumbnail. Many interesting ideas are hard to convey in a title and thumbnail, and then they are just interesting things, not great ideas. He gets annoyed at YouTubers who say they have an amazing idea but find it hard to thumbnail; in his view then they do not have an amazing idea.\n\nJohnny Harris (9:45): He makes two or three packaging designs while deciding what story to tell and asks whether it has the staying power to be clickable. The packaging does not define the story, it defines one thing he knows he will answer. His Saudi Arabia video was planned around one question, why is Saudi Arabia building a futuristic city in the desert, which he calls a direct line and a billboard. He can figure out why someone would watch 30 minutes, but the hard part is why they would click. He says a few million people need to be interested in the topic.\n\nJon Dorman (6:28): He closes his eyes for several minutes and envisions clicking on a video to watch: what makes that video so intriguing that he clicks, and what is the title and thumbnail he sees. When the title comes he types it out and draws the thumbnail. It works about 50 percent of the time; if the title does not look or feel right he repeats. When he is about 90 percent sure the idea, title and thumbnail are killer, he moves to making the video.\n\nPaddy Galloway (1:00:56): On a one-pager: a rough thumbnail sketch, a rough title, the Y square (one, two or three points on why this video will work) and the log line of roughly what the video is about. He can do 10 one-pagers in an hour or two. Ideas are the source of views and momentum for a whole channel, so an hour or two is worth it.",
+    "detail": "Galloway (if you cannot make a clickable title and thumbnail it is not an idea, it removes about two thirds of ideas; one-page idea slide with rough thumbnail, title, why it will work, log line), Alter (no curiosity gap for the thumbnail means the idea is not strong), Harris (two or three packaging designs while deciding the story; the packaging is one thing he knows he will answer), Dorman (close your eyes, imagine clicking, type the title, draw the thumbnail; about 50% of the time it works). Our change: final art waits for the cut and uses a real frame.\n\nPaddy Galloway (2:36): Packaging means title and thumbnail. If you cannot make a title and thumbnail that is clickable for your audience, it is not an idea anymore. People say they have an amazing, funny idea and just cannot make a thumbnail for it; his answer is that then it is not a good YouTube idea. It needs to tick that box: be very clickable, with a clear thumbnail around it.\n\nAprilynne Alter (6:30): She says she often hears 'I have an amazing idea, it's going to be so funny, I just can't think of a thumbnail', and answers that then it is not a good YouTube idea. The best thumbnails come from killer video ideas. Once you are 90 percent sure you have a curiosity gap you have the foundation for the thumbnail.\n\nPaddy Galloway (23:19): The third trait of viral videos: easy to convey in title and thumbnail. Many interesting ideas are hard to convey in a title and thumbnail, and then they are just interesting things, not great ideas. He gets annoyed at YouTubers who say they have an amazing idea but find it hard to thumbnail; in his view then they do not have an amazing idea.\n\nJohnny Harris (9:45): He makes two or three packaging designs while deciding what story to tell and asks whether it has the staying power to be clickable. The packaging does not define the story, it defines one thing he knows he will answer. His Saudi Arabia video was planned around one question, why is Saudi Arabia building a futuristic city in the desert, which he calls a direct line and a billboard. He can figure out why someone would watch 30 minutes, but the hard part is why they would click. He says a few million people need to be interested in the topic.\n\nJon Dorman (6:28): He closes his eyes for several minutes and envisions clicking on a video to watch: what makes that video so intriguing that he clicks, and what is the title and thumbnail he sees. When the title comes he types it out and draws the thumbnail. It works about 50 percent of the time; if the title does not look or feel right he repeats. When he is about 90 percent sure the idea, title and thumbnail are killer, he moves to making the video.\n\nPaddy Galloway (1:00:56): On a one-pager: a rough thumbnail sketch, a rough title, the Y square (one, two or three points on why this video will work) and the log line of roughly what the video is about. He can do 10 one-pagers in an hour or two. Ideas are the source of views and momentum for a whole channel, so an hour or two is worth it.\n\nFolded from TH70 (thumbnails): Sketch the title and thumbnail before you film, and drop the video idea if you cannot get a good one.\n\nMrBeast (5wvmDSMH9AM 7:57): they sketch thumbnails beforehand to see if they like it. An upcoming video where people keep a hand on a jet: the question is how to show a jet and also show people, since people are small and must be visible. Many creators film first, then dislike the thumbnail and are too deep to fix it. He would rather have the existential crisis before filming. He spends hundreds of hours on packaging before making the video. 70 percent of the ideas in a pitch session were shut down because they could not come up with a thumbnail (his example: genius versus 100 people, what the heck is the thumbnail?). Even if the title was good, people do not click, they do not watch.\n\nFolded from TI8 (titles): Use the title and thumbnail to test the idea: if you cannot picture them or find one strong reason to click, drop the idea.\n\nGalloway on Mark Rober: if he cannot visualise the title and thumbnail he does not even start filming. Galloway says all of Mark's recent uploads follow four criteria: an extreme element, new viewers, previously proven, and title and thumbnail visualised. Leo: you still need to make the title and thumbnail so you can judge the idea. For it to be a good idea there must be at least one very compelling reason to click, and if you cannot find one, do not use the idea. His good example is the liquid sand video: you want to see what liquid sand looks like moving around, how it works and what it is like to swim in. For Terraria players the reason is that they love to know about new features, so a video on the new Oasis is interesting. The reason to watch cannot need a bunch of rationalisation, or it is a weak reason. Nobody cares about your video until you give a solid reason to watch it. The title is the best opportunity to give that reason. His usual way is titling as a question, and another good way is to give extra context about the video, but the reason must still be clear.",
     "why": {
       "text": "A video nobody clicks does not get watched, however good the idea is on paper. The thumbnail can only show a gap that the idea itself contains.",
-      "basis": "creator"
+      "basis": "creator",
+      "sources": [
+        {
+          "video": "5wvmDSMH9AM",
+          "speaker": "MrBeast",
+          "at": "7:57",
+          "quote": "Usually sketch out the thumbnails."
+        },
+        {
+          "video": "WYXEJ7rDSM0",
+          "speaker": "Paddy Galloway",
+          "at": "2:56",
+          "quote": "mark has said if he can't visualize the title and thumbnail he doesn't even start filming"
+        },
+        {
+          "video": "9j68t0a39Jk",
+          "speaker": "Learn By Leo",
+          "at": "2:36",
+          "quote": "nobody cares about your video until you give a solid reason to watch it"
+        }
+      ]
     },
     "sources": [
       {
@@ -3579,6 +3719,24 @@
         "speaker": "Paddy Galloway",
         "at": "1:00:56",
         "quote": "I always like to do this thing which I call the onepage idea development"
+      },
+      {
+        "video": "5wvmDSMH9AM",
+        "speaker": "MrBeast",
+        "at": "7:57",
+        "quote": "Usually sketch out the thumbnails."
+      },
+      {
+        "video": "WYXEJ7rDSM0",
+        "speaker": "Paddy Galloway",
+        "at": "2:56",
+        "quote": "mark has said if he can't visualize the title and thumbnail he doesn't even start filming"
+      },
+      {
+        "video": "9j68t0a39Jk",
+        "speaker": "Learn By Leo",
+        "at": "2:36",
+        "quote": "nobody cares about your video until you give a solid reason to watch it"
       }
     ],
     "evidence": "B",
@@ -3594,7 +3752,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "TI7"
+    ],
     "checkable": "judge",
     "stage": "Idea",
     "verdict": "ADAPT",
@@ -4189,7 +4349,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "SB49"
+    ],
     "checkable": "none",
     "stage": "Cut",
     "verdict": "ADAPT",
@@ -4665,13 +4827,13 @@
         "how": "Same test."
       }
     },
-    "status": "testing",
+    "status": "merged",
     "related": [],
     "checkable": "none",
     "stage": "none",
     "verdict": "ADOPT",
-    "alias": "R72",
-    "measure": "Multi-language audio after the first video with real traffic; a dubbed AI voice may need the synthetic-content box, in hypotheses.md."
+    "measure": "Multi-language audio after the first video with real traffic; a dubbed AI voice may need the synthetic-content box, in hypotheses.md.",
+    "mergedInto": "AU17"
   },
   {
     "id": "ID91",

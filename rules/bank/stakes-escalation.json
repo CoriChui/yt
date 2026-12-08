@@ -451,7 +451,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "HK35"
+    ],
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT"
@@ -655,11 +657,12 @@
         "fit": "yes"
       }
     },
-    "status": "active",
+    "status": "merged",
     "related": [],
     "checkable": "script",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "mergedInto": "SS36"
   },
   {
     "id": "SE16",
@@ -737,14 +740,16 @@
     "evidence": "C",
     "formats": {
       "build": {
-        "fit": "yes"
+        "fit": "adapt",
+        "how": "Only real reactions from the record (typed words, decisions, counts, times). Never written feelings (AGENTS.md Honesty)."
       },
       "commentary": {
         "fit": "adapt",
-        "how": "Needs real setbacks; none invented."
+        "how": "Only real reactions from the record (typed words, decisions, counts, times). Never written feelings (AGENTS.md Honesty)."
       },
       "character": {
-        "fit": "yes"
+        "fit": "adapt",
+        "how": "Only real reactions from the record (typed words, decisions, counts, times). Never written feelings (AGENTS.md Honesty)."
       }
     },
     "status": "active",
@@ -836,7 +841,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "SS11"
+    ],
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT"
@@ -1076,7 +1083,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "PR12"
+    ],
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT"

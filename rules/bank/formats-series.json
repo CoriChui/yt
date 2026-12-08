@@ -121,11 +121,12 @@
         "how": "Start with one narrow story world."
       }
     },
-    "status": "active",
+    "status": "merged",
     "related": [],
     "checkable": "none",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "mergedInto": "ID58"
   },
   {
     "id": "FS3",
@@ -231,7 +232,7 @@
     "concept": "formats-series",
     "rule": "Keep every video inside one audience: topics that sound related often share few viewers, and mixed topics give YouTube mixed signals.",
     "short": "Stay in one audience; adjacent topics only, no wide contrasts.",
-    "detail": "Two sources, one claim. Galloway: people assume more audience overlap between topics than exists, so new categories should be adjacent, not crazy contrasts. Kallaway explains the mechanism: the algorithm builds a fit score for your channel from a sample group, and mixed topics blur it. The new-channel version from the Channel Makers hosts is in the principle on publishing often.\n\nPaddy Galloway (31:04): A big mistake, especially with entrepreneurs who have many interests, is assuming more overlap between topics than exists. Example: when he started at Red Bull in 2022, the channel mixed parkour, snowboarding, rock climbing, F1 and soccer; few people know and care about all of those athletes at once, and those who do work for Red Bull. Even within first-person shooters, he guesses only about 20 percent of regular Call of Duty players also regularly play Battlefield. A channel doing Counter-Strike, Battlefield and Call of Duty is three different things. Same in health: bodybuilding, yoga and stretching are different niches with different audience profiles. People are so dialed in on what they like that you cannot jump around as much as you think. New categories should be adjacent, not crazy contrasts.\n\nKallaway (6:16): To help the algorithm build a better fit score and find a stronger sample group, be intentionally precise and narrow in the topics you pick and how you position them. After a few similar videos in a row, the algorithm understands that your channel talks about X for avatar Y and knows who to go back to; the more the avatar group is the same over time the more confident it is. He calls this audience matching. Example of what goes wrong: three videos on tech, health trends and politics; a fourth video on health trends gets a blended fit score of tech, health and politics people, the sample data comes back weak and it flops. It means sometimes saying no to ideas that seem viral but would resonate with the wrong audience. Even one viral hit to an audience outside your core demo makes the next several videos have poor sample data. Beginners often spray and pray.\n\nChannel Makers hosts (7:52): on a brand new channel, YouTube tests small and keeps showing a video to people who watched similar ones. They say to stay centred on the topics you started with.",
+    "detail": "Two sources, one claim. Galloway: people assume more audience overlap between topics than exists, so new categories should be adjacent, not crazy contrasts. Kallaway explains the mechanism: the algorithm builds a fit score for your channel from a sample group, and mixed topics blur it. The new-channel version from the Channel Makers hosts is in the principle on publishing often.\n\nPaddy Galloway (31:04): A big mistake, especially with entrepreneurs who have many interests, is assuming more overlap between topics than exists. Example: when he started at Red Bull in 2022, the channel mixed parkour, snowboarding, rock climbing, F1 and soccer; few people know and care about all of those athletes at once, and those who do work for Red Bull. Even within first-person shooters, he guesses only about 20 percent of regular Call of Duty players also regularly play Battlefield. A channel doing Counter-Strike, Battlefield and Call of Duty is three different things. Same in health: bodybuilding, yoga and stretching are different niches with different audience profiles. People are so dialed in on what they like that you cannot jump around as much as you think. New categories should be adjacent, not crazy contrasts.\n\nKallaway (6:16): To help the algorithm build a better fit score and find a stronger sample group, be intentionally precise and narrow in the topics you pick and how you position them. After a few similar videos in a row, the algorithm understands that your channel talks about X for avatar Y and knows who to go back to; the more the avatar group is the same over time the more confident it is. He calls this audience matching. Example of what goes wrong: three videos on tech, health trends and politics; a fourth video on health trends gets a blended fit score of tech, health and politics people, the sample data comes back weak and it flops. It means sometimes saying no to ideas that seem viral but would resonate with the wrong audience. Even one viral hit to an audience outside your core demo makes the next several videos have poor sample data. Beginners often spray and pray.\n\nChannel Makers hosts (7:52): on a brand new channel, YouTube tests small and keeps showing a video to people who watched similar ones. They say to stay centred on the topics you started with.\n\nFolded from SB2 (style-brand): Keep a channel for one audience: mixed topics for different viewers confuse who the system should push the channel to.\n\nDefine who the channel is for as a north star, list the topics that fit, and be picky about the packaging of each. Treat the channel like a brand so viewers know what to expect.\n\nJake Trinder (1:57:59): Trinder says Neil Patel's channel is hit or miss. Some videos have good strategy (he did the new rules of SEO) but he also makes videos on completely different topics. Viewers who come through one video do not click on the others because those are for a different audience, and the algorithm is unsure who to push the channel to. Define who the channel is for as a north star, list the topics that fit under it, and be picky about the packaging of each.\n\nTodd Beaupre (23:34): If the same diners will like both topics, put them on the same channel. If the two have different value propositions (upscale omakase versus quick grab and go pasta), use a different brand. Make it easy for the audience to know whether to expect the same thing. But the system still works if you choose wrong: it recommends across channels from viewer overlap, and inside one channel it tells videos apart. If a viewer only watches your short content or only your accessibility topic, it focuses on that. This also holds for long-form with shorts, podcasts and live streams on one channel. Avoid black and white thinking.",
     "why": {
       "text": "Audiences are narrower than creators think, so jumping topics loses viewers. Mixed topics and avatars give mixed sample data, the algorithm gets confused and pushes the video less.",
       "basis": "creator",
@@ -247,6 +248,17 @@
           "speaker": "Kallaway",
           "at": "6:16",
           "quote": "All you have to do is consistently make videos about the same topic for the same audience avatar over and over and over."
+        },
+        {
+          "video": "UVsIqkkPLYU",
+          "speaker": "Jake Trinder",
+          "at": "1:57:59"
+        },
+        {
+          "video": "rHLjxrbXmmY",
+          "speaker": "Todd Beaupre",
+          "at": "23:34",
+          "quote": "The advice that we give around channels is really to align channels with audiences."
         }
       ]
     },
@@ -268,6 +280,17 @@
         "speaker": "Channel Makers",
         "at": "7:52",
         "quote": "you really just keep publishing but you want to stay kind kind of centered you want to stay kind of focused"
+      },
+      {
+        "video": "UVsIqkkPLYU",
+        "speaker": "Jake Trinder",
+        "at": "1:57:59"
+      },
+      {
+        "video": "rHLjxrbXmmY",
+        "speaker": "Todd Beaupre",
+        "at": "23:34",
+        "quote": "The advice that we give around channels is really to align channels with audiences."
       }
     ],
     "evidence": "B",
@@ -286,10 +309,14 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "ID57",
+      "SH3"
+    ],
     "checkable": "none",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "alias": "R8"
   },
   {
     "id": "FS6",
@@ -401,7 +428,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "TI49"
+    ],
     "checkable": "none",
     "stage": "none",
     "verdict": "ADOPT"
@@ -446,7 +475,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "SH3"
+    ],
     "checkable": "none",
     "stage": "none",
     "verdict": "ADOPT"
@@ -903,7 +934,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "SB14"
+    ],
     "checkable": "none",
     "stage": "none",
     "verdict": "ADOPT"
@@ -1292,7 +1325,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "TI30"
+    ],
     "checkable": "none",
     "stage": "Idea",
     "verdict": "ADAPT",
@@ -1552,11 +1587,12 @@
         "fit": "yes"
       }
     },
-    "status": "active",
+    "status": "merged",
     "related": [],
     "checkable": "none",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "mergedInto": "ID34"
   },
   {
     "id": "FS28",
@@ -1628,11 +1664,12 @@
         "how": "Blend story genres, not YouTube formats."
       }
     },
-    "status": "active",
+    "status": "merged",
     "related": [],
     "checkable": "none",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "mergedInto": "ID33"
   },
   {
     "id": "FS29",
@@ -2049,7 +2086,7 @@
     "concept": "formats-series",
     "rule": "End each video with a pointer to the next video that fits it, and point the end screen at your best related video.",
     "short": "End on what is next; link the best related video.",
-    "detail": "Alter calls it close to a YouTube cheat code. The viewer who watches two or three back to back tells YouTube this type of person likes this type of video. Ed Lawrence reports 70 to 80 percent end-screen retention for the next video on his channel, and says to make videos that end on something that sets up the next click. Today's rule (R23) adds: track the click rate of the end screen, and a fixed upload slot waits for the slot test (R135).\n\nAprilynne Alter (7:46): She calls it close to a YouTube cheat code. Two reasons: it raises total watch time from the start (toward the 1,000 subscribers and 4,000 watch hours needed for AdSense), and more importantly it helps YouTube work out who the videos are for. At the end of each launch video add a call to action ('If you liked this video, you'll probably like this one about X, Y and Z') and link it in the end screen, making a bingeable loop. If a viewer watches two, three or four videos back to back, YouTube concludes this type of person likes this type of video and shows them to similar people. She did this on her own channel and those four are still the most watched of her first three months. The Fearless team launches channels with five videos on day one that together give the thesis of the channel. Think of the set as the foundation: someone who watches all four back to back should understand what the channel is about and why to stay. Planning the four helps refine the lane. Build a small cohesive world rather than one perfect viral video.\n\nEd Lawrence (22:00): To turn a first-time viewer into a community member, make bingeable videos where people laugh, smile, learn something, and click another at the end. They either leave right away or say yes please. His end-screen retention is usually 70 to 80 percent for the next video, and all his end screens are high. His channel is designed to be fun, not too hard work, so people want to watch another. It should divide: he has opinions people may not agree with, and people who love it come back. He also builds an email list (a weekly update he puts effort into) and Twitter, as a more refined community, and says treating viewers with respect, wanting them to have a good time and come back, builds trust. Most subscribers have probably never made a video or quit, which he cannot stop.\n\nPaddy Galloway (2:36): Ryan ends an episode with a line like I have kind of big news to tell you in the morning, so I'll see you then. Paddy says this makes you unable to wait for the next video. He notes lots of other smart YouTubers do this too, and says the next tactics make the real difference.\n\nAlter (7:46): at the end of each launch video add a call to action ('If you liked this video, you'll probably like this one about X, Y and Z') and link it in the end screen, a bingeable loop. She did this on her own channel and those four are still the most watched of her first three months. Galloway (2:36, Ryan Trahan, a face-only example folded in here): Trahan ends an episode with a line like 'I have kind of big news to tell you in the morning, so I'll see you then', so you cannot wait for the next video; lots of other smart YouTubers do this. Our version is a tease that is true to the record, never invented. Ritchie (4:15): in the video say at the end 'go watch this video for the big picture' or 'for the details'. Bias in the November audit: Lawrence's number is from one channel, and a small channel has few next videos to point at. Staff talk about session time, not end-screen clicks.",
+    "detail": "Alter calls it close to a YouTube cheat code. The viewer who watches two or three back to back tells YouTube this type of person likes this type of video. Ed Lawrence reports 70 to 80 percent end-screen retention for the next video on his channel, and says to make videos that end on something that sets up the next click. Today's rule (R23) adds: track the click rate of the end screen, and a fixed upload slot waits for the slot test (R135).\n\nAprilynne Alter (7:46): She calls it close to a YouTube cheat code. Two reasons: it raises total watch time from the start (toward the 1,000 subscribers and 4,000 watch hours needed for AdSense), and more importantly it helps YouTube work out who the videos are for. At the end of each launch video add a call to action ('If you liked this video, you'll probably like this one about X, Y and Z') and link it in the end screen, making a bingeable loop. If a viewer watches two, three or four videos back to back, YouTube concludes this type of person likes this type of video and shows them to similar people. She did this on her own channel and those four are still the most watched of her first three months. The Fearless team launches channels with five videos on day one that together give the thesis of the channel. Think of the set as the foundation: someone who watches all four back to back should understand what the channel is about and why to stay. Planning the four helps refine the lane. Build a small cohesive world rather than one perfect viral video.\n\nEd Lawrence (22:00): To turn a first-time viewer into a community member, make bingeable videos where people laugh, smile, learn something, and click another at the end. They either leave right away or say yes please. His end-screen retention is usually 70 to 80 percent for the next video, and all his end screens are high. His channel is designed to be fun, not too hard work, so people want to watch another. It should divide: he has opinions people may not agree with, and people who love it come back. He also builds an email list (a weekly update he puts effort into) and Twitter, as a more refined community, and says treating viewers with respect, wanting them to have a good time and come back, builds trust. Most subscribers have probably never made a video or quit, which he cannot stop.\n\nPaddy Galloway (2:36): Ryan ends an episode with a line like I have kind of big news to tell you in the morning, so I'll see you then. Paddy says this makes you unable to wait for the next video. He notes lots of other smart YouTubers do this too, and says the next tactics make the real difference.\n\nAlter (7:46): at the end of each launch video add a call to action ('If you liked this video, you'll probably like this one about X, Y and Z') and link it in the end screen, a bingeable loop. She did this on her own channel and those four are still the most watched of her first three months. Galloway (2:36, Ryan Trahan, a face-only example folded in here): Trahan ends an episode with a line like 'I have kind of big news to tell you in the morning, so I'll see you then', so you cannot wait for the next video; lots of other smart YouTubers do this. Our version is a tease that is true to the record, never invented. Ritchie (4:15): in the video say at the end 'go watch this video for the big picture' or 'for the details'. Bias in the November audit: Lawrence's number is from one channel, and a small channel has few next videos to point at. Staff talk about session time, not end-screen clicks.\n\nFolded from PR40 (pacing-retention): End with a three-step pitch for the next video: link back to this video, open a curiosity gap, then a call to action with a promise.\n\nGeorge calls it the closest thing to a hack for YouTube: a change in how he does the call to action at the end to get people to watch another video. It blasts the channel average click through at the end, pretty much without fail, and people DM him results. He does not drop pleasantries entirely, but gives the impression there is more to learn. Step one, link: link back to something discussed in this video so it feels like a natural next point. Step two, curiosity gap: relate to that thing and open a gap, like although you enjoyed learning X, you will not be able to properly apply it until you know why. Step three, the call to action with a promise: watch this video so that you can achieve what they want. It relies on picking a very relevant video. Make them feel something they watched is incomplete.",
     "why": {
       "text": "A chain of watch time across several videos is a strong signal that tells the algorithm who the audience is. People who finish a video and click another become part of the community, and a rising end-screen retention shows it. It raises the return rate, so more viewers tune in the next day.",
       "basis": "creator",
@@ -2071,6 +2108,12 @@
           "speaker": "Paddy Galloway",
           "at": "2:36",
           "quote": "when he ends an episode with a sentence like this i have kind of big news to tell you in the morning so i'll see you then you just can't wait for the next video"
+        },
+        {
+          "video": "S6Uq8cniC1Y",
+          "speaker": "George Blackman",
+          "at": "30:11",
+          "quote": "link curiosity Gap and then the promise slash call to action at the end"
         }
       ]
     },
@@ -2098,6 +2141,12 @@
         "speaker": "Rene Ritchie",
         "at": "4:15",
         "quote": "I think people underestimate the power of viewer journeys."
+      },
+      {
+        "video": "S6Uq8cniC1Y",
+        "speaker": "George Blackman",
+        "at": "30:11",
+        "quote": "link curiosity Gap and then the promise slash call to action at the end"
       }
     ],
     "evidence": "B",
@@ -2115,7 +2164,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "AU58"
+    ],
     "checkable": "judge",
     "stage": "Idea",
     "verdict": "ADAPT",
@@ -2911,11 +2962,12 @@
         "fit": "yes"
       }
     },
-    "status": "active",
+    "status": "merged",
     "related": [],
     "checkable": "none",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "mergedInto": "ID54"
   },
   {
     "id": "FS52",
@@ -3144,11 +3196,12 @@
         "fit": "yes"
       }
     },
-    "status": "active",
+    "status": "merged",
     "related": [],
     "checkable": "none",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "mergedInto": "AU38"
   },
   {
     "id": "FS56",

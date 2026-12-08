@@ -468,7 +468,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "SE19"
+    ],
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT",
@@ -516,7 +518,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "TI2"
+    ],
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT"
@@ -607,7 +611,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "HK34"
+    ],
     "checkable": "judge",
     "stage": "Script",
     "verdict": "ADAPT",
@@ -1444,10 +1450,18 @@
     "concept": "story-structure",
     "rule": "Link story beats with but and therefore, never and then, so each beat causes the next and something changes at every step.",
     "short": "Link beats with but or therefore, never and then.",
-    "detail": "Kallaway, Colin and Samir and Colin Rosenblum all quote the South Park creators: a bad story is this happened, then this happened. A good one is this happened, but that happened, therefore this happened. Jenny Hoyos uses but in almost every short and says every but stops someone from scrolling. Kallaway's Stanley Cup video has four but/then conflict loops in the first 30 seconds. Kallaway (1:21): Kallaway plays Matt Stone and Trey Parker (South Park) at NYU: take the beats of your outline, and if the words 'and then' belong between them you have something boring. Between every beat the word should be 'therefore' or 'but': this happens, therefore this happens, but this happens. Sometimes they write it out to check. Tactically, use but and therefore consistently through the script to create open conflict loops, since 'and then' feels like piling detail on detail and the viewer loses interest. His example is his Stanley Cups video, with four but/then conflict loops in the first 30 seconds: Stanley Cups are everywhere, the company 10x revenue in 4 years, but the real question is how; Stanley was about to discontinue the cup, but a group of mom bloggers bulk ordered 5,000 cups in pastel colours, which sold out in 5 days; but it gets even better, the burning car moment. He calls these head fakes that keep the storyline moving. Colin and Samir (30:31): The South Park creators told a class that a really bad story goes this happened, then this happened, then this happened, which is boring to take in. A good story goes: this happened, but then that happened, therefore this happened. They say that causation between the beats can exist even in a tech video: here is a new phone; history has shown a line of great products, but this one is different, therefore you should think differently. If you keep that going you hook people and keep them longer. Jenny Hoyos (3:51): The simplest storytelling tactic: but storytelling. Set up conflict, resolve it, set up new conflict. Her example: I wanted to go for a walk, so I went outside, it rained, I went back home is only a story, I guess. With but: I was at home but I got bored so I went for a walk, but it started raining, I looked for an umbrella but I could not find one, so I had to go back home. The story seems more engaging. She says she probably repeats but many times in her shorts. Jenny Hoyos (22:09): Stories cannot be stories without change. Plain version: I went on a walk, then it started raining, then I went home. Better: I went on a walk but it started raining, therefore I ran home, but I had an umbrella, therefore I got home. Same story, much more intriguing with but and therefore. Colin Rosenblum (2:36): He cites a clip of the South Park creators speaking to a class: a really bad story goes 'this happened, then this happened, then this happened', which is a boring way to take in information. What you want is 'this happened, but then that happened, therefore this happened', causation between the beats. It can work in a tech video: here is the new phone, history shows the line has been incredible, but this one is different, therefore you should think differently. Keep that going through the video to hook people and keep them longer.",
+    "detail": "Kallaway, Colin and Samir and Colin Rosenblum all quote the South Park creators: a bad story is this happened, then this happened. A good one is this happened, but that happened, therefore this happened. Jenny Hoyos uses but in almost every short and says every but stops someone from scrolling. Kallaway's Stanley Cup video has four but/then conflict loops in the first 30 seconds. Kallaway (1:21): Kallaway plays Matt Stone and Trey Parker (South Park) at NYU: take the beats of your outline, and if the words 'and then' belong between them you have something boring. Between every beat the word should be 'therefore' or 'but': this happens, therefore this happens, but this happens. Sometimes they write it out to check. Tactically, use but and therefore consistently through the script to create open conflict loops, since 'and then' feels like piling detail on detail and the viewer loses interest. His example is his Stanley Cups video, with four but/then conflict loops in the first 30 seconds: Stanley Cups are everywhere, the company 10x revenue in 4 years, but the real question is how; Stanley was about to discontinue the cup, but a group of mom bloggers bulk ordered 5,000 cups in pastel colours, which sold out in 5 days; but it gets even better, the burning car moment. He calls these head fakes that keep the storyline moving. Colin and Samir (30:31): The South Park creators told a class that a really bad story goes this happened, then this happened, then this happened, which is boring to take in. A good story goes: this happened, but then that happened, therefore this happened. They say that causation between the beats can exist even in a tech video: here is a new phone; history has shown a line of great products, but this one is different, therefore you should think differently. If you keep that going you hook people and keep them longer. Jenny Hoyos (3:51): The simplest storytelling tactic: but storytelling. Set up conflict, resolve it, set up new conflict. Her example: I wanted to go for a walk, so I went outside, it rained, I went back home is only a story, I guess. With but: I was at home but I got bored so I went for a walk, but it started raining, I looked for an umbrella but I could not find one, so I had to go back home. The story seems more engaging. She says she probably repeats but many times in her shorts. Jenny Hoyos (22:09): Stories cannot be stories without change. Plain version: I went on a walk, then it started raining, then I went home. Better: I went on a walk but it started raining, therefore I ran home, but I had an umbrella, therefore I got home. Same story, much more intriguing with but and therefore. Colin Rosenblum (2:36): He cites a clip of the South Park creators speaking to a class: a really bad story goes 'this happened, then this happened, then this happened', which is a boring way to take in information. What you want is 'this happened, but then that happened, therefore this happened', causation between the beats. It can work in a tech video: here is the new phone, history shows the line has been incredible, but this one is different, therefore you should think differently. Keep that going through the video to hook people and keep them longer.\n\nFolded from SE15 (stakes-escalation): Make the middle a back and forth of progress and setback, linked by therefore and but, never and then. Setbacks can be physical, emotional, time or people.\n\nSmall win, then something goes wrong, then you adjust, then another challenge. He quotes the South Park creators: if the word and then belongs between your beats you have something boring; it should be therefore or but. Ryan Trahan's video: a stranger points the way, hope, then not him, keep searching. Setback kinds: physical (tired, sick, injured), emotional (scared, embarrassed, bored), time (too little), people (criticism, a fight).",
     "why": {
       "text": "Kallaway: Each 'but' opens a new loop, while 'and then' just stacks details. Colin and Samir: Causation between the beats hooks people and keeps them longer. Jenny Hoyos: Every time she says but it stops someone from scrolling: but what. Jenny Hoyos: Change is what makes a story intriguing instead of boring. Colin Rosenblum: Causation between beats is more interesting to take in than a list of events.",
-      "basis": "creator"
+      "basis": "creator",
+      "sources": [
+        {
+          "video": "epKEXCHjp4M",
+          "speaker": "Philipp Humm",
+          "at": "30:32",
+          "quote": "It should be this happens and therefore this happens."
+        }
+      ]
     },
     "sources": [
       {
@@ -1479,6 +1493,12 @@
         "speaker": "Colin and Samir",
         "at": "2:36",
         "quote": "so you want some causation between the beats in your story"
+      },
+      {
+        "video": "epKEXCHjp4M",
+        "speaker": "Philipp Humm",
+        "at": "30:32",
+        "quote": "It should be this happens and therefore this happens."
       }
     ],
     "evidence": "B",
@@ -1768,7 +1788,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "PR20"
+    ],
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT"
@@ -1778,10 +1800,18 @@
     "concept": "story-structure",
     "rule": "In a long video, add a side story or a second narrative and a plan for halfway through, because one storyline rarely holds attention for double-digit minutes.",
     "short": "Long video: add a side story or second narrative to re-engage midway.",
-    "detail": "MrBeast says it four times in different videos: one storyline is hard to hold for 10 or more minutes, so add a side story and a plan halfway through. His example: a run through the woods is boring, but a bear at 3 minutes and a button that shoots the other person to the moon at 6 makes it interesting. Aprilynne Alter shows the base camp side story in the Antarctic video. Paddy Galloway says YouTube videos need several moving parts, not only beginning, middle and end. Mark Rober breaks up the squirrel thread with a short side thread, then segues back. Aprilynne Alter (8:47): MrBeast says it is very hard with a single storyline in a double-digit-minute video to have that one thing grip their entire attention and have payoff at the end. So instead of 12 minutes of an Antarctic trek, he introduces a side story from the moment he sets off: the viewer is periodically taken back to base camp to see the boys digging a hole (operation hole). The contrast between the intensity of a frigid climb and the tomfoolery of base camp stops the snowy footage from getting stale. If side stories do not fit your style, there are other contrasts; for her talking head video she blends footage of herself talking with clips from MrBeast videos and interviews. MrBeast (7:35): It is very hard with a single storyline in a double-digit minute video to have one thing hold their whole attention and pay off at the end. So typically in a longer video you should introduce a side story and have some plan halfway through to re-engage them so they do not get bored. MrBeast (37:24): With a single storyline in a double-digit minute video it is very hard to hold attention all the way and pay off at the end. For a longer video introduce a side story, with a plan halfway through to re-engage them. Example: he runs through the woods and the other person chases him for 100 grand; you cannot make a 15 minute video out of that. But three minutes in he pulls a lever and a bear comes out and chases the other person, six minutes in he jumps across a lake and presses a button that shoots the other person to the moon, and now it is interesting. One single story is boring; side stories re-engage people. MrBeast (16:29): It is hard for a single storyline to grip attention through a double-digit minute video with only a payoff at the end. Plan something halfway to re-engage. His example: if he hands you a camera and says tag me and you get 100 grand, and he just runs through the woods, you cannot make 15 minutes of that. But if 3 minutes in he pulls a lever and a bear chases you, and 6 minutes in he jumps a lake and presses a button that shoots you to the moon, it is interesting. One story is boring; side stories re-engage. MrBeast (39:58): Adding another narrative does not have to be a bear. For an explainer without big stunts, fast-moving visuals and custom animations can be the second narrative, even an ant crawling on your skin and biting you. Shorts creators got 82 million views making ice cream while telling a story: the visual is interesting and there is another narrative in the story he tells. Example from his react channel (parkour reaction): the hosts react to parkour, and at the same time one person loses money every time a word is said that he cannot say, then the payoff at the end is how much that person makes. Another: every time a friend laughs he loses 500 dollars, then his grandma is kicked out and shown TikToks, and you watch to see how much grandma makes. Paddy Galloway (7:45): Paddy says YouTube videos these days cannot just have a beginning, middle and end; there need to be multiple moving parts. Mark Rober (10:24): At about 10:24 he steps away from the squirrels to mention that Splinter the rat and others also attempted the course, the squirrels' nesting materials stolen from each other, possums, and a dog more interested in his camera gear than in squirrels. A short Santa Claus bonus is thrown in. Then he goes back with a segue to the hideout where the heist was picking up steam.",
+    "detail": "MrBeast says it four times in different videos: one storyline is hard to hold for 10 or more minutes, so add a side story and a plan halfway through. His example: a run through the woods is boring, but a bear at 3 minutes and a button that shoots the other person to the moon at 6 makes it interesting. Aprilynne Alter shows the base camp side story in the Antarctic video. Paddy Galloway says YouTube videos need several moving parts, not only beginning, middle and end. Mark Rober breaks up the squirrel thread with a short side thread, then segues back. Aprilynne Alter (8:47): MrBeast says it is very hard with a single storyline in a double-digit-minute video to have that one thing grip their entire attention and have payoff at the end. So instead of 12 minutes of an Antarctic trek, he introduces a side story from the moment he sets off: the viewer is periodically taken back to base camp to see the boys digging a hole (operation hole). The contrast between the intensity of a frigid climb and the tomfoolery of base camp stops the snowy footage from getting stale. If side stories do not fit your style, there are other contrasts; for her talking head video she blends footage of herself talking with clips from MrBeast videos and interviews. MrBeast (7:35): It is very hard with a single storyline in a double-digit minute video to have one thing hold their whole attention and pay off at the end. So typically in a longer video you should introduce a side story and have some plan halfway through to re-engage them so they do not get bored. MrBeast (37:24): With a single storyline in a double-digit minute video it is very hard to hold attention all the way and pay off at the end. For a longer video introduce a side story, with a plan halfway through to re-engage them. Example: he runs through the woods and the other person chases him for 100 grand; you cannot make a 15 minute video out of that. But three minutes in he pulls a lever and a bear comes out and chases the other person, six minutes in he jumps across a lake and presses a button that shoots the other person to the moon, and now it is interesting. One single story is boring; side stories re-engage people. MrBeast (16:29): It is hard for a single storyline to grip attention through a double-digit minute video with only a payoff at the end. Plan something halfway to re-engage. His example: if he hands you a camera and says tag me and you get 100 grand, and he just runs through the woods, you cannot make 15 minutes of that. But if 3 minutes in he pulls a lever and a bear chases you, and 6 minutes in he jumps a lake and presses a button that shoots you to the moon, it is interesting. One story is boring; side stories re-engage. MrBeast (39:58): Adding another narrative does not have to be a bear. For an explainer without big stunts, fast-moving visuals and custom animations can be the second narrative, even an ant crawling on your skin and biting you. Shorts creators got 82 million views making ice cream while telling a story: the visual is interesting and there is another narrative in the story he tells. Example from his react channel (parkour reaction): the hosts react to parkour, and at the same time one person loses money every time a word is said that he cannot say, then the payoff at the end is how much that person makes. Another: every time a friend laughs he loses 500 dollars, then his grandma is kicked out and shown TikToks, and you watch to see how much grandma makes. Paddy Galloway (7:45): Paddy says YouTube videos these days cannot just have a beginning, middle and end; there need to be multiple moving parts. Mark Rober (10:24): At about 10:24 he steps away from the squirrels to mention that Splinter the rat and others also attempted the course, the squirrels' nesting materials stolen from each other, possums, and a dog more interested in his camera gear than in squirrels. A short Santa Claus bonus is thrown in. Then he goes back with a segue to the hideout where the heist was picking up steam.\n\nFolded from PR17 (pacing-retention): In a longer video add a side story and a plan to re-engage people halfway through.\n\nWith a single storyline in a double digit minute video it is very hard to keep one thing gripping the whole time and paying off at the end. So in a longer video introduce a side story and have a plan halfway to re-engage viewers. Example: a game where he must tag me to win 100 grand and I just run through the woods is not enough for 15 minutes. But 3 minutes in I pull a lever and a bear chases him, then he chases me, then 6 minutes in I jump a lake and press a button that shoots him to the moon, and now it is interesting.",
     "why": {
       "text": "Aprilynne Alter: Contrast stops any one stretch from going stale. MrBeast: One storyline rarely holds attention for the whole length. MrBeast: One storyline cannot hold attention for 10 to 20 minutes. MrBeast: A single thread bores people over a long runtime. MrBeast: Multiple narratives happening at once keep it interesting and give a payoff to wait for.",
-      "basis": "creator"
+      "basis": "creator",
+      "sources": [
+        {
+          "video": "8XSssH3B_Dk",
+          "speaker": "Colin and Samir",
+          "at": "21:39",
+          "quote": "you should introduce like a side story and like re you should have some plan halfway through like to re-engage them"
+        }
+      ]
     },
     "sources": [
       {
@@ -1824,6 +1854,12 @@
         "speaker": "Mark Rober",
         "at": "10:24",
         "quote": "And now is a good time to mention the"
+      },
+      {
+        "video": "8XSssH3B_Dk",
+        "speaker": "Colin and Samir",
+        "at": "21:39",
+        "quote": "you should introduce like a side story and like re you should have some plan halfway through like to re-engage them"
       }
     ],
     "evidence": "B",
@@ -2288,10 +2324,24 @@
     "concept": "story-structure",
     "rule": "Drip-feed context: keep it to one or two lines and put the action first, so a rule is shown when it first happens.",
     "short": "Short context; action first; explain a rule when it first happens.",
-    "detail": "Philipp Humm (2:33): State time, location and character so the story feels real, but keep that part short. He tells of a workshop where a speaker spent 93 seconds on job title, where he grew up and past responsibilities before the story began, and the whole room had checked out. Fix: remove most of the context and start as close to the challenge as possible, drop us right into the moment before something goes wrong. Paddy Galloway (2:29): Every player has a device strapped on that pops when they are eliminated. MrBeast does not explain it at the start: the device is demonstrated live when the first player is eliminated. Paddy says explaining it first would be a little boring; waiting until it had demonstrated makes much more engaging viewing.",
+    "detail": "Philipp Humm (2:33): State time, location and character so the story feels real, but keep that part short. He tells of a workshop where a speaker spent 93 seconds on job title, where he grew up and past responsibilities before the story began, and the whole room had checked out. Fix: remove most of the context and start as close to the challenge as possible, drop us right into the moment before something goes wrong. Paddy Galloway (2:29): Every player has a device strapped on that pops when they are eliminated. MrBeast does not explain it at the start: the device is demonstrated live when the first player is eliminated. Paddy says explaining it first would be a little boring; waiting until it had demonstrated makes much more engaging viewing.\n\nFolded from PR18 (pacing-retention): Never give a lump of explanation: explain a little, jump into the action, then explain a little more, and use a short distraction to buy time for more exposition.\n\nPaddy Galloway on Ryan Trahan: he gives context on how the challenge works, jumps into the action, repeats; Galloway calls it drip feeding context. Hayden Hillier-Smith: after 20 to 30 seconds of exposition a short gag cleanses the palette; 40 seconds of exposition, or 20 with a five-second interruption, gives permission to do another 20. Risk: a tangent three seconds after a new beat breaks momentum, so he would cut or re-engage it. Mark Rober, in a balloon launch: while viewers wait he answers a question they may be wondering (how hot air balloons steer), then goes straight back to the action. Full notes by source. Paddy Galloway (1:18): In the episode 1 intro Ryan gives context on how the challenge works, then jumps into the action, then repeats the cycle. Paddy calls it drip feeding context, and says Ryan does it in every episode so he never has boring lumps of explanation. Hayden Hillier-Smith (3:51): After 20 to 30 seconds of exposition, a short gag (the teleporter bit) cleanses the palette and then returns to the exposition. He explains that it buys time: 40 seconds of exposition, or 20 seconds with a five-second interruption, which gives permission from the audience to do another 20. Then he flags the risk: three seconds after a new beat there is another tangent, and that is breaking momentum too much, so you do not progress fast enough. He would have cut that tangent or re-engaged momentum. Mark Rober (8:12): During the third launch, after the countdown and a first altitude call, he stops on the question maybe you've wondered yourself: how do hot air balloons steer or know where they will land. The answer: computers know the wind direction and speed at every height, so you launch from a spot where you will be above the target when you reach 10,000 feet. He explains where that data comes from (every day at noon and midnight London time balloons are launched from over a thousand locations, each with a radiosonde, feeding supercomputers, which is why wind predictions are so accurate; 2,000 balloons go up daily and hobbyists track them down). Then straight back to the action: balloon release, altitude callouts, the landing.",
     "why": {
       "text": "Philipp Humm: The easiest way to lose viewers is to give too much context, and 'once upon a time' makes people doubt it is even true. Paddy Galloway: A live demonstration is more engaging than an upfront explanation.",
-      "basis": "creator"
+      "basis": "creator",
+      "sources": [
+        {
+          "video": "EYah62QBLCQ",
+          "speaker": "Paddy Galloway",
+          "at": "1:18",
+          "quote": "i call this tactic drip feeding context"
+        },
+        {
+          "video": "5v3VALCv6m4",
+          "speaker": "Hayden Hillier-Smith",
+          "at": "3:51",
+          "quote": "buys time we're still doing 40 seconds"
+        }
+      ]
     },
     "sources": [
       {
@@ -2305,6 +2355,24 @@
         "speaker": "Paddy Galloway",
         "at": "2:29",
         "quote": "action in front of context we can't"
+      },
+      {
+        "video": "EYah62QBLCQ",
+        "speaker": "Paddy Galloway",
+        "at": "1:18",
+        "quote": "i call this tactic drip feeding context"
+      },
+      {
+        "video": "5v3VALCv6m4",
+        "speaker": "Hayden Hillier-Smith",
+        "at": "3:51",
+        "quote": "buys time we're still doing 40 seconds"
+      },
+      {
+        "video": "BYVZh5kqaFg",
+        "speaker": "Mark Rober",
+        "at": "8:12",
+        "quote": "which raises an interesting question maybe you've wondered yourself"
       }
     ],
     "evidence": "B",
@@ -2331,10 +2399,24 @@
     "concept": "story-structure",
     "rule": "Show, do not tell: use visuals instead of words, show every statistic and story with a picture, and pass the mute test.",
     "short": "Show it; with sound off the viewer still gets it.",
-    "detail": "Jon Dorman (12:54): Whenever possible use visuals instead of words. Bad example: an amateur vlog narrating 'good morning, I woke up, then I got a shower, then I brushed my teeth', chronologically telling what is happening. Good example: Sam Kolder, who did not explain where he was going but showed it with a match cut sequence focused on a phone lens, using a custom wooden rig and footage in many locations. Another: Andrei Jikh (as heard, Andre Jake) makes finance videos, where nothing is more boring than numbers, facts and statistics, so every statistic is illustrated visually and broken up with funny camera stuff. Think of every possible creative way to show your story, watch what angles and methods other YouTubers use, and have fun with it. Philipp Humm (37:48): Do not sit at a desk and announce that you will try the Goggins routine; open crawling across the floor drenched in sweat with a title. Show emotions: shaking hands, a cracking voice, eyes pacing, not I was nervous. Check: if the viewer muted the video, would they still understand what is happening? Great short stories often need no sound. Film Booth (2:02): Story is incredibly important for retention. Saying a story, like he did at the start, only scratches the surface; you need to show it. He studied Shelby Church (1.6 million subscribers) and her Medium money video, shot without leaving her bedroom. Her first line (these days everyone is stuck at home and you might look for ways to make money online) hits what viewers cared about at the start of the pandemic, so it is like she reads their mind. The B-roll must work with what the A-roll says: the line about being stuck at home is shown as Shelby at home looking worried, sitting alone on a chair, which makes it feel lonelier. A-roll is the narrative part you talk to camera; B-roll is footage on top that helps tell the story.",
+    "detail": "Jon Dorman (12:54): Whenever possible use visuals instead of words. Bad example: an amateur vlog narrating 'good morning, I woke up, then I got a shower, then I brushed my teeth', chronologically telling what is happening. Good example: Sam Kolder, who did not explain where he was going but showed it with a match cut sequence focused on a phone lens, using a custom wooden rig and footage in many locations. Another: Andrei Jikh (as heard, Andre Jake) makes finance videos, where nothing is more boring than numbers, facts and statistics, so every statistic is illustrated visually and broken up with funny camera stuff. Think of every possible creative way to show your story, watch what angles and methods other YouTubers use, and have fun with it. Philipp Humm (37:48): Do not sit at a desk and announce that you will try the Goggins routine; open crawling across the floor drenched in sweat with a title. Show emotions: shaking hands, a cracking voice, eyes pacing, not I was nervous. Check: if the viewer muted the video, would they still understand what is happening? Great short stories often need no sound. Film Booth (2:02): Story is incredibly important for retention. Saying a story, like he did at the start, only scratches the surface; you need to show it. He studied Shelby Church (1.6 million subscribers) and her Medium money video, shot without leaving her bedroom. Her first line (these days everyone is stuck at home and you might look for ways to make money online) hits what viewers cared about at the start of the pandemic, so it is like she reads their mind. The B-roll must work with what the A-roll says: the line about being stuck at home is shown as Shelby at home looking worried, sitting alone on a chair, which makes it feel lonelier. A-roll is the narrative part you talk to camera; B-roll is footage on top that helps tell the story.\n\nFolded from ED88 (editing): Show the story visually instead of just telling it: be story showing, and decide the one thing you want the viewer to look at in each moment.\n\nAprilynne Alter (PIjeg7mAF4g at 6:07): Anyone can say something, but finding a way to impart the value visually turns a passive viewer into an engaged one. She quotes the editor Hayden Hillier-Smith, who says storytelling is the wrong word and you need to be story showing. The best editors obsess over a compelling visual experience and master three Cs: content, clarity and continuity. Film Booth host (sZ4t7fJXnT0 at 5:43): Called the golden rule for video. Mr Who's the Boss does the dense version: numbers down the side, a split screen, himself on the right, a sensory overload like the Avengers films, which makes him look like he knows his stuff. Casey shows one thing at a time and focuses on only what matters, deciding in the edit which thing best fills the gaps in his story (like holding on the airport sign).",
     "why": {
       "text": "Jon Dorman: Numbers and chronological narration are boring; showing is more engaging. Philipp Humm: Over-explaining loses people within a second; visuals do the heavy lifting. Film Booth: A hook that matches what viewers worry about right now feels like it reads their mind, and matching B-roll tells the story visually.",
-      "basis": "creator"
+      "basis": "creator",
+      "sources": [
+        {
+          "video": "PIjeg7mAF4g",
+          "speaker": "Aprilynne Alter",
+          "at": "6:07",
+          "quote": "storytelling is the wrong word."
+        },
+        {
+          "video": "sZ4t7fJXnT0",
+          "speaker": "Film Booth",
+          "at": "5:43",
+          "quote": "showing rather than telling"
+        }
+      ]
     },
     "sources": [
       {
@@ -2354,6 +2436,18 @@
         "speaker": "Film Booth",
         "at": "2:02",
         "quote": "Now, I mentioned in my watchtime video that you want to work out what your viewers really care about within the video you are making."
+      },
+      {
+        "video": "PIjeg7mAF4g",
+        "speaker": "Aprilynne Alter",
+        "at": "6:07",
+        "quote": "storytelling is the wrong word."
+      },
+      {
+        "video": "sZ4t7fJXnT0",
+        "speaker": "Film Booth",
+        "at": "5:43",
+        "quote": "showing rather than telling"
       }
     ],
     "evidence": "B",
@@ -2369,7 +2463,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "HK4"
+    ],
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT",
@@ -2700,7 +2796,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "TH12"
+    ],
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT"
@@ -3553,7 +3651,7 @@
     "concept": "story-structure",
     "rule": "Make a sponsor segment part of the video's story, such as a challenge, so viewers do not skip it.",
     "short": "Make a sponsor segment part of the story.",
-    "detail": "Sponsored segments used to be considered the annoying part you could not wait to skip, and too many got a creator labelled a sellout. MrBeast and David Dobrik flipped that by making brands part of the video and the overall story, so they are not dead space but can be a fun segment people will not skip. His example: an Apex Legends sponsor read in the slime video, where the sponsor becomes the challenge (the boys play a match of Apex; if they win Carl's mom gets 10,000 dollars, if they lose they get slime dumped on their heads). He turned a boring part into a challenge you do not want to skip. MrBeast also makes it clear that sponsors help make the videos better because the money goes into the budget, so everyone wins: more money for the video, best advertising for the sponsor, and an uninterrupted audience.",
+    "detail": "Sponsored segments used to be considered the annoying part you could not wait to skip, and too many got a creator labelled a sellout. MrBeast and David Dobrik flipped that by making brands part of the video and the overall story, so they are not dead space but can be a fun segment people will not skip. His example: an Apex Legends sponsor read in the slime video, where the sponsor becomes the challenge (the boys play a match of Apex; if they win Carl's mom gets 10,000 dollars, if they lose they get slime dumped on their heads). He turned a boring part into a challenge you do not want to skip. MrBeast also makes it clear that sponsors help make the videos better because the money goes into the budget, so everyone wins: more money for the video, best advertising for the sponsor, and an uninterrupted audience.\n\nJake Trinder (Ar2DXQorEm4 at 22:02), moved here from the formats-series raw file: Instantly AI wanted a feature video for their pre-warmed domains; he refused because it would burn the channel and made watch me sell a service in 10 hours, building the offer from scratch and selling it, with the feature solving the cold-email warm-up constraint. Comments called it the best advertisement ever and viewers praised that they did not realise it was an ad until the product appeared. If the answer is no, do not force it in. For a service or coaching program, extend the lesson with something the viewer can use (Sam's creative library of proven ads as a free opt-in; Ryan Dice's Google Sheets company scorecard).",
     "why": {
       "text": "The sponsor money improves the video and the integrated segment is not skipped.",
       "basis": "creator"
@@ -3564,6 +3662,12 @@
         "speaker": "Paddy Galloway",
         "at": "7:44",
         "quote": "mr beast makes brands part of the video and the overall story"
+      },
+      {
+        "video": "Ar2DXQorEm4",
+        "speaker": "Jake Trinder",
+        "at": "22:02",
+        "quote": "The question you want to ask when promoting your thing, whether it be a software, whether it be your service, is would an unbiased expert still include it because it makes the video more useful."
       }
     ],
     "evidence": "C",
@@ -3688,10 +3792,18 @@
     "concept": "story-structure",
     "rule": "End quickly after the payoff with a short wrap, and get out of the video fast.",
     "short": "Short wrap after the payoff; do not drag the end.",
-    "detail": "Mark Rober (16:02): After the safe opens, one more observation: after getting a walnut the squirrels often go back through the course instead of jumping off, with Marty showing PTSD though the system is off. Then a fast wrap: the squirrels took the W but earned it, Rick buried his extra nuts, Marty and Frank made up, Fat Gus got quality time with the bird feeder, everyone was happy, well, almost everyone. The last line is a joke and the video stops there. Hayden Hillier-Smith (11:31): He says when a video is ending, you should get out as quickly as you can. A relatively disappointing or underwhelming wrap-up means he is not as satisfied with the video because it drags.",
+    "detail": "Mark Rober (16:02): After the safe opens, one more observation: after getting a walnut the squirrels often go back through the course instead of jumping off, with Marty showing PTSD though the system is off. Then a fast wrap: the squirrels took the W but earned it, Rick buried his extra nuts, Marty and Frank made up, Fat Gus got quality time with the bird feeder, everyone was happy, well, almost everyone. The last line is a joke and the video stops there. Hayden Hillier-Smith (11:31): He says when a video is ending, you should get out as quickly as you can. A relatively disappointing or underwhelming wrap-up means he is not as satisfied with the video because it drags.\n\nFolded from PR39 (pacing-retention): End soon after the big reveal; once it is shown the video is over for viewers.\n\nThe emotional experience has to happen before and during the final performance or reveal; after it you have about 30 seconds. This is the same idea as the quick-wrap rule in story-structure. From audience retention they learned that once viewers see the big reveal at the end, the video is over for them. So the emotional experience has to happen before and during the final performance or reveal, and once you are done revealing you have about 30 seconds.",
     "why": {
       "text": "A drag at the end lowers satisfaction with the whole video.",
-      "basis": "creator"
+      "basis": "creator",
+      "sources": [
+        {
+          "video": "8XSssH3B_Dk",
+          "speaker": "Colin and Samir",
+          "at": "23:17",
+          "quote": "once they see the big reveal at the end, the video is over"
+        }
+      ]
     },
     "sources": [
       {
@@ -3705,6 +3817,12 @@
         "speaker": "Hayden Hillier-Smith",
         "at": "11:31",
         "quote": "the video's wrapping up the video is"
+      },
+      {
+        "video": "8XSssH3B_Dk",
+        "speaker": "Colin and Samir",
+        "at": "23:17",
+        "quote": "once they see the big reveal at the end, the video is over"
       }
     ],
     "evidence": "B",
@@ -3758,7 +3876,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "HK36"
+    ],
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT"
@@ -3996,5 +4116,137 @@
     "verdict": "ADOPT",
     "alias": "R133",
     "whyNot": "It overlaps R7 and R30. Nothing to build."
+  },
+  {
+    "id": "SS99",
+    "concept": "story-structure",
+    "rule": "Wrap a lesson in a real personal moment, how you learned it by messing up or watching someone struggle, instead of a list of tips.",
+    "short": "Teach through the moment you learned it, not a list of tips.",
+    "detail": "Philipp Humm (epKEXCHjp4M at 16:23), moved here from the formats-series raw file: Tip lists (five tips, three hacks) are everywhere, especially with AI, and people forget them when the video ends. To find yours: pick the one lesson you want to teach, then find the moment you learned it, either by messing up or by watching someone else struggle. His example: the tip to put yourself in embarrassing situations, told as singing reggaeton on a crowded train, then walking calmly onto the red carpet for his first TED talk.",
+    "why": {
+      "text": "Tips are forgotten at once; a story tied to the lesson sticks for life.",
+      "basis": "creator",
+      "sources": [
+        {
+          "video": "epKEXCHjp4M",
+          "speaker": "Philipp Humm",
+          "at": "16:23",
+          "quote": "If you want your insight to stick, wrap it into a story, a real moment that makes the lesson click."
+        }
+      ]
+    },
+    "sources": [
+      {
+        "video": "epKEXCHjp4M",
+        "speaker": "Philipp Humm",
+        "at": "16:23",
+        "quote": "If you want your insight to stick, wrap it into a story, a real moment that makes the lesson click."
+      }
+    ],
+    "evidence": "C",
+    "formats": {
+      "build": {
+        "fit": "adapt",
+        "how": "Use a real moment from the build where the lesson landed; never invent one."
+      },
+      "commentary": {
+        "fit": "adapt",
+        "how": "Use a real moment from the record."
+      },
+      "character": {
+        "fit": "yes"
+      }
+    },
+    "status": "active",
+    "related": [],
+    "checkable": "judge",
+    "stage": "Script",
+    "verdict": "ADOPT"
+  },
+  {
+    "id": "SS100",
+    "concept": "story-structure",
+    "rule": "Tell a conversion story: what one person struggled with before, how you helped, what changed after.",
+    "short": "Tell how you helped one person succeed, not a bare testimonial.",
+    "detail": "Philipp Humm (epKEXCHjp4M at 18:31), moved here from the formats-series raw file: A conversion story turns cold viewers into fans, subscribers and customers, though it rarely goes viral. Rebuild the person's journey: what they struggled with before, how you helped, what changed after. A few solid ones are enough. Good for landing pages, sales calls, webinars and email sequences. Example: Joel's coach client Len went from unstable months to back-to-back 20K months.",
+    "why": {
+      "text": "A real story is much better than a quick testimonial or bullet list of results.",
+      "basis": "creator",
+      "sources": [
+        {
+          "video": "epKEXCHjp4M",
+          "speaker": "Philipp Humm",
+          "at": "18:31",
+          "quote": "It's a story how you helped someone else succeed."
+        }
+      ]
+    },
+    "sources": [
+      {
+        "video": "epKEXCHjp4M",
+        "speaker": "Philipp Humm",
+        "at": "18:31",
+        "quote": "It's a story how you helped someone else succeed."
+      }
+    ],
+    "evidence": "C",
+    "formats": {
+      "build": {
+        "fit": "no",
+        "how": "We have no clients or customers to tell about."
+      },
+      "commentary": {
+        "fit": "no",
+        "how": "No clients or customers."
+      },
+      "character": {
+        "fit": "no",
+        "how": "No clients or customers."
+      }
+    },
+    "status": "active",
+    "related": [],
+    "checkable": "none",
+    "stage": "Script",
+    "verdict": "ADOPT"
+  },
+  {
+    "id": "SS101",
+    "concept": "story-structure",
+    "rule": "Use the spectacle (a tournament, a challenge) as a primer, then follow the personal story of how the person changes as it really happens.",
+    "short": "Pair the spectacle idea with a story of how the person changes.",
+    "detail": "Garrett (director) (DbHuZjpwHjQ at 25:56), moved here from the formats-series raw file: The concept is a spectacle (a tournament, a challenge), but it becomes a personal story about the creator's character changing for the better. Use concepts as a primer for what story might happen, then look for organic opportunities to follow through.",
+    "why": {
+      "text": "The spectacle gets the click; the character change gives the viewer a story to follow.",
+      "basis": "inference"
+    },
+    "sources": [
+      {
+        "video": "DbHuZjpwHjQ",
+        "speaker": "Garrett (director)",
+        "at": "25:56",
+        "quote": "here's the spectacle idea but then it's actually about me and how I'm as a personality as a character is going to change for the better"
+      }
+    ],
+    "evidence": "C",
+    "formats": {
+      "build": {
+        "fit": "adapt",
+        "how": "Only change shown by real events and the owner's typed words; never write how something felt."
+      },
+      "commentary": {
+        "fit": "adapt",
+        "how": "Same limit."
+      },
+      "character": {
+        "fit": "adapt",
+        "how": "Same limit."
+      }
+    },
+    "status": "active",
+    "related": [],
+    "checkable": "judge",
+    "stage": "Script",
+    "verdict": "ADOPT"
   }
 ]

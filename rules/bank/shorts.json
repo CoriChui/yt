@@ -63,7 +63,7 @@
     "concept": "shorts",
     "rule": "Treat the Shorts audience and the long-form audience as two separate audiences, do not expect Short subscribers to convert, and do not assume a hit Short works as a long video.",
     "short": "Shorts audience is separate. Expect no carry-over; count subscribers gained per Short.",
-    "detail": "Paddy Galloway: a Short got a million subscribers for a client, but there is no expectation it converts to long form. Subscribers matter less than viewing history. Someone who arrives through a Short has Shorts history but zero long-form history, so YouTube has no idea whether they will like long form. Shorts often reach a different, younger audience in a different geography (many Indian Shorts viewers). Crush both. Shorts will not impact long form much, positively or negatively; it is mostly the vanity of the subs. It also runs the other way: a Short that pumped balls until they exploded got hundreds of millions of views (around 100 million on one) and a long-form version of it bombed. Our November audit reads this as: treat Shorts as discovery, expect no carry-over, and measure subscribers gained per Short. The audit also flags that Jenny Hoyos says one Short lifted a long video from 10K to 600K views, which clashes with Galloway and looks inflated, so we do not plan on it.",
+    "detail": "Paddy Galloway: a Short got a million subscribers for a client, but there is no expectation it converts to long form. Subscribers matter less than viewing history. Someone who arrives through a Short has Shorts history but zero long-form history, so YouTube has no idea whether they will like long form. Shorts often reach a different, younger audience in a different geography (many Indian Shorts viewers). Crush both. Shorts will not impact long form much, positively or negatively; it is mostly the vanity of the subs. It also runs the other way: a Short that pumped balls until they exploded got hundreds of millions of views (around 100 million on one) and a long-form version of it bombed. Our November audit reads this as: treat Shorts as discovery, expect no carry-over, and measure subscribers gained per Short. The audit also flags that Jenny Hoyos says one Short lifted a long video from 10K to 600K views, which clashes with Galloway and looks inflated, so we do not plan on it.\n\nJenny Hoyos (As7abwNhG7Y at 33:50), moved here from the formats-series raw file: She averages 10 million views on shorts and about 50,000 on long form. Her little cousin did not know long videos were a thing. Some people know only shorts, some only long, some both. She calls out shorts creators who blame YouTube when their million subscribers do not watch their long form; she says it is their fault. She plans to apply to long form what she did on shorts (study for a year, analyse, execute) and keep a balance. Long form gives a better relationship with the viewer because trust builds over time spent together.",
     "why": {
       "text": "Viewing history is what YouTube uses, and Short viewers have none for long form. Audiences, behaviours and algorithm signals differ per format.",
       "basis": "creator",
@@ -94,6 +94,12 @@
         "speaker": "Paddy Galloway",
         "at": "46:42",
         "quote": "Different platforms have different audience."
+      },
+      {
+        "video": "As7abwNhG7Y",
+        "speaker": "Jenny Hoyos",
+        "at": "33:50",
+        "quote": "it's it's a different audience you know"
       }
     ],
     "evidence": "B",
@@ -184,7 +190,10 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "FS5",
+      "FS8"
+    ],
     "checkable": "none",
     "stage": "Shorts",
     "verdict": "ADOPT",
@@ -528,7 +537,10 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "HK5",
+      "HK1"
+    ],
     "checkable": "judge",
     "stage": "Shorts",
     "verdict": "ADAPT",
@@ -1430,6 +1442,53 @@
     "related": [],
     "checkable": "none",
     "stage": "none",
+    "verdict": "ADOPT"
+  },
+  {
+    "id": "SH27",
+    "concept": "shorts",
+    "rule": "Repurpose a long video into clips and vertical posts: cut a clip, treat it as its own video, and post clips on other platforms.",
+    "short": "Cut clips from long videos and post them as separate vertical posts.",
+    "detail": "Sean Cannell (QB26WVge0s8 at 24:41), moved here from the formats-series raw file: Example: a 30 minute video podcast may have seven minutes worth uploading as a clip, and you may get multiple clips out of one long video. You do not have to record again; reverse engineer the clip title, research, trim, release, rocket, review. Examples: Joe Rogan's full podcast is not on YouTube but his channel JRE Clips (spoken as JRE Eclipse) is. Another way is content marathons. Third: repurpose vertical and horizontal clips on Instagram reels, Facebook reels, TikTok and LinkedIn, with YouTube at the top of the pyramid where you upload quality content.",
+    "why": {
+      "text": "You get more uploads for less work, and not everyone will watch a 30 minute to two hour episode.",
+      "basis": "creator",
+      "sources": [
+        {
+          "video": "QB26WVge0s8",
+          "speaker": "Sean Cannell",
+          "at": "24:41",
+          "quote": "So you're starting to work smarter, not just harder."
+        }
+      ]
+    },
+    "sources": [
+      {
+        "video": "QB26WVge0s8",
+        "speaker": "Sean Cannell",
+        "at": "24:41",
+        "quote": "So you're starting to work smarter, not just harder."
+      }
+    ],
+    "evidence": "C",
+    "formats": {
+      "build": {
+        "fit": "adapt",
+        "how": "Only real footage and our own cuts; each clip must stand alone."
+      },
+      "commentary": {
+        "fit": "adapt",
+        "how": "Same."
+      },
+      "character": {
+        "fit": "adapt",
+        "how": "Same."
+      }
+    },
+    "status": "active",
+    "related": [],
+    "checkable": "none",
+    "stage": "Shorts",
     "verdict": "ADOPT"
   }
 ]

@@ -98,7 +98,12 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "TH9",
+      "PR1",
+      "ED2",
+      "SH9"
+    ],
     "checkable": "script",
     "stage": "Hook",
     "verdict": "ADAPT",
@@ -155,7 +160,10 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "TH47",
+      "TI48"
+    ],
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT"
@@ -299,7 +307,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "SS56"
+    ],
     "checkable": "judge",
     "stage": "Hook",
     "verdict": "ADAPT",
@@ -343,7 +353,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "SH9"
+    ],
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT"
@@ -1861,7 +1873,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "SS14"
+    ],
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT"
@@ -1909,7 +1923,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "SE10"
+    ],
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT"
@@ -1945,7 +1961,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "SS92"
+    ],
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT"
@@ -1989,7 +2007,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "PR20"
+    ],
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT",
@@ -2027,7 +2047,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "TH5"
+    ],
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT"
@@ -2454,7 +2476,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "AU22"
+    ],
     "checkable": "none",
     "stage": "none",
     "verdict": "ADOPT"
@@ -2548,7 +2572,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "SB51"
+    ],
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT",

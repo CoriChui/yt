@@ -309,7 +309,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "HK38"
+    ],
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT"
@@ -517,7 +519,10 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "HK1",
+      "TI2"
+    ],
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT"
@@ -721,7 +726,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "SS65"
+    ],
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT"
@@ -821,7 +828,10 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "ID34",
+      "TI30"
+    ],
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT"
@@ -2696,7 +2706,7 @@
     "concept": "thumbnails",
     "rule": "Make thumbnail text complement the title: never repeat it, add interest or intrigue the title does not.",
     "short": "Thumbnail text and image add to the title. They never repeat it.",
-    "detail": "Chucky (HP-rqigfw2s 37:01): complementary packaging uses the title and thumbnail together to secure the click. Crime investigation channels do it best: the title is when the suspect is smarter than the detective, and the thumbnail has an arrow pointing at the person in the seat with the text secret genius. Another has a quote from the suspect: why was I arrested if I'm not under arrest. For MrBeast, Last to Leave Circle Wins $500,000 is in the title, the thumbnail shows lots of people and text shows 100 people in the bottom corner. In 7 Day Challenges or 50 hours videos the thumbnail text says day #2, which shows it is going on for two days. Some people use no text and believe the image should tell the whole story; others repeat the title; he prefers the combination. Jon Dorman (q4EGeonO6YI 5:10): sketch the thumbnail alongside the title, so when you pick up the camera or Photoshop you know what to create and keep a holistic view. Average thumbnails just restate the title and add no interest or intrigue. Successful ones complement it: a simple title makes you interested, the thumbnail creates intrigue. Examples: a million dollars (interest) plus Noah going up to random doors (intrigue); how to survive falling from a plane (interest) plus a thumbnail that says what not to do (keep your legs straight), implying it knows the answer, so double intrigued; a JPEG-is-horrible video (interest) plus an image-quality-difference thumbnail. It is not image quality or aesthetics that makes the difference. A confusing title with an unclear thumbnail neither interests nor intrigues. Alter (KE4zqD0ONDI 1:56): do not rely on the title; the thumbnail must create interest alone. Alter (0TolBiTrUg4 16:54): text should not repeat the title. Cleo Abram (8XSssH3B_Dk 15:08) likes Tom Scott's relationship between title and thumbnail, where he is in action and an arrow points at something specific.",
+    "detail": "Chucky (HP-rqigfw2s 37:01): complementary packaging uses the title and thumbnail together to secure the click. Crime investigation channels do it best: the title is when the suspect is smarter than the detective, and the thumbnail has an arrow pointing at the person in the seat with the text secret genius. Another has a quote from the suspect: why was I arrested if I'm not under arrest. For MrBeast, Last to Leave Circle Wins $500,000 is in the title, the thumbnail shows lots of people and text shows 100 people in the bottom corner. In 7 Day Challenges or 50 hours videos the thumbnail text says day #2, which shows it is going on for two days. Some people use no text and believe the image should tell the whole story; others repeat the title; he prefers the combination. Jon Dorman (q4EGeonO6YI 5:10): sketch the thumbnail alongside the title, so when you pick up the camera or Photoshop you know what to create and keep a holistic view. Average thumbnails just restate the title and add no interest or intrigue. Successful ones complement it: a simple title makes you interested, the thumbnail creates intrigue. Examples: a million dollars (interest) plus Noah going up to random doors (intrigue); how to survive falling from a plane (interest) plus a thumbnail that says what not to do (keep your legs straight), implying it knows the answer, so double intrigued; a JPEG-is-horrible video (interest) plus an image-quality-difference thumbnail. It is not image quality or aesthetics that makes the difference. A confusing title with an unclear thumbnail neither interests nor intrigues. Alter (KE4zqD0ONDI 1:56): do not rely on the title; the thumbnail must create interest alone. Alter (0TolBiTrUg4 16:54): text should not repeat the title. Cleo Abram (8XSssH3B_Dk 15:08) likes Tom Scott's relationship between title and thumbnail, where he is in action and an arrow points at something specific.\n\nFolded from TI13 (titles): The thumbnail opens the gap and the title closes it, so they must not repeat each other.\n\nGalloway: think about title and thumbnail together. If the title is 'how anyone can go viral in 2026', do not use the same words as the thumbnail text. Instead the thumbnail text could be 'this is the key'. The two complement each other, the viewer reads it and asks what the key is, so they click. Thomas: his example is a thumbnail with the text 'don't do this' and a title '10 mistakes to buying land'. The thumbnail was a warning that got attention and made him read the title and think this thumbnail is one of the mistakes, he wants to know all of them. The same creator later used the same title with a less punchy thumbnail text and it was not as powerful. Most people do not think about what the thumbnail makes someone think and how the title continues that thought, and many just repeat the title in the thumbnail. Diary of a CEO repeats title and thumbnail sometimes, but only when what they say is very powerful (example: 'leave the United States before 2030', a great warning). If you do not have something that powerful, use curiosity in different ways: the thumbnail is a warning with some curiosity, the title is curiosity or desire. With a really good concept you can get away with repeating. Galloway on Beluga: the formula is statement plus intrigue. The title sets up the video and states what it is about, and the thumbnail creates the intrigue by teasing a storyline. Simple, but combined it sells the video to the viewer. For us: add a word-overlap count between thumbnail words and title words, and a judge reads whether the two do different jobs.",
     "why": {
       "text": "Interest plus intrigue gives two reasons to click; a restating thumbnail gives none. The combination creates interest and secures the click.",
       "basis": "creator",
@@ -2717,6 +2727,18 @@
           "video": "0TolBiTrUg4",
           "speaker": "Aprilynne Alter",
           "at": "16:54"
+        },
+        {
+          "video": "Z2uoA3bhJT0",
+          "speaker": "Paddy Galloway",
+          "at": "1:31:39",
+          "quote": "Your to should always complement the thumbnail."
+        },
+        {
+          "video": "53aIQJ3N2x4",
+          "speaker": "Jake Thomas",
+          "at": "3:34",
+          "quote": "I think that not a lot of people are putting enough thought into okay what is my title or what is my thumbnail going to make somebody think"
         }
       ]
     },
@@ -2749,6 +2771,24 @@
         "speaker": "Cleo Abram",
         "at": "15:08",
         "quote": "I have a big deck"
+      },
+      {
+        "video": "Z2uoA3bhJT0",
+        "speaker": "Paddy Galloway",
+        "at": "1:31:39",
+        "quote": "Your to should always complement the thumbnail."
+      },
+      {
+        "video": "53aIQJ3N2x4",
+        "speaker": "Jake Thomas",
+        "at": "3:34",
+        "quote": "I think that not a lot of people are putting enough thought into okay what is my title or what is my thumbnail going to make somebody think"
+      },
+      {
+        "video": "c5-3gotpgz8",
+        "speaker": "Paddy Galloway",
+        "at": "9:02",
+        "quote": "his title and thumbnail formula is what i like to call statement plus intrigue"
       }
     ],
     "evidence": "B",
@@ -2764,10 +2804,14 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "HK2",
+      "TI9"
+    ],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "alias": "R10"
   },
   {
     "id": "TH48",
@@ -3846,11 +3890,12 @@
         "fit": "yes"
       }
     },
-    "status": "active",
+    "status": "merged",
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "mergedInto": "TI7"
   },
   {
     "id": "TH70",
@@ -3890,11 +3935,12 @@
         "fit": "yes"
       }
     },
-    "status": "active",
+    "status": "merged",
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "mergedInto": "ID65"
   },
   {
     "id": "TH71",

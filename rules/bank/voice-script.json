@@ -1169,13 +1169,14 @@
         "fit": "yes"
       }
     },
-    "status": "active",
+    "status": "merged",
     "related": [
       "PR34"
     ],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "mergedInto": "PR34"
   },
   {
     "id": "VS30",
@@ -1419,19 +1420,12 @@
     "concept": "voice-script",
     "rule": "Do not use ending words ('in conclusion', 'to wrap up', 'at the end of the day') before the last story beat.",
     "short": "No ending words before the last story beat.",
-    "detail": "Galloway: if you say 'at the end of the day' or other conclusion language in the middle, viewers subconsciously hear that it is finishing and leave, whether core, casual or new. Cut ending language mid-video. His test example was a podcast: 'look, at the end of the day this was a great podcast', cut that out. Only one creator says it (November grade C, ADOPT). The raw line sits in the pacing-retention file as part of its retention-reading entry; this principle is the script-side check, a word list in `yt cut story`. No raw line in the voice-script file teaches it, so the cluster text is used and the source is copied from that pacing-retention line.",
+    "detail": "Galloway: if you say 'at the end of the day' or other conclusion language in the middle, viewers subconsciously hear that it is finishing and leave, whether core, casual or new. Cut ending language mid-video. His test example was a podcast: 'look, at the end of the day this was a great podcast', cut that out. Only one creator says it (November grade C, ADOPT). No raw line teaches it in a script-side form; the basis is the November cluster text (inference).",
     "why": {
       "text": "Viewers hear conclusion language as the end and leave.",
-      "basis": "creator"
+      "basis": "inference"
     },
-    "sources": [
-      {
-        "video": "Z2uoA3bhJT0",
-        "speaker": "Paddy Galloway",
-        "at": "1:42:35",
-        "quote": "So, they're less likely to watch your video, but that doesn't mean that the video is less interesting."
-      }
-    ],
+    "sources": [],
     "evidence": "C",
     "formats": {
       "build": {

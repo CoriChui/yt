@@ -72,7 +72,7 @@
     "concept": "editing",
     "rule": "The edit style keeps the promise of the package. The critic asks it as one question.",
     "short": "The edit style keeps the promise the title and thumbnail made.",
-    "detail": "Jake Trinder (UVsIqkkPLYU at 20:54): If the idea and packaging set an expectation of rawness and a homemade feel, because viewers want to trust what you say, then polished graphics and effects can make the video fail even though that is classic good YouTube editing. He says he has made videos that would not have worked with good editing. The host adds Sam Sulak as an example of a channel that has the most raw authentic look because that is what it needs. Jake Trinder (Dx-c19qXdxM at 0:00): Most people assume the more polished the edit, the better the video does. If the title and thumbnail set an expectation of something raw and honest, that is what the viewer clicked for. His own training video, which passed 800,000 views, is one camera in the presentation. Adding loads of effects could make it fail even though the idea and packaging were right. Editing is the last thing people blame, because they think good editing means loads of effects per second. Our adaptation: the critic asks one question, does the edit keep the promise of the package.",
+    "detail": "Jake Trinder (UVsIqkkPLYU at 20:54): If the idea and packaging set an expectation of rawness and a homemade feel, because viewers want to trust what you say, then polished graphics and effects can make the video fail even though that is classic good YouTube editing. He says he has made videos that would not have worked with good editing. The host adds Sam Sulak as an example of a channel that has the most raw authentic look because that is what it needs. Jake Trinder (Dx-c19qXdxM at 0:00): Most people assume the more polished the edit, the better the video does. If the title and thumbnail set an expectation of something raw and honest, that is what the viewer clicked for. His own training video, which passed 800,000 views, is one camera in the presentation. Adding loads of effects could make it fail even though the idea and packaging were right. Editing is the last thing people blame, because they think good editing means loads of effects per second. Our adaptation: the critic asks one question, does the edit keep the promise of the package.\n\nFolded from SB27 (style-brand): Match the production style to the expectation the title and thumbnail set: a raw promise needs a raw look.\n\nTrinder's client Glenn Coco example, with numbers.\n\nJake Trinder (16:15): Client Glenn Coco's first video, speed running cold calls from zero dollars to first sale (I show everything), had a very raw thumbnail and raw video, got 300,000 views and made over 100,000 dollars in 30 days; the first 12 videos made a million dollars in 6 months. A polished 50 minute summary or fancy edits would not have satisfied the expectation. Editing can remove friction but cannot rescue a weak idea or empty video.",
     "why": {
       "text": "The viewer's expectation, and the psychology behind why they want it, decide which style they trust. The viewer clicked for the promised feel, so an edit that does not fit it breaks the promise.",
       "basis": "creator",
@@ -87,6 +87,12 @@
           "speaker": "Jake Trinder",
           "at": "0:00",
           "quote": "For example, with editing, most people assume the more polished the edit, the better the video will perform."
+        },
+        {
+          "video": "Ar2DXQorEm4",
+          "speaker": "Jake Trinder",
+          "at": "16:15",
+          "quote": "And so, editing can remove friction from the process, but it cannot rescue a weak idea or empty video."
         }
       ]
     },
@@ -101,6 +107,12 @@
         "speaker": "Jake Trinder",
         "at": "0:00",
         "quote": "For example, with editing, most people assume the more polished the edit, the better the video will perform."
+      },
+      {
+        "video": "Ar2DXQorEm4",
+        "speaker": "Jake Trinder",
+        "at": "16:15",
+        "quote": "And so, editing can remove friction from the process, but it cannot rescue a weak idea or empty video."
       }
     ],
     "evidence": "C",
@@ -116,7 +128,10 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "TI2",
+      "HK1"
+    ],
     "checkable": "judge",
     "stage": "Cut",
     "verdict": "ADAPT",
@@ -171,7 +186,7 @@
     "concept": "editing",
     "rule": "Match graphics to the tone of the video, and avoid screen wipes.",
     "short": "Match graphics to the video's tone; no goofy screen wipes in a serious story.",
-    "detail": "For a serious, mature documentary, a goofy graphic (they tried Ukrainian flag colours that nobody picked up on) did not feel appropriate; a simpler one would have been better. Hillier says the screen wipes bother him so much. Drew admits he knew this and wrote it in his notes: two years ago his videos were much more poppy and jumpy with many screen wipes and he never evolved out of them.",
+    "detail": "For a serious, mature documentary, a goofy graphic (they tried Ukrainian flag colours that nobody picked up on) did not feel appropriate; a simpler one would have been better. Hillier says the screen wipes bother him so much. Drew admits he knew this and wrote it in his notes: two years ago his videos were much more poppy and jumpy with many screen wipes and he never evolved out of them.\n\nFolded from SB26 (style-brand): Match the style of your graphics to the tone of the video and channel, not to the best-looking option.\n\nFilm Booth compares Johnny Harris's polished maps with Ryan Trahan's simple one.\n\nFilm Booth host (2:53): Johnny Harris's polished motion-graphics maps suit serious explainers about why McDonald's ice cream machines are broken. Ryan Trahan's simple map graphic is just as engaging because it matches the playful tone of his video; putting a swish Johnny Harris map into Ryan's video, or Ryan's crude graphic into Johnny's, would make the viewer lose trust.",
     "why": {
       "text": "The look of graphics and transitions sets the tone; goofy ones undercut a serious story.",
       "basis": "creator",
@@ -181,6 +196,12 @@
           "speaker": "Hayden Hillier-Smith",
           "at": "15:22",
           "quote": "This just looks too goofy for me."
+        },
+        {
+          "video": "sZ4t7fJXnT0",
+          "speaker": "Film Booth",
+          "at": "2:53",
+          "quote": "Ryan's Graphics actually is equally"
         }
       ]
     },
@@ -190,6 +211,12 @@
         "speaker": "Hayden Hillier-Smith",
         "at": "15:22",
         "quote": "This just looks too goofy for me."
+      },
+      {
+        "video": "sZ4t7fJXnT0",
+        "speaker": "Film Booth",
+        "at": "2:53",
+        "quote": "Ryan's Graphics actually is equally"
       }
     ],
     "evidence": "D",
@@ -688,12 +715,12 @@
         "fit": "yes"
       }
     },
-    "status": "active",
+    "status": "merged",
     "related": [],
     "checkable": "judge",
     "stage": "Cut",
     "verdict": "ADAPT",
-    "alias": "R40"
+    "mergedInto": "PR34"
   },
   {
     "id": "ED15",
@@ -1020,12 +1047,12 @@
         "fit": "yes"
       }
     },
-    "status": "active",
+    "status": "merged",
     "related": [],
     "checkable": "script",
     "stage": "none",
     "verdict": "ADOPT",
-    "alias": "R52"
+    "mergedInto": "PR10"
   },
   {
     "id": "ED22",
@@ -1706,12 +1733,12 @@
         "fit": "yes"
       }
     },
-    "status": "active",
+    "status": "merged",
     "related": [],
     "checkable": "judge",
     "stage": "Cut",
     "verdict": "ADAPT",
-    "alias": "R126"
+    "mergedInto": "PR35"
   },
   {
     "id": "ED37",
@@ -3188,7 +3215,7 @@
     "concept": "editing",
     "rule": "Show the hook and the first minute to two or three real viewers. The owner picks them.",
     "short": "Show the cut to real viewers and note where they get bored or confused.",
-    "detail": "Aprilynne Alter (5zu8s38ZwtQ at 13:45): After the entire video is made MrBeast goes back and cuts out every dull moment. To find them he has 10 friends roast his videos, trusting them not to hold back, and he watches people watch his videos, looking specifically for when they get bored or reach for their phones. He goes back to those moments and either reworks them or cuts them completely. She calls this the final secret to hitting 70 percent retention. Paddy Galloway (Q0zRBsYQnA0 at 6:33): Paddy used to watch a video through and ask where he was bored. He had his younger brother watch it all the way and write the timestamp on a notepad wherever it was boring or didn't make sense. He says editors and YouTubers get it wrong by hyperfocusing on minute-by-minute sections and not seeing the entire picture. Jenny Hoyos (5Dy1UDCvmkw at 7:42): To get insight into audience mindset, the best way is to literally send your videos to your avatar if possible. For her it is easy to send to a younger family member or her parents. If you do not have that, use analytics. Silas (editor) (DbHuZjpwHjQ at 32:27): It is okay to have a lot of footage cut and to invite many people to critique the edit; some techniques will fail, and you cannot get better without criticism. Everything a YouTuber tries has been done in the last 100 years of filmmaking, so watch more movies and borrow, for example the Nolan-style flashback in the marathon video. Learn from existing films like for a 9/11 video. Our adaptation: show the hook and the first minute to two or three real viewers; the owner picks them.",
+    "detail": "Aprilynne Alter (5zu8s38ZwtQ at 13:45): After the entire video is made MrBeast goes back and cuts out every dull moment. To find them he has 10 friends roast his videos, trusting them not to hold back, and he watches people watch his videos, looking specifically for when they get bored or reach for their phones. He goes back to those moments and either reworks them or cuts them completely. She calls this the final secret to hitting 70 percent retention. Paddy Galloway (Q0zRBsYQnA0 at 6:33): Paddy used to watch a video through and ask where he was bored. He had his younger brother watch it all the way and write the timestamp on a notepad wherever it was boring or didn't make sense. He says editors and YouTubers get it wrong by hyperfocusing on minute-by-minute sections and not seeing the entire picture. Jenny Hoyos (5Dy1UDCvmkw at 7:42): To get insight into audience mindset, the best way is to literally send your videos to your avatar if possible. For her it is easy to send to a younger family member or her parents. If you do not have that, use analytics. Silas (editor) (DbHuZjpwHjQ at 32:27): It is okay to have a lot of footage cut and to invite many people to critique the edit; some techniques will fail, and you cannot get better without criticism. Everything a YouTuber tries has been done in the last 100 years of filmmaking, so watch more movies and borrow, for example the Nolan-style flashback in the marathon video. Learn from existing films like for a 9/11 video. Our adaptation: show the hook and the first minute to two or three real viewers; the owner picks them.\n\nFolded from PR46 (pacing-retention): Get outsiders to watch the cut and roast it, so you see where they get bored; remove every dull moment.\n\nThe source says to find the 10 most critical people you know. The November change for us: our critic is an agent, so show the hook and the first minute to two or three real viewers; the owner picks them. Find the 10 most critical people you know and make them watch and roast it. He enjoys watching people watch: you can pay people to watch videos on screen and record them, and he loves seeing when they pick up their phones and when they get bored. Talking to a camera for 10 seconds with no cut bores people; with a B cam and a C cam, cutting 3 seconds in to the B cam and then a C cam is more interesting even though it is the same thing. Good pacing, and a payoff at the end, keep them: in the last-to-leave-the-circle video you watch the end even through a low moment because you want to see who wins.",
     "why": {
       "text": "Boredom shows up as people reaching for their phones, and cutting those moments lifts retention. Viewing the whole thing as a viewer shows how it really feels, while sections viewed alone hide the problems. Films already exist that proved themselves, so you do not need to make the mistakes for the first time.",
       "basis": "creator",
@@ -3210,6 +3237,12 @@
           "speaker": "Silas (editor)",
           "at": "32:27",
           "quote": "you don't need to make mistakes for the first time those films already exist"
+        },
+        {
+          "video": "5wvmDSMH9AM",
+          "speaker": "MrBeast",
+          "at": "14:46",
+          "quote": "Basically, you want to remove every dull moment."
         }
       ]
     },
@@ -3237,6 +3270,12 @@
         "speaker": "Silas (editor)",
         "at": "32:27",
         "quote": "you don't need to make mistakes for the first time those films already exist"
+      },
+      {
+        "video": "5wvmDSMH9AM",
+        "speaker": "MrBeast",
+        "at": "14:46",
+        "quote": "Basically, you want to remove every dull moment."
       }
     ],
     "evidence": "B",
@@ -3870,13 +3909,13 @@
         "fit": "yes"
       }
     },
-    "status": "rejected",
+    "status": "merged",
     "related": [],
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT",
-    "alias": "R143",
-    "whyNot": "AGENTS.md bans label chips. Say it in the voice."
+    "whyNot": "AGENTS.md bans label chips. Say it in the voice.",
+    "mergedInto": "PR37"
   },
   {
     "id": "ED83",
@@ -4157,11 +4196,12 @@
         "fit": "yes"
       }
     },
-    "status": "active",
+    "status": "merged",
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "mergedInto": "SS56"
   },
   {
     "id": "ED89",
@@ -5191,11 +5231,11 @@
         "fit": "yes"
       }
     },
-    "status": "active",
+    "status": "merged",
     "related": [],
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT",
-    "alias": "R76"
+    "mergedInto": "PR26"
   }
 ]

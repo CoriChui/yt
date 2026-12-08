@@ -53,7 +53,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "ID1"
+    ],
     "checkable": "none",
     "stage": "none",
     "verdict": "ADOPT"
@@ -109,11 +111,12 @@
         "how": "Same: one story audience per channel."
       }
     },
-    "status": "active",
+    "status": "merged",
     "related": [],
     "checkable": "none",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "mergedInto": "FS5"
   },
   {
     "id": "SB3",
@@ -790,7 +793,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "FS16"
+    ],
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT"
@@ -1421,11 +1426,12 @@
         "how": "Same."
       }
     },
-    "status": "active",
+    "status": "merged",
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "mergedInto": "ED4"
   },
   {
     "id": "SB27",
@@ -1468,11 +1474,12 @@
         "how": "Same."
       }
     },
-    "status": "active",
+    "status": "merged",
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "mergedInto": "ED2"
   },
   {
     "id": "SB28",
@@ -2349,7 +2356,8 @@
     "related": [],
     "checkable": "none",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "alias": "R96"
   },
   {
     "id": "SB46",
@@ -2478,7 +2486,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "ID11"
+    ],
     "checkable": "none",
     "stage": "none",
     "verdict": "ADOPT"
@@ -2580,7 +2590,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "ID78"
+    ],
     "checkable": "none",
     "stage": "none",
     "verdict": "ADOPT"
@@ -2710,7 +2722,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "HK49"
+    ],
     "checkable": "none",
     "stage": "none",
     "verdict": "ADOPT"
