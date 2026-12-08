@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ALL_STRANGER_KEYS, type IdeaConfig } from './config.js';
-import { CHECKED_RULES, channelProfile, hookTable, pitchWarnings, ruleSection, type HookTable } from './rules.js';
+import { CHECKED_RULES, aiHeadlineException, channelProfile, hookTable, pitchWarnings, ruleSection, type HookTable } from './rules.js';
 import type { Evidence } from './types.js';
 
 /**
@@ -25,7 +25,7 @@ function familyTable(t: HookTable): string {
     const sig = f.signals ? Object.entries(f.signals).map(([k, v]) => `${k} ${v}`).join(', ') : '';
     return `- ${n}: lift ${f.lift}, n ${f.n}${sig ? `, ${sig}` : ''}${f.note ? ` (${f.note})` : ''}`;
   });
-  const ai = t.aiHeadline ? `\n- A title that opens with AI as the headline: lift ${t.aiHeadline.lift}, n ${t.aiHeadline.n}. Below the median, so R35 keeps AI out of the headline.` : '';
+  const ai = t.aiHeadline && !aiHeadlineException() ? `\n- A title that opens with AI as the headline: lift ${t.aiHeadline.lift}, n ${t.aiHeadline.n}. Below the median, so R35 keeps AI out of the headline.` : '';
   return `${t.provisional ? 'Provisional table, one rater: it orders the angles, it does not prove them. ' : ''}${t.source ? `Source: ${t.source}\n` : ''}\n${rows.join('\n')}${ai}`;
 }
 

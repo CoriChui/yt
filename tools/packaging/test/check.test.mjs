@@ -248,6 +248,14 @@ test('R35: a title that opens with AI as the headline warns, a known thing first
   assert.equal(run({ upload: { ...UPLOAD, title: 'AI builds Doom' } }).some((p) => /R35/.test(p.message)), false)
 })
 
+test('R35 per channel: a channel layer that empties hook.aiHeadline (ai-stories) never warns on AI as the headline', async () => {
+  const { loadChannelConfig } = await import('../../core/lib/project.mjs')
+  const ch = loadChannelConfig('ai-stories').config
+  assert.deepEqual(ch.hook.aiHeadline, {})
+  assert.equal(packagingWarnings({ upload: { ...UPLOAD, title: 'AI builds Doom', thumbnailText: 'IT RANG' }, config: ch }).some((w) => /R35/.test(w)), false)
+  assert.match(packagingWarnings({ upload: { ...UPLOAD, title: 'AI builds Doom', thumbnailText: 'IT RANG' }, config: loadChannelConfig('agent-devlog').config }).join('\n'), /R35/)
+})
+
 test('R35 exception: allowAiHeadline in the own video.json silences the warning and prints a note with the why', async () => {
   const { aiHeadlineException } = await import('../lib/check.mjs')
   const allow = { why: 'The AI is the story here', date: '2026-11-18' }

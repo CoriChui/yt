@@ -100,16 +100,35 @@ export function laneSentence(profile: string): string | null {
 export interface AiHeadlineException { why: string; date: string }
 
 /**
- * The owner's per-video R35 exception: packaging.allowAiHeadline in the video's own video.json (the folder the yt wrapper
- * passes as YT_VIDEO_ROOT). Null when there is none or it lacks the owner's words or a date.
+ * The owner's R35 exception, from one of two places. First the video's own video.json (the folder the yt wrapper passes
+ * as YT_VIDEO_ROOT): packaging.allowAiHeadline with the owner's words and a date. Then the channel's config.json: an
+ * empty hook.aiHeadline with a dated why in hook.why.aiHeadline (the same switch that turns the check off in the hook
+ * score and the packaging check). Null when neither is there, or the owner's words or the date are missing.
  */
-export function aiHeadlineException(env: Record<string, string | undefined> = process.env): AiHeadlineException | null {
+export function aiHeadlineException(env: Record<string, string | undefined> = process.env, configDir?: string): AiHeadlineException | null {
+  return videoAiException(env) ?? channelAiException(configDir);
+}
+
+function videoAiException(env: Record<string, string | undefined>): AiHeadlineException | null {
   const root = env.YT_VIDEO_ROOT?.trim();
   if (!root) return null;
   try {
     const a = JSON.parse(readFileSync(join(root, 'video.json'), 'utf8'))?.packaging?.allowAiHeadline;
     const why = typeof a?.why === 'string' ? a.why.trim() : '';
     const date = typeof a?.date === 'string' ? a.date.trim() : '';
+    return why && date ? { why, date } : null;
+  } catch {
+    return null;
+  }
+}
+
+function channelAiException(configDir?: string): AiHeadlineException | null {
+  try {
+    const hook = JSON.parse(readFileSync(join(configDir ?? activeChannel().configDir, '..', 'config.json'), 'utf8'))?.hook;
+    const a = hook?.aiHeadline;
+    if (!a || typeof a !== 'object' || Array.isArray(a) || Object.keys(a).length > 0) return null;
+    const why = typeof hook?.why?.aiHeadline === 'string' ? hook.why.aiHeadline.trim() : '';
+    const date = why.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0] ?? '';
     return why && date ? { why, date } : null;
   } catch {
     return null;
