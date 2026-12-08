@@ -131,7 +131,7 @@
 - Create: `tools/rules/lib/cites.mjs`, `tools/rules/test/cites.test.mjs`, fixtures `fixtures/transcripts/AAAAAAAAAAA.md` (November shape) and `fixtures/captions/BBBBBBBBBBB.en-orig.vtt` (December shape, rolling duplicates)
 
 **Interfaces:**
-- Produces: `readTranscript(videoId, roots) -> [{ t: seconds, text }] | null`; `checkCites(bank, roots, { windowSec = 60 }) -> [{ id, video, at, problem }]`; `checkRawCites(rawLines, roots, opts)` the same for raw extraction lines (Task 5). Default roots: the main checkout's `workspace/features/learning-material/transcripts/` and `<reports>/2026-12-08-creator-lessons/data/*/`, overridable by `YT_RULES_TRANSCRIPTS` (colon-separated).
+- Produces: `readTranscript(videoId, roots) -> [{ t: seconds, text }] | null`; `checkCites(bank, roots, { windowSec = 60 }) -> [{ id, video, at, problem }]`; `checkRawCites(rawLines, roots, opts)` the same for raw extraction lines (Task 5). Default roots: the main checkout's `workspace/features/learning-material/transcripts/` and `<reports>/2026-12-08-creator-lessons/transcripts/` (December captions converted to the same `[m:ss]` md shape), overridable by `YT_RULES_TRANSCRIPTS` (colon-separated).
 
 - [ ] **Step 1: Write the failing tests**:
   - `reads both transcript shapes`
