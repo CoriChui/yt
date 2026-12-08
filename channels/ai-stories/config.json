@@ -47,10 +47,8 @@
   "hook": {
     "families": {},
     "why": {
-      "families": "ai-stories channel: copied from the story channel's placeholder, not yet researched for this channel (2026-12-03)",
-      "aiHeadline": "owner 2026-12-08: \"remove this rule to keep ai out of the headline\". AI is this channel's primary topic, so R35 does not apply here"
-    },
-    "aiHeadline": {}
+      "families": "ai-stories channel: copied from the story channel's placeholder, not yet researched for this channel (2026-12-03)"
+    }
   },
   "packaging": {
     "candidates": {
