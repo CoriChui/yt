@@ -1,0 +1,69 @@
+{
+  "channel": {
+    "name": "(not decided)",
+    "keychain": {
+      "youtube": {
+        "account": "ai-commentary"
+      },
+      "scout": {
+        "service": "ai-commentary-scout",
+        "account": "youtube-analytics"
+      }
+    },
+    "paths": {
+      "ideas": "~/Movies/yt/channels/ai-commentary/ideas",
+      "brand": "~/Movies/yt/channels/ai-commentary/brand",
+      "ledger": "~/Movies/yt/channels/ai-commentary/packaging-ledger.jsonl",
+      "ranks": "~/Movies/yt/channels/ai-commentary/measure-ranks.jsonl"
+    },
+    "quota": 10000
+  },
+  "story": {
+    "thresholds": {
+      "artifactShareWarn": 0,
+      "artifactShareError": 0,
+      "artifactFirstBy": null,
+      "endOnArtifact": false
+    },
+    "why": {
+      "artifactShareWarn": "ai-commentary channel: placeholder from the story channel, not yet researched (2026-12-08)",
+      "artifactShareError": "ai-commentary channel: placeholder from the story channel, not yet researched (2026-12-08)",
+      "artifactFirstBy": "ai-commentary channel: placeholder from the story channel, not yet researched (2026-12-08)",
+      "endOnArtifact": "ai-commentary channel: placeholder from the story channel, not yet researched (2026-12-08)"
+    }
+  },
+  "shorts": {
+    "story": {
+      "thresholds": {
+        "artifactFirstBy": null,
+        "endOnArtifact": false
+      }
+    },
+    "why": {
+      "artifactFirstBy": "ai-commentary channel: placeholder from the story channel, not yet researched (2026-12-08)",
+      "endOnArtifact": "ai-commentary channel: placeholder from the story channel, not yet researched (2026-12-08)"
+    }
+  },
+  "hook": {
+    "families": {},
+    "why": {
+      "families": "ai-commentary channel: no angle families researched yet (2026-12-08)",
+      "aiHeadline": "ai-commentary channel: AI is the topic, so a title or hook may open with AI (owner, 2026-12-08: \"remove this rule to keep ai out of the headline\")"
+    },
+    "aiHeadline": {}
+  },
+  "packaging": {
+    "candidates": {
+      "genericWords": [],
+      "capsAllow": [],
+      "why": {
+        "genericWords": "ai-commentary channel: placeholder from the story channel, not yet researched (2026-12-08)",
+        "capsAllow": "ai-commentary channel: placeholder from the story channel, not yet researched (2026-12-08)"
+      }
+    }
+  },
+  "capture": {
+    "mode": "final",
+    "why": "copied from the story channel (owner 2026-11-26: \"animated channel publish only final videos\"); ai-commentary is animated too, owner to confirm"
+  }
+}

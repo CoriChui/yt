@@ -254,7 +254,7 @@ export function scoreIdea(dir: string, now: Date, o: { cfg?: IdeaConfig; ledger?
   const parts = [...evidence.parts, ...judgeParts(judge, cfg)];
   const { total, partial, capped } = overall(parts, evidence.stats, cfg);
   const aiException = aiHeadlineException();
-  if (aiException) console.log(`idea: R35 exception on (packaging.allowAiHeadline, ${aiException.date}): "${aiException.why}"`);
+  if (aiException) console.log(`idea: R35 exception on (${aiException.date}): "${aiException.why}"`);
   const ruleWarnings = pitchWarnings(evidence.idea, { profile: o.profile, aiException });
   const verdict = verdictOf(total, judge, cfg, sampleFailed, ruleWarnings);
   const earlier = existsSync(join(dir, 'scored.json')) ? (readJson(join(dir, 'scored.json')) as ScoredIdea).pitchId : null;

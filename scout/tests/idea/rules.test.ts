@@ -133,3 +133,31 @@ describe('R35 per-video exception', () => {
     expect(pitchWarnings(bad, { profile: null }).some((w) => w.rule === 'R35')).toBe(true);
   });
 });
+
+describe('R35 per-channel switch', () => {
+  const bad = idea({ title: 'AI builds Doom', package: undefined });
+  const channel = (hook: unknown) => {
+    const dir = mkdtempSync(join(tmpdir(), 'r35-ch-'));
+    mkdirSync(join(dir, 'scout'));
+    writeFileSync(join(dir, 'config.json'), JSON.stringify({ hook }));
+    return join(dir, 'scout');
+  };
+  it('is off for a channel whose config.json empties hook.aiHeadline, with the owner\'s dated why', () => {
+    const configDir = channel({ aiHeadline: {}, why: { aiHeadline: 'owner 2026-12-08: AI is this channel\'s topic' } });
+    const a = aiHeadlineException({}, configDir);
+    expect(a).toEqual({ why: "owner 2026-12-08: AI is this channel's topic", date: '2026-12-08' });
+    expect(pitchWarnings(bad, { profile: null, aiException: a }).some((w) => w.rule === 'R35')).toBe(false);
+  });
+  it('stays on when the channel keeps a pattern, or empties it without a dated why', () => {
+    expect(aiHeadlineException({}, channel({ aiHeadline: { pattern: '^ai' } }))).toBeNull();
+    expect(aiHeadlineException({}, channel({ aiHeadline: {} }))).toBeNull();
+    expect(aiHeadlineException({}, channel({ aiHeadline: {}, why: { aiHeadline: 'no date here' } }))).toBeNull();
+    expect(aiHeadlineException({}, join(tmpdir(), 'no-such-channel', 'scout'))).toBeNull();
+  });
+  it('the video\'s own exception still wins when both are set', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'r35-'));
+    writeFileSync(join(dir, 'video.json'), JSON.stringify({ packaging: { allowAiHeadline: { why: 'The AI is the story', date: '2026-11-18' } } }));
+    const configDir = channel({ aiHeadline: {}, why: { aiHeadline: 'owner 2026-12-08: topic' } });
+    expect(aiHeadlineException({ YT_VIDEO_ROOT: dir }, configDir)?.why).toBe('The AI is the story');
+  });
+});
