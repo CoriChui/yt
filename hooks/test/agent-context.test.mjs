@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { agentContextNote, agentTranscript, decide, handoffPath, readAgent, CAP, WARN_AT, URGENT_AT } from '../lib/agent-context.mjs'
+import { agentContextNote, agentTranscript, decide, decideMain, handoffPath, mainHandoffDir, readAgent, CAP, WARN_AT, URGENT_AT, MAIN_WARN_AT, MAIN_STEP } from '../lib/agent-context.mjs'
 import { runtimeName } from '../../tools/core/lib/foundation.mjs'
 
 const guard = join(dirname(fileURLToPath(import.meta.url)), '..', 'guard.mjs')
@@ -27,11 +27,37 @@ function session(t) {
   return { base, file, input, add: (line) => appendFileSync(file, line + '\n') }
 }
 
-test('the agent transcript is found next to the session, and a main session (no agent id) is never looked at', (t) => {
+test('the agent transcript is found next to the session; a main session reads its own transcript, not an agent one', (t) => {
   const s = session(t)
   assert.equal(agentTranscript(s.input), s.file)
   assert.equal(agentTranscript({ ...s.input, transcript_path: s.file }), s.file)
-  assert.equal(agentContextNote({ ...s.input, agent_id: undefined }, { home: s.base }), '')
+  assert.equal(agentTranscript({ ...s.input, agent_id: undefined }), null)
+  // the main transcript is at 300k: the main nudge, never the agent cap
+  const note = agentContextNote({ ...s.input, agent_id: undefined }, { home: s.base })
+  assert.match(note, /main session is at 300k/)
+  assert.doesNotMatch(note, /cap|compacted|and end/)
+})
+
+test('a main session: nothing under 150k, one nudge at 150k, one more per 50k, and the marks start again after a clear', () => {
+  const dir = '/h/.r/handoffs/my-video'
+  let st = {}
+  const step = (context) => { const r = decideMain({ context }, st, dir); st = r.state; return r.text }
+  assert.equal(step(MAIN_WARN_AT - 1), '')
+  assert.match(step(MAIN_WARN_AT), /150k context/)
+  assert.equal(step(MAIN_WARN_AT + 10_000), '')
+  assert.equal(step(MAIN_WARN_AT + MAIN_STEP - 1), '')
+  assert.match(step(MAIN_WARN_AT + MAIN_STEP), /200k context/)
+  assert.match(step(260_000), /260k/)
+  assert.equal(step(40_000), '')
+  assert.match(step(155_000), /155k/)
+  const text = decideMain({ context: 151_000 }, {}, dir).text
+  assert.match(text, /Do not stop the task/)
+  assert.ok(text.includes(`${dir}/<topic>.md`))
+  assert.match(text, /\/clear/)
+})
+
+test('the main handoff folder is the runtime handoffs folder under the working folder name', () => {
+  assert.equal(mainHandoffDir({ cwd: '/x/y/my-video' }, '/h'), join('/h', `.${runtimeName()}`, 'handoffs', 'my-video'))
 })
 
 test('the context is the last message: fresh input, cache read and cache write; compactions are counted', (t) => {
@@ -66,7 +92,7 @@ test('the handoff goes in the runtime handoffs folder, under the working folder 
     join('/home', `.${runtimeName()}`, 'handoffs', 'my-video', 'agents', 'pose-tracer-abc123de.md'))
 })
 
-test('the guard prints the note as PostToolUse context in any folder, once, and nothing for a main session', (t) => {
+test('the guard prints the note as PostToolUse context in any folder, once, and the main nudge once for a main session', (t) => {
   const s = session(t)
   s.add(msg('a', 160_000))
   const run = (input) => spawnSync(process.execPath, [guard, 'post-tool'], { input: JSON.stringify(input), encoding: 'utf8', env: { ...process.env, HOME: s.base } })
@@ -77,6 +103,8 @@ test('the guard prints the note as PostToolUse context in any folder, once, and 
   assert.match(j.hookSpecificOutput.additionalContext, /160k of the 200k cap/)
   assert.ok(existsSync(join(s.base, `.${runtimeName()}`, 'handoffs')))
   assert.equal(run({ ...s.input, cwd: s.base }).stdout, '')
+  const main = run({ ...s.input, agent_id: undefined, cwd: s.base })
+  assert.match(JSON.parse(main.stdout).hookSpecificOutput.additionalContext, /main session is at 300k/)
   assert.equal(run({ ...s.input, agent_id: undefined, cwd: s.base }).stdout, '')
   assert.equal(spawnSync(process.execPath, [guard, 'post-tool'], { input: 'not json', encoding: 'utf8' }).status, 0)
 })
