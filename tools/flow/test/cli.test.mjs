@@ -38,7 +38,7 @@ test('the list names the next step, and --json carries every stage', (t) => {
   assert.equal(r.status, 0, r.stderr)
   assert.match(r.stdout, /^Flow: next is /)
   const j = JSON.parse(f.yt('--json').stdout)
-  assert.equal(j.stages.length, 15)
+  assert.equal(j.stages.length, 16)
   assert.equal(j.next.id, 'hook')
 })
 
@@ -132,4 +132,14 @@ test('an unknown stage and a broken state file are named', (t) => {
   const r = f.yt()
   assert.equal(r.status, 1)
   assert.match(r.stderr, /state\.json/)
+})
+
+test('the voice draft can\'t start before a voice style is picked', (t) => {
+  const f = video(t, {}, { 'cut.json': { beats: [{ scene: 'A', label: 'one', placeholder: 4 }] } })
+  f.yt('resume', 'go')
+  const r = f.yt('start', 'draft')
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /pick a voice style first.*yt voice style pick/)
+  f.put('video.json', { ...f.read('video.json'), voice: { style: 'building-games' } })
+  assert.equal(f.yt('start', 'draft').status, 0)
 })

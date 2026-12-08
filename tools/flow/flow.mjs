@@ -68,6 +68,9 @@ export function main(argv, { cwd = process.cwd(), env = process.env, log = conso
 
   if (sub === 'start' && rest.length === 1) {
     const stage = stageOf(rest[0])
+    // the script is written in a style: no draft before the owner's pick
+    const style = stages.find((s) => s.id === 'style')
+    if (stage.id === 'draft' && style && !['done', 'skipped'].includes(style.state)) throw fail(`pick a voice style first: ${style.why}. ${style.how}`)
     let r
     const after = writeState(root, (s) => { r = startRun(s, stage, { session, now, holder: leaseHolder(root, now) }) })
     if (r.error) throw fail(r.error)

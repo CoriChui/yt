@@ -1,0 +1,171 @@
+{
+  "id": "building-games",
+  "title": "Building games",
+  "about": "A person builds a game and talks the viewer through the build and the playtest: first person, past tense for the build, short sentences, calm or deadpan, failures kept in.",
+  "wpm": {
+    "min": 150,
+    "max": 170,
+    "why": "owner's range, 2026-12-08. The field is faster (median channel 215 wpm, 158 to 289); the one ranked channel inside the range talks at 158"
+  },
+  "source": {
+    "made": "2026-12-08",
+    "category": "game devlogs: a person builds a game and narrates the build and the playtest, no AI angle",
+    "videos": 42,
+    "channels": 15,
+    "words": 149651,
+    "notes": "Top 10 devlog channels by subscribers, recent median views and post rate, plus Dani as a reference and four smaller channels for context. YouTube auto-captions (en-orig), 1 to 4 videos a channel, measured with yt voice measure pace and lexicon; yt study on two videos for pacing. Auto-captions drop and invent words: treat wpm as plus or minus 10 percent, and these are jump-cut videos, so it is the speed of the edit. The report with quotes is research/report.md in the style's data folder.",
+    "measured": [
+      {
+        "channel": "Barji",
+        "videos": 4,
+        "wpm": 202,
+        "wordsPerSentence": 13.8,
+        "firstPerson": 45.9,
+        "energy": "calm"
+      },
+      {
+        "channel": "bcart",
+        "videos": 4,
+        "wpm": 223,
+        "wordsPerSentence": 13.3,
+        "firstPerson": 49.4,
+        "energy": "deadpan"
+      },
+      {
+        "channel": "Blackthorn",
+        "videos": 2,
+        "wpm": 193,
+        "wordsPerSentence": 13.9,
+        "firstPerson": 55.5
+      },
+      {
+        "channel": "Brainless",
+        "videos": 3,
+        "wpm": 272,
+        "wordsPerSentence": 15.1,
+        "firstPerson": 43.7
+      },
+      {
+        "channel": "Dani",
+        "videos": 3,
+        "wpm": 161,
+        "wordsPerSentence": 12.1,
+        "firstPerson": 58.6,
+        "energy": "hyped"
+      },
+      {
+        "channel": "JackSather",
+        "videos": 4,
+        "wpm": 228,
+        "wordsPerSentence": 13.6,
+        "firstPerson": 60
+      },
+      {
+        "channel": "jesscodes",
+        "videos": 2,
+        "wpm": 171,
+        "wordsPerSentence": 17.1,
+        "firstPerson": 40,
+        "energy": "calm"
+      },
+      {
+        "channel": "JohnBrx",
+        "videos": 3,
+        "wpm": 244,
+        "wordsPerSentence": 20.5,
+        "firstPerson": 41.4,
+        "energy": "calm"
+      },
+      {
+        "channel": "mzeth",
+        "videos": 2,
+        "wpm": 289,
+        "wordsPerSentence": 12.3,
+        "firstPerson": 67.5
+      },
+      {
+        "channel": "PolyMars",
+        "videos": 3,
+        "wpm": 158,
+        "wordsPerSentence": 7.6,
+        "firstPerson": 46,
+        "energy": "hyped"
+      },
+      {
+        "channel": "Roox",
+        "videos": 2,
+        "wpm": 186,
+        "wordsPerSentence": 12.2,
+        "firstPerson": 82
+      },
+      {
+        "channel": "Rye",
+        "videos": 3,
+        "wpm": 244,
+        "wordsPerSentence": 15,
+        "firstPerson": 60.1,
+        "energy": "deadpan"
+      },
+      {
+        "channel": "SebLague",
+        "videos": 3,
+        "wpm": 193,
+        "wordsPerSentence": 22.1,
+        "firstPerson": 23.9,
+        "energy": "calm"
+      },
+      {
+        "channel": "shawcat",
+        "videos": 3,
+        "wpm": 217,
+        "wordsPerSentence": 15.7,
+        "firstPerson": 58.4,
+        "energy": "deadpan"
+      },
+      {
+        "channel": "Zoteling",
+        "videos": 1,
+        "wpm": 215,
+        "wordsPerSentence": null,
+        "firstPerson": 64
+      }
+    ]
+  },
+  "situations": [
+    "admit_truth",
+    "change_of_plan",
+    "comeback",
+    "compare",
+    "cut_feature",
+    "day_marker",
+    "deadpan_joke",
+    "describe_game_feel",
+    "ending",
+    "escalate",
+    "expect_vs_got",
+    "explain_simply",
+    "finally_works",
+    "first_try",
+    "fix_attempt",
+    "fix_broke_something",
+    "give_up_temptation",
+    "it_broke",
+    "looks_bad",
+    "looks_good",
+    "playtest_reaction",
+    "point_at_screen",
+    "progress_marker",
+    "roast_myself",
+    "set_goal",
+    "show_feature",
+    "start_building",
+    "stuck",
+    "surprise",
+    "time_cost_effort",
+    "transition",
+    "unsure",
+    "verdict",
+    "why_it_broke",
+    "small_win"
+  ]
+}

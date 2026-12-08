@@ -14,24 +14,25 @@ import { LABELS, WINDOW_HOURS } from '../../measure/lib/retention.mjs'
 import { approvalStatus, readSheetRecord, sheetRecordFile } from '../../storyboard/lib/approval.mjs'
 import { beatHashes } from '../../roughcut/lib/cut-hash.mjs'
 import { motionListFor } from '../../roughcut/lib/shot-beats.mjs'
+import { pickHow, videoStyle } from '../../voice/lib/styles.mjs'
 import { flowOf } from './config.mjs'
 import { beatsSource, lastBuild, mtime, outliersText, outputOf, readJson, readPick, readText, recordedAt, recordedPlan, sha, stampOf } from './inputs.mjs'
 
 export const TITLES = {
   start: 'start', hook: 'hook', candidates: 'title and thumbnail', brief: 'story brief', scenario: 'scenario', data: 'data check', record: 'recording',
-  moments: 'moments', cut: 'cut', draft: 'voice draft', lines: 'voice lines', storyboard: 'storyboard', voice: 'voice', sound: 'music and effects',
+  moments: 'moments', cut: 'cut', style: 'voice style', draft: 'voice draft', lines: 'voice lines', storyboard: 'storyboard', voice: 'voice', sound: 'music and effects',
   build: 'build and final watch', readings: 'readings',
 }
 /** The stages after which the owner clears the session (docs/how-to/follow-the-flow.md). */
 export const BOUNDARIES = ['storyboard', 'build']
 
-export const ORDER = ['start', 'hook', 'candidates', 'brief', 'scenario', 'data', 'record', 'moments', 'cut', 'draft', 'lines', 'storyboard', 'voice', 'sound', 'build', 'readings']
+export const ORDER = ['start', 'hook', 'candidates', 'brief', 'scenario', 'data', 'record', 'moments', 'cut', 'style', 'draft', 'lines', 'storyboard', 'voice', 'sound', 'build', 'readings']
 const DONE = new Set(['done', 'skipped'])
 
 /** An animated video plans its shots in a scenario (video.json scenario) and records nothing; voice.mode none has no voice. */
 export const scenarioOf = (config) => (typeof config?.scenario === 'string' && config.scenario ? config.scenario : null)
 const ANIMATED_SKIP = ['record', 'moments']
-const VOICELESS_SKIP = ['draft', 'lines', 'voice']
+const VOICELESS_SKIP = ['style', 'draft', 'lines', 'voice']
 
 const done = (why, more = {}) => ({ state: 'done', why, by: 'agent', how: '', evidence: true, ...more })
 const missing = (why, how, more = {}) => ({ state: 'missing', why, by: 'agent', how, evidence: false, ...more })
@@ -178,6 +179,15 @@ const READ = {
     return missing(c.beats.kind === 'planned' ? 'the beats are planned, there is no cut of the recording yet' : 'cut.json has no beats', how)
   },
 
+  style(c) {
+    const s = videoStyle({ root: c.root, config: c.config, foundationRoot: c.foundationRoot })
+    const how = pickHow(c.foundationRoot)
+    if (s.source === 'picked') return done(`picked: ${s.id}`)
+    if (s.source === 'unknown') return owner(`voice.style "${s.id}" is not a style here`, how, { evidence: true })
+    if (s.source === 'before') return done(s.style ? `no style picked; it reads as ${s.id}, the channel's style from before styles` : 'no style picked; drafted before styles, with the channel\'s own voice files')
+    return owner('the owner picks a voice style', how)
+  },
+
   draft(c) {
     const { beats } = c.beats
     const factsFile = join(c.root, 'voice-facts.json')
@@ -320,7 +330,7 @@ function hashes(c) {
     scenario: sha([pick, readText(join(c.root, 'brief.md')), scenarioOf(c.config) ? readText(resolve(c.root, scenarioOf(c.config))) : null]),
     start: sha(c.config?.slug), hook: sha([c.config?.pitch?.id ?? null, sha(outliersText(c.root))]), candidates: sha(pick), brief: sha(pick),
     data: sha([pick, c.recorded ? text : c.beats.hash]), record: sha(pick), moments: sha(c.stop), cut: sha([c.stop, sha(readText(join(c.root, 'moments', 'moments.json')))]),
-    draft: sha([facts, text]), lines: sha(readText(join(c.root, 'voice-draft.json'))), storyboard: c.beats.stamp ?? c.beats.hash,
+    style: sha(readJson(join(c.root, 'video.json'))?.voice?.style ?? null), draft: sha([facts, text]), lines: sha(readText(join(c.root, 'voice-draft.json'))), storyboard: c.beats.stamp ?? c.beats.hash,
     voice: sha([v ?? null, sha(readText(join(c.root, 'voice-draft.json')))]), sound: beatsOnly, build: sha([c.beats.stamp, vf, vf ? mtime(vf) : 0]), readings: sha(readText(join(c.root, 'measure', 'shipped.json'))),
   }
 }
@@ -358,8 +368,8 @@ function applyState(stage, { state, baseline }) {
 }
 
 /** Every stage in order. Never throws: a file that cannot be read makes its stage the owner's, with the file named. */
-export function readStages({ root, config, state = null, baseline = null, now = Date.now() }) {
-  const c = { root, config, state, now, output: outputOf(root, config), stop: recordedAt(root, config), recorded: recordedPlan(root, config) }
+export function readStages({ root, config, state = null, baseline = null, now = Date.now(), foundationRoot = FOUNDATION_ROOT }) {
+  const c = { root, config, state, now, foundationRoot, output: outputOf(root, config), stop: recordedAt(root, config), recorded: recordedPlan(root, config) }
   const bad = {}
   const safe = (id, fn, other) => {
     try { return fn() } catch (e) { bad[id] = e.message; return other }
@@ -371,8 +381,8 @@ export function readStages({ root, config, state = null, baseline = null, now = 
   const all = hashes(c)
   let order = ORDER
   if (c.beats.kind === 'planned' && (!isFree(config) || c.conflict)) {
-    const rest = ORDER.filter((id) => id !== 'draft' && id !== 'lines')
-    rest.splice(rest.indexOf('record'), 0, 'draft', 'lines')
+    const rest = ORDER.filter((id) => !['style', 'draft', 'lines'].includes(id))
+    rest.splice(rest.indexOf('record'), 0, 'style', 'draft', 'lines')
     order = rest
   }
   if (scenarioOf(config)) order = order.filter((id) => !ANIMATED_SKIP.includes(id))

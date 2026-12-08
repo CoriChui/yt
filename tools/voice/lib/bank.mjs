@@ -1,16 +1,21 @@
 // The phrase bank: real spoken lines, each with the situation it was said in. The script writer reads all of it, so it prints in
 // numbered parts that end in a marker with a code; the draft hands the codes back and yt voice lint sees a part that was skipped.
-// The bank itself is not in the repo: its quotes name vendors. It lives in the channel's data folder, or at config voice.bank.
+// The bank itself is not in the repo: its quotes name vendors. It is the video's voice style's (lib/styles.mjs), or at config
+// voice.bank; a video with no style reads the channel's data folder, as before styles.
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { expandHome } from '../../core/lib/project.mjs'
+import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs'
+import { configRoot, expandHome } from '../../core/lib/project.mjs'
+import { styleFiles, videoStyle } from './styles.mjs'
 
 const flat = (s) => String(s ?? '').replace(/\s+/g, ' ').trim()
 
-export function bankFile(config) {
+export function bankFile(config, { foundationRoot = FOUNDATION_ROOT } = {}) {
   if (config.voice?.bank) return expandHome(config.voice.bank)
+  const { style } = videoStyle({ root: configRoot(config), config, foundationRoot })
+  if (style) return styleFiles(style, { foundationRoot, outputBase: config.paths.outputBase }).bank
   return join(config.paths.outputBase, 'channels', config.channel.id, 'voice', 'bank.json')
 }
 
@@ -58,12 +63,16 @@ export function bankParts(entries, maxBytes = 24000) {
   })
 }
 
-/** What yt voice bank prints: the overview, one part, or one situation (no code: it is not proof of a full read). */
-export function bankText(entries, { part, situation } = {}) {
+/**
+ * What yt voice bank prints: the overview, one part, or one situation (no code: it is not proof of a full read).
+ * situations: the style's own list (style.json situations); one with no entries yet shows as 0 and is no error.
+ */
+export function bankText(entries, { part, situation, situations = [] } = {}) {
   const parts = bankParts(entries)
   const groups = new Map()
   for (const e of entries) groups.set(e.situation, [...(groups.get(e.situation) ?? []), e])
   if (situation !== undefined) {
+    if (!groups.has(situation) && situations.includes(situation)) return `no entries for ${situation} in this bank yet; take the nearest situation`
     if (!groups.has(situation)) throw new Error(`no situation "${situation}": ${[...groups.keys()].sort().join(', ')}`)
     return groups.get(situation).map(line).join('\n')
   }
@@ -71,6 +80,7 @@ export function bankText(entries, { part, situation } = {}) {
     if (!(Number.isInteger(part) && part >= 1 && part <= parts.length)) throw new Error(`--part is part 1 to ${parts.length}`)
     return parts[part - 1].text
   }
+  for (const s of situations) if (!groups.has(s)) groups.set(s, [])
   const counts = [...groups].sort((a, b) => b[1].length - a[1].length).map(([s, l]) => `  ${s} ${l.length}`)
   return `${entries.length} entries in ${parts.length} part${parts.length === 1 ? '' : 's'}: yt voice bank --part 1 to --part ${parts.length}, keep the code at the end of each\n${counts.join('\n')}`
 }

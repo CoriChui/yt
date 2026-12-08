@@ -18,7 +18,8 @@ const LOCK_STALE_MS = 5000
 const LOCK_WAIT_MS = 8000
 /** Who opened a run the Stop hook counts a sent-on turn with; nobody starts or ends these by hand. */
 export const DRIVE = 'drive'
-const NEVER_SKIPPED = new Set(['start', 'storyboard', 'voice', 'build', 'readings'])
+// the voice style is the owner's pick and the voice tools refuse a new video without it, so the baseline never skips it
+const NEVER_SKIPPED = new Set(['start', 'style', 'storyboard', 'voice', 'build', 'readings'])
 
 export const stateFile = (root) => join(root, 'flow', 'state.json')
 export const baselineFile = (root) => join(root, 'flow', 'baseline.json')
