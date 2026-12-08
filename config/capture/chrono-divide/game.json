@@ -1,0 +1,37 @@
+{
+  "name": "Chrono Divide (Red Alert 2 in the browser)",
+  "url": "https://game.chronodivide.com/",
+  "viewport": { "width": 1280, "height": 720 },
+  "fps": 25,
+  "chromeArgs": ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"],
+  "load": {
+    "timeoutMs": 60000,
+    "retries": 4,
+    "retryWaitMs": 10000,
+    "steps": [
+      { "clickText": "Replays", "exact": true, "waitMs": 3000 },
+      { "upload": "input[type=file]", "waitMs": 5000 },
+      { "clickText": "{replayStem}", "waitMs": 1000 },
+      { "clickText": "Load", "exact": true, "waitMs": 8000 }
+    ]
+  },
+  "clock": {
+    "crop": { "x": 1110, "y": 0, "width": 170, "height": 22 },
+    "templates": "clock-templates.json",
+    "scaleTo": { "width": 255, "height": 33 },
+    "rows": [6, 22],
+    "text": [30, 225],
+    "gap": 5,
+    "ink": { "blueMin": 170, "redMin": 100 },
+    "maxDiff": 40,
+    "every": 5,
+    "maxJump": 5,
+    "start": 20
+  },
+  "minimap": { "sx": 0.7105, "sy": 0.6957, "ax": 1194.5, "ay": -15.8, "ox": 0, "oy": 1 },
+  "mousePark": [1270, 360],
+  "replayBar": { "y": 704, "back": 54, "play": 106, "pause": 157, "forward": 210 },
+  "speed": { "default": 3.3, "slow": 1.1, "firstTs": { "1.5": 0.77, "3": 0.213 } },
+  "endPadFrames": 100,
+  "track": "track.mjs"
+}
