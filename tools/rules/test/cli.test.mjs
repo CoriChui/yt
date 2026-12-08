@@ -88,7 +88,7 @@ test('yt rules lint lists problems and exits 1, render --write writes the md fil
 })
 
 test('the later subcommands are registered and exit 2 until built', () => {
-  for (const sub of ['check', 'raw-check']) {
+  for (const sub of ['check']) {
     const r = run([sub])
     assert.equal(r.status, 2, sub)
     assert.match(r.stderr, new RegExp(`yt rules ${sub}: not built yet`))

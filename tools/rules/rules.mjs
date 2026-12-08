@@ -6,7 +6,7 @@
 // yt rules render [--write] [--creator-rules <file>]                         prints creator-rules.md; --write also writes bank/<concept>.md and creator-rules.md
 // yt rules cite-check [<concept>] [--raw <file.jsonl>] [--window <sec>]     checks every cited video, time and quote against the transcripts; exit 1 on any problem
 // yt rules check                                                             not built yet
-// yt rules raw-check                                                         not built yet
+// yt rules raw-check <file.jsonl> [more files]                              problems in raw extraction files, one per line, then a per-concept summary; exit 1 on any problem
 // --rules-dir <dir> reads the bank from another folder (tests). The bank lives in rules/.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -16,10 +16,11 @@ import { FOUNDATION_ROOT } from '../core/lib/foundation.mjs'
 import { RULES_DIR, loadBank, resolveId, tierOf } from './lib/bank.mjs'
 import { capLines, checklist, lineOf } from './lib/checklist.mjs'
 import { checkCites, checkRawCites, defaultRoots } from './lib/cites.mjs'
+import { checkRaw } from './lib/raw.mjs'
 import { lint, renderConcept, renderCreatorRules } from './lib/render.mjs'
 
-const USAGE = 'usage: yt rules checklist <step> [--format f] [--json] | yt rules show <id> | yt rules list <concept> [--all] | yt rules lint | yt rules render [--write] | yt rules cite-check [<concept>] [--raw <file.jsonl>] | yt rules check | yt rules raw-check'
-const NOT_BUILT = ['check', 'raw-check']
+const USAGE = 'usage: yt rules checklist <step> [--format f] [--json] | yt rules show <id> | yt rules list <concept> [--all] | yt rules lint | yt rules render [--write] | yt rules cite-check [<concept>] [--raw <file.jsonl>] | yt rules check | yt rules raw-check <file.jsonl> [more]'
+const NOT_BUILT = ['check']
 
 function fail(msg, code = 1) {
   console.error(`yt rules: ${msg}`)
@@ -171,6 +172,36 @@ function cmdCiteCheck(bank, args) {
   console.log('all citations check out')
 }
 
+function cmdRawCheck(files) {
+  if (!files.length) fail(USAGE)
+  let bad = 0
+  let count = 0
+  const perConcept = {}
+  for (const file of files) {
+    let lines
+    try {
+      lines = readFileSync(file, 'utf8').split('\n')
+    } catch (e) {
+      fail(`${file} cannot be read: ${e.message}`)
+    }
+    for (const p of checkRaw(lines)) {
+      console.log(`${file}:${p.replace(/^line /, '')}`)
+      bad++
+    }
+    for (const l of lines) {
+      if (!l.trim()) continue
+      count++
+      try {
+        const c = JSON.parse(l)?.concept
+        if (typeof c === 'string') perConcept[c] = (perConcept[c] ?? 0) + 1
+      } catch {}
+    }
+  }
+  const per = Object.entries(perConcept).sort(([a], [b]) => a.localeCompare(b)).map(([c, n]) => `${c} ${n}`).join(', ')
+  console.log(`${count} lines${per ? ` (${per})` : ''}, ${bad} problems`)
+  if (bad) process.exit(1)
+}
+
 const args = process.argv.slice(2)
 const dir = option(args, '--rules-dir') ?? RULES_DIR
 const [sub, ...rest] = args
@@ -178,6 +209,10 @@ if (!sub) fail(USAGE, 2)
 if (NOT_BUILT.includes(sub)) {
   console.error(`yt rules ${sub}: not built yet`)
   process.exit(2)
+}
+if (sub === 'raw-check') {
+  cmdRawCheck(rest)
+  process.exit(0)
 }
 if (!['checklist', 'show', 'list', 'lint', 'render', 'cite-check'].includes(sub)) fail(`unknown subcommand "${sub}". ${USAGE}`, 2)
 if (!existsSync(dir)) fail(`no bank folder at ${dir}`)
