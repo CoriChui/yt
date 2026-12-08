@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path'
 import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs'
 
 const TAIL_SEC = 30
+const WORDS_PER_SEC = 2.5
 
 /** "m:ss" or "h:mm:ss" to seconds. NaN when it is neither. */
 export function toSeconds(at) {
@@ -62,15 +63,21 @@ function parseVtt(text) {
   return out
 }
 
-/** The lines of one video as [{ t: seconds, text }], from <root>/<id>.md or <root>/<id>*.vtt. Null when no root has it. */
+/** The lines of one video as [{ t: seconds, text }], from <root>/<id>.md or <root>/<id>*.vtt. Null when no root has it or it has no lines. */
 export function readTranscript(videoId, roots) {
   for (const root of roots) {
     const md = join(root, `${videoId}.md`)
-    if (existsSync(md)) return parseMd(readFileSync(md, 'utf8'))
+    if (existsSync(md)) {
+      const lines = parseMd(readFileSync(md, 'utf8'))
+      if (lines.length) return lines
+    }
     for (const dir of [root, join(root, 'captions')]) {
       if (!existsSync(dir)) continue
       const vtt = readdirSync(dir).sort().find((f) => f.startsWith(`${videoId}.`) && f.endsWith('.vtt'))
-      if (vtt) return parseVtt(readFileSync(join(dir, vtt), 'utf8'))
+      if (vtt) {
+        const lines = parseVtt(readFileSync(join(dir, vtt), 'utf8'))
+        if (lines.length) return lines
+      }
     }
   }
   return null
@@ -84,6 +91,7 @@ export function normalise(s) {
     .replace(/[“”„‟]/g, '"')
     .replace(/…/g, '...')
     .replace(/\.{3}/g, ' ')
+    .replace(/[-\u2010-\u2015]/g, ' ')
     .replace(/[^\p{L}\p{N}\s]/gu, '')
     .replace(/\s+/g, ' ')
     .trim()
@@ -92,13 +100,27 @@ export function normalise(s) {
 // A quote with an ellipsis is several pieces; each piece must be in the text.
 const quoteParts = (quote) => String(quote).split(/\u2026|\.{3}/).map(normalise).filter(Boolean)
 
+// Each line spans from its start to the next line's start. The last line has no next one, so its end
+// is guessed: its word count at 2.5 words a second, or the median span, whichever is longer.
+function spansOf(lines) {
+  const spans = lines.map((l, i) => ({ start: l.t, end: i + 1 < lines.length ? lines[i + 1].t : NaN, text: l.text }))
+  const known = spans.slice(0, -1).map((s) => s.end - s.start).sort((a, b) => a - b)
+  const median = known.length ? known[Math.floor(known.length / 2)] : 0
+  const last = spans[spans.length - 1]
+  last.end = last.start + Math.max(last.text.split(/\s+/).filter(Boolean).length / WORDS_PER_SEC, median)
+  return spans
+}
+
+const clock = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`
+
 function checkOne(lines, at, quote, windowSec) {
   const t = toSeconds(at)
   if (Number.isNaN(t)) return `bad timestamp "${at}"`
-  const end = lines.length ? lines[lines.length - 1].t : 0
-  if (t > end + TAIL_SEC) return `timestamp ${at} is past the end of the video (last line at ${Math.floor(end / 60)}:${String(end % 60).padStart(2, '0')})`
+  const spans = spansOf(lines)
+  const end = spans[spans.length - 1].end
+  if (t > end + TAIL_SEC) return `timestamp ${at} is past the end of the video (estimated end ${clock(end)})`
   if (!quote) return null
-  const near = lines.filter((l) => Math.abs(l.t - t) <= windowSec).map((l) => l.text).join(' ')
+  const near = spans.filter((s) => s.start <= t + windowSec && s.end >= t - windowSec).map((s) => s.text).join(' ')
   const parts = quoteParts(quote)
   const hay = normalise(near)
   return parts.length && parts.every((q) => hay.includes(q)) ? null : `quote not found within ${windowSec} s of ${at}`

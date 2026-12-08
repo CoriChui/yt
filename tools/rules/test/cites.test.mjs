@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { checkCites, checkRawCites, readTranscript } from '../lib/cites.mjs'
+import { checkCites, checkRawCites, defaultRoots, readTranscript } from '../lib/cites.mjs'
 
 const FIX = join(dirname(fileURLToPath(import.meta.url)), 'fixtures')
 const ROOTS = [join(FIX, 'transcripts'), join(FIX, 'captions')]
@@ -61,4 +61,38 @@ test('a missing transcript is reported once per video, not per citation', () => 
 test('raw lines are checked by index', () => {
   const r = checkRawCites([{ video: A, at: '0:00' }, { video: A, at: '0:30', quote: 'nope nope' }], ROOTS)
   assert.deepEqual(r.map((x) => x.line), [1])
+})
+
+const D = 'DDDDDDDDDDD'
+
+test('a quote inside a long paragraph passes when cited later than the paragraph start', () => {
+  // said inside the [0:00] paragraph, cited at 1:15 (the paragraph spans 0:00 to 1:15)
+  assert.deepEqual(checkCites(bankOf(cite('1:15', 'never vague', D)), ROOTS), [])
+  assert.deepEqual(checkCites(bankOf(cite('1:30', 'never vague', D)), ROOTS, { windowSec: 20 }), [])
+  assert.equal(checkCites(bankOf(cite('2:30', 'never vague', D)), ROOTS, { windowSec: 20 }).length, 1)
+})
+
+test('the end of the video is estimated from the last line', () => {
+  // last line has about 90 words (36 s), the median span is 75 s, so the end is 2:30 + 75 s = 3:45; cutoff 4:15
+  assert.deepEqual(checkCites(bankOf(cite('4:15', undefined, D)), ROOTS), [])
+  const r = checkCites(bankOf(cite('4:16', undefined, D)), ROOTS)
+  assert.equal(r.length, 1)
+  assert.match(r[0].problem, /past the end of the video \(estimated end 3:45\)/)
+})
+
+test('h:mm:ss stamps in md are read', () => {
+  assert.equal(readTranscript('EEEEEEEEEEE', ROOTS).at(-1).t, 3723)
+})
+
+test('a transcript with no lines counts as missing', () => {
+  assert.equal(readTranscript('FFFFFFFFFFF', ROOTS), null)
+  assert.match(checkCites(bankOf(cite('0:10', undefined, 'FFFFFFFFFFF')), ROOTS)[0].problem, /no transcript/)
+})
+
+test('hyphens and dashes match as spaces', () => {
+  assert.deepEqual(checkCites(bankOf(cite('0:00', 'killer-YouTube thumbnail')), ROOTS), [])
+})
+
+test('defaultRoots reads YT_RULES_TRANSCRIPTS, colon-separated', () => {
+  assert.deepEqual(defaultRoots({ YT_RULES_TRANSCRIPTS: '/a/b:/c' }), ['/a/b', '/c'])
 })
