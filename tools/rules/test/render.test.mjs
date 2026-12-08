@@ -116,3 +116,22 @@ test('two R ids may point at one principle when one is its alias field', () => {
   const found = quiet(loadBank(dir))
   assert.deepEqual(found.filter((p) => /alias/.test(p)), [])
 })
+
+test('a Gap alias is accepted by the schema, an unknown alias form is not', () => {
+  assert.deepEqual(edited('hooks', (l) => { l[2].alias = 'Gap 9' }).bank.problems, [])
+  assert.ok(edited('hooks', (l) => { l[2].alias = 'X9' }).bank.problems.length > 0)
+})
+
+test('a Gap stage line has no grade and verdict part, and lint is clean with it in aliases.json', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'rules-render-'))
+  cpSync(RENDER, dir, { recursive: true })
+  const path = join(dir, 'bank', 'hooks.json')
+  const list = JSON.parse(readFileSync(path, 'utf8'))
+  Object.assign(list[2], { alias: 'Gap 9', status: 'active', stage: 'Hook', enforced: '[yt cut story: voice-stock]' })
+  writeFileSync(path, JSON.stringify(list))
+  writeFileSync(join(dir, 'aliases.json'), JSON.stringify({ R6: 'HK2', R15: 'HK1', R41: 'ID1', R1: 'ID2', 'Gap 9': 'HK9' }))
+  const bank = loadBank(dir)
+  assert.ok(renderCreatorRules(bank).split('\n').includes(`- Gap 9: ${list[2].rule} [yt cut story: voice-stock]`))
+  assert.deepEqual(quiet(bank).filter((p) => /alias|Gap/.test(p)), [])
+  assert.deepEqual(bank.problems, [])
+})

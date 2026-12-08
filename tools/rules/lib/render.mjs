@@ -35,6 +35,7 @@ const inStatus = (bank, status) => [...bank.principles.values()].filter((p) => p
 
 /** One line of the stage file, with the format of its section. */
 function stageLine(p) {
+  if (/^Gap \d+$/.test(p.alias ?? '')) return `- ${p.alias}: ${p.rule}${p.enforced ? ` ${p.enforced}` : ''}`
   return `- ${label(p)} (grade ${p.evidence}, ${p.verdict}): ${p.rule}${p.enforced ? ` ${p.enforced}` : ''}`
 }
 const testingLine = (p) => `- ${label(p)} (grade ${p.evidence}): ${p.rule} Measure: ${p.measure}`
