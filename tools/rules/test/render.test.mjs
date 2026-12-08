@@ -91,3 +91,20 @@ test('lint finds a generated md file that differs from the JSON', () => {
   writeFileSync(join(dir, 'bank', 'hooks.md'), 'stale')
   assert.ok(lint(bank, { auditFile: AUDIT, dir }).some((p) => /bank\/hooks\.md differs from bank\/hooks\.json/.test(p)))
 })
+
+test('lint reports a principle with why deleted instead of throwing', () => {
+  const { dir, bank } = edited('hooks', (l) => { delete l[2].why; delete l[2].formats; delete l[2].related; delete l[2].sources })
+  let problems
+  assert.doesNotThrow(() => { problems = lint(bank, { auditFile: AUDIT, dir }) })
+  assert.ok(problems.some((p) => /HK9/.test(p)))
+})
+
+test('lint finds an alias field that is not in aliases.json', () => {
+  const { bank } = edited('hooks', (l) => { l[2].alias = 'R99' })
+  assert.ok(quiet(bank).some((p) => /HK9: alias R99 is not in aliases.json pointing at HK9/.test(p)))
+})
+
+test('lint finds an aliases.json entry whose principle has no matching alias field', () => {
+  const { bank } = edited('hooks', (l) => { delete l[0].alias })
+  assert.ok(quiet(bank).some((p) => /aliases.json: R6 points to HK2, whose alias field is missing/.test(p)))
+})

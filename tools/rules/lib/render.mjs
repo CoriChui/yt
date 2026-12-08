@@ -66,13 +66,13 @@ export function renderConcept(bank, concept) {
   const list = [...bank.principles.values()].filter((p) => p.concept === concept).sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }))
   const out = [`# ${concept}`, '', 'Generated from the JSON of the same name. Edit the JSON, then run `yt rules render --write`.', '']
   for (const p of list) {
-    out.push(`## ${p.id}: ${p.short}`, '', `- Rule: ${p.rule}`, `- Why (${p.why.basis}): ${p.why.text}`, `- Detail: ${p.detail}`)
+    out.push(`## ${p.id}: ${p.short}`, '', `- Rule: ${p.rule}`, `- Why (${p.why?.basis}): ${p.why?.text}`, `- Detail: ${p.detail}`)
     out.push(`- Status: ${p.status}, grade ${p.evidence}, ${p.verdict}, stage ${p.stage}, checkable ${p.checkable}`)
     for (const k of ['alias', 'mergedInto', 'measure', 'whyNot', 'enforced', 'owner']) if (p[k]) out.push(`- ${k}: ${p[k]}`)
-    for (const [f, v] of Object.entries(p.formats)) out.push(`- Format ${f}: ${v.fit}${v.how ? `, ${v.how}` : ''}`)
+    for (const [f, v] of Object.entries(p.formats ?? {})) out.push(`- Format ${f}: ${v.fit}${v.how ? `, ${v.how}` : ''}`)
     if (p.ourData) out.push(`- Our data: ${p.ourData.verdict}, ${p.ourData.note} (${p.ourData.source}, ${p.ourData.date})`)
-    if (p.related.length) out.push(`- Related: ${p.related.join(', ')}`)
-    for (const s of p.sources) out.push(`- Source: ${s.speaker}, ${s.video} at ${s.at}${s.quote ? `: "${s.quote}"` : ''}`)
+    if (p.related?.length) out.push(`- Related: ${p.related.join(', ')}`)
+    for (const s of p.sources ?? []) out.push(`- Source: ${s.speaker}, ${s.video} at ${s.at}${s.quote ? `: "${s.quote}"` : ''}`)
     out.push('')
   }
   return `${out.join('\n')}\n`
@@ -87,6 +87,7 @@ export function lint(bank, { auditFile = AUDIT_FILE, dir } = {}) {
     const at = `${p.file}: ${p.id}`
     if (p.concept !== p.file.replace(/\.json$/, '')) problems.push(`${at}: concept "${p.concept}" is not the file name`)
     for (const r of p.related ?? []) if (!resolveId(bank, r)) problems.push(`${at}: related id ${r} does not resolve`)
+    if (p.alias && bank.aliases[p.alias] !== p.id) problems.push(`${at}: alias ${p.alias} is not in aliases.json pointing at ${p.id}`)
     if (p.mergedInto && !bank.principles.has(p.mergedInto)) problems.push(`${at}: mergedInto ${p.mergedInto} does not resolve`)
     if (p.status === 'merged' && !p.mergedInto) problems.push(`${at}: status merged needs mergedInto`)
     if (p.status === 'rejected' && !p.whyNot) problems.push(`${at}: status rejected needs whyNot`)
@@ -105,7 +106,11 @@ export function lint(bank, { auditFile = AUDIT_FILE, dir } = {}) {
   for (const [step, concepts] of Object.entries(bank.steps?.steps ?? {})) {
     for (const c of concepts) if (!bank.concepts.includes(c)) problems.push(`steps.json: step ${step} names concept ${c}, which has no file`)
   }
-  for (const [old, id] of Object.entries(bank.aliases)) if (!bank.principles.has(id)) problems.push(`aliases.json: ${old} points to ${id}, which is not in the bank`)
+  for (const [old, id] of Object.entries(bank.aliases)) {
+    const target = bank.principles.get(id)
+    if (!target) problems.push(`aliases.json: ${old} points to ${id}, which is not in the bank`)
+    else if (target.status !== 'merged' && target.alias !== old) problems.push(`aliases.json: ${old} points to ${id}, whose alias field is ${target.alias ?? 'missing'}`)
+  }
   if (!existsSync(auditFile)) problems.push(`audit file not found: ${auditFile}`)
   else {
     const ids = [...readFileSync(auditFile, 'utf8').matchAll(/^R(\d+) \(/gm)].map((m) => `R${m[1]}`)
