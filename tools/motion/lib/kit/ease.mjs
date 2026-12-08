@@ -74,6 +74,7 @@ const held = f => x => (x <= 0 ? 0 : x >= 1 ? 1 : f(x))
 export const EASE = {
   inOut: held(easeInOut(cubic)), // morph, resize, card to chip
   out: held(easeOut(cubic)), // collapse, close a gap, label arrival
+  expo: held(x => 1 - Math.pow(2, -10 * x)), // camera push, label arrival: fast start, long settle
   wipe: held(poly(2.2)), // wipe, disc grow: ease-in, no ease-out
   slide: cubicBezier(0.15, 0, 0.25, 1), // pan or slide: starts at full speed
   draw: cubicBezier(0.3, 0.3, 0.2, 1), // line draw: near linear, short brake
