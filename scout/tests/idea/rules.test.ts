@@ -25,6 +25,22 @@ describe('the Idea section of creator-rules.md', () => {
   it('refuses a missing section instead of passing on nothing', () => {
     expect(() => ruleSection('Nope')).toThrow(/no "Nope" section/);
   });
+  it('a CHECK still runs when its principle was renumbered', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'rules-'));
+    const file = join(dir, 'rules.md');
+    writeFileSync(file, '## Idea\n- ID65 (grade B, ADAPT): a title.\n');
+    const bad = idea({ package: { title: '', thumbnail: '', promise: '' } });
+    expect(pitchWarnings(bad, { profile: PROFILE, file }).map((w) => w.rule)).toEqual(['R1', 'R1', 'R1']);
+  });
+  it('ruleSection reads new-shape ids and citeProblem accepts an old id through the aliases', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'rules-'));
+    const file = join(dir, 'rules.md');
+    writeFileSync(file, '## Idea\n- ID65 (grade B, ADAPT): a title.\n- Gap 9: z\n');
+    const s = ruleSection('Idea', file);
+    expect(s.rules.map((r) => r.id)).toEqual(['ID65']);
+    expect(citeProblem(['R1', 'ID65'], s)).toBeNull();
+    expect(citeProblem(['R2'], s)).toMatch(/"R2", which is not a rule/);
+  });
   it('a check whose rule left the file is skipped, so the checks follow the file', () => {
     const dir = mkdtempSync(join(tmpdir(), 'rules-'));
     const file = join(dir, 'rules.md');

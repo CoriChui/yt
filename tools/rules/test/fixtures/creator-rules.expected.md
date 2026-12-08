@@ -1,6 +1,6 @@
 # Creator rules by stage
 
-Advice pulled from 51 how-to-YouTube videos, merged into 150 clusters and audited. Each line says where it comes from: its cluster id and its grade.
+Advice pulled from 2 how-to-YouTube videos, merged into 7 principles listed here. Each line says where it comes from: its id and its grade. The full bank is in `rules/bank/`, and `yt rules show <id>` prints one principle with its sources.
 Grade A to D comes from `workspace/features/learning-material/rules/audit.md`: A is numbers from two creators or from YouTube staff, B is numbers from one creator or named examples, C is experience, D is opinion. The evidence is thin, so none of this blocks a build.
 A line moves from Testing to its stage only when two of our videos agree and the owner says yes.
 

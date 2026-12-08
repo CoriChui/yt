@@ -31,6 +31,15 @@ test('renderCreatorRules on the fixture matches the expected file', () => {
   assert.equal(renderCreatorRules(loadBank(RENDER)), readFileSync(join(FIX, 'creator-rules.expected.md'), 'utf8'))
 })
 
+test('the header counts come from the bank and point at it', () => {
+  const bank = loadBank(RENDER)
+  const text = renderCreatorRules(bank)
+  const lines = text.split('\n').filter((l) => l.startsWith('- ') && !l.startsWith('- Shorts rules')).length
+  assert.match(text, new RegExp(`from ${Object.keys(bank.sources.videos).length} how-to-YouTube videos, merged into ${lines} principles`))
+  assert.match(text, /rules\/bank\/.*yt rules show <id>/)
+  assert.doesNotMatch(text, /51 how-to|150 clusters/)
+})
+
 test('a stage line keeps its enforced bracket', () => {
   assert.match(renderCreatorRules(loadBank(RENDER)), /^- R6 \(grade B, ADAPT\): Show the promised picture in the first 10 s\. \[yt cut story: promise-first\]$/m)
 })
