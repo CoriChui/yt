@@ -1,3 +1,8 @@
 {
-  "hook": { "concepts": ["hooks", "thumbnails"] }
+  "cap": 6000,
+  "formats": { "agent-devlog": "build" },
+  "steps": {
+    "hook": ["hooks", "thumbnails"],
+    "later": ["hooks", "no-such-concept"]
+  }
 }

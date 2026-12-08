@@ -1,0 +1,22 @@
+{
+  "cap": 6000,
+  "formats": {
+    "agent-devlog": "build",
+    "ai-commentary": "commentary",
+    "story": "character",
+    "ai-stories": "character"
+  },
+  "steps": {
+    "idea": ["ideas", "formats-series", "titles", "thumbnails"],
+    "hook": ["hooks", "titles", "thumbnails"],
+    "storyboard": ["story-structure", "stakes-escalation", "hooks"],
+    "scenario": ["story-structure", "stakes-escalation", "pacing-retention"],
+    "script": ["voice-script", "story-structure"],
+    "build": ["editing", "pacing-retention", "story-structure", "stakes-escalation"],
+    "music": ["sound-music"],
+    "sfx": ["sound-music"],
+    "packaging": ["titles", "thumbnails", "style-brand"],
+    "shorts": ["shorts", "hooks"],
+    "after-publish": ["after-upload"]
+  }
+}

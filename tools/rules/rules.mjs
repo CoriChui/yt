@@ -1,0 +1,140 @@
+#!/usr/bin/env node
+// yt rules checklist <step> [--format build|commentary|character] [--json]   the capped checklist of one step; in a video folder the format comes from the channel
+// yt rules show <id>                                                         one principle in full (a new id or an old R id)
+// yt rules list <concept> [--all]                                            every id and short line of one concept, capped like a checklist unless --all
+// yt rules lint                                                              not built yet
+// yt rules render --write                                                    not built yet
+// yt rules cite-check [<concept>]                                            not built yet
+// yt rules check                                                             not built yet
+// yt rules raw-check                                                         not built yet
+// --rules-dir <dir> reads the bank from another folder (tests). The bank lives in rules/.
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { ChannelError, channelId } from '../core/lib/channel.mjs'
+import { resolveProjectRoot } from '../core/lib/project.mjs'
+import { RULES_DIR, loadBank, resolveId, tierOf } from './lib/bank.mjs'
+import { capLines, checklist, lineOf } from './lib/checklist.mjs'
+
+const USAGE = 'usage: yt rules checklist <step> [--format f] [--json] | yt rules show <id> | yt rules list <concept> [--all] | yt rules lint | yt rules render --write | yt rules cite-check [<concept>] | yt rules check | yt rules raw-check'
+const NOT_BUILT = ['lint', 'render', 'cite-check', 'check', 'raw-check']
+
+function fail(msg, code = 1) {
+  console.error(`yt rules: ${msg}`)
+  process.exit(code)
+}
+
+function option(args, name, hasValue = true) {
+  const i = args.indexOf(name)
+  if (i < 0) return undefined
+  if (!hasValue) return args.splice(i, 1) && true
+  const v = args[i + 1]
+  if (v === undefined || v.startsWith('--')) fail(`${name} needs a value`)
+  args.splice(i, 2)
+  return v
+}
+
+/** The format and voice style of the video folder the command runs in, with a note for anything that cannot be read. */
+function videoContext(bank, notes) {
+  let root
+  try {
+    root = resolveProjectRoot({ cwd: process.cwd(), env: process.env })
+  } catch (e) {
+    notes.push(e.message)
+    return {}
+  }
+  if (!root) return {}
+  let video
+  try {
+    video = JSON.parse(readFileSync(join(root, 'video.json'), 'utf8'))
+  } catch (e) {
+    notes.push(`video.json cannot be read (${e.message}), so no format filter`)
+    return {}
+  }
+  const voiceStyle = video?.voice?.style || undefined
+  let channel
+  try {
+    channel = channelId(video)
+  } catch (e) {
+    if (!(e instanceof ChannelError)) throw e
+    notes.push(`${e.message}, so no format filter`)
+    return { voiceStyle }
+  }
+  const format = bank.steps?.formats?.[channel]
+  if (!format) notes.push(`channel "${channel}" has no format in rules/steps.json, so no format filter`)
+  return { format, voiceStyle }
+}
+
+function cmdChecklist(bank, args) {
+  const json = option(args, '--json', false)
+  const flag = option(args, '--format')
+  const [step] = args
+  if (!step) fail(USAGE)
+  const notes = []
+  const ctx = videoContext(bank, notes)
+  let result
+  try {
+    result = checklist(bank, step, { format: flag ?? ctx.format, voiceStyle: ctx.voiceStyle })
+  } catch (e) {
+    fail(e.message)
+  }
+  result.notes.unshift(...notes)
+  if (json) return console.log(JSON.stringify(result, null, 2))
+  for (const n of result.notes) console.log(`note: ${n}`)
+  console.log(result.text)
+}
+
+function fullText(bank, p, asked) {
+  const out = []
+  if (asked !== p.id) out.push(`${asked} is now ${p.id}`)
+  const tier = tierOf(bank, p)
+  out.push(`${p.id} (${p.concept}, ${p.status}, grade ${p.evidence}, best source ${tier.best})`)
+  out.push(`rule: ${p.rule}`, `short: ${p.short}`, `detail: ${p.detail}`)
+  out.push(`why (${p.why.basis}): ${p.why.text}`)
+  for (const s of p.why.sources ?? []) out.push(`  why source: ${s}`)
+  for (const s of p.sources ?? []) {
+    const title = bank.sources.videos?.[s.video]?.title
+    out.push(`source: ${s.speaker}, ${s.video}${title ? ` (${title})` : ''} at ${s.at}${s.quote ? `: "${s.quote}"` : ''}`)
+  }
+  for (const [f, v] of Object.entries(p.formats ?? {})) out.push(`format ${f}: ${v.fit}${v.how ? `, ${v.how}` : ''}`)
+  if (p.ourData) out.push(`our data: ${p.ourData.verdict}, ${p.ourData.note} (${p.ourData.source}, ${p.ourData.date})`)
+  for (const k of ['measure', 'whyNot', 'mergedInto', 'alias', 'enforced', 'owner']) if (p[k]) out.push(`${k}: ${p[k]}`)
+  out.push(`related: ${(p.related ?? []).join(', ') || 'none'}`)
+  out.push(`checkable: ${p.checkable}, stage: ${p.stage}, verdict: ${p.verdict}`)
+  return out.join('\n')
+}
+
+function cmdShow(bank, args) {
+  const [id] = args
+  if (!id) fail(USAGE)
+  const p = resolveId(bank, id)
+  if (!p) fail(`no principle ${id}`)
+  console.log(fullText(bank, p, id))
+}
+
+function cmdList(bank, args) {
+  const all = option(args, '--all', false)
+  const [concept] = args
+  if (!concept) fail(USAGE)
+  if (!bank.concepts.includes(concept)) fail(`no concept "${concept}" in the bank (concepts: ${bank.concepts.join(', ') || 'none'})`)
+  const lines = [...bank.principles.values()].filter((p) => p.concept === concept).map((p) => lineOf(bank, p))
+  if (all) return console.log(lines.join('\n'))
+  const cap = bank.steps?.cap ?? 6000
+  const { kept, cut } = capLines(lines, cap, (c) => `${c} more not shown: yt rules list ${concept} --all`)
+  console.log([...kept, ...(cut ? [`${cut} more not shown: yt rules list ${concept} --all`] : [])].join('\n'))
+}
+
+const args = process.argv.slice(2)
+const dir = option(args, '--rules-dir') ?? RULES_DIR
+const [sub, ...rest] = args
+if (!sub) fail(USAGE, 2)
+if (NOT_BUILT.includes(sub)) {
+  console.error(`yt rules ${sub}: not built yet`)
+  process.exit(2)
+}
+if (!['checklist', 'show', 'list'].includes(sub)) fail(`unknown subcommand "${sub}". ${USAGE}`, 2)
+if (!existsSync(dir)) fail(`no bank folder at ${dir}`)
+const bank = loadBank(dir)
+for (const p of bank.problems) console.error(`yt rules: bank problem: ${p}`)
+if (sub === 'checklist') cmdChecklist(bank, rest)
+else if (sub === 'show') cmdShow(bank, rest)
+else cmdList(bank, rest)

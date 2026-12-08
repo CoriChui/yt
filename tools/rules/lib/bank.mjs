@@ -9,7 +9,7 @@ export const RULES_DIR = join(FOUNDATION_ROOT, 'rules')
 
 const TIER_RANK = { staff: 2, top: 1, other: 0 }
 const GRADE_RANK = { A: 3, B: 2, C: 1, D: 0 }
-const FORMAT_KEY = { build: 'build', commentary: 'commentary', character: 'character' }
+export const FORMATS = ['build', 'commentary', 'character']
 
 const readJson = (file, fallback, problems) => {
   if (!existsSync(file)) return fallback
@@ -70,17 +70,22 @@ export function tierOf(bank, p) {
   const counts = { staff: 0, top: 0, other: 0 }
   for (const s of p.sources ?? []) {
     const tier = bank.sources.speakers?.[s.speaker]?.tier
-    counts[tier in counts ? tier : 'other']++
+    counts[Object.hasOwn(counts, tier) ? tier : 'other']++
   }
   const best = counts.staff ? 'staff' : counts.top ? 'top' : 'other'
   return { best, counts }
+}
+
+/** A note naming a format value that is not one of FORMATS, or null. Callers print it and use no format filter. */
+export function formatProblem(format) {
+  return !format || FORMATS.includes(format) ? null : `unknown format "${format}" (known: ${FORMATS.join(', ')}), so no format filter`
 }
 
 /** Whether a principle may be printed on a checklist for this format (build, commentary, character). */
 export function eligible(bank, p, { format, voiceStyle } = {}) {
   if (p.status !== 'active') return false
   if (p.ourData?.verdict === 'contradicted') return false
-  if (format && p.formats?.[FORMAT_KEY[format]]?.fit === 'no') return false
+  if (format && p.formats?.[format]?.fit === 'no') return false
   if (voiceStyle && p.owner === 'voice-style') return false
   const best = tierOf(bank, p).best
   return best !== 'other' || p.evidence === 'A' || p.evidence === 'B' || p.ourData?.verdict === 'supported'

@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { eligible, loadBank, resolveId, strength, tierOf } from '../lib/bank.mjs'
+import { FORMATS, eligible, formatProblem, loadBank, resolveId, strength, tierOf } from '../lib/bank.mjs'
 
 const FIX = join(dirname(fileURLToPath(import.meta.url)), 'fixtures')
 const bank = loadBank(FIX)
@@ -105,4 +105,23 @@ test('a principle without why, or with a basis outside the four, is a schema pro
   assert.equal(bad.problems.length, 2)
   assert.match(bad.problems[0], /HK1.*why/)
   assert.match(bad.problems[1], /HK2.*basis/)
+})
+
+test('resolveId follows an alias to the live principle when the alias target is itself merged', () => {
+  const dir = copyFix()
+  writeFileSync(join(dir, 'aliases.json'), JSON.stringify({ R6: 'HK5' }))
+  assert.equal(resolveId(loadBank(dir), 'R6').id, 'HK2')
+})
+
+test('formatProblem names an unknown format and passes known ones', () => {
+  assert.equal(formatProblem(undefined), null)
+  for (const f of FORMATS) assert.equal(formatProblem(f), null)
+  assert.match(formatProblem('docu'), /unknown format "docu"/)
+  assert.equal(eligible(bank, get('HK1'), { format: 'docu' }), true)
+})
+
+test('tierOf counts a speaker named like an Object.prototype key as other', () => {
+  const p = { sources: [{ video: 'v1', speaker: 'Toppy', at: '0:01' }, { video: 'v1', speaker: 'Mystery', at: '0:02' }] }
+  const b = { ...bank, sources: { speakers: { Toppy: { tier: 'constructor' }, Mystery: { tier: 'toString' } } } }
+  assert.deepEqual(tierOf(b, p).counts, { staff: 0, top: 0, other: 2 })
 })
