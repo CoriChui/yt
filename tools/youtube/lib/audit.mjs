@@ -28,7 +28,7 @@ const TRAFFIC = {
   ADVERTISING: 'YouTube advertising', ANNOTATION: 'Annotations', CAMPAIGN_CARD: 'Campaign cards', END_SCREEN: 'End screens', EXT_URL: 'External',
   HASHTAGS: 'Hashtag pages', LIVE_REDIRECT: 'Live redirect', NOTIFICATION: 'Notifications', NO_LINK_EMBEDDED: 'Embedded players', NO_LINK_OTHER: 'Direct or unknown',
   PLAYLIST: 'Playlists', PRODUCT_PAGE: 'Product pages', PROMOTED: 'YouTube promotion', RELATED_VIDEO: 'Suggested videos', SHORTS: 'Shorts feed',
-  SOUND_PAGE: 'Sound pages', SUBSCRIBER: 'Browse features', YT_CHANNEL: 'Channel pages', YT_OTHER_PAGE: 'Other YouTube features', YT_SEARCH: 'YouTube search', VIDEO_REMIXES: 'Video remixes',
+  SOUND_PAGE: 'Sound pages', SUBSCRIBER: 'Browse features', YT_CHANNEL: 'Channel pages', YT_OTHER_PAGE: 'Other YouTube features', YT_SEARCH: 'YouTube search', VIDEO_REMIXES: 'Video remixes', SHORTS_CONTENT_LINKS: 'Links in Shorts',
 }
 const sourceName = (s) => TRAFFIC[s] ?? s
 
