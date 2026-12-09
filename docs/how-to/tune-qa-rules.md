@@ -24,6 +24,12 @@ A beat with `"evidence": "illustration"` (or a motion shot with `props.illustrat
 
 A beat of type `graphic` is checked for `camera-move`, `caption-overlap`, `edge-text`, `empty-start` and `empty-end`. The settings are `qa.camera`, `qa.captionZone`, `qa.edgeText`, `qa.emptyStart` and `qa.emptyEnd`. `empty-end` reads the last frames of the beat backwards, and flags a tail of nothing but background longer than `maxSec` (0.5 s, a provisional number until the channel has its own data). A shot that holds its content to the end never trips it. A beat with a `peak` in the cut list (or `props.peak` on its shot) may push in. A designed beat is also checked for `frame-height` (settings `qa.height`) and every beat for `backdrop-mismatch` (settings `qa.backdrop`): one backdrop for the whole video, and designed content that uses the frame height. Both are warnings; a deliberate exception is a waiver. A picture that bleeds off the edge on purpose is a waiver: `"qa": { "allow": ["edge-text"], "why": "..." }`.
 
+## Cards over footage and raw codes
+
+`overlay-covers-footage` (settings `qa.overlayCover`) reads the preview of a designed beat whose shot carries a video file. A frame counts as covered when flat dark card blocks take `coverShare` (0.25) of it. The beat gets a warning when one covered stretch runs past `holdSec` (3 s) or the frame is covered for more than `maxCoveredShare` (0.5) of the beat. The numbers are from the RA2 round 2 clips: rejected cards 36 to 51% for 4 to 7 s, accepted push with labels never over 12%. If a real video needs another number, change it in that video's `qa.overlayCover` and say why.
+
+`unexplained-code` (settings `qa.codes`) warns when a beat shows or says a raw code with no plain name. List a video's codes in `video.json`: `"qa": { "glossary": [{ "code": "HTNK", "plain": "Rhino Heavy Tank" }] }`, then say the plain name in the voice or on screen. Known acronyms go in `qa.codes.allow`.
+
 ## Layout rules that need config
 
 - `card-row`: name the scenes that draw a row of cards in `qa.cardRow.scenes`, as `{ "<composition>": { "cards": "<props key>", "cardWidth": 800, "gap": 60 } }` (widths in px on the timeline canvas). Margins are shares of the canvas width.
