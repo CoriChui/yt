@@ -86,6 +86,17 @@ test('pick writes voice.style and the owner\'s words, and needs both', () => {
   assert.equal(fs.readFileSync(path.join(s.root, 'video.json'), 'utf8').endsWith('}\n'), true)
 })
 
+test('pick warns on an unjudged list and refuses a style the judge dropped', () => {
+  const s = setup({ styles: { games: STYLE('games'), talk: STYLE('talk') } })
+  const w = s.run('pick', 'games', '--words', 'take games')
+  assert.equal(w.code, 0, w.err)
+  assert.match(w.out, /warning: the pick stands on options that are not judged/)
+  fs.mkdirSync(path.join(s.root, 'judge'), { recursive: true })
+  const opt = (id, dropped) => ({ id, score: dropped ? 1 : 7, verdict: dropped ? 'dropped' : 'keep', fails: dropped ? [{ id: 'VS1', why: 'w' }] : [], notes: [], why: 'w' })
+  fs.writeFileSync(path.join(s.root, 'judge', 'style.json'), JSON.stringify({ step: 'style', judge: { model: 'm', at: '2026-12-09T10:00:00Z' }, options: [opt('games', true), opt('talk', false)] }))
+  assert.match(s.run('pick', 'games', '--words', 'take games').err, /games was dropped by the judge \(VS1\)/)
+})
+
 test('pick over a draft says the draft was written with the old style', () => {
   const s = setup({ styles: { 'agent-devlog': STYLE('agent-devlog'), games: STYLE('games') }, files: { 'voice-draft.json': { beats: [] } } })
   const r = s.run('pick', 'games', '--words', 'switch')

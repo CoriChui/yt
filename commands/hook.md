@@ -1,6 +1,6 @@
 ---
 name: hook
-description: Write and test the hook sentence for this video across the channel's angle families (when it has a table), run a bakeoff on it, and record the owner's pick. After recording, run it again to drop hooks whose facts did not happen.
+description: Write and test the hook sentence for this video across the channel's angle families (when it has a table), run a bakeoff on it, have the judge score every candidate cold, and record the owner's pick. After recording, run it again to drop hooks whose facts did not happen.
 argument-hint: "[check]"
 disable-model-invocation: true
 ---
@@ -17,7 +17,7 @@ Read the channel's voice file first: `yt channel path voice` prints `voice.md` (
 
 Read the Hook section of `$(yt root)/skills/story-principles/creator-rules.md` first. Two rules matter most: no throat-clearing in the first 20 seconds (R15), and the first 10 seconds show the picture the thumbnail promised (R6).
 
-Run `yt rules checklist hook` in the video folder. Check the video's own files against every line; read a line's detail with `yt rules show <id>` only when you need it. Write `rules/hook.json` (one entry per id: pass, fail, na or waived, the reason, a timeline time where it applies). End the report with `yt rules summary hook`: what failed, in two groups. A failed YouTuber rule gets fixed, or the owner waives it in their words (verdict waived). A failed our-data rule is a note.
+Run `yt rules checklist hook` in the video folder. It prints every rule, in batches when the list is long: read each batch (`--batch 2` and on, or `--all`) and check the video's own files against every line; read a line's detail with `yt rules show <id>` only when you need it. Write `rules/hook.json` (one entry per id: pass, fail, na or waived, the reason, a timeline time where it applies). End the report with `yt rules summary hook`: what failed, in three groups. A failed YouTuber rule gets fixed, or the owner waives it in their words (verdict waived). A failed YouTuber note or our-data rule is a note.
 
 ## Score mode (before recording)
 
@@ -32,7 +32,8 @@ Run `yt rules checklist hook` in the video folder. Check the video's own files a
    Never invent an event, a number or a quote.
 5. Run `yt hook score`. It puts the Hook section in `hook/bakeoff-brief.md`, so the bakeoff judges against the same rules. If it prints problems, fix the candidates. Never fix a problem by inventing a ref.
 6. Run the bakeoff skill on `hook/bakeoff-brief.md` as a round of its own, about the sentence only. Save its report to `hook/bakeoff.md`.
-7. Show the owner every candidate in the chat, not just ids or a file path. For each one: the full sentence, its family, its bakeoff score, and one short line on its weak spot (a skipped family gets one line with the reason). Put the bakeoff's pick first with its one reason, then the runner-up, then the rest in score order. Add one line saying the angle table is provisional. Never ask the owner to pick an id they haven't seen the sentence for. Wait for the owner's choice. Record it with their words:
+   Then start the `yt:judge` agent with the video folder and the step `hook`, and none of the bakeoff's or your reasoning. It scores each candidate 0 to 10 against `yt rules checklist hook` and story-principles, rewrites one that fails a YouTuber rule when a true version exists, drops it otherwise, and writes `judge/hook.json` and `rules/hook.json`. Not an owner gate: do it without asking. `yt rules judgment hook` must pass before the owner sees anything; a change to any candidate after it means the judge again.
+7. Show the owner every candidate in the chat, not just ids or a file path. For each one: the full sentence, its family, its bakeoff score, its judge score from `yt rules judgment hook` (a dropped one with the rule it broke), and one short line on its weak spot (a skipped family gets one line with the reason). Put the bakeoff's pick first with its one reason, then the runner-up, then the rest in score order. Add one line saying the angle table is provisional. Never ask the owner to pick an id they haven't seen the sentence for. Wait for the owner's choice. Record it with their words:
 
    ```sh
    yt hook pick <id> --words "<the owner's words>"

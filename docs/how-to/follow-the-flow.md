@@ -9,6 +9,8 @@ A video folder with `"flow": {}` in its `video.json` tells its session where the
 - the final watch in Resolve
 - art and other creative calls
 
+Every set of options reaches you with a score on each: the `yt:judge` agent scores them cold before you see them, drops what breaks a strict YouTuber rule and rewrites what it can make true (`check-a-video-against-the-rules.md`). The session runs it without asking.
+
 You record, speak, upload, and say yes to every commit and push. Nothing there changes.
 
 After an approved storyboard and after a finished build the session writes a handoff and stops, so you can clear it. A fresh session goes on from there.
@@ -23,6 +25,9 @@ The stages are read from the files the tools already write (`tools/flow/lib/stag
 - `yt storyboard approve` refuses while a section of `brief.md` is blank or the beats were not checked against the data. Before a recording the `yt:beat-checker` agent makes that check and writes `flow/data-check.json`; after one it is `yt hook check`. A `wrong` finding stays open until the beats change, or the lead writes `"settled": true` on it with the owner's words in `words`.
 - `yt build --final` refuses a voice line with no source, and names the beat by its timeline time. A draft build only warns. A line has a source when the owner picked or edited it in `voice-draft.json`, or when its words are the owner's own: a fact of kind `owner`, the words of a voice change, the free take, or the hook sentence you picked. Case, spaces and punctuation don't count; one changed word does.
 - Lines that were in the cut when the flow was switched on are in `flow/baseline.json` and are left alone until they change. They count once you have seen that file.
+
+- A stage that waits for your pick (hook, title and thumbnail, voice style, voice lines, storyboard, music and effects) waits for the judge first, and goes stale when its options change after judging: a rewrite, a new candidate, refs re-pointed after recording. A stage you picked before the judge existed stays as it was.
+- `yt flow end <stage>` of a stage that reads as done, and `yt flow accept <stage>`, refuse while the stage's rules check (`rules/<step>.json`) is missing, stale or has a strict YouTuber rule failed without your waiver in your words (a YouTuber note or our-data fail never blocks; every rule of the step, all three groups, needs its entry), or its options are not judged as they are now. `--failed` is never held back.
 
 None of these has a waiver, and an agent never settles a finding or accepts a stage on its own. Shorts are not held back here.
 

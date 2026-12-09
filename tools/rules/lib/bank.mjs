@@ -69,7 +69,7 @@ export function resolveId(bank, id) {
 export function tierOf(bank, p) {
   const counts = { staff: 0, top: 0, other: 0 }
   for (const s of p.sources ?? []) {
-    const tier = bank.sources.speakers?.[s.speaker]?.tier
+    const tier = bank.sources?.speakers?.[s.speaker]?.tier
     counts[Object.hasOwn(counts, tier) ? tier : 'other']++
   }
   const best = counts.staff ? 'staff' : counts.top ? 'top' : 'other'
@@ -84,21 +84,39 @@ export function formatProblem(format) {
 /** creator (what the YouTubers teach, the strict group) or study (our own view studies, hints). Absent is creator. */
 export const originOf = (p) => (p.origin === 'study' ? 'study' : 'creator')
 
-/** The two groups a checklist and a fail summary are split into, in the order they print. */
+/**
+ * The three groups a checklist and a fail summary are split into, in the order they print (owner, 2026-12-09: "2, apply
+ * this to all rules sections"). creator: the strong YouTuber rules, strict. notes: the weaker YouTuber rules (only an
+ * other-tier source, grade C or D, no support in our data), judged with a fail as a note. study: our own data, hints.
+ */
 export const GROUPS = {
   creator: { title: 'YouTuber rules', rule: 'strict: fix a fail, or the owner waives it' },
+  notes: { title: 'YouTuber notes', rule: 'weaker tier or grade: judged, a fail is a note' },
   study: { title: 'Our data', rule: 'hints from our view studies: a fail is a note' },
 }
 
-/** Whether a principle may be printed on a checklist for this format (build, commentary, character). */
-export function eligible(bank, p, { format, voiceStyle } = {}) {
+/** Which group a principle belongs to: creator (strict), notes or study. Needs no video: tier, grade and origin only. */
+export function groupOf(bank, p) {
+  if (originOf(p) === 'study') return 'study'
+  const best = tierOf(bank, p).best
+  return best !== 'other' || p.evidence === 'A' || p.evidence === 'B' || p.ourData?.verdict === 'supported' ? 'creator' : 'notes'
+}
+
+/**
+ * Whether a principle is on a step's checklist for this format (build, commentary, character), in any group: active,
+ * not contradicted by our data, not unfit for the format, and not a voice-style rule when the video has a voice style.
+ */
+export function listed(bank, p, { format, voiceStyle } = {}) {
   if (p.status !== 'active') return false
   if (p.ourData?.verdict === 'contradicted') return false
   if (format && p.formats?.[format]?.fit === 'no') return false
   if (voiceStyle && p.owner === 'voice-style') return false
-  if (originOf(p) === 'study') return true
-  const best = tierOf(bank, p).best
-  return best !== 'other' || p.evidence === 'A' || p.evidence === 'B' || p.ourData?.verdict === 'supported'
+  return true
+}
+
+/** Whether a principle is on the checklist in a strict or our-data group (listed, and not a YouTuber note). */
+export function eligible(bank, p, ctx = {}) {
+  return listed(bank, p, ctx) && groupOf(bank, p) !== 'notes'
 }
 
 /** Sort key, strongest first when sorted descending: tier rank, grade rank, source count. */

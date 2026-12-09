@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 
 import { loadBank } from '../../rules/lib/bank.mjs'
 import { checklist } from '../../rules/lib/checklist.mjs'
-import { rulesWarnings } from '../lib/rules-check.mjs'
+import { rulesWarnings, stageBlockers, stageSteps } from '../lib/rules-check.mjs'
 
 const FIX = fileURLToPath(new URL('../../rules/test/fixtures/', import.meta.url))
 
@@ -75,4 +75,27 @@ test('a failed YouTuber rule warns with its id; a failed our-data rule does not'
   assert.deepEqual(f.run([done('hook')]), [])
   write([creatorId, 'HK90'])
   assert.deepEqual(f.run([done('hook')]), [`1 YouTuber rules failed for hook (${creatorId}): fix them or get the owner's waiver, yt rules summary hook`])
+})
+
+test('a stage stands on its mapped steps and on the steps whose options it shows', (t) => {
+  const f = setup(t, { hook: 'hook', sound: ['music', 'sfx'] })
+  assert.deepEqual(stageSteps('hook', f.rulesDir), ['hook'])
+  assert.deepEqual(stageSteps('sound', f.rulesDir), ['music', 'sfx'])
+  assert.deepEqual(stageSteps('candidates', f.rulesDir), ['packaging'])
+  assert.deepEqual(stageSteps('lines', f.rulesDir), ['script'])
+  assert.deepEqual(stageSteps('record', f.rulesDir), [])
+  assert.deepEqual(stageSteps('hook', join(f.base, 'no bank')), ['hook'])
+  // a list in flowStages warns per step
+  assert.deepEqual(f.run([done('hook')]), ['rules check missing for hook: run yt rules checklist hook'])
+})
+
+test('the blockers: the rules check and the judge\'s scores, both', (t) => {
+  const f = setup(t)
+  const block = () => stageBlockers({ root: f.root, config: {}, stageId: 'hook', rulesDir: f.rulesDir })
+  assert.deepEqual(block(), [`rules check missing for hook: run yt rules checklist hook and write rules/hook.json`])
+  f.put(f.ids)
+  assert.deepEqual(block(), [])
+  mkdirSync(join(f.root, 'hook'), { recursive: true })
+  writeFileSync(join(f.root, 'hook', 'candidates.json'), JSON.stringify({ candidates: [{ id: 'a', sentence: 's', facts: [] }] }))
+  assert.deepEqual(block(), ['the hook options are not judged: the yt:judge agent for the hook step, then yt rules judgment hook --stamp'])
 })

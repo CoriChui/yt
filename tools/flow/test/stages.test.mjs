@@ -9,6 +9,21 @@ import { beatsSource } from '../lib/inputs.mjs'
 import { blankSections, flowStages, nextStep } from '../lib/stages.mjs'
 import { ensureBaseline } from '../lib/state.mjs'
 import { fixture, folder } from './lib/folder.mjs'
+import { stampJudgment } from '../../rules/lib/judgment.mjs'
+import { stepOptions } from '../../rules/lib/options.mjs'
+
+/** The judge's scores for every option of a step in the folder, stamped. over(id) changes one entry. */
+function judge(f, step, over = () => ({})) {
+  const options = stepOptions(step, { root: f.root, config: f.config }).map((o) => ({ id: o.id, score: 7, verdict: 'keep', fails: [], notes: [], why: 'fine', ...over(o.id) }))
+  f.put(`judge/${step}.json`, { step, judge: { model: 'm', at: '2026-12-09T10:00:00.000Z' }, options })
+  const r = stampJudgment({ root: f.root, config: f.config, step })
+  assert.deepEqual(r.problems, [])
+}
+
+/** The judge for the script step, when the draft has versions to judge (spoken-pass tests, after the judge came in). */
+function judgeLines(f) {
+  if (stepOptions('script', { root: f.root, config: f.config }).length) judge(f, 'script')
+}
 
 const TEMPLATE = readFileSync(new URL('../../../templates/project/brief.md', import.meta.url), 'utf8')
 const BRIEF = TEMPLATE.split(/^## /m).slice(1).map((p) => `## ${p.split('\n')[0]}\n\nWritten.\n`).join('\n')
@@ -30,7 +45,7 @@ test('ep2: the next step is the candidates, the brief draft does not count, and 
   const f = fixture(t, 'ep2')
   const s = f.stages()
   assert.deepEqual(states(s), {
-    start: 'done', hook: 'done', candidates: 'stale', brief: 'missing', data: 'missing', style: 'owner', draft: 'owner', lines: 'owner', record: 'owner',
+    start: 'done', hook: 'done', candidates: 'stale', brief: 'missing', data: 'missing', style: 'missing', draft: 'owner', lines: 'owner', record: 'owner',
     moments: 'missing', cut: 'missing', storyboard: 'missing', voice: 'owner', sound: 'missing', build: 'missing', readings: 'owner',
   })
   assert.deepEqual(s.map((x) => x.id).slice(4, 10), ['data', 'style', 'draft', 'lines', 'record', 'moments'])
@@ -80,7 +95,12 @@ test('hook: no candidates, no pick, a pick that is gone', (t) => {
   f.put('hook/candidates.json', CANDS)
   assert.equal(f.stage('hook').state, 'missing')
   f.put('hook/candidates.md', 'x')
+  // scored by yt hook score, but the owner sees them only after the judge
+  assert.deepEqual([f.stage('hook').state, f.stage('hook').by, f.stage('hook').why], ['missing', 'agent', 'the hook options are not judged'])
+  assert.match(f.stage('hook').how, /the yt:judge agent for the hook step/)
+  judge(f, 'hook')
   assert.deepEqual([f.stage('hook').state, f.stage('hook').by], ['owner', 'owner'])
+  assert.match(f.stage('hook').how, /show every option in full with its score \(yt rules judgment hook\)/)
   f.put('hook/pick.json', PICK)
   assert.equal(f.stage('hook').state, 'done')
   f.put('hook/candidates.json', { candidates: [{ id: 'b', facts: [] }, { id: 'a', skipped: 'no' }] })
@@ -104,6 +124,31 @@ test('candidates: missing, waiting for the pick, stale by time, and settled by a
   f.put('packaging/candidates.json', { pick: { title: 't' } }, '2026-11-22T10:00:00Z')
   f.put('hook/pick.json', { ...PICK, id: 'a', sentence: 'other' }, '2026-11-23T10:00:00Z')
   assert.equal(f.stage('candidates', { state: ran }).state, 'stale')
+})
+
+test('candidates: the owner sees them after the judge; a change after judging, or a failing option kept, makes the stage stale', (t) => {
+  const f = folder(t, { files: { 'hook/candidates.json': JSON.stringify(CANDS), 'hook/candidates.md': 'x' } })
+  f.put('hook/pick.json', PICK, '2026-11-20T10:00:00Z')
+  const set = { titles: [{ text: 'One', angle: 'a', facts: [] }, { text: 'Two', angle: 'b', facts: [] }], thumbnails: [{ idea: 'x', moment: 'planned:x', words: '' }], pick: null }
+  f.put('packaging/candidates.json', set)
+  assert.deepEqual([f.stage('candidates').state, f.stage('candidates').why], ['missing', 'the packaging options are not judged'])
+  judge(f, 'packaging')
+  assert.equal(f.stage('candidates').state, 'owner')
+  judge(f, 'packaging', (id) => (id === 'title-2' ? { fails: [{ id: 'TI2', why: 'x' }] } : {}))
+  assert.equal(f.stage('candidates').state, 'stale')
+  assert.match(f.stage('candidates').how, /drops or rewrites it/)
+  judge(f, 'packaging')
+  f.put('packaging/candidates.json', { ...set, pick: { title: 1, thumbnail: 1, words: 'one', date: '2026-12-09' } })
+  assert.equal(f.stage('candidates', { state: { runs: [{ stage: 'candidates', hash: f.stage('candidates').hash, end: new Date(Date.now() + 1e3).toISOString(), ok: true }] } }).state, 'done', 'the pick is not part of what was judged')
+  f.put('packaging/candidates.json', { ...set, thumbnails: [{ idea: 'x', moment: 'moment:m1', words: '' }], pick: { title: 1, thumbnail: 1, words: 'one', date: '2026-12-09' } })
+  const after = f.stage('candidates', { state: { runs: [{ stage: 'candidates', hash: f.stage('candidates').hash, end: new Date(Date.now() + 1e3).toISOString(), ok: true }] } })
+  assert.deepEqual([after.state, after.why], ['stale', 'the packaging options changed after judging (changed: thumbnail-1)'])
+})
+
+test('a stage picked before the judge existed, with no judgment, stays done', (t) => {
+  const f = folder(t, { files: { 'hook/candidates.json': JSON.stringify(CANDS), 'hook/candidates.md': 'x' } })
+  f.put('hook/pick.json', PICK)
+  assert.equal(f.stage('hook').state, 'done')
 })
 
 test('brief: the template is blank, a filled one is done, one blank section is named', (t) => {
@@ -174,8 +219,10 @@ test('lines: the beats a picked live line covers are not asked for', (t) => {
   f.put('voice-facts.json', { one: [{ id: 'f1', text: 't' }], two: [{ id: 'f2', text: 't' }] }, '2026-11-20T00:00:00Z')
   const live = { id: '1a', text: 'It did both.', template: 'live', bank: 'live', facts: ['f1', 'f2'], span: ['one', 'two'] }
   f.put('voice-draft.json', { beats: [{ label: 'one', versions: [live] }, { label: 'two', versions: [] }] }, '2026-11-20T01:00:00Z')
+  judgeLines(f)
   assert.match(f.stage('lines').why, /2 of 2 lines not picked/)
   f.put('voice-draft.json', { beats: [{ label: 'one', versions: [live], picked: '1a', words: 'ok' }, { label: 'two', versions: [] }] }, '2026-11-20T02:00:00Z')
+  judgeLines(f)
   assert.equal(f.stage('lines').state, 'done')
 })
 
@@ -194,13 +241,17 @@ test('draft in lines mode: facts, then a draft, with every mismatch named', (t) 
   const ver = (id) => ({ id, text: 'A line.', template: 't', bank: 'b1', facts: ['f1'] })
   f.put('voice-draft.json', { beats: [{ label: 'one', versions: [ver('1a')] }, { label: 'two', versions: [ver('2a')] }] }, '2026-11-20T01:00:00Z')
   assert.equal(f.stage('draft').state, 'done')
+  judgeLines(f)
   assert.match(f.stage('lines').why, /2 of 2 lines not picked/)
   f.put('voice-draft.json', { beats: [{ label: 'one', versions: [], picked: 'v1' }, { label: 'two', versions: [], edited: 'x' }] }, '2026-11-20T02:00:00Z')
+  judgeLines(f)
   assert.equal(f.stage('lines').state, 'done')
   // no version taken: new ones from the owner's comment are the writer's turn, and once written it is the owner's again
   f.put('voice-draft.json', { beats: [{ label: 'one', versions: [], picked: 'v1' }, { label: 'two', versions: [], none: { comment: 'x', exact: false } }] }, '2026-11-20T02:00:00Z')
+  judgeLines(f)
   assert.deepEqual([f.stage('lines').state, f.stage('lines').by], ['missing', 'agent'])
   f.put('voice-draft.json', { beats: [{ label: 'one', versions: [], picked: 'v1' }, { label: 'two', versions: [], none: { comment: 'x', exact: false, answered: true } }] }, '2026-11-20T02:00:00Z')
+  judgeLines(f)
   assert.equal(f.stage('lines').state, 'owner')
   f.put('voice-draft.json', { beats: [{ label: 'one', versions: [], picked: 'v1' }, { label: 'two', versions: [], edited: 'x' }] }, '2026-11-20T02:00:00Z')
   // the picked lines go into the cut: not a new draft
@@ -225,14 +276,18 @@ test('a beat silent on purpose needs no facts, no draft entry and no pick: from 
   assert.doesNotMatch(f.stage('draft').why, /facts with no beat|beats with no facts/, 'the silent list is not a beat, and ko needs no facts')
   f.put('voice-draft.json', { beats: [{ label: 'one', versions: [ver('1a')] }, { label: 'two', versions: [ver('2a')] }] }, '2026-11-20T01:00:00Z')
   assert.equal(f.stage('draft').state, 'done', 'ko needs no draft entry')
+  judgeLines(f)
   assert.match(f.stage('lines').why, /2 of 2 lines not picked: "one", "two"/)
   f.put('voice-draft.json', { beats: [{ label: 'one', versions: [ver('1a')], picked: '1a', words: 'ok' }, { label: 'two', versions: [ver('2a')], picked: '2a', words: 'ok' }, { label: 'ko', versions: [] }] }, '2026-11-20T02:00:00Z')
+  judgeLines(f)
   assert.equal(f.stage('lines').state, 'done')
   // with no silent list, the draft's own empty entry is silent; one under an unpicked span is still asked for
   f.put('voice-facts.json', { one: [{ id: 'f1', text: 't' }], two: [{ id: 'f2', text: 't' }] }, '2026-11-20T03:00:00Z')
   assert.doesNotMatch(f.stage('draft').why, /beats with no facts/)
+  judgeLines(f)
   assert.equal(f.stage('lines').state, 'done')
   f.put('voice-draft.json', { beats: [{ label: 'one', versions: [ver('1a')], picked: '1a', words: 'ok' }, { label: 'two', versions: [ver('2a', ['two', 'ko'])] }, { label: 'ko', versions: [] }] }, '2026-11-20T04:00:00Z')
+  judgeLines(f)
   assert.match(f.stage('lines').why, /2 of 3 lines not picked: "two", "ko"/)
 })
 
@@ -404,6 +459,8 @@ test('voice style: the owner picks from the list before the voice draft', (t) =>
   const f = folder(t, { files: { 'cut.json': CUT } })
   const ids = f.stages().map((s) => s.id)
   assert.equal(ids[ids.indexOf('draft') - 1], 'style')
+  assert.deepEqual([f.stage('style').state, f.stage('style').why], ['missing', 'the style options are not judged'])
+  judge(f, 'style')
   const s = f.stage('style')
   assert.deepEqual([s.title, s.state, s.by], ['voice style', 'owner', 'owner'])
   assert.match(s.why, /the owner picks a voice style/)

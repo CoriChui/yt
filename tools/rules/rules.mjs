@@ -1,15 +1,24 @@
 #!/usr/bin/env node
-// yt rules checklist <step> [--format build|commentary|character] [--json]   the capped checklist of one step; in a video folder the format comes from the channel
+// yt rules checklist <step> [--format build|commentary|character] [--batch k | --all] [--json]
+//                                                                          every rule of one step in three groups (YouTuber rules strict, YouTuber notes, our data),
+//                                                                          printed in batches of the bank's cap; --all prints every batch at once, --json gives every line.
+//                                                                          In a video folder the format comes from the channel
 // yt rules show <id> [--short]                                               one principle in full (a new id or an old R id); --short is id, rule, why, grade, tier and formats
 // yt rules list <concept> [--all]                                            every id and short line of one concept, capped like a checklist unless --all
 // yt rules lint [--audit <file>]                                             problems in the bank, one per line; exit 1 when there are any
 // yt rules render [--write] [--creator-rules <file>]                         prints creator-rules.md; --write also writes bank/<concept>.md and creator-rules.md
 // yt rules cite-check [<concept>] [--raw <file.jsonl>] [--window <sec>]     checks every cited video, time and quote against the transcripts; exit 1 on any problem
-// yt rules summary <step> [<file>]                                         what failed in the step's check, in two groups: YouTuber rules (strict) and our data (hints)
-// yt rules check <step> <file>                                              checks a rules/<step>.json against the schema and the step's checklist ids; exit 1 on any problem
+// yt rules summary <step> [<file>]                                         what failed in the step's check, in three groups: YouTuber rules (strict), YouTuber notes and our data (notes, hints)
+// yt rules check <step> <file>                                              checks a rules/<step>.json against the schema and every id of the step's checklist, all three groups; exit 1 on any problem
+// yt rules judgment <step> [--stamp] [--json]                             the judge's scores for the step's options against the options as they are now (judge/<step>.json);
+//                                                                          --stamp writes the stamps after the judge wrote its scores. Exit 1 on any problem, the rules check's own included
 // yt rules raw-check <file.jsonl> [more files]                              problems in raw extraction files, one per line, then a per-concept summary; exit 1 on any problem
 // --rules-dir <dir> reads the bank from another folder (tests). The bank lives in rules/.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { resolveProjectRoot, loadConfig } from '../core/lib/project.mjs'
+import { judgmentLines, stampJudgment } from './lib/judgment.mjs'
+import { isStep } from './lib/options.mjs'
+import { stepCheck } from './lib/step-check.mjs'
 import { join } from 'node:path'
 import { FOUNDATION_ROOT } from '../core/lib/foundation.mjs'
 import { RULES_DIR, loadBank, originOf, resolveId, tierOf } from './lib/bank.mjs'
@@ -21,7 +30,7 @@ import { validate } from '../core/lib/validate.mjs'
 import { lint, renderConcept, renderCreatorRules } from './lib/render.mjs'
 import { failSummary } from './lib/summary.mjs'
 
-const USAGE = 'usage: yt rules checklist <step> [--format f] [--json] | yt rules show <id> [--short] | yt rules list <concept> [--all] | yt rules lint | yt rules render [--write] | yt rules cite-check [<concept>] [--raw <file.jsonl>] | yt rules check <step> <file> | yt rules summary <step> [<file>] | yt rules raw-check <file.jsonl> [more]'
+const USAGE = 'usage: yt rules checklist <step> [--format f] [--batch k | --all] [--json] | yt rules show <id> [--short] | yt rules list <concept> [--all] | yt rules lint | yt rules render [--write] | yt rules cite-check [<concept>] [--raw <file.jsonl>] | yt rules check <step> <file> | yt rules summary <step> [<file>] | yt rules judgment <step> [--stamp] [--json] | yt rules raw-check <file.jsonl> [more]'
 
 function fail(msg, code = 1) {
   console.error(`yt rules: ${msg}`)
@@ -40,14 +49,19 @@ function option(args, name, hasValue = true) {
 
 function cmdChecklist(bank, args) {
   const json = option(args, '--json', false)
+  const all = option(args, '--all', false)
   const flag = option(args, '--format')
+  const b = option(args, '--batch')
+  const batch = b === undefined ? 1 : Number(b)
+  if (b !== undefined && (!Number.isInteger(batch) || batch < 1)) fail('--batch needs a whole number from 1')
+  if (all && b !== undefined) fail('--batch and --all do not go together')
   const [step] = args
   if (!step) fail(USAGE)
   const notes = []
   const ctx = videoContext(bank, notes)
   let result
   try {
-    result = checklist(bank, step, { format: flag ?? ctx.format, voiceStyle: ctx.voiceStyle })
+    result = checklist(bank, step, { format: flag ?? ctx.format, voiceStyle: ctx.voiceStyle, batch, ...(all ? { cap: Infinity } : {}) })
   } catch (e) {
     fail(e.message)
   }
@@ -165,6 +179,7 @@ function cmdCheck(bank, args) {
     fail(`${file} cannot be read: ${e.message}`)
   }
   const problems = validate('rules-check', entries)
+  let counts = ''
   if (!problems.length) {
     const ctx = videoContext(bank, [])
     let result
@@ -174,17 +189,19 @@ function cmdCheck(bank, args) {
       fail(e.message)
     }
     const wanted = result.lines.map((l) => l.split(' ')[0])
+    counts = `${result.strictLines.length} YouTuber rules, ${result.noteLines.length} YouTuber notes, ${result.studyLines.length} our data`
     const have = new Map()
     for (const e of entries) {
       if (have.has(e.id)) problems.push(`${e.id} appears more than once`)
       have.set(e.id, e)
     }
-    for (const id of wanted) if (!have.has(id)) problems.push(`${id} is on the ${step} checklist and has no entry`)
+    const groupOfId = new Map([...result.strictLines.map((l) => [l.split(' ')[0], 'YouTuber rule']), ...result.noteLines.map((l) => [l.split(' ')[0], 'YouTuber note']), ...result.studyLines.map((l) => [l.split(' ')[0], 'our-data rule'])])
+    for (const id of wanted) if (!have.has(id)) problems.push(`${id} (${groupOfId.get(id)}) is on the ${step} checklist and has no entry`)
     for (const id of have.keys()) if (!wanted.includes(id)) problems.push(`${id} is not on the ${step} checklist`)
   }
   for (const p of problems) console.log(p)
   if (problems.length) process.exit(1)
-  console.log(`${file} covers the ${step} checklist`)
+  console.log(`${file} covers the ${step} checklist (${counts})`)
   const n = { pass: 0, fail: 0, na: 0, waived: 0 }
   for (const e of entries) if (e.verdict in n) n[e.verdict]++
   console.log(`${n.pass} pass, ${n.fail} fail, ${n.na} na${n.waived ? `, ${n.waived} waived` : ''}`)
@@ -236,12 +253,41 @@ function cmdRawCheck(files) {
   if (bad) process.exit(1)
 }
 
+function cmdJudgment(rulesDir, args) {
+  const stamp = option(args, '--stamp', false)
+  const json = option(args, '--json', false)
+  const [step] = args
+  if (!step || args.length > 1) fail(USAGE, 2)
+  if (!isStep(step)) fail(`no step "${step}"`, 2)
+  // the idea step can run before video.json exists: the folder it runs in holds judge/idea.json
+  const root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) ?? process.cwd()
+  const { config } = existsSync(join(root, 'video.json')) ? loadConfig(root, { lenient: true, failSoft: true }) : { config: {} }
+  if (stamp) {
+    const r = stampJudgment({ root, config, step })
+    if (r.problems.length) fail(r.problems.join('\n'))
+    console.log(`stamped judge/${step}.json: ${r.doc.options.length} options, stamp ${r.doc.stamp}`)
+  }
+  const { problems, judgment } = stepCheck({ root, config, step, rulesDir })
+  if (json) console.log(JSON.stringify({ step, state: judgment?.state ?? 'none', problems, options: judgment ? judgment.options.map((o) => ({ ...o, judged: judgment.byId.get(o.id) ?? null })) : [] }, null, 2))
+  else {
+    console.log(`yt rules judgment ${step}: ${judgment ? judgment.state : 'no options to judge'}${judgment?.doc ? ` (${judgment.doc.judge.model}, ${judgment.doc.judge.at})` : ''}`)
+    if (judgment) for (const l of judgmentLines(judgment)) console.log(l)
+    for (const p of problems) console.log(`  problem: ${p}`)
+    if (!problems.length) console.log('  passed')
+  }
+  if (problems.length) process.exit(1)
+}
+
 const args = process.argv.slice(2)
 const dir = option(args, '--rules-dir') ?? RULES_DIR
 const [sub, ...rest] = args
 if (!sub) fail(USAGE, 2)
 if (sub === 'raw-check') {
   cmdRawCheck(rest)
+  process.exit(0)
+}
+if (sub === 'judgment') {
+  cmdJudgment(dir, rest)
   process.exit(0)
 }
 if (!['checklist', 'show', 'list', 'lint', 'render', 'cite-check', 'check', 'summary'].includes(sub)) fail(`unknown subcommand "${sub}". ${USAGE}`, 2)

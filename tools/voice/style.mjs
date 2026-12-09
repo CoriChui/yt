@@ -6,6 +6,7 @@
 // yt voice style check [<id>]                            a style is finished and clean (no id: every style)
 // A style is voice-styles/<id>/ (no quotes) plus <outputBase>/voice-styles/<id>/ (bank.json, research/). See lib/styles.mjs
 // and docs/how-to/pick-a-voice-style.md, docs/how-to/make-a-voice-style.md.
+import { judgmentStatus, pickProblem } from '../rules/lib/judgment.mjs'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
@@ -119,6 +120,11 @@ function pick(args, ctx, fr) {
   if (!root) throw fail('run it in a video folder (no video.json found)')
   if (config.voice?.mode === 'none') throw fail('voice.mode is none: this video has no voice to style')
   readStyle(id, { foundationRoot: fr })
+  // the judge scores the styles before the owner sees them: a dropped one is refused, an unjudged list is said
+  const judged = judgmentStatus({ root, config, step: 'style', foundationRoot: fr })
+  if (judged.dropped.has(id)) throw fail(`${id} was dropped by the judge (${(judged.byId.get(id)?.fails ?? []).map((f) => f.id).join(', ')}); ask the owner again`)
+  const unjudged = pickProblem(judged, id)
+  if (unjudged) ctx.out(`warning: ${unjudged}`)
   const before = videoStyle({ root, config, foundationRoot: fr })
   const file = join(root, 'video.json')
   const raw = JSON.parse(readFileSync(file, 'utf8'))

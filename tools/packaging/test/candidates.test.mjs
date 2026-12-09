@@ -225,3 +225,11 @@ test('a shouting or exclaiming title is a warning naming the title, never a prob
   assert.deepEqual(r.problems, [])
   assert.equal(r.warnings.filter(w => /^title 3: .*R123/.test(w)).length, 2)
 })
+
+test('candidatesPreflight: an unjudged or stale set only warns, so a video picked before the judge still records', () => {
+  const picked = { ...good(), pick: { title: 1, thumbnail: 1, words: 'this one', date: '2026-11-16' } }
+  const r = candidatesPreflight({ missing: false, required: true, doc: picked, problems: [], judged: { problems: ['the packaging options are not judged: the yt:judge agent'], warnings: [] } })
+  assert.equal(r.ok, true)
+  assert.equal(r.warn, true)
+  assert.match(r.detail, /not judged.*yt packaging candidates/)
+})
