@@ -19,6 +19,7 @@ import { fileSeconds } from './music.mjs'
 import { fmtSource, fmtTimeline, rawStarts, timelineStarts } from './timeline.mjs'
 import { shortLint } from './short-lint.mjs'
 import { ownSoundCueProblems } from './own-sound-cue.mjs'
+import { sharedKeyWarnings, shotClashWarnings } from './media-share.mjs'
 
 // Messages for schema rules that encode a channel rule, so the reason is said, not just the field.
 const REASONS = {
@@ -212,7 +213,7 @@ export function lint(raw, { config, vault = null, motion = [], speech = null, mu
   problems.push(...sound.problems)
   problems.push(...ownSoundCueProblems(raw, rawPlacer(raw, config)))
   problems.push(...overlayFitProblems(read, musicFileSec, rawPlacer(raw, config)))
-  const warnings = [...musicOverlapWarnings(raw, read, speech, config), ...shortTrackWarnings(read, musicFileSec), ...musicFollowWarnings(raw, { config, file }), ...ownSoundWarnings(raw, rawPlacer(raw, config)), ...sound.warnings]
+  const warnings = [...musicOverlapWarnings(raw, read, speech, config), ...shortTrackWarnings(read, musicFileSec), ...musicFollowWarnings(raw, { config, file }), ...ownSoundWarnings(raw, rawPlacer(raw, config)), ...sound.warnings, ...sharedKeyWarnings(raw, rawPlacer(raw, config)), ...shotClashWarnings(raw, rawPlacer(raw, config))]
   const notes = []
   if (root) {
     const s = shortLint(raw, { config, root, file, motion })

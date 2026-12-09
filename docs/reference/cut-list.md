@@ -36,7 +36,8 @@ Timecodes (`in`, `out`, `dur`, `pad`, `search`) are `h:mm:ss`, `m:ss` or seconds
 
 ## Fields the checks read
 
-- `standin`: the beat's shot is not the real one yet, and why ("scripted play", "no sound"). The storyboard shows it as a stand-in with that reason and a final is refused (`standin-in-final`). Remove it when the real shot is in.
+- `standin`: the beat's shot is not the real one yet, and why ("scripted play", "no sound"). The storyboard shows it as a stand-in with that reason and a final is refused (`standin-in-final`). Remove it when the real shot is in. A reason that starts with "new" ("new shot not built yet") makes the storyboard draw a stand-in tile in place of the clip's frame (`docs/how-to/judge-a-storyboard.md`).
+- `reuse`: the id of a built shot this beat plays on purpose ("S02-01") when its own label names another shot. "built clip S02-01" in the note says the same. `lint` warns on a beat whose clip file carries another shot's id with neither mark, and on a media key shared by beats whose `standin` differs; `yt cut src <beat> <file>` gives one beat its own clip (`docs/how-to/repoint-one-beat.md`).
 - `evidence`: what the picture really is: `footage`, `cast`, `log`, `report`, `render`, `illustration` or `demo-later`.
 - `voice`: the spoken line. `voiceAt`: where it starts, in timeline seconds from the beat start (0 to 600). `yt audio retime --write` sets it.
 - `verify` (a text or a list) and `search` (seconds around the clip to look in): text that must be on screen during the clip.

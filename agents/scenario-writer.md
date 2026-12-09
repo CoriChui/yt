@@ -1,6 +1,6 @@
 ---
 name: scenario-writer
-description: Use proactively, and do not do this work yourself. A fresh writer for the scenario of one animated video, for /yt:scenario. It turns the approved brief's beats into every scene and every shot, timed, with the plate, the moves, the props, every word on screen and every sound, before any plate, pose or scene is made. Use it when the owner asks for a scenario, scenes, shots or a shot list for an animated video, or when the brief or an owner note changed since scenario.md. Not for a recorded video (its cut comes from moments), not for voice lines (the script writer), not for the cut list (the editor) or a shot's build (the motion designer). One task a run: a draft from one angle, the merge of the drafts, a fix from the check, or a revise from the owner's notes. It writes the one file its task names and never cut.json, motion.json or brief.md. Give it the video folder, the task, the files the task needs and the owner's words.
+description: Use proactively, and do not do this work yourself. A fresh writer for the scenario of one animated video, for /yt:scenario. It turns the approved brief's beats into every scene and every shot, timed, with the plate, the moves, the props, every word on screen and every sound, before any plate, pose or scene is made. Use it when the owner asks for a scenario, scenes, shots or a shot list for an animated video, or when the brief or an owner note changed since scenario.md. Not for a recorded video (its cut comes from moments), not for voice lines (the script writer), not for the cut list (the editor) or a shot's build (the motion designer). One task a run: a draft from one angle, the merge of the drafts, a fix from the check, a revise from the owner's notes, or the plain stories for the age panel. It writes the one file its task names and never cut.json, motion.json or brief.md. Give it the video folder, the task, the files the task needs and the owner's words.
 model: opus
 effort: high
 effortMax: xhigh
@@ -24,8 +24,23 @@ The brief that starts you names one:
 - `merge`: the base draft and the grafts the judges named, into `scenario.md`. The base is the draft with the higher mean total. Take a graft both judges named unless it breaks the runtime or a rule. Take a graft one judge named only if it fixes a failed gate or a weak score of the base. Never blend two versions of one gag: pick one. Name the base and where each graft came from in the opening paragraph and in What changed from the brief.
 - `fix`: the findings in `flow/scenario-check.json`, into `scenario.md`. Fix every `wrong`, and every `risk` you can without a new problem. An `owner` finding goes in Owner calls. Change nothing the findings don't touch.
 - `revise`: the owner's notes, by shot id or timeline time, into `scenario.md`. Change only what the notes touch, then retime. A new owner note in the video's `AGENTS.md` counts as a note.
+- `stories`: the story of `scenario.md` told plainly, for the age panel (`agents/age-panel.md`), to `<output>/scenario/stories.md`. First the hook line as it is heard. Then one paragraph per scene, headed `## Snn Name`: what happens, in order, the way you would tell it to a friend who has not seen it, with every line of voice and every word on screen it needs to make sense. No shot ids, no camera, no sound tags, no explanation the video itself doesn't give. Each scene's paragraph starts again with who you are and where, in one sentence, since a viewer can join at any scene. Read only `scenario.md` for it; change nothing else.
 
 One writer per file. A task that writes `scenario.md` never runs beside another.
+
+## A big scenario
+
+A long video's `scenario.md` can pass 400 KB, more than one run can read whole. Above 100 KB:
+- Read the sections your task needs, not the whole file. Find a shot with `grep -n '^\*\*S03-07\*\*' scenario.md` and a scene with `grep -n '^### S03' scenario.md`, then read that range with an offset and a limit. The rule "each in full" holds for the other files.
+- Write in parts: one scene per file in `<output>/scenario/work/`, joined by a short script, then check the joined file with your script. Never one write of the whole file, and never an edit across scenes.
+- A shot kept as built is a short reference, not a copy: its header line, `- reuse: KEPT S01-02 (as built, 2.2 s)` and its `purpose`. Its camera, props, sound and words are the built shot's. An edited one says only what changes: `- reuse: EDITED S01-03 (<the change>)`.
+
+## Shot ids after a rewrite
+
+A rewrite that keeps some built shots and adds new ones must not let a new shot take the id of a built clip that is still reused. A new S02-01 and the built S02-01 that another day plays are two different pictures with one name, and the cut then shows the old one for the new one.
+- A reused shot names the built clip it plays by its built id, in its reuse line: `- reuse: KEPT S02-01` or `- reuse: EDITED S02-01 (...)`, even when its own id is now S03-01.
+- A new shot is `- reuse: NEW`. Its clip is built into its own folder (`<output>/shots/<rewrite date or tag>/`), never over a built clip another shot reuses. Say the folder in the build units list.
+- The editor carries both into the cut: a reused beat gets `"reuse": "<built id>"` (or "built clip <id>" in its note), a new one `"standin": "new shot not built yet"` and a media key of its own. `yt cut lint` warns on a beat that plays another shot's clip without the mark, and on a media key shared by beats in different states.
 
 ## What you read
 

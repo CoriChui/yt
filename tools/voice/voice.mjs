@@ -33,6 +33,8 @@
 // word swapped over every line. See pass.mjs and docs/how-to/hold-the-script-together.md.
 // yt voice pace [cut.json] [--booth] [--shots <file>] [--estimate] [--write]   beat lengths from the guide voice: room in the
 // booth, pauses by kind, shots cut to the phrase (pace.mjs, docs/how-to/pace-a-cut-before-the-voice.md).
+// yt voice guide [cut.json] [--gap 0.2] [--out file.wav]   the guide voice reads every line, placed on the timeline (never over the line
+// before) and mixed into one draft wav as long as the cut, with a report of each line late or past its slot (guide.mjs).
 // yt voice clone read|revoice|mark|apply|takes: the owner's cloned voice (clone.mjs, docs/how-to/clone-the-voice.md).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -212,5 +214,6 @@ else if (sub === 'pick') await (await import('./draft.mjs')).runPick(rest)
 else if (sub === 'talk') await (await import('./draft.mjs')).runTalk(rest)
 else if (sub === 'pass') await (await import('./draft.mjs')).runPass(rest)
 else if (sub === 'pace') await (await import('./draft.mjs')).runPace(rest)
+else if (sub === 'guide') await (await import('./guide.mjs')).runGuideMix(rest)
 else if (sub === 'swap') await (await import('./draft.mjs')).runSwap(rest)
-else fail('usage: yt voice approve [--base cut.json] [--changes file.json] [--out file.json] | yt voice claims [--cut cut.json] | yt voice booth [cut.json] [--port N] | yt voice assemble [--allow-missing] | yt voice build-listener | yt voice free record|trims|approve|reject|build|retime|status | yt voice edit set|replace|clear|show|render|apply | yt voice when <beat> "phrase" | yt voice clone read|revoice|mark|apply|takes | yt voice bank [--part N | --situation <name>] | yt voice sheet [cut.json] | yt voice lint [voice-draft.json] | yt voice pick [voice-draft.json] [--port N] | yt voice talk [--aloud "<words>"] | yt voice pass [check | yes --words "<words>" | apply [--write]] [--port N] | yt voice swap "<old>" "<new>" | yt voice pace [cut.json] [--booth] [--shots <file>] [--estimate] [--write]')
+else fail('usage: yt voice approve [--base cut.json] [--changes file.json] [--out file.json] | yt voice claims [--cut cut.json] | yt voice booth [cut.json] [--port N] | yt voice assemble [--allow-missing] | yt voice build-listener | yt voice free record|trims|approve|reject|build|retime|status | yt voice edit set|replace|clear|show|render|apply | yt voice when <beat> "phrase" | yt voice clone read|revoice|mark|apply|takes | yt voice bank [--part N | --situation <name>] | yt voice sheet [cut.json] | yt voice lint [voice-draft.json] | yt voice pick [voice-draft.json] [--port N] | yt voice talk [--aloud "<words>"] | yt voice pass [check | yes --words "<words>" | apply [--write]] [--port N] | yt voice swap "<old>" "<new>" | yt voice pace [cut.json] [--booth] [--shots <file>] [--estimate] [--write] | yt voice guide [cut.json] [--gap <seconds>] [--out <file.wav>]')
