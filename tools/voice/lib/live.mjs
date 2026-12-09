@@ -43,31 +43,87 @@ const clean = (s) => String(s ?? '').replace(/[’‘]/g, "'").replace(/\s+/g, '
 const unquote = (t) => clean(t).replace(/^["“]+|["”]+$/g, '').trim()
 const factText = (f) => (f.kind === 'owner' ? `(your own message) ${f.text}` : f.text)
 
+/** A talking moment shorter than this, next to a silent beat, is merged into the moment before it or reported. */
+export const MIN_MOMENT_SEC = 3
+
 /**
- * The pieces of the talk in cut order: [{ kind: 'moment', label, span, secs, facts, notes, beat } | { kind: 'fixed', label, text, facts }].
+ * The pieces of the talk in cut order: [{ kind: 'moment', label, span, secs, facts, notes, beat, merged?, short? } | { kind: 'fixed',
+ * label, text, facts } | { kind: 'silent', label, beat, secs, source, facts: [] }].
  * A moment starts at the first beat that is free and runs until it reaches `sec` seconds (or MAX_MOMENT_BEATS beats). Its facts are
  * ALL the facts of its beats. A beat that plays its own sound, is covered by a line that runs on, has a line already (the cut's,
  * or a pick in the draft) ends the moment and is left alone; one that has a line stays in the story as a fixed piece, which
- * the writer is told was said. beats: sheetBeats. picked: Map of label -> the picked line, from the draft.
+ * the writer is told was said. A beat silent on purpose (`silent`, or the beat's own silent from the facts) ends the moment too and
+ * is a silent piece: no words, in no span. A moment under MIN_MOMENT_SEC next to a silent piece joins the moment before it when
+ * that one runs straight into it and the beats fit (merged: true), else it is marked short. beats: sheetBeats. picked: Map of
+ * label -> the picked line, from the draft. silent: Map of label -> where it was decided.
  */
-export function momentsOf(beats, { picked = new Map(), sec = MOMENT_SEC, maxBeats = MAX_MOMENT_BEATS } = {}) {
+export function momentsOf(beats, { picked = new Map(), silent = new Map(), sec = MOMENT_SEC, maxBeats = MAX_MOMENT_BEATS } = {}) {
   const items = []
   let cur = null
+  let run = 0
   for (const b of beats) {
     const line = clean(picked.get(b.label) ?? b.voice)
     if (b.ownSound || b.covered || line) {
       cur = null
+      run++
       if (line && !b.covered) items.push({ kind: 'fixed', label: b.label, text: line, facts: b.facts })
       continue
     }
-    if (!cur || cur.secs >= sec || cur.span.length >= maxBeats) items.push((cur = { kind: 'moment', label: b.label, beat: b.beat, span: [], secs: 0, facts: [], notes: [] }))
+    const quiet = silent.get(b.label) ?? b.silent
+    if (quiet) {
+      cur = null
+      run++
+      items.push({ kind: 'silent', label: b.label, beat: b.beat, secs: b.len ?? b.sec, source: quiet, facts: [] })
+      continue
+    }
+    if (!cur || cur.secs >= sec || cur.span.length >= maxBeats) items.push((cur = { kind: 'moment', label: b.label, beat: b.beat, span: [], secs: 0, facts: [], notes: [], run }))
     cur.span.push(b.label)
     cur.secs += b.len ?? b.sec
     cur.facts.push(...b.facts)
     const note = clean([b.scene, b.note].filter(Boolean).join(': ')).slice(0, NOTE_CHARS)
     if (note && !cur.notes.includes(note)) cur.notes.push(note)
   }
+  // a run of silent beats can leave a short moment: it joins the one before it when that one runs straight into it, else it is reported
+  for (let i = items.length - 1; i >= 0; i--) {
+    const m = items[i]
+    if (m.kind !== 'moment' || m.secs >= MIN_MOMENT_SEC) continue
+    if (items[i - 1]?.kind !== 'silent' && items[i + 1]?.kind !== 'silent') continue
+    const prev = items[i - 1]
+    if (prev?.kind === 'moment' && prev.run === m.run && prev.span.length + m.span.length <= maxBeats) {
+      prev.span.push(...m.span)
+      prev.secs += m.secs
+      prev.facts.push(...m.facts)
+      for (const n of m.notes) if (!prev.notes.includes(n)) prev.notes.push(n)
+      prev.merged = true
+      items.splice(i, 1)
+    } else m.short = true
+  }
+  for (const i of items) delete i.run
   return items
+}
+
+/** The silent pieces only. */
+export const silentList = (items) => items.filter((i) => i.kind === 'silent')
+
+/**
+ * What stops a run over silent beats, before any call: a beat the facts list as silent that has a line (the cut's or a pick) or
+ * that a line in the cut runs over, and a must-say line on any silent beat. A beat the draft alone leaves empty is silent only
+ * where it is free, so a line there is no clash. beats: sheetBeats; silent: Map of label -> source; picked: Map label -> line.
+ */
+export function silentProblems({ beats, silent = new Map(), picked = new Map(), must = [] }) {
+  const out = []
+  for (const b of beats) {
+    const src = b.silent
+    if (!src) continue
+    if (b.covered) out.push(`"${b.label}" is silent on purpose (${src}), and a line in the cut runs on over it`)
+    else if (clean(picked.get(b.label) ?? b.voice)) out.push(`"${b.label}" is silent on purpose (${src}), and it has a line (the cut's or a pick)`)
+  }
+  for (const m of must) {
+    const b = beats.find((x) => x.label === m.beat)
+    const src = silent.get(m.beat) ?? b?.silent
+    if (src) out.push(`a must-say line for "${m.beat}", which is silent on purpose (${src})`)
+  }
+  return out
 }
 
 /** The moments only. */
@@ -282,8 +338,10 @@ export function placeMustSay(must, items) {
   for (const m of must) {
     const moment = items.find((i) => i.kind === 'moment' && i.span.includes(m.beat))
     const line = items.find((i) => i.kind === 'fixed' && i.label === m.beat)
+    const quiet = items.find((i) => i.kind === 'silent' && i.label === m.beat)
     if (moment) at.set(moment.label, [...(at.get(moment.label) ?? []), m])
     else if (line) fixed.push({ ...m, piece: line.label, text: line.text })
+    else if (quiet) lost.push({ ...m, piece: null, why: 'the beat is silent on purpose' })
     else lost.push({ ...m, piece: null, why: 'the beat is in no moment: it plays its own sound, a line runs over it, or the cut has no such beat' })
   }
   return { at, fixed, lost }
@@ -291,7 +349,8 @@ export function placeMustSay(must, items) {
 
 /**
  * The whole live run over the free beats of a cut. Returns { items, pieces, rewrite, check, cold, coldFixed, check2, story, must, caps,
- * lint, calls }. beats: sheetBeats; facts: voice-facts.json (its mustSay list included); style: the voice style; call: async ({ system,
+ * lint, calls }. beats: sheetBeats; facts: voice-facts.json (its mustSay list included); silent: Map of label -> source, the beats
+ * left wordless (they end a moment and get no call); style: the voice style; call: async ({ system,
  * user, model, effort }) => text. log: one line per step. picked: Map of label -> picked line. sample, passages, rules, lexicon: the
  * style's material (passages with held-out ones inside: the writer never sees those). terms: the video's voice.terms.
  * must: { lines: [{ beat, say, exact, source, piece, state, stage }], failed: the ones still missing at the end }; a state is said,
@@ -300,10 +359,11 @@ export function placeMustSay(must, items) {
  * rejected: [{ label, stage, text, why }], the model replies thrown out for meta text. names: { pairs, fixed, left } (left: the
  * pairs whose two names are both still in the final talk). lintFixed: [{ label, was, now }] from the fix loop after the trim.
  */
-export async function liveRun({ beats, facts: allFacts, style, call, today, about, sample = null, passages = [], rules = '', lexicon = null, picked = new Map(), model = LIVE_MODEL, effort = LIVE_EFFORT, log = () => {}, momentSec = MOMENT_SEC, terms = [] }) {
-  const items = momentsOf(beats, { picked, sec: momentSec })
+export async function liveRun({ beats, facts: allFacts, style, call, today, about, sample = null, passages = [], rules = '', lexicon = null, picked = new Map(), silent = new Map(), model = LIVE_MODEL, effort = LIVE_EFFORT, log = () => {}, momentSec = MOMENT_SEC, terms = [] }) {
+  const items = momentsOf(beats, { picked, silent, sec: momentSec })
   const moments = momentList(items)
-  if (!moments.length) throw new Error('nothing to write: every beat has a line, plays its own sound or is covered by a line that runs on')
+  if (!moments.length) throw new Error('nothing to write: every beat has a line, plays its own sound, is silent on purpose or is covered by a line that runs on')
+  for (const m of moments.filter((x) => x.short)) log(`short moment: "${m.label}" is ${m.secs.toFixed(1)} s between silent beats, with nothing to join`)
   let calls = 0
   const ask = (system, user, e = effort) => {
     calls++
@@ -337,6 +397,7 @@ export async function liveRun({ beats, facts: allFacts, style, call, today, abou
       said.push(item.text)
       continue
     }
+    if (item.kind === 'silent') continue
     const words = wordsFor(item.secs, wps)
     const cap = capFor(item.secs, style)
     const must = placed.at.get(item.label) ?? []
@@ -539,13 +600,22 @@ const MAX_VERSIONS = 3
 const LETTERS = ['a', 'b', 'c']
 
 /**
- * Which version id each moment's line takes on its first beat, before any call is made: { slots: [{ label, id, replaces }], problems }.
- * replace: a Set of version ids to replace, or the word 'live' for the live version of each of those beats. A beat with a pick is
- * never touched. The first free id is the beat's number plus a, b or c, one no pick elsewhere uses.
+ * Which version id each moment's line takes on its first beat, before any call is made: { slots: [{ label, id, replaces }], clear,
+ * problems }. replace: a Set of version ids to replace, or the word 'live' for the live version of each of those beats. A beat with a
+ * pick is never touched. The first free id is the beat's number plus a, b or c, one no pick elsewhere uses. silent: the silent
+ * pieces; one that still has versions is a problem, except live ones under --replace live, which go (clear: their labels).
  */
-export function planSlots(draft, moments, { replace = new Set() } = {}) {
+export function planSlots(draft, moments, { replace = new Set(), silent = [] } = {}) {
   const slots = []
   const problems = []
+  const clear = []
+  for (const q of silent) {
+    const d = draft.beats.find((x) => x.label === q.label)
+    if (!d?.versions.length) continue
+    if (d.picked !== undefined || d.none?.exact === true) problems.push(`"${q.label}" is silent on purpose (${q.source}), and it has a pick or the owner's own line: take it back, or drop the silent entry`)
+    else if (replace === 'live' && d.versions.every((v) => v.bank === LIVE)) clear.push(q.label)
+    else problems.push(`"${q.label}" is silent on purpose (${q.source}), and it still has ${d.versions.length} version${d.versions.length === 1 ? '' : 's'}: --replace live takes live ones off, remove the others`)
+  }
   const pickedIds = new Map(draft.beats.filter((d) => d.picked !== undefined).map((d) => [d.picked, d.label]))
   for (const m of moments) {
     const d = draft.beats.find((x) => x.label === m.label)
@@ -563,15 +633,25 @@ export function planSlots(draft, moments, { replace = new Set() } = {}) {
     if (mine.length >= MAX_VERSIONS || !free) problems.push(`"${m.label}" already has ${mine.length} versions: --replace <id> names the one to replace, or --replace live`)
     else slots.push({ label: m.label, id: free, replaces: false })
   }
-  return { slots, problems }
+  return { slots, clear, problems }
 }
 
 /**
  * The draft with the live lines in it (a copy): one version per moment on the moment's first beat, with its span; a silent entry
- * for every other beat in the span that has none. Other versions stay. Never touches a pick. result: liveRun's.
+ * for every other beat in the span that has none, and for every beat silent on purpose. Other versions stay. Never touches a pick.
+ * clear: the silent beats whose live versions go (planSlots). An empty entry a replaced span ran over, which no span runs over now
+ * and which is not silent on purpose, is dropped, so it is never read later as a beat left silent. result: liveRun's.
  */
-export function withLive(draft, result, slots) {
+export function withLive(draft, result, slots, { clear = [] } = {}) {
   const out = structuredClone(draft)
+  const offered = (d) => new Set(d.beats.flatMap((b) => b.versions.flatMap((v) => (v.span ?? []).slice(1))))
+  const before = offered(draft)
+  const quiet = silentList(result.items ?? [])
+  for (const l of clear) {
+    const d = out.beats.find((b) => b.label === l)
+    d.versions = []
+    delete d.suggest
+  }
   const at = new Map(slots.map((s) => [s.label, s]))
   const put = []
   for (const p of result.pieces) {
@@ -587,6 +667,10 @@ export function withLive(draft, result, slots) {
     for (const l of p.span.slice(1)) if (!out.beats.some((b) => b.label === l)) out.beats.push({ label: l, versions: [] })
     put.push({ label: p.label, id: slot.id })
   }
+  for (const q of quiet) if (!out.beats.some((b) => b.label === q.label)) out.beats.push({ label: q.label, versions: [] })
+  const now = offered(out)
+  const keep = new Set(quiet.map((q) => q.label))
+  out.beats = out.beats.filter((b) => b.versions.length || b.picked !== undefined || b.edited !== undefined || b.none || keep.has(b.label) || now.has(b.label) || !before.has(b.label))
   return { draft: out, put }
 }
 
@@ -595,6 +679,8 @@ export function liveReport(r, { file, today, model, style, slots, replaced }) {
   const words = (t) => t.split(/\s+/).length
   const total = r.pieces.reduce((a, p) => a + words(p.text), 0)
   const line = (p) => `- ${p.label}: "${p.text}" (${p.why})${p.by === 'lint' ? ' [number lint]' : ''}`
+  const quiet = silentList(r.items ?? [])
+  const shortAt = new Set(momentList(r.items ?? []).filter((m) => m.short).map((m) => m.label))
   const out = [
     `# Live draft for ${file}`,
     '',
@@ -602,8 +688,9 @@ export function liveReport(r, { file, today, model, style, slots, replaced }) {
     '',
     '## Moments',
     '',
-    ...r.pieces.map((p) => `- ${slots.find((s) => s.label === p.label)?.id ?? '?'} ${p.label}${p.span.length > 1 ? ` (+${p.span.length - 1} beats)` : ''}, ${p.secs.toFixed(1)} s, ${words(p.text)} words${p.cap ? ` (cap ${p.cap})` : ''}`),
+    ...r.pieces.map((p) => `- ${slots.find((s) => s.label === p.label)?.id ?? '?'} ${p.label}${p.span.length > 1 ? ` (+${p.span.length - 1} beats)` : ''}, ${p.secs.toFixed(1)} s, ${words(p.text)} words${p.cap ? ` (cap ${p.cap})` : ''}${shortAt.has(p.label) ? ', short: under 3 s between silent beats' : ''}`),
     '',
+    ...(quiet.length ? [`## Silent beats (${quiet.length})`, '', 'No words, in no span. The moment before each one ends there.', '', ...quiet.map((q) => `- ${q.label}, ${q.secs.toFixed(1)} s (${q.source})`), ''] : []),
     `## Must-say lines (${r.must.lines.length}${r.must.failed.length ? `, ${r.must.failed.length} MISSING` : ''})`,
     '',
     ...(r.must.lines.length

@@ -11,6 +11,7 @@ import { findEmDashes } from '../../core/lib/text-rules.mjs'
 import { voiceRuns } from '../../roughcut/lib/voice-runs.mjs'
 import { bankParts } from './bank.mjs'
 import { numberFindings } from './numberlint.mjs'
+import { silentOf } from './sheet.mjs'
 import { codeContext, wordFindings } from './wordlint.mjs'
 import { fillerIn, spokenFindings, trackLines } from './spoken.mjs'
 
@@ -135,6 +136,23 @@ export function coveredBy(draft) {
 }
 
 /**
+ * The beats the draft leaves silent on purpose: a beat with no version, no pick and no owner's comment, that no version's span
+ * runs over (the beats under a live line's span get an empty entry too, and those are not silent on purpose).
+ */
+export function draftSilent(draft) {
+  const beats = Array.isArray(draft?.beats) ? draft.beats.filter((d) => d && typeof d === 'object') : []
+  const offered = new Set(beats.flatMap((d) => (Array.isArray(d.versions) ? d.versions : []).flatMap((v) => (Array.isArray(v?.span) ? v.span : []).slice(1))))
+  return new Set(beats.filter((d) => Array.isArray(d.versions) && !d.versions.length && d.picked === undefined && d.edited === undefined && !d.none && !offered.has(d.label)).map((d) => d.label))
+}
+
+/** Every beat left silent on purpose: Map of label -> where it was decided (the facts' source, or "the draft"). facts: voice-facts.json. */
+export function silentLabels({ draft = null, facts = null } = {}) {
+  const out = new Map(silentOf(facts).map((x) => [x.beat, x.source]))
+  for (const l of draft ? draftSilent(draft) : []) if (!out.has(l)) out.set(l, 'the draft')
+  return out
+}
+
+/**
  * The room a version has: the beat itself, or for a live line over several beats the total of their lengths, the words that
  * fit in it, what is on screen in all of them and the facts of all of them. byLabel: Map of label -> sheetBeats entry.
  * Returns { beat, missing: [labels the cut doesn't have] }.
@@ -203,6 +221,8 @@ export function lintDraft({ draft, beats, bank, opening, ear = {}, speech, terms
     for (const v of d.versions) {
       const { beat: room, missing } = roomFor(b, v, byLabel)
       for (const l of missing) add('beat-gone', b.label, v.id, `its span has "${l}", which the cut doesn't have`)
+      if (b.silent) add('silent-line', b.label, v.id, `the beat is silent on purpose (${b.silent}), and this version gives it words`)
+      for (const l of (v.span ?? []).slice(1)) if (byLabel.get(l)?.silent) add('span-silent', b.label, v.id, `its span runs over "${l}", which is silent on purpose (${byLabel.get(l).silent})`)
       const known = new Set(room.facts.map((f) => f.id))
       text(room, v.id, v.text)
       if (v.bank === OWN) continue
@@ -245,7 +265,7 @@ export function lintDraft({ draft, beats, bank, opening, ear = {}, speech, terms
   }
 
   const drafted = new Set([...draft.beats.map((d) => d.label), ...draft.beats.flatMap((d) => d.versions.flatMap((v) => v.span ?? []))])
-  for (const b of beats) if (!b.ownSound && !b.covered && !drafted.has(b.label)) add('beat-missing', b.label, null, 'the draft has nothing for this beat')
+  for (const b of beats) if (!b.ownSound && !b.covered && !b.silent && !drafted.has(b.label)) add('beat-missing', b.label, null, 'the draft has nothing for this beat')
 
   // openers: over any ten beats in a row of the cut, in the lines the owner picked (as edited) and in each version letter
   const picked = (d) => {

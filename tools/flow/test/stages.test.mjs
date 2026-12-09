@@ -191,7 +191,8 @@ test('draft in lines mode: facts, then a draft, with every mismatch named', (t) 
   assert.doesNotMatch(f.stage('draft').why, /facts with no beat/, 'the must-say list is not a beat')
   f.put('voice-draft.json', { beats: [{ label: 'one', versions: [] }, { label: 'old', versions: [] }] }, '2026-11-20T01:00:00Z')
   assert.match(f.stage('draft').why, /a beat that is gone: "old"; no draft: "two"/)
-  f.put('voice-draft.json', { beats: [{ label: 'one', versions: [] }, { label: 'two', versions: [] }] }, '2026-11-20T01:00:00Z')
+  const ver = (id) => ({ id, text: 'A line.', template: 't', bank: 'b1', facts: ['f1'] })
+  f.put('voice-draft.json', { beats: [{ label: 'one', versions: [ver('1a')] }, { label: 'two', versions: [ver('2a')] }] }, '2026-11-20T01:00:00Z')
   assert.equal(f.stage('draft').state, 'done')
   assert.match(f.stage('lines').why, /2 of 2 lines not picked/)
   f.put('voice-draft.json', { beats: [{ label: 'one', versions: [], picked: 'v1' }, { label: 'two', versions: [], edited: 'x' }] }, '2026-11-20T02:00:00Z')
@@ -214,6 +215,25 @@ test('a beat another line runs over, and one with its own sound, take no line', 
   const f = folder(t, { files: { 'cut.json': JSON.stringify({ beats: [{ label: 'one', placeholder: 4, voice: 'x', voiceSpan: 1 }, { label: 'two', placeholder: 4 }, { label: 'three', placeholder: 4, ownSound: true }, { label: 'four', placeholder: 4 }] }) } })
   f.put('voice-facts.json', { one: [{ id: 'f1', text: 't' }] })
   assert.match(f.stage('draft').why, /beats with no facts: "four"$/)
+})
+
+test('a beat silent on purpose needs no facts, no draft entry and no pick: from the facts\' silent list or an empty entry no span runs over', (t) => {
+  const three = { beats: [...CUT.beats, { scene: 'A', label: 'ko', placeholder: 3, note: 'n3' }] }
+  const f = folder(t, { files: { 'cut.json': JSON.stringify(three) } })
+  const ver = (id, span) => ({ id, text: 'A line.', template: 'live', bank: 'live', facts: ['f1'], ...(span ? { span } : {}) })
+  f.put('voice-facts.json', { one: [{ id: 'f1', text: 't' }], two: [{ id: 'f2', text: 't' }], silent: [{ beat: 'ko', source: 'D34' }] }, '2026-11-20T00:00:00Z')
+  assert.doesNotMatch(f.stage('draft').why, /facts with no beat|beats with no facts/, 'the silent list is not a beat, and ko needs no facts')
+  f.put('voice-draft.json', { beats: [{ label: 'one', versions: [ver('1a')] }, { label: 'two', versions: [ver('2a')] }] }, '2026-11-20T01:00:00Z')
+  assert.equal(f.stage('draft').state, 'done', 'ko needs no draft entry')
+  assert.match(f.stage('lines').why, /2 of 2 lines not picked: "one", "two"/)
+  f.put('voice-draft.json', { beats: [{ label: 'one', versions: [ver('1a')], picked: '1a', words: 'ok' }, { label: 'two', versions: [ver('2a')], picked: '2a', words: 'ok' }, { label: 'ko', versions: [] }] }, '2026-11-20T02:00:00Z')
+  assert.equal(f.stage('lines').state, 'done')
+  // with no silent list, the draft's own empty entry is silent; one under an unpicked span is still asked for
+  f.put('voice-facts.json', { one: [{ id: 'f1', text: 't' }], two: [{ id: 'f2', text: 't' }] }, '2026-11-20T03:00:00Z')
+  assert.doesNotMatch(f.stage('draft').why, /beats with no facts/)
+  assert.equal(f.stage('lines').state, 'done')
+  f.put('voice-draft.json', { beats: [{ label: 'one', versions: [ver('1a')], picked: '1a', words: 'ok' }, { label: 'two', versions: [ver('2a', ['two', 'ko'])] }, { label: 'ko', versions: [] }] }, '2026-11-20T04:00:00Z')
+  assert.match(f.stage('lines').why, /2 of 3 lines not picked: "two", "ko"/)
 })
 
 test('draft in free mode: the talking sheet, and written lines are the owner\'s to settle', (t) => {

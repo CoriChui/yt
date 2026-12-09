@@ -104,7 +104,7 @@ function tile(b) {
   if (b.gone) body.append(el('p', { className: 'msg over', textContent: 'The cut has no beat with this label any more.' }));
   art.append(side, body);
   if (b.silent) {
-    body.append(el('p', { className: 'msg', textContent: b.coveredBy ? `The line on "${b.coveredBy}" runs on over this beat.` : b.offeredBy ? `Silent: a line on "${b.offeredBy}" can run on over this beat.` : 'Left silent on purpose.' }));
+    body.append(el('p', { className: 'msg', textContent: b.coveredBy ? `The line on "${b.coveredBy}" runs on over this beat.` : b.offeredBy ? `Silent: a line on "${b.offeredBy}" can run on over this beat.` : `Left silent on purpose${b.silentBy ? ` (${b.silentBy})` : ''}.` }));
     art.dataset.done = '1';
     return art;
   }

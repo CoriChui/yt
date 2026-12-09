@@ -1,6 +1,6 @@
 // The owner's picks in voice-draft.json, as plain data: what the pick page shows per beat, and one answer put into a draft.
 import { scriptedIn } from '../../core/lib/speech.mjs'
-import { NOW, coveredBy, lineWarnings, saidIn } from './draft.mjs'
+import { NOW, coveredBy, draftSilent, lineWarnings, saidIn } from './draft.mjs'
 import { ownWords } from './sheet.mjs'
 
 /** What goes in `words` when the owner picked on the page and typed nothing. It is not a quote. */
@@ -16,9 +16,11 @@ export function pickView(draft, beats, found = [], { speech, terms } = {}) {
   const drafted = new Map(draft.beats.map((d) => [d.label, d]))
   const covered = coveredBy(draft)
   const offered = new Map(draft.beats.flatMap((d) => d.versions.flatMap((v) => (v.span ?? []).slice(1).map((l) => [l, d.label]))))
+  const quiet = draftSilent(draft)
   const tile = (d, b) => ({
     label: d.label, n: b?.beat ?? null, start: b?.start ?? null, sec: b?.sec ?? null, maxWords: b?.maxWords ?? null,
     note: b?.note ?? '', now: b?.voice ?? '', gone: !b, silent: d.versions.length === 0, coveredBy: covered.get(d.label) ?? null, offeredBy: offered.get(d.label) ?? null,
+    silentBy: b?.silent ?? (quiet.has(d.label) ? 'the draft' : null),
     facts: (b?.facts ?? []).map((f) => ({ id: f.id, text: f.text, owner: ownWords(f) })),
     nowMarks: scriptedIn(b?.voice, speech), nowWarnings: b?.voice ? lineWarnings(b.voice, { speech, terms, picture: b.picture }).map((w) => `${w.id}: ${w.detail}`) : [],
     suggest: d.suggest ?? null, none: d.none ?? null,
@@ -81,7 +83,8 @@ export function pickCount(draft) {
 /**
  * The picked lines as the cut needs them: { lines: [{ label, voice, voiceSpan? }], problems }. A picked live line over several
  * beats is a voiceSpan over the beats after its own (the editor puts both in the cut): they must follow each other in the cut, at most
- * 8 of them, and none may have a voice line or its own sound. beats: sheetBeats.
+ * 8 of them, and none may have a voice line, its own sound or be silent on purpose. A beat silent on purpose needs no pick, and a pick
+ * on one is a problem. beats: sheetBeats (their silent comes from voice-facts.json).
  */
 export function pickedCutLines(draft, beats) {
   const at = new Map(beats.map((b, i) => [b.label, i]))
@@ -92,6 +95,8 @@ export function pickedCutLines(draft, beats) {
     if (text === undefined) continue
     const v = d.versions.find((x) => x.id === d.picked)
     const line = { label: d.label, voice: clean(text) }
+    const own = beats[at.get(d.label)]
+    if (own?.silent) problems.push(`"${d.label}" is silent on purpose (${own.silent}), and it has a picked line`)
     if (v?.span?.length > 1) {
       const n = v.span.length - 1
       const i = at.get(d.label)
@@ -102,6 +107,7 @@ export function pickedCutLines(draft, beats) {
         for (const l of v.span.slice(1)) {
           const o = beats[at.get(l)]
           if (o.ownSound) problems.push(`"${d.label}": its span runs over "${l}", which plays its own sound`)
+          if (o.silent) problems.push(`"${d.label}": its span runs over "${l}", which is silent on purpose (${o.silent})`)
         }
         line.voiceSpan = n
       }

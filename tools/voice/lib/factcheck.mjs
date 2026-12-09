@@ -57,7 +57,7 @@ export const spanFacts = (labels, facts) => labels.flatMap((l) => facts[l] ?? []
 
 /** What the game-code lint knows from a facts file (beat label -> facts, a mustSay list too) and the video's voice.terms. */
 export const codesOf = (facts = {}, terms = []) =>
-  codeContext([...Object.entries(facts ?? {}).flatMap(([k, fs]) => (k === 'mustSay' ? (fs ?? []).map((m) => m.say) : Array.isArray(fs) ? fs.map((f) => f.text) : []))], terms)
+  codeContext([...Object.entries(facts ?? {}).flatMap(([k, fs]) => (k === 'mustSay' ? (fs ?? []).map((m) => m.say) : k === 'silent' ? [] : Array.isArray(fs) ? fs.map((f) => f.text) : []))], terms)
 
 /**
  * The script's own findings over pieces: the number lint, um and uh, a name twice in a sentence, talk about the edit, a game code
