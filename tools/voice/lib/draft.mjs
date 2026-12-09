@@ -12,6 +12,7 @@ import { voiceRuns } from '../../roughcut/lib/voice-runs.mjs'
 import { bankParts } from './bank.mjs'
 import { numberFindings } from './numberlint.mjs'
 import { silentOf } from './sheet.mjs'
+import { talkShape } from './talk-shape.mjs'
 import { codeContext, wordFindings } from './wordlint.mjs'
 import { fillerIn, spokenFindings, trackLines } from './spoken.mjs'
 
@@ -295,6 +296,7 @@ export function lintDraft({ draft, beats, bank, opening, ear = {}, speech, terms
     })
   }
   if (spoken) for (const w of spokenFindings(trackLines(draft, beats), spoken)) add(w.id, w.beat, w.version, w.detail)
+  for (const w of talkShape({ draft, beats }, ear)) add(w.id, w.beat, w.version, w.detail)
   return out
 }
 
