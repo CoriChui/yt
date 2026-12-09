@@ -879,7 +879,8 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "image": "picture"
   },
   {
     "id": "SB16",

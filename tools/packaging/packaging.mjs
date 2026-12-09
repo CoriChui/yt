@@ -6,6 +6,10 @@
 // yt packaging chapters [cut.json] [--write]  chapter lines from the cut's scenes; --write puts them in upload.json
 // yt packaging candidates [--after] [--fixture pitch.json]  print and check packaging/candidates.json (10 titles, 3 thumbnail ideas, the owner's pick); never writes it.
 //   The file must list the Packaging rule ids it applied (rulesApplied); without them the command prints the Packaging section and says to run /yt:candidates.
+// yt packaging glance [candidates.json] [--check]  the first-glance strip: every thumbnail candidate's image (its sketch, else its
+//   frame) at 320x180 and 168x94 among real thumbnails from the same search (yt outliers' thumbs), in packaging/glance.png, each
+//   candidate alone in packaging/glance/, and the image hashes in packaging/glance.json so a changed image makes it stale.
+//   --check renders nothing: exit 1 when the glance is missing or stale. See docs/how-to/write-packaging-candidates.md.
 //
 // The final check also wants the upload title to be one of the candidate titles (a new one is added to the list first and
 // passes the same checks). A video folder made before candidates (no candidatesRequired in video.json) gets a warning, not a failure.
@@ -30,12 +34,14 @@ import { loadMusicIndex, musicLibrary } from '../audio/lib/music-library.mjs';
 import { currentExport } from '../export/lib/current.mjs';
 import { finalCandidateCheck } from './lib/candidates.mjs';
 import { runCandidates } from './lib/candidates-run.mjs';
+import { GLANCE_PNG, glanceStatus } from './lib/glance.mjs';
+import { renderGlance } from './lib/glance-render.mjs';
 import { judgmentLines, scoreText } from '../rules/lib/judgment.mjs';
 import { citeProblem, ruleSection } from '../core/lib/creator-rules.mjs';
 import { defaultList, listConfig, shortOf } from '../core/lib/short.mjs';
 import { checkShortPackaging, shortDescription, shortPackagingWarnings, SHORT_PACKAGING } from './lib/short.mjs';
 
-const USAGE = 'usage: yt packaging check [cut.json] | chapters [cut.json] [--write] | candidates [--after] [--fixture pitch.json]';
+const USAGE = 'usage: yt packaging check [cut.json] | chapters [cut.json] [--write] | candidates [--after] [--fixture pitch.json] | glance [candidates.json] [--check]';
 const TEMPLATE = 'templates/project/packaging/upload.json';
 
 function fail(msg) {
@@ -233,7 +239,7 @@ function candidates({ root, config }, argv) {
     const thumbs = Array.isArray(r.doc.thumbnails) ? r.doc.thumbnails : [];
     console.log('titles:');
     const j = r.judgment;
-    const why = (id) => { const e = j?.byId.get(id); return e ? `\n      ${e.why}${(e.fails ?? []).map((f) => `\n      fails ${f.id}: ${f.why}`).join('')}${(e.notes ?? []).map((n) => `\n      note ${n.id}: ${n.why}`).join('')}` : ''; };
+    const why = (id) => { const e = j?.byId.get(id); return e ? `\n      ${e.why}${e.glance ? `\n      first glance: ${e.glance.seen}; ${e.glance.feeling} (${e.glance.verdict})` : ''}${(e.fails ?? []).map((f) => `\n      fails ${f.id}: ${f.why}`).join('')}${(e.notes ?? []).map((n) => `\n      note ${n.id}: ${n.why}`).join('')}` : ''; };
     titles.forEach((t, k) => console.log(`  ${k + 1}. ${t.text}  ${scoreText(j, `title-${k + 1}`)}  (angle: ${t.angle}; facts: ${(t.facts ?? []).join(', ') || 'none'})${r.stale.titles.has(k + 1) ? ' (stale)' : ''}${why(`title-${k + 1}`)}`));
     console.log('thumbnails:');
     thumbs.forEach((t, k) => console.log(`  ${k + 1}. ${t.idea}  ${scoreText(j, `thumbnail-${k + 1}`)}  (moment: ${t.moment}; words: "${t.words}")${r.stale.thumbnails.has(k + 1) ? ' (stale)' : ''}${why(`thumbnail-${k + 1}`)}`));
@@ -253,7 +259,39 @@ function candidates({ root, config }, argv) {
   console.log('  passed');
 }
 
-const COMMANDS = { check, chapters, candidates };
+const FROM = { sketch: 'sketch', frame: 'frame', idea: 'named in the idea text; write it in "sketch" or "frame"' };
+
+function glance({ root }, argv) {
+  const checkOnly = argv.includes('--check');
+  const unknown = argv.filter((a) => a.startsWith('--') && a !== '--check');
+  if (unknown.length) fail(`unknown option ${unknown[0]}\n${USAGE}`);
+  const pos = argv.filter((a) => !a.startsWith('--'));
+  const file = path.resolve(pos[0] ?? path.join(root, 'packaging', 'candidates.json'));
+  if (!fs.existsSync(file)) fail(`no ${path.relative(root, file)}; /yt:candidates drafts it from the hook pick`);
+  const doc = readJson(file, 'the candidates');
+  console.log(`yt packaging glance: ${path.relative(root, file)}`);
+  if (checkOnly) {
+    const g = glanceStatus(root, doc);
+    for (const p of g.problems) console.log(`  problem: ${p}`);
+    if (g.state === 'none') console.log('  no thumbnail candidate has an image yet: no glance needed (image rules may be na)');
+    else if (g.state === 'fresh') console.log(`  fresh: ${GLANCE_PNG} matches the images`);
+    process.exit(g.problems.length ? 1 : 0);
+  }
+  let r;
+  try {
+    r = renderGlance(root, doc);
+  } catch (e) {
+    fail(e.message);
+  }
+  for (const i of r.images) console.log(i.rel ? `  ${i.id}: ${i.rel} (${FROM[i.from]}), image ${i.hash}` : `  ${i.id}: no image (no sketch or frame yet; its image rules may be na)`);
+  const c = r.competitors;
+  if (c.from) console.log(`  competitors: ${c.items.length} thumbnails from ${c.from}/thumbs${c.items[0]?.rank ? ` (outliers.json ranks ${c.items.map((x) => x.rank).join(', ')})` : ''}`);
+  else console.log(`  competitors: none found (looked in ${c.looked.map((d) => `${d}/thumbs`).join(', ')}), so the strip shows ours alone; yt outliers fetches them`);
+  console.log(`  wrote ${path.relative(root, r.files.png)} (320x180 rows, then 168x94), ${r.files.each.map((f) => path.relative(root, f)).join(', ') || 'no single files'}, ${path.relative(root, r.files.json)}`);
+  console.log('  next: the judge reads the strip and answers the first-glance test per thumbnail (TH90)');
+}
+
+const COMMANDS = { check, chapters, candidates, glance };
 
 const [cmd, ...rest] = process.argv.slice(2);
 if (!Object.hasOwn(COMMANDS, cmd ?? '')) {

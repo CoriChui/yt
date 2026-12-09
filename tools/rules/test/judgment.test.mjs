@@ -1,14 +1,15 @@
 // The judge's scores against the options as they are now: what an option is in each step, the schema, stale and fresh,
 // picks, and the step check that yt flow end and accept hold to.
 import assert from 'node:assert/strict'
-import { cpSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import { validate } from '../../core/lib/validate.mjs'
-import { loadBank } from '../lib/bank.mjs'
+import { groupOf, loadBank } from '../lib/bank.mjs'
+import { glanceStamp, thumbnailImages } from '../../packaging/lib/glance.mjs'
 import { checklist } from '../lib/checklist.mjs'
 import { judgmentStatus, pickProblem, scoreText, stampJudgment } from '../lib/judgment.mjs'
 import { OPTION_STEPS, hashOf, stepOptions } from '../lib/options.mjs'
@@ -187,4 +188,93 @@ test('the step check: rules file missing, ids changed, older than its files, a f
   assert.match(check()[0], /stale for build \(1 ids changed\)/)
   assert.equal(hasOwnerWords('owner: “fine”'), true)
   assert.equal(hasOwnerWords('fine'), false)
+})
+
+// The first-glance test: a thumbnail with an image is judged on the glance strip (yt packaging glance), never on its idea text.
+const SKETCH = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'packaging', 'test', 'fixtures', 'glance', 'sketch.png')
+const SHOWN = { ...CANDS, thumbnails: [{ ...CANDS.thumbnails[0], sketch: 'packaging/sketches/one.png' }] }
+const SEEN = { glance: { seen: 'a red timer and the word RANG', feeling: 'it went off, what now', verdict: 'pass' } }
+
+/** A video whose one thumbnail has a sketch, with a glance written as yt packaging glance writes it (glance: false for none). */
+function shown(t, { glance = true } = {}) {
+  const f = video(t, { 'packaging/candidates.json': SHOWN })
+  mkdirSync(join(f.root, 'packaging', 'sketches'), { recursive: true })
+  cpSync(SKETCH, join(f.root, 'packaging', 'sketches', 'one.png'))
+  f.glance = () => {
+    const images = thumbnailImages(f.root, SHOWN)
+    f.put('packaging/glance.png', 'png')
+    f.put('packaging/glance.json', { version: 1, at: 'now', stamp: glanceStamp(images), sizes: [], thumbnails: images.map((i) => ({ id: i.id, source: i.rel, from: i.from, hash: i.hash })), competitors: { from: null, ids: [] } })
+  }
+  if (glance) f.glance()
+  return f
+}
+
+test('a thumbnail with an image: no glance is named before the judge, and --stamp refuses until there is one', (t) => {
+  const f = shown(t, { glance: false })
+  const s = f.status('packaging')
+  assert.equal(s.state, 'missing')
+  assert.match(s.problems[0], /no packaging\/glance.json for the thumbnail images \(thumbnail-1\): run yt packaging glance/)
+  assert.match(s.how, /^yt packaging glance, then the yt:judge agent/)
+  const r = f.judge('packaging', (id) => (id.startsWith('thumbnail') ? SEEN : {}))
+  assert.match(r.problems[0], /^not stamped: no packaging\/glance.json/)
+})
+
+test('a fresh glance and an answer per thumbnail pass; a changed image or a newer glance makes the judgment stale', (t) => {
+  const f = shown(t)
+  assert.deepEqual(f.judge('packaging', (id) => (id.startsWith('thumbnail') ? SEEN : {})).problems, [])
+  assert.deepEqual([f.status('packaging').state, f.status('packaging').problems], ['fresh', []])
+  assert.equal(JSON.parse(readFileSync(join(f.root, 'judge', 'packaging.json'), 'utf8')).glance.length, 16)
+  // the sketch changes after the glance: stale, and the flow is told to run the glance first
+  appendFileSync(join(f.root, 'packaging', 'sketches', 'one.png'), 'x')
+  let s = f.status('packaging')
+  assert.equal(s.state, 'stale')
+  assert.match(s.problems[0], /the thumbnail images changed after the glance \(thumbnail-1\)/)
+  assert.match(s.how, /^yt packaging glance/)
+  // a new glance, but the judgment was stamped on the old one
+  f.glance()
+  s = f.status('packaging')
+  assert.equal(s.state, 'stale')
+  assert.match(s.problems[0], /the judgment was not made on the glance as it is now/)
+  // the step check (yt flow end and accept) holds the same problem
+  assert.ok(stepCheck({ root: f.root, config: f.config, step: 'packaging' }).problems.some((p) => /not made on the glance/.test(p)))
+})
+
+test('a thumbnail with an image needs its first-glance answer; nothing seen cannot pass; a fail lists TH90', (t) => {
+  const f = shown(t)
+  f.judge('packaging')
+  assert.match(f.status('packaging').problems.join('\n'), /thumbnail-1 has no first-glance answer \(glance: seen, feeling, verdict\) although it has an image \(packaging\/sketches\/one.png\)/)
+  f.judge('packaging', (id) => (id.startsWith('thumbnail') ? { glance: { seen: 'nothing, green specks', feeling: 'none', verdict: 'pass' } } : {}))
+  assert.match(f.status('packaging').problems.join('\n'), /thumbnail-1 passes the first glance with "nothing, green specks" seen; nothing readable or no single focus fails TH90/)
+  f.judge('packaging', (id) => (id.startsWith('thumbnail') ? { glance: { seen: 'specks', feeling: 'none', verdict: 'fail' } } : {}))
+  assert.match(f.status('packaging').problems.join('\n'), /thumbnail-1 fails the first glance but does not list TH90 under fails/)
+  // listed and dropped: the judgment is clean
+  f.judge('packaging', (id) => (id.startsWith('thumbnail') ? { glance: { seen: 'specks', feeling: 'none', verdict: 'fail' }, fails: [{ id: 'TH90', why: 'nothing reads at 168x94' }], verdict: 'dropped', score: 2 } : {}))
+  assert.deepEqual(f.status('packaging').problems, [])
+  assert.equal(validate('judgment', { step: 'packaging', judge: { model: 'm', at: 'x' }, options: [{ id: 'thumbnail-1', score: 2, verdict: 'keep', fails: [], notes: [], why: 'w', glance: { seen: 'x', verdict: 'maybe' } }] }).length > 0, true)
+})
+
+test('image rules may not be na while a thumbnail has an image; final-design rules may; with no image all may', (t) => {
+  const f = shown(t)
+  f.judge('packaging', (id) => (id.startsWith('thumbnail') ? SEEN : {}))
+  f.put('rules/packaging.json', [{ id: 'TH29', verdict: 'na', why: 'needs the designed thumbnail' }, { id: 'R12', verdict: 'na', why: 'needs the designed thumbnail' }, { id: 'TH48', verdict: 'na', why: 'the font comes with the final design' }, { id: 'TI2', verdict: 'na', why: 'x' }])
+  const p = f.status('packaging').problems
+  assert.equal(p.length, 1, p.join('\n'))
+  // R12 is the old id of TH33, resolved through the aliases
+  assert.match(p[0], /rules\/packaging.json marks TH29, R12 na, but thumbnail-1 has an image \(packaging\/glance.png\): judge them on the picture/)
+  assert.match(p[0], /TH42, TH48/)
+  const bare = video(t, { 'packaging/candidates.json': CANDS })
+  bare.judge('packaging')
+  bare.put('rules/packaging.json', [{ id: 'TH29', verdict: 'na', why: 'no frame yet, planned moment' }])
+  assert.deepEqual(bare.status('packaging').problems, [])
+})
+
+test('the bank: TH90 is a strict picture rule from the glance sources; the image rules are marked', () => {
+  const bank = loadBank()
+  const p = bank.principles.get('TH90')
+  assert.equal(p.image, 'picture')
+  assert.equal(groupOf(bank, p), 'creator')
+  for (const id of ['TH4', 'TH16', 'TH29', 'TH33']) assert.ok(p.related.includes(id), id)
+  for (const id of ['TH29', 'TH30', 'TH31', 'TH32', 'TH33', 'TH34', 'TH36', 'TH39', 'TH41', 'TH89', 'SB15']) assert.equal(bank.principles.get(id).image, 'picture', id)
+  for (const id of ['TH42', 'TH48']) assert.equal(bank.principles.get(id).image, 'final', id)
+  assert.ok(checklist(bank, 'packaging', { format: 'build', cap: Infinity }).lines.some((l) => l.startsWith('TH90 ')))
 })

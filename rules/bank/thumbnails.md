@@ -37,6 +37,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Detail: Jake Trinder (UVsIqkkPLYU 48:25): a curiosity gap works when the viewer cannot get the whole value from the thumbnail (otherwise they feel you already gave the answer) but is clear what the video is about and not confused. A little gap of what is in this for me makes them read the title, and the title does the selling. He warns that these tactics work because of how people think: some things are universal, while some groups think differently based on background and job. Trinder (Dx-c19qXdxM 8:28), Gary V thumbnail: the idea that something is changing drives curiosity and opens a gap, so the viewer reads the title, and the title closes just enough of the gap to get the click. His gut check: you know you have a good idea when you feel nervous about messing it up. Cleo Abram (8XSssH3B_Dk 16:17): it takes creative confidence to put out a title and thumbnail that does not try to be everything. Very early she tried to put the whole video in the title and thumbnail, and being more relaxed about it has helped. It is an exercise in choosing three things (title, thumbnail, story). She also mixes including her own face, as a signal that this is a show people have clicked on before, with something that is not her in the frame. Stuffing everything in removes the gap.
 - From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
+- image: picture
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
@@ -51,6 +52,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Detail: Trinder (UVsIqkkPLYU 41:38): go back to first principles. The video lands on the feed, the viewer has to see yours before any other, and then click yours before looking at another. The more their eyes wander, the more risk they click someone else's. Step one is attention, step two is the click. Tactics come out of this: bright colours used to pull the eye, but viewers are now sceptical of clickbait, so that works less and has to be used with care. Trinder (Dx-c19qXdxM 8:28): the first job of the thumbnail is to get picked out on the feed over all of the other videos; the second is to be understood at a glance. His Gary V example: the face brings authority and attention and pulls in his existing audience but also works for a cold audience; the social media icons at a glance target the exact audience (people in market looking to grow on social media). Trinder (Ar2DXQorEm4 12:23, 13:41): YouTube is winner take all. There are about 20 videos on the feed and only one gets clicked, and people have short attention spans. A thumbnail can look good and still give the right person no reason to click, so judge the packaging next to the videos it competes with. If the title and thumbnail do not give the right viewer a clear reason to pick this video over everything else in a single instant, revise the thumbnail. In UVsIqkkPLYU he says the click is won or lost in those few moments against 10 or more other videos.
 - From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
+- image: picture
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
@@ -105,6 +107,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Detail: Compiled from many MrBeast interviews by Aprilynne Alter (5wvmDSMH9AM 7:05): the thumbnail works with the title to set expectations, gets the viewer to feel an emotion like curiosity, awe or surprise, is clear and simple with little clutter, is brighter rather than darker, and lets a person scrolling the home page instantly understand the concept. YouTube Creators (ubFTkoJkNX4 0:59): go for emotional impact. Think about how to express a story or emotion in the thumbnail. Include a moment of peak discovery, conflict or excitement to hook viewers. Take pictures during the shoot of faces or relevant props so you have several options when you make the thumbnail.
 - From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
+- image: picture
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
@@ -148,6 +151,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - From: YouTuber rules
 - Status: active, grade B, ADOPT, stage Packaging, checkable judge
 - alias: R73
+- image: picture
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
@@ -163,6 +167,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Detail: Galloway (WYXEJ7rDSM0 9:14): in Mark Rober's thumbnail Mark running away makes it look like a screenshot from the video, which emphasises the danger and urgency, and you click for that exact moment. Galloway (6Wuse0RBRiE 7:41): the most important part of Mark's thumbnail is always the demonstration of what is actually happening. Sometimes it is completely staged, like the shark one, but he balances clickbait with delivering on the promise. Galloway (UHhTKwclHCs 15:29, 18:04): for entertainment channels show things happening: a shark creeping up on Mark Rober, MrBeast hanging out of a helicopter with a massive island beside him. For action thumbnails, adding text or an arrow makes them busier and less natural and raw: the action is everything. For talking head, commentary and review videos, think how to open a curiosity loop: holding a laptop with the text waste of money beside it makes you ask why. Another example, a creator covering AI tools: instead of his face and a logo, he was on a keyboard with a motion blur effect around him like the movie Limitless and the software logos twirling, so it looked action-packed even though it was a talking head listicle. For five habits to be healthier, show yourself doing a habit (in a cold shower, eating an apple) instead of your face with five habits beside it. The aim is to portray the feeling the video delivers.
 - From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable judge
+- image: picture
 - Format build: yes
 - Format commentary: yes
 - Format character: adapt, Show the character mid-action in the scene, not posed.
@@ -217,6 +222,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Detail: Alter (0TolBiTrUg4 7:47, 10:23): viewers scroll past recommendations on autopilot, so you need pattern interruption through scroll stoppers. Faces are a classic (see the faces principle). Others: big round numbers (more so with money attached, as finance channels use), danger and movement, displays of emotion (an emotional reaction can signal a threat), bright colours (ripe fruit, fresh blood), and aesthetically pleasing images. Familiar interfaces (Discord, iMessage, Yelp, PayPal) also catch the eye, and gaming YouTubers use a recognisable game character instead of their face. But the more scroll stoppers and clickbait you add, the more diluted your brand becomes. She cites Ryan Trahan using more realistic faces because realistic thumbnails feel like him and more legit. Not every scroll stopper fits every creator, audience and curiosity gap: pick the one or two that enhance rather than distract. Why a scroll stopper works (Alter, 0TolBiTrUg4 7:47): the brain cannot take in everything at once, so attention focuses on the most relevant or useful information and filters out the rest. That filter can be hacked, because brains are biologically primed to notice certain things. Do not just put a giant face on the left of every thumbnail: faces work much better for creators viewers already know.
 - From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
+- image: picture
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
@@ -291,6 +297,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Detail: vidIQ presenter (Yv6RLQv889M 1:20): on the homepage most thumbnails have arrows, circles, huge fonts and bright colours, everybody yelling for attention. A plain white background with one object and nothing else draws the eye like an oasis or a visual rest stop. The steps: one subject, at least 50 percent of the thumbnail completely clear (negative space), two colours maximum, clear readable fonts if you use text at all, and either a pure white background or muted monochromatic colours, with high contrast. vidIQ has been testing this style for a couple of months and the results were encouraging. The presenter says to make thumbnails half as complicated as they are now.
 - From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
+- image: picture
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
@@ -303,6 +310,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Detail: Galloway (WyiGFFTnIS4 49:23), case: Man Made's building a tiny office pod under my stairs, 17 million views, channel one year old. The triangular shape and the stairs are satisfying, and the open space was a key design choice. If the end of the room had been at the very end of the thumbnail it would look like just a cool room, not a thing placed under someone's stairs; he thinks the video would have 3 million views instead of 17 million without that tiny space. The person walking up the stairs, who does not look like they know the build is there, creates a feeling, and he bets that person was added in a later draft. Small details like a bit of yellow and the warmth also help.
 - From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
+- image: picture
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
@@ -353,6 +361,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - From: YouTuber rules
 - Status: active, grade B, ADAPT, stage Packaging, checkable judge
 - alias: R94
+- image: picture
 - Format build: yes
 - Format commentary: yes
 - Format character: adapt, Only where the story has a screen in it.
@@ -380,6 +389,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable script
 - alias: R14
+- image: picture
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
@@ -395,6 +405,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Detail: Alter (KE4zqD0ONDI 7:32): it does not matter what something looks like in real life. Anything in your thumbnail that is not actively working for you is working against you. Example: a viewer's swimming pool thumbnail where the lane bars may be accurate but distract from the important parts; remove them and the eye focuses on what it should. Alter (0TolBiTrUg4 11:42): contents are all the visual elements (people, icons, graphics, backgrounds, text); include only what creates the curiosity gap. Great design gets the main point across as quickly as possible, not by adding things. MrBeast (5wvmDSMH9AM 5:46): asking how to make a good thumbnail is like asking how to cook good food, it depends on the video, so he prefers to roast individual thumbnails. His friend's video was about being chased by cops, but the cops wore yellow vests so they did not look like cops; the flag was the same colour as its pole; the shirt had five colours so the outline was hard to read; the background cars should have been cop cars. He says fixing four or five things would have got the video about seven times the views. Takeaways from Alter: every element distinct without blurring into others, and every component adds to the story. Galloway on the F1 drone thumbnail (Z2uoA3bhJT0 1:11:44): it is clean and not overcomplicated, and the driver Max Verstappen is left out because the title already carries his name; do not double up themes so the thumbnail uses its space to hit a different sense.
 - From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable judge
+- image: picture
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
@@ -410,6 +421,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Detail: Galloway (L9CO1FcRHCM 10:25) and Colin and Samir (8XSssH3B_Dk 3:05): Galloway's team helped Tim Gabe, whose video was about six UI hacks for website design, with a tiny thumbnail change. The new one was maybe 30 to 40 percent better, clearer, easier to look at, with the excess busyness removed and a little cursor on screen so you see the UI elements being clicked. The video then got about 40 times more views per day and YouTube snowballed it. Creators often look for a complete teardown, when the real job is to find where to invest more time and improve the small details. Colin and Samir tell the same story: many creators fail to realise how much small details matter.
 - From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable judge
+- image: picture
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
@@ -423,6 +435,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Detail: Alter (0TolBiTrUg4 11:42): if it takes more than two seconds to understand, the viewer has scrolled past. Top YouTubers make thumbnails extremely obvious and easy to process. Alter (ZWKxukGWF5U 16:43): formula for simple, bold and readable when small: start with a main character (a clear focal point, you or the subject); use the rule of thirds; make it pop with bright colours, bold text, arrows or circles and contrast between subject and background; then simplify, asking whether someone can understand what the video is about in 2 seconds, and if not, cut clutter, details and too much text. If stuck, look at other creators' thumbnails in your niche for colours, layouts and focal points. Free tools like Canva work. Early thumbnails of favourite YouTubers look nothing like their current ones, so aim for good enough to start. Chucky (HP-rqigfw2s 10:28): the video should be unique, and the thumbnail should show it in the best way, which is making it easy to understand, so the viewer says I know what is going on and clicks. If they need 10 or 20 seconds to work it out, they keep scrolling. Channel Makers host (3DyoQu4Kric 4:24): people scrolling the homepage are not looking for your videos; they have to be drawn in. A thumbnail you have to study for 2 minutes is not good. The homepage is busy, so simplicity is a great place to start. A good concept with a very simple thumbnail can end up a really good thumbnail, even without design expertise. Example: Kelsey Rodriguez, whose thumbnails are simple but eye-catching and match her channel style, like Am I actually an artist and This is why I make art, with some intricacy but not too many elements. Alter (0TolBiTrUg4 11:42): great design is not about adding things but about getting the main point across as fast as possible. Top YouTubers perfect the three Cs of thumbnail design: contents (all the visual elements: people, icons, graphics, backgrounds, text), composition and contrast. Each has its own principle here (main character, layout, lightness, saturation and hue).
 - From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable judge
+- image: picture
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
@@ -440,6 +453,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Status: active, grade B, ADOPT, stage Packaging, checkable script
 - alias: R12
 - enforced: [yt packaging check]
+- image: picture
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
@@ -459,6 +473,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - From: YouTuber rules
 - Status: active, grade B, ADOPT, stage Packaging, checkable judge
 - alias: R88
+- image: picture
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
@@ -474,6 +489,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Detail: Alter (KE4zqD0ONDI 0:26): YouTube TV viewership has exploded, and in the US TV has passed mobile as a primary device. Check Analytics, Audience, Device type; if at least 10 percent is TV, this applies. On the TV homepage and suggested views only the top part of recommended videos is visible, and the viewer must press down on the remote to see the full title and thumbnail. If the key elements are in the bottom half, the thumbnail looks like nothing. The 50 percent test: cover the bottom half and ask whether there is still enough to make someone press down and enough to give a general idea of the topic. If not, move the most important things to the top or add text to the top third.
 - From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable script
+- image: picture
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
@@ -486,6 +502,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Detail: Todd Beaupre (rHLjxrbXmmY 19:28): the desktop homepage redesign with much bigger thumbnails is about two years old. It drove more attention and engagement for long-form and helped long-form and short-form grow. YouTube used to have much smaller thumbnails on mobile, assuming more density and choice would help people find something. They ran many experiments and would not have launched it if viewership dropped.
 - From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable none
+- image: picture
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
@@ -498,6 +515,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Detail: Learn By Leo (9j68t0a39Jk 2:36): the thumbnail must let anyone in the niche immediately understand what is going on. You cannot rely on the title because viewers most often look at the thumbnail before the title. A poorly shot photo or an uncropped screenshot makes the thumbnail too bland and confusing next to the others. Most YouTubers do not use a single frame from their video: they take new photos, often piecing several together to make an image that best represents the idea of the video. This pulls against the homemade principle (Galloway on Mark Rober and Beluga).
 - From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
+- image: picture
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
@@ -510,6 +528,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Detail: Alter (0TolBiTrUg4 13:00): the main character is the single element that best contributes to the gap: the weird new thing in a novelty thumbnail, the result in a result thumbnail, the driver of the story in a story thumbnail. Rarely there are two. Supporting characters give necessary context, draw attention or add curiosity. Example, MrBeast stranded at sea: he is the main character, the raft shows he is stranded, the water shows he is at sea, sharks add the danger scroll stopper, and the words day 7 show scope and depth. Nothing extraneous; every element guides the eye to the main character. Alter (KE4zqD0ONDI 8:14): the main character should be the first thing viewers see, so make it stand out from everything around it. In the swimming example the Olympic diver was not obvious; changing the colour of her swimsuit and adding a text label made her instantly noticeable.
 - From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
+- image: picture
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
@@ -523,6 +542,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Detail: Alter (0TolBiTrUg4 14:18): most high-performing thumbnails are symmetrical (main character in the centre, left side mirroring right) or asymmetrical (main character on the left or right third). Natural lines in the background can act as leading lines; the red arrow or circle literally points. Sometimes top YouTubers emphasise a supporting character as a reference point for a defining trait of the main character, such as size, and then protect the hierarchy so the main character is not overshadowed. Hierarchy is built with scale (main character significantly larger), blur (main character in focus, others blurred) and depth (main character closest to the camera). YouTube Creators (ubFTkoJkNX4 1:55): rule of thirds, divide the image into thirds horizontally and vertically and place the main subject where the lines intersect to create interest. Alter (ZWKxukGWF5U 16:43): subject in the centre or along the left or right third. Galloway (Z2uoA3bhJT0 1:10:53): in the Red Bull thumbnail, leading lines into the horizon direct focus toward the race itself.
 - From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable judge
+- image: picture
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
@@ -537,6 +557,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Detail: Alter (0TolBiTrUg4 18:13): a thumbnail pops when it has good contrast, and contrast also guides the eye to the most important part. Colours have three values: hue, saturation and lightness (luminosity), and contrast can use each. Example: a Mr Who's the Boss novelty thumbnail where the strange crystal structure (main character) and the context text and arrow are the opposite luminosity from the background and from his face. If his background were lighter the attention would go to his face, which is not strong enough alone to drive curiosity.
 - From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable script
+- image: picture
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
@@ -549,6 +570,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Detail: Alter (0TolBiTrUg4 19:32): Ryan Trahan's iconic world's quietest room thumbnail, which started a trend: the rest is dropped to grayscale and Ryan stays in full saturation with a rich bright colour, so the eye finds him at once. Saturation contrast can combine with luminosity contrast: in an Elizabeth Phillips thumbnail her turtleneck and the text are opposite luminosity to the background, and a pop of bright red adds saturation contrast that draws the eye to her face and the key word. Galloway (WYXEJ7rDSM0 8:55): in Mark's thumbnail the colours of the devil's toothpaste immediately grab the eye, emphasised by washing out the background with neutral colours; the contrast makes it jump through the screen. His white clothing stands out too; in a black t-shirt he would be much harder to recognise.
 - From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable script
+- image: picture
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
@@ -562,6 +584,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Detail: Alter (0TolBiTrUg4 19:32): hue contrast comes from complementary colours opposite each other on the colour wheel. Examples: MrBeast's raft colour is complementary to the water; Nick DiGiovanni's bright blue background complements the orange Prime bottle; the Kelly Wakasa thumbnail uses split complementary colours (skin tone, blue coat, yellow coat). Triads and tetrads also exist. The vast majority of successful thumbnails do not follow a perfectly complementary scheme, but it is a great place to start if you struggle choosing colours.
 - From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
+- image: final
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
@@ -574,6 +597,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Detail: Alter (0TolBiTrUg4 22:07): contrast also applies relative to other thumbnails viewers see. She shows a screen of Minecraft thumbnails; most people's eyes snag on the one with nearly nothing but one big colour block, because every other thumbnail is bursting with brightly coloured elements. If most thumbnails are maximalist, try minimalist; if most use red, try blue or green; be remarkable. It was her own breakout thumbnail. vidIQ presenter (Yv6RLQv889M 1:20) makes the same point for neo minimalism: when over 90 percent of thumbnails look the same, something different is disruptive.
 - From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
+- image: picture
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
@@ -666,6 +690,7 @@ Galloway: think about title and thumbnail together. If the title is 'how anyone 
 - Detail: Alter (0TolBiTrUg4 16:54): optimise for legibility: a maximum of five words, never a block of text, language the audience understands, and an easy-to-read font, typically sans serif with outlines and shadows unless a specific brand or vibe calls for something else. vidIQ presenter (Yv6RLQv889M 11:19): for decades text was seen as purely functional. In recent years it is three words, big, bold, direct, elevated, minimal, aesthetic. If you do three-word bold punch text, really own it: centre it, make it dominant, keep it clean.
 - From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
+- image: final
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
@@ -829,6 +854,7 @@ Galloway: think about title and thumbnail together. If the title is 'how anyone 
 - From: YouTuber rules
 - Status: active, grade B, ADAPT, stage Packaging, checkable judge
 - alias: R77
+- image: picture
 - Format build: yes
 - Format commentary: adapt, Fits when the explainer look is simple and hand-made.
 - Format character: adapt, Fits only if the owner approves the art.
@@ -1129,6 +1155,7 @@ Galloway: think about title and thumbnail together. If the title is 'how anyone 
 - Detail: Round 1, H5 (pre-registered): 78 of 384 videos, 1.70x pooled (raw p 0.015, Holm 0.09). By format: build 1.45x (49), commentary 3.95x (15, p 0.006), character 1.23x (14). Round 2 exploratory split thumbnail 1.35x (p 0.10). It leans positive in four rounds and none proved it.
 - From: our data, pooled 1.7x, p 0.015, commentary 4.0x
 - Status: active, grade C, ADOPT, stage Packaging, checkable judge
+- image: picture
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
@@ -1201,8 +1228,27 @@ Galloway: think about title and thumbnail together. If the title is 'how anyone 
 - Detail: Round 2 exploratory (uncorrected): a standout, high-contrast thumbnail did 1.44x (p 0.03).
 - From: our data, 1.4x, p 0.03, exploratory
 - Status: active, grade D, ADOPT, stage Packaging, checkable judge
+- image: picture
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
 - Our data: untested, 1.4x, p 0.03, exploratory. Not corrected for many tests, a hint. (2026-12-08-success-formula.md, 2026-12-09)
+
+## TH90: At phone size, one second: one thing seen, one feeling. Else it fails.
+
+- Rule: Pass the first-glance test: at phone size, in one second, a stranger sees one thing and feels one thing. A thumbnail that shows nothing readable, or no single focus, fails.
+- Why (creator): A thumbnail is seen small and for a moment. If nothing lands in that moment, no idea behind it gets a chance.
+- Detail: The strict form of TH4, TH16, TH29 and TH33. Look at the thumbnail at 320x180 and at 168x94, next to the real thumbnails from the same search (yt packaging glance writes that strip), for about one second. Then write down the one thing you saw and the feeling it gave. When the answer is "nothing", "specks", "a busy map", or two or three things fighting for the eye, the thumbnail fails, however good the idea behind it is. Paddy Galloway (UHhTKwclHCs 15:29) calls this the glance test, and (dAR3d6xnG0o 2:49) the average viewer sees a thumbnail in a split second. Jake Trinder (Dx-c19qXdxM 8:28): the first job is to get picked out of the feed. Galloway (WYXEJ7rDSM0 9:30) holds a good thumbnail to three elements at most, and Aprilynne Alter (0TolBiTrUg4 11:42) says a viewer who needs more than 2 seconds to understand it moves on. Judge the real picture: the sketch cropped from the real frame, or the frame itself. An idea in words does not pass this test.
+- From: YouTuber rules
+- Status: active, grade B, ADOPT, stage none, checkable judge
+- image: picture
+- Format build: yes
+- Format commentary: yes
+- Format character: yes
+- Related: TH4, TH16, TH29, TH32, TH33
+- Source: Paddy Galloway, UHhTKwclHCs at 15:29: "I call it the glance test"
+- Source: Paddy Galloway, dAR3d6xnG0o at 2:49: "But the average user on YouTube is going to see it in like a split second."
+- Source: Jake Trinder, Dx-c19qXdxM at 8:28: "The first job of the thumbnail is to get picked out on the feed over all of the other videos."
+- Source: Paddy Galloway, WYXEJ7rDSM0 at 9:30: "it also follows what i like to call the three element rule a good thumbnail is a simple thumbnail"
+- Source: Aprilynne Alter, 0TolBiTrUg4 at 11:42: "if it takes more than 2 seconds for a viewer to fully understand what's happening in your thumbnail"
 

@@ -190,6 +190,13 @@
     "owner": {
       "const": "voice-style"
     },
+    "image": {
+      "description": "A thumbnail rule judged on the picture. picture: judged on the candidate's image (its sketch, else its frame) and the glance strip; na only when the candidate has no image. final: only the final design decides it (exact colours, typeface), so na is fine before that.",
+      "enum": [
+        "picture",
+        "final"
+      ]
+    },
     "related": {
       "type": "array",
       "items": {

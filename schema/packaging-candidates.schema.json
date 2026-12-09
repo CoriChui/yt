@@ -34,7 +34,9 @@
         "properties": {
           "idea": { "type": "string", "minLength": 1 },
           "moment": { "type": "string", "minLength": 1 },
-          "words": { "type": "string" }
+          "words": { "type": "string" },
+          "sketch": { "type": "string", "minLength": 1, "description": "The sketch of this thumbnail, a path in the video folder: the real frame cropped and treated as the idea says. yt packaging glance uses it first." },
+          "frame": { "type": "string", "minLength": 1, "description": "The real frame the thumbnail comes from, a path in the video folder. Used by yt packaging glance when there is no sketch." }
         }
       }
     },
