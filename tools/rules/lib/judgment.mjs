@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path'
 import { validate } from '../../core/lib/validate.mjs'
 import { GROUPS, RULES_DIR, groupOf, loadBank, resolveId } from './bank.mjs'
 import { setStamp, stepOptions } from './options.mjs'
+import { glanceStatus } from '../../packaging/lib/glance.mjs'
 
 const banks = new Map()
 /** The bank of a rules folder, read once per process; null when it can't be read. */
@@ -30,6 +31,58 @@ export const JUDGE_HOW = (step) => `the yt:judge agent for the ${step} step, the
 
 const arr = (v) => (Array.isArray(v) ? v : [])
 const list = (ids, max = 4) => ids.slice(0, max).join(', ') + (ids.length > max ? ` and ${ids.length - max} more` : '')
+
+const candidatesOf = (root) => {
+  try {
+    return JSON.parse(readFileSync(join(root, 'packaging', 'candidates.json'), 'utf8'))
+  } catch {
+    return null
+  }
+}
+
+/** The glance status of the packaging candidates (tools/packaging/lib/glance.mjs), or null with no candidates file. */
+export function packagingGlance(root) {
+  const doc = candidatesOf(root)
+  return doc ? glanceStatus(root, doc) : null
+}
+
+/** What reads "nothing seen": a first-glance answer that can't pass. */
+const NOTHING = /^\s*(nothing|none|no single|no one|unclear|not readable|specks?|can'?t tell|n\/?a)\b/i
+export const GLANCE_RULE = 'TH90'
+
+/**
+ * The first-glance answers and the image-rule na verdicts of a packaging judgment whose glance is fresh. Every thumbnail
+ * with an image needs glance { seen, feeling, verdict }; a fail (or "nothing" seen) must list TH90 under fails. In
+ * rules/packaging.json a picture rule (bank field image: picture) may be na only when no thumbnail has an image.
+ */
+export function firstGlanceProblems({ root, doc, glance, bank }) {
+  const problems = []
+  const byId = new Map(arr(doc.options).map((o) => [o.id, o]))
+  const shown = glance.images.filter((i) => i.rel)
+  for (const i of shown) {
+    const e = byId.get(i.id)
+    if (!e) continue
+    const g = e.glance
+    if (!g) {
+      problems.push(`${i.id} has no first-glance answer (glance: seen, feeling, verdict) although it has an image (${i.rel}): the judge reads packaging/glance.png and answers it`)
+      continue
+    }
+    const listed = arr(e.fails).some((f) => f.id === GLANCE_RULE)
+    if (g.verdict === 'pass' && NOTHING.test(g.seen)) problems.push(`${i.id} passes the first glance with "${g.seen}" seen; nothing readable or no single focus fails ${GLANCE_RULE}`)
+    else if (g.verdict === 'fail' && !listed) problems.push(`${i.id} fails the first glance but does not list ${GLANCE_RULE} under fails`)
+  }
+  if (!shown.length || !bank) return problems
+  let entries = null
+  try {
+    entries = JSON.parse(readFileSync(join(root, 'rules', 'packaging.json'), 'utf8'))
+  } catch { /* the rules check names a missing or broken file */ }
+  const na = arr(entries).filter((e) => e?.verdict === 'na' && resolveId(bank, e.id)?.image === 'picture').map((e) => e.id)
+  if (na.length) {
+    const finals = [...bank.principles.values()].filter((p) => p.image === 'final' && p.status === 'active').map((p) => p.id)
+    problems.push(`rules/packaging.json marks ${list(na, 12)} na, but ${shown.map((i) => i.id).join(', ')} ${shown.length > 1 ? 'have images' : 'has an image'} (packaging/glance.png): judge ${na.length > 1 ? 'them' : 'it'} on the picture. na is only for a thumbnail with no image, or what only the final design decides (${finals.join(', ')})`)
+  }
+  return problems
+}
 
 /** { doc, problems } of the judgment file; doc null when it is missing or broken. */
 export function readJudgment(root, step) {
@@ -56,7 +109,12 @@ export function judgmentStatus({ root, config, step, foundationRoot, rulesDir = 
   const base = { step, options: options ?? [], doc: null, byId: new Map(), dropped: new Set(), changed: [], unjudged: [], gone: [] }
   if (options === null || !options.length) return { ...base, state: 'none', problems: [] }
   const r = readJudgment(root, step)
-  if (r.missing) return { ...base, state: 'missing', problems: [`the ${step} options are not judged: ${JUDGE_HOW(step)}`] }
+  if (r.missing) {
+    // packaging: the glance comes before the judge, so a missing or stale one is named first
+    const g = step === 'packaging' ? packagingGlance(root) : null
+    const first = g && g.state !== 'none' ? g.problems : []
+    return { ...base, state: 'missing', problems: [...first, `the ${step} options are not judged: ${JUDGE_HOW(step)}`], ...(first.length ? { how: `yt packaging glance, then ${JUDGE_HOW(step)}` } : {}) }
+  }
   if (!r.doc) return { ...base, state: 'broken', problems: r.problems }
   const doc = r.doc
   const byId = new Map(arr(doc.options).map((o) => [o.id, o]))
@@ -72,8 +130,14 @@ export function judgmentStatus({ root, config, step, foundationRoot, rulesDir = 
     const what = [changed.length && `changed: ${list(changed)}`, unjudged.length && `not judged: ${list(unjudged)}`, gone.length && `no longer there: ${list(gone)}`].filter(Boolean).join('; ')
     problems.push(`the ${step} options changed after judging (${what || 'their order changed'}): ${JUDGE_HOW(step)}`)
   }
-  if (problems.length) return { ...out, state: 'stale', problems }
+  const glance = step === 'packaging' ? packagingGlance(root) : null
+  if (glance && glance.state !== 'none') {
+    if (glance.problems.length) problems.push(...glance.problems)
+    else if (doc.glance !== glance.stamp) problems.push(`the judgment was not made on the glance as it is now (packaging/glance.png): the yt:judge agent for the packaging step reads it again, then yt rules judgment packaging --stamp`)
+  }
+  if (problems.length) return { ...out, state: 'stale', problems, ...(glance?.problems.length ? { how: `yt packaging glance, then ${JUDGE_HOW(step)}` } : {}) }
   const bank = bankOf(rulesDir)
+  if (glance) problems.push(...firstGlanceProblems({ root, doc, glance, bank }))
   for (const o of arr(doc.options)) {
     // fails hold the strict YouTuber rules only; a YouTuber note or an our-data rule there is a note in the wrong place
     const misplaced = arr(o.fails).filter((f) => groupOfId(bank, f.id) !== 'creator')
@@ -119,6 +183,7 @@ export function judgmentLines(status) {
     const e = status.byId.get(o.id)
     out.push(`  ${o.id}  ${scoreText(status, o.id)}  ${o.label}`)
     if (e?.why) out.push(`      ${e.why}`)
+    if (e?.glance) out.push(`      first glance: ${e.glance.seen}; ${e.glance.feeling} (${e.glance.verdict})`)
     if (e?.rewrite) out.push(`      rewritten from: ${e.rewrite.from} (${e.rewrite.why})`)
     for (const f of arr(e?.fails)) out.push(`      fails ${f.id}: ${f.why}`)
     for (const n of arr(e?.notes)) out.push(`      note ${n.id}: ${n.why}`)
@@ -145,8 +210,12 @@ export function stampJudgment({ root, config, step, foundationRoot, now = Date.n
     ...[...byId.keys()].filter((id) => !ids.has(id)).map((id) => `judge/${step}.json scores ${id}, which is not an option (yt rules judgment ${step} lists them)`),
   ]
   if (problems.length) return { problems }
+  // packaging: thumbnails with images are judged on a fresh glance, and the judgment records which one
+  const glance = step === 'packaging' ? packagingGlance(root) : null
+  if (glance && glance.state !== 'none' && glance.problems.length) return { problems: glance.problems.map((p) => `not stamped: ${p}`) }
   const doc = {
     ...r.doc,
+    ...(glance && glance.state === 'fresh' ? { glance: glance.stamp } : {}),
     stamp: setStamp(options),
     judge: { ...r.doc.judge, at: r.doc.judge.at || new Date(now).toISOString() },
     options: options.map((o) => ({ ...byId.get(o.id), of: o.of })),

@@ -16,6 +16,7 @@ import { readCut } from '../../roughcut/lib/cut.mjs'
 import { shotsByBeat } from '../../roughcut/lib/shot-beats.mjs'
 import { profileFile, readKey } from '../../motion/lib/cache.mjs'
 import { isStandin as standinShot } from '../../motion/lib/standin.mjs'
+import { isImage } from '../../motion/lib/proxy.mjs'
 
 const RENDER = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'motion', 'render.mjs')
 
@@ -147,6 +148,15 @@ export function extractFrames(plan, { dir, width = 640, run = (cmd, args) => spa
   return plan.map((p) => {
     if (p.file) return { ...p, image: p.file }
     if (!p.source) return { ...p, image: null }
+    // a picture (a plate, a PNG still) has no time: its one frame, scaled, whatever the beat's in and dur say
+    if (isImage(p.source)) {
+      const out = join(dir, `${keyOf(p.source, 0, width)}.jpg`)
+      if (!existsSync(out)) {
+        const r = run('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-f', 'image2', '-pattern_type', 'none', '-i', p.source, '-frames:v', '1', '-vf', `scale=${width}:-2`, '-q:v', '4', '-update', '1', out])
+        if (r.status !== 0 || !existsSync(out)) return { ...p, image: null, note: `${p.note ? `${p.note}; ` : ''}could not read the picture ${basename(p.source)}` }
+      }
+      return { ...p, image: out }
+    }
     let { t, note } = p
     // a still image is one frame: a seek past it gives nothing, so take it whole
     const still = STILL.test(p.source)

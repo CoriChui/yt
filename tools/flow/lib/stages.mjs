@@ -387,7 +387,7 @@ function judgedGate(id, s, c) {
     const j = judgmentStatus({ root: c.root, config: c.config, step, foundationRoot: c.foundationRoot })
     if (j.state === 'none' || (j.state === 'fresh' && !j.problems.length)) continue
     if (s.state === 'done' && j.state !== 'stale') continue
-    const how = j.state === 'fresh' ? `the yt:judge agent for the ${step} step drops or rewrites it` : JUDGE_HOW(step)
+    const how = j.state === 'fresh' ? `the yt:judge agent for the ${step} step drops or rewrites it` : (j.how ?? JUDGE_HOW(step))
     return { ...s, state: j.state === 'missing' ? 'missing' : 'stale', by: 'agent', why: j.problems[0].replace(`: ${JUDGE_HOW(step)}`, ''), how, evidence: j.state === 'missing' ? s.evidence : true }
   }
   return s.state === 'owner' && JUDGED[id].some((step) => judgmentStatus({ root: c.root, config: c.config, step, foundationRoot: c.foundationRoot }).state === 'fresh')

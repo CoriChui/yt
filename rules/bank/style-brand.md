@@ -255,6 +255,7 @@ Paddy Galloway (8:13): All Tommy's channel thumbnails look alike, with the same 
 The Studio design team (Brandon, Tim, Michael) (20:13): Brand is described as a gut feeling a person has about a product, service or experience. In an infinite sea of content you need to stand out, mostly through the content itself, but also with a noticeable attribute that someone can pick out in a thread of different thumbnails as you.
 - From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable judge
+- image: picture
 - Format build: yes, Fixed thumbnail template for the channel.
 - Format commentary: yes, Fixed template for the channel.
 - Format character: yes, Fixed template for the channel; a character in the same pose family can carry it.

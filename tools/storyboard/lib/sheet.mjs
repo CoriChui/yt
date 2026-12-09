@@ -13,7 +13,7 @@ import { expandHome } from '../../core/lib/project.mjs';
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const KIND = { footage: 'source frame', focus: 'push-in render', motion: 'graphic', placeholder: 'placeholder', missing: 'missing' };
+const KIND = { footage: 'source frame', focus: 'push-in render', motion: 'graphic', placeholder: 'placeholder', missing: 'missing', 'standin-tile': 'new shot, stand-in tile' };
 
 // a relative link with each segment URL-encoded, so # ? % and spaces in a path still load
 const href = (from, to) => relative(from, to).split(sep).map((s) => (s === '..' ? s : encodeURIComponent(s))).join('/');

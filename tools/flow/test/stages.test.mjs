@@ -12,6 +12,7 @@ import { fixture, folder } from './lib/folder.mjs'
 import { stampJudgment } from '../../rules/lib/judgment.mjs'
 import { RULES_DIR } from '../../rules/lib/bank.mjs'
 import { stepOptions } from '../../rules/lib/options.mjs'
+import { glanceStamp, thumbnailImages } from '../../packaging/lib/glance.mjs'
 
 /** The judge's scores for every option of a step in the folder, stamped. over(id) changes one entry. */
 function judge(f, step, over = () => ({})) {
@@ -144,6 +145,31 @@ test('candidates: the owner sees them after the judge; a change after judging, o
   f.put('packaging/candidates.json', { ...set, thumbnails: [{ idea: 'x', moment: 'moment:m1', words: '' }], pick: { title: 1, thumbnail: 1, words: 'one', date: '2026-12-09' } })
   const after = f.stage('candidates', { state: { runs: [{ stage: 'candidates', hash: f.stage('candidates').hash, end: new Date(Date.now() + 1e3).toISOString(), ok: true }] } })
   assert.deepEqual([after.state, after.why], ['stale', 'the packaging options changed after judging (changed: thumbnail-1)'])
+})
+
+test('candidates: a thumbnail with an image waits for yt packaging glance before the judge, and a changed image makes a done stage stale', (t) => {
+  const f = folder(t, { files: { 'hook/candidates.json': JSON.stringify(CANDS), 'hook/candidates.md': 'x' } })
+  f.put('hook/pick.json', PICK, '2026-11-20T10:00:00Z')
+  f.put('packaging/sketches/one.png', 'one')
+  const set = { titles: [{ text: 'One', angle: 'a', facts: [] }], thumbnails: [{ idea: 'x', moment: 'planned:x', words: '', sketch: 'packaging/sketches/one.png' }], pick: null }
+  f.put('packaging/candidates.json', set)
+  const first = f.stage('candidates')
+  assert.equal(first.state, 'missing')
+  assert.match(first.why, /^no packaging\/glance.json for the thumbnail images/)
+  assert.match(first.how, /^yt packaging glance, then the yt:judge agent for the packaging step/)
+  const images = thumbnailImages(f.root, set)
+  f.put('packaging/glance.png', 'png')
+  f.put('packaging/glance.json', { stamp: glanceStamp(images), thumbnails: images.map((i) => ({ id: i.id, source: i.rel, hash: i.hash })) })
+  judge(f, 'packaging', (id) => (id === 'thumbnail-1' ? { glance: { seen: 'one red box', feeling: 'alarm', verdict: 'pass' } } : {}))
+  assert.equal(f.stage('candidates').state, 'owner')
+  f.put('packaging/candidates.json', { ...set, pick: { title: 1, thumbnail: 1, words: 'one', date: '2026-12-09' } })
+  const runs = () => ({ runs: [{ stage: 'candidates', hash: f.stage('candidates').hash, end: new Date(Date.now() + 1e3).toISOString(), ok: true }] })
+  assert.equal(f.stage('candidates', { state: runs() }).state, 'done')
+  f.put('packaging/sketches/one.png', 'two')
+  const after = f.stage('candidates', { state: runs() })
+  assert.equal(after.state, 'stale')
+  assert.match(after.why, /the thumbnail images changed after the glance \(thumbnail-1\)/)
+  assert.match(after.how, /^yt packaging glance/)
 })
 
 test('a stage picked before the judge existed reads done by its files, and is reopened against the rules bank', (t) => {

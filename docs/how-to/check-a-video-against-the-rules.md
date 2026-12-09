@@ -83,6 +83,12 @@ The scores go in `judge/<step>.json` (schema `schema/judgment.schema.json`): per
 
 `yt rules judgment <step>` prints every option with its score and reason, and exits 1 when the options are not judged, changed after judging (it names which), the judgment was never stamped, a kept option has a strict YouTuber fail, or a YouTuber note or our-data rule sits under `fails` instead of `notes`. It also prints the step's rules check problems. The lead shows the owner every option in full with its score from this output.
 
+### Thumbnails are judged on the picture
+
+A thumbnail idea in words can read well and still be green specks at phone size. So in the packaging step the judge looks at the picture first. `yt packaging glance` puts every thumbnail candidate's image (its `sketch`, else its `frame`) at 320x180 and 168x94 among real thumbnails from the same search, in `packaging/glance.png`, and records each image's hash in `packaging/glance.json` (`tools/packaging/lib/glance.mjs`). The judge answers the first-glance test (TH90) for each thumbnail with an image, in its entry's `glance`: the one thing seen in one second, the feeling, and pass or fail. Nothing readable, or no single focus, is a strict fail.
+
+The thumbnail rules carry `image` in the bank. `picture` rules (TH29, TH32, TH33, TH34, TH39, TH41, TH89, SB15 and others) are judged on the strip: `na` is allowed only when no thumbnail has an image. `final` rules (TH42, TH48: exact colours, the typeface) may stay `na` until the final design. `yt rules judgment packaging` (`firstGlanceProblems` in `tools/rules/lib/judgment.mjs`) refuses a picture-rule `na` in `rules/packaging.json` while a thumbnail has an image, a thumbnail with an image and no first-glance answer, a pass with "nothing" seen, and a fail without TH90 under `fails`. A missing glance, an image changed after the glance, or a judgment stamped on an older glance makes the judgment stale; `--stamp` refuses until `yt packaging glance` has run. A thumbnail with no image yet (a planned moment before recording) needs no glance.
+
 `yt packaging candidates` prints the scores next to each candidate and fails on the same problems, and refuses a pick on an unjudged, stale or dropped candidate. `yt hook pick` and `yt voice style pick` refuse a dropped option and warn when the options are not judged.
 
 ## What the flow does with it

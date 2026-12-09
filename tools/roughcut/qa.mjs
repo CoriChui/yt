@@ -82,6 +82,8 @@ import { checkChapterAhead } from './lib/qa-chapter-ahead.mjs';
 import { checkCutNames } from './lib/qa-cut-names.mjs';
 import { checkUnderlineRows, hexRgb, phraseLine, underlineBelow } from './lib/qa-underline.mjs';
 import { heightFlags } from './lib/qa-height.mjs';
+import { checkCodes } from './lib/qa-codes.mjs';
+import { coverFlags } from './lib/qa-overlay-cover.mjs';
 import { backdropFlags } from './lib/qa-backdrop.mjs';
 import { linearMoves, moveSpeeds, oneStagger, referenceFlag, stripDistance } from './lib/qa-look.mjs';
 import { pieceOf, readStrip, stripFile } from './lib/ref-strip.mjs';
@@ -239,7 +241,7 @@ export function bandOnScreen(samples, t, { th, frame } = {}) {
 }
 
 /** Rules whose flags belong to the cut as a whole; a --changed run works them out again instead of carrying them over. */
-const GLOBAL_RULES = new Set(['stale-preview', 'voice-cut', 'voice-overlap', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'one-stagger', 'illustration-label', 'replayed-footage', 'same-moment-zoom', 'chapter-ahead', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'draft-speech-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
+const GLOBAL_RULES = new Set(['stale-preview', 'voice-cut', 'voice-overlap', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'unexplained-code', 'one-stagger', 'illustration-label', 'replayed-footage', 'same-moment-zoom', 'chapter-ahead', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'draft-speech-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
 
 /**
  * The key of what a beat shows: the render's key, or for raw footage the clip, its cut and the recording
@@ -364,7 +366,7 @@ function wordChecks(I, flag, byN) {
   const words = I.config.story?.bannedWords ?? [];
   // a Short shot comes once per beat, with that beat's pieces as its props (core/lib/beat-shots.mjs)
   const items = beatShotItems(I.motion?.shots ?? [], I.beats, I.raw?.media);
-  const found = [...checkDesignWords(items, words), ...checkVoiceWords(I.beats, words), ...checkIllustrations(I.beats, items, I.th.illustration.words), ...checkQuoteSources(items, I.motion?.defaults ?? {})];
+  const found = [...checkDesignWords(items, words), ...checkVoiceWords(I.beats, words), ...checkIllustrations(I.beats, items, I.th.illustration.words), ...checkQuoteSources(items, I.motion?.defaults ?? {}), ...checkCodes(I.beats, items, I.th.codes, I.config.qa?.glossary ?? [])];
   for (const f of found) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   // the text of every designed shot's props: cheap, so it runs on every build (lib/qa-leaks.mjs)
   const scan = leakScanSetup(I.config, I.root);
@@ -1223,6 +1225,8 @@ export async function check(I) {
       // frame height of designed beats, and one backdrop for every beat (lib/qa-height.mjs, lib/qa-backdrop.mjs)
       const sel = (list) => list.filter((b) => I.sel(b) && b.len > 0).map((b) => ({ ...b, n: b.n, start: b.start, end: b.end }));
       for (const f of heightFlags(I.previewFile, sel(beats.filter((b) => b.kind === 'clip' && b.type === 'graphic')), I.config)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+      // cards that hide the footage for long (lib/qa-overlay-cover.mjs): designed beats whose shot carries footage
+      for (const f of coverFlags(I.previewFile, sel(beats.filter((b) => b.kind === 'clip' && b.type === 'graphic')), I.shotFor, I.config)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
       for (const f of backdropFlags(I.previewFile, sel(beats.filter((b) => b.kind === 'clip')), I.config)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
     }
     if (fs.existsSync(I.previewFile) && !I.opts.layoutOnly && I.cut.sfx?.length) {

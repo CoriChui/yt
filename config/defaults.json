@@ -22,7 +22,8 @@
       "statusMaxWords": 5, "statusSentenceMaxWords": 4, "connectivesPer1000": 15, "plainFootageSec": 6, "endCardSec": 6,
       "readBaseSec": 2, "readWordsPerSec": 3, "hookPhraseSec": 20, "endingEarlySec": 30, "promiseFirstBy": 10, "sentenceWordsMax": 25, "lixMax": 45, "readingMinWords": 50, "longWordLetters": 7,
       "shotMedianMaxSec": null, "shortShotMinPct": null, "shortShotSec": 2,
-      "fragmentPctMax": 20, "fragmentMinSentences": 10, "gagSubjectsMin": 3, "fitRunBeats": 8, "fitWordsMax": 8, "fitSpreadSec": 0.5
+      "fragmentPctMax": 20, "fragmentMinSentences": 10, "gagSubjectsMin": 3, "fitRunBeats": 8, "fitWordsMax": 8, "fitSpreadSec": 0.5,
+      "captionPctMax": 50, "captionWordsMax": 12, "talkMinLines": 6, "talkMinWpm": 90, "talkSilentMaxSec": 30, "repeatSimilarity": 0.6, "repeatLookback": 40, "repeatMinWords": 3
     },
     "why": {
       "connectivesPer1000": "15 is a warning floor, not a target: comparable scripts run 25 to 35 per 1,000 words, and a higher floor would flag cuts the owner already approved (call of 2026-11-18)",
@@ -44,7 +45,15 @@
       "gagSubjectsMin": "three comma-joined clauses with three different subjects in one sentence is three gags in one breath; the night cut had four (2026-12-07). Provisional",
       "fitRunBeats": "provisional: 8 voiced beats in a row, each with a short line on a shot of about the same length, means the lines were cut to the shots (what-if-boss-ai night cut, 2026-12-07: 2.0 to 2.5 s shots, 2 to 7 words each). null turns the check off",
       "fitWordsMax": "a line of 8 spoken words or fewer counts as short for the shot-fit run",
-      "fitSpreadSec": "shots within 0.5 s of each other count as the same length for the shot-fit run"
+      "fitSpreadSec": "shots within 0.5 s of each other count as the same length for the shot-fit run",
+      "captionPctMax": "provisional, yt voice lint caption-like: more than this share of a draft's lines being one sentence of captionWordsMax words or fewer on one beat means captions, not a talk. The RA2 draft the owner called flat was 71 of 73 lines (97%); the nes-rebuild ep2 draft the owner approved was 1 of 35 (3%, median line 28 words, 2 sentences)",
+      "captionWordsMax": "a one-sentence line of 12 words or fewer counts as a caption (RA2 draft median 8 words; ep2 shortest line 12 words, with 4 sentences)",
+      "talkMinLines": "under 6 drafted beats the shape checks (caption-like, thin-talk) say nothing",
+      "talkMinWpm": "provisional, yt voice lint thin-talk: words a minute over the beats the draft speaks for. The ep2 draft ran 112, the flat RA2 draft about 45 (its beats about 4 s each, 133 of 206 silent). A talk is meant to run 150 to 180 over its voiced runtime; this is the floor below which it is far off",
+      "talkSilentMaxSec": "thin-talk: a run of beats the draft leaves silent longer than this. ep2's longest was 0 s (16 s counting its owner-only beats); the RA2 draft had runs of 35 to 88 s",
+      "repeatSimilarity": "provisional, repeat-line: the share of the smaller line's content words (numbers blanked) the two lines share. The most alike pair in the ep2 draft was 0.38; the RA2 draft had 14 pairs at 0.6 or more (the same score readout again)",
+      "repeatLookback": "repeat-line looks at the 40 lines before",
+      "repeatMinWords": "lines with fewer than 3 content words are too short to be a repeat"
     },
     "endingPhrases": ["to wrap up", "in conclusion", "to sum up", "in summary", "that's it for", "that's all for", "at the end of the day"],
     "voiceStockSkip": ["first try", "perfectly", "flawless", "fully automated", "the world of", "journey"],
@@ -173,6 +182,9 @@
     "captionZone": { "top": 0.78, "bottom": 1, "minChars": 3, "at": [0.35, 0.6, 0.85, 0.97] },
     "height": { "minShare": 0.85, "fill": 0.92, "at": [0.4, 0.7, 0.92], "w": 480, "h": 270, "contentDiff": 16, "contentLine": 0.03 },
     "backdrop": { "tolerance": 6, "patch": 0.04, "fullSpread": 24, "roughness": 3, "minBeats": 3, "at": [0.2, 0.5, 0.8], "w": 480, "h": 270 },
+    "overlayCover": { "fps": 4, "w": 320, "h": 180, "cell": 10, "dark": 64, "cellDark": 0.55, "minBlock": 12, "coverShare": 0.25, "holdSec": 3, "maxCoveredShare": 0.5, "minBeatSec": 2 },
+    "glossary": [],
+    "codes": { "minLen": 4, "allow": ["JSON", "HTML", "HTTP", "HTTPS", "YAML", "TOML", "CSS", "NASA", "OBS", "RAM", "FPS", "GPU", "CPU", "LLM", "LLMS", "API", "APIS", "URL", "OPENAI", "GPT", "RTS", "OKAY", "HUD", "DONE", "TEST", "NONE", "MIDI", "WAV", "MP4", "TCP", "SSH", "CLI", "SDK", "UTC", "GMT", "OCR"], "files": ["json", "mjs", "cjs", "js", "ts", "tsx", "py", "sh", "yml", "yaml", "toml", "md", "txt", "cast", "srt", "wav", "mp3", "mp4", "mov", "png", "csv", "log", "ini", "exe", "dll", "dat", "mix", "mpr"] },
     "overlay": { "fps": 4, "alpha": 16, "typeContrast": 32, "typeBlurShare": 0.01, "typeBandShare": 0.02, "blankSec": 0.5, "edgePx": 1, "edgeShare": 0.2, "safeMargin": 0.05, "safeShare": 0.2, "leadSec": 0.75, "tailSec": 0.75, "pastTolSec": 0.1 },
     "illustration": { "words": ["illustration", "made up", "made-up", "not real", "not the real thing"] },
     "gate": { "ssimChanged": 0.985, "baselineAt": [0.25, 0.5, 0.75], "lengthTolSec": 1.5, "zoomed": 1.05, "spotAt": 0.72 },

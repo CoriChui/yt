@@ -1,0 +1,72 @@
+{
+  "name": "shared key fixture (from what-if-boss-ai night 2026-12-08)",
+  "fps": 30,
+  "media": {
+    "S0105": "/shots/S01-05.mp4",
+    "S0107": "/shots/S01-07.mp4",
+    "S0201": "/shots/S02-01.mp4"
+  },
+  "beats": [
+    {
+      "scene": "S01 One week",
+      "label": "S01-05 F-THUMB",
+      "src": "S0105",
+      "in": 1.5,
+      "dur": 4.4,
+      "evidence": "render",
+      "namesShown": [
+        "CEO"
+      ],
+      "voice": "Maybe you. The CEO sits upstairs.",
+      "voiceContinues": true,
+      "note": "S01-05 at 0:08.6. KEPT. built clip S01-05, as built. Purpose: the thumbnail frame (on screen 0:08.6), setup G9 (the team). Text: BOSS \"Welcome to the team!\" on the cream strip across the screen's lower edge, at 1.1 (0:09.7), up 3.6 s to 0:13.3, reads 3.33 s. Sound: none."
+    },
+    {
+      "scene": "S02 Monday: the interview",
+      "label": "S02-01 F-DESK",
+      "src": "S0201",
+      "in": 0,
+      "dur": 4.0,
+      "evidence": "render",
+      "standin": "new shot not built yet",
+      "voice": "Some companies now let an AI do the job interview. Your boss goes one step further. It interviews everyone again, for the jobs they already have.",
+      "note": "S02-01 at 0:21.3. NEW (stand-in). planned picture: locked off, F-DESK over office@4x.png. Purpose: setup of Monday, the topic named (source: Greenhouse 2026, Irish Times 2026-10-18). Text: BOSS \"Interview time!\" on the boss's card, at 0.5 (0:21.8), up 3.0 s to 0:24.8, reads 2.67 s. Sound: FOLEY at 0.3 (0:21.6): the arm's joints."
+    },
+    {
+      "scene": "S03 Tuesday: the click race",
+      "label": "S03-01 F-SCREEN",
+      "src": "S0201",
+      "in": 1.5,
+      "dur": 3.3,
+      "evidence": "render",
+      "standin": "built clip shown, planned change not built yet",
+      "namesShown": [
+        "Monday"
+      ],
+      "voice": "On Tuesday, the boss starts scoring everyone by their clicks. It thinks more clicks mean more work.",
+      "note": "S03-01 at 1:24.1. EDITED (stand-in). built clip S02-01, planned change: as built; no day tab on this card shot, its line \"On Monday\" becomes \"On Tuesday\". Purpose: setup of Tuesday, the topic named (source: The Register 2025-11-23). Text: BOSS \"Activity score: live\" on the boss's card, at 0.2 (1:24.3), up 3.1 s to 1:27.4, reads 3.00 s. Sound: none."
+    },
+    {
+      "scene": "S05 Thursday: the daily limit",
+      "label": "S05-08 F-SCREEN",
+      "src": "S0201",
+      "in": 1.5,
+      "dur": 5.0,
+      "evidence": "render",
+      "standin": "new shot not built yet",
+      "voice": "So you get a free afternoon. You finally drink your coffee in peace.",
+      "voiceAt": 3.6,
+      "note": "S05-08 at 3:45.0. NEW (stand-in). planned picture: locked off, F-SCREEN over office@4x.png. Purpose: twist: the limit gives you the afternoon (G2, G12). Text: BOSS \"You've reached your limit. Try again at 4 pm.\" on the boss's card, at 0.0 (3:45.0), up 5.0 s to 3:50.0, reads 5.00 s. Sound: none. Stand-in frame: built clip S02-01 (same framing F-SCREEN); the plate is in the planned picture."
+    },
+    {
+      "scene": "S01 One week",
+      "label": "S01-07 F-CUPCU",
+      "src": "S0107",
+      "in": 1.5,
+      "dur": 3.9,
+      "evidence": "render",
+      "goal": true,
+      "note": "S01-07 at 0:17.4. KEPT. built clip S01-07, as built. Purpose: button on the hook: the sip; setup G2 (the coffee in peace). Text: none. Sound: FOLEY at 1.9 (0:19.3): sip."
+    }
+  ]
+}

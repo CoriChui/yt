@@ -1,0 +1,56 @@
+{
+  "name": "standin fixture (from what-if-boss-ai night 2026-12-08)",
+  "fps": 30,
+  "media": {
+    "S0102": "{{SHOTS}}/S01-02.mp4",
+    "S0103": "{{SHOTS}}/S01-03.mp4",
+    "S0201": "{{SHOTS}}/S02-01.mp4",
+    "S0202": "{{SHOTS}}/S02-02.mp4"
+  },
+  "beats": [
+    {
+      "scene": "S01 One week",
+      "label": "S01-02 L-BOARD",
+      "src": "S0102",
+      "in": 1.5,
+      "dur": 2.2,
+      "evidence": "render",
+      "note": "S01-02 at 0:02.0. KEPT. built clip S01-02, as built. Purpose: setup G1, the boss is everywhere. Text: still up: SIGN \"5 DAYS\" (from S01-01, to 0:04.2). Sound: FOLEY at 0.1 (0:02.1): trolley wheels; SFX1 at 1.6 (0:03.6): swish, the screen swings in."
+    },
+    {
+      "scene": "S01 One week",
+      "label": "S01-03 R-WIDE",
+      "src": "S0103",
+      "in": 1.5,
+      "dur": 2.2,
+      "evidence": "render",
+      "standin": "built clip shown, planned change not built yet",
+      "namesShown": [
+        "Friday"
+      ],
+      "voice": "By Friday, somebody in this office is getting replaced. Who?",
+      "note": "S01-03 at 0:04.2. EDITED (stand-in). built clip S01-03, planned change: the day strip \"MONDAY TUESDAY WEDNESDAY THURSDAY FRIDAY\", FRIDAY ringed red, is held into S01-04 and folds back at S01-04 1.5, for its reading time; built folded before the cut. Purpose: the hook question, Who? (setup G1). Text: DAY \"MONDAY TUESDAY WEDNESDAY THURSDAY FRIDAY\" the day tab and its strip, top left, at 0.0 (0:04.2), up 3.7 s to 0:07.9, reads 3.67 s. Sound: none."
+    },
+    {
+      "scene": "S02 Monday: the interview",
+      "label": "S02-01 F-DESK",
+      "src": "S0201",
+      "in": 0,
+      "dur": 4.0,
+      "evidence": "render",
+      "standin": "new shot not built yet",
+      "voice": "Some companies now let an AI do the job interview. Your boss goes one step further. It interviews everyone again, for the jobs they already have.",
+      "note": "S02-01 at 0:21.3. NEW (stand-in). planned picture: locked off, F-DESK over office@4x.png. Purpose: setup of Monday, the topic named (source: Greenhouse 2026, Irish Times 2026-10-18). Text: BOSS \"Interview time!\" on the boss's card, at 0.5 (0:21.8), up 3.0 s to 0:24.8, reads 2.67 s. Sound: FOLEY at 0.3 (0:21.6): the arm's joints."
+    },
+    {
+      "scene": "S02 Monday: the interview",
+      "label": "S02-02 R-WIDE",
+      "src": "S0202",
+      "in": 0,
+      "dur": 3.4,
+      "evidence": "render",
+      "standin": "new shot not built yet",
+      "note": "S02-02 at 0:25.3. NEW (stand-in). planned picture: locked off, R-WIDE over P3-office-row.png. Purpose: reveal: everyone is interviewed again, even those who already work here. Text: none. Sound: none."
+    }
+  ]
+}

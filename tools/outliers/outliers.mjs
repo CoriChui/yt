@@ -8,6 +8,8 @@
 //   likes change), cached channel listings are still used. The sweep's --fresh sets it.)
 // yt outliers early <out dir> <channel>...   a channel's first uploads, to see how it packaged its early work
 // yt outliers titles <finder dir> <out.md>   title length, a number, first person and Title Case against the outlier scores in the finder folders
+// yt outliers hooks <outliers.json | search out dir> [--top 8] [--ids a,b] [--sec 60] [--out hooks.md]   the first 60 s of the
+//   top picks' English subtitles (yt-dlp, no video) in one Markdown file, for an agent's hook, wedge and moat read (lib/hooks.mjs)
 //
 // Searches go through yt-dlp first (public data, no key). Channel baselines and video details use the YouTube Data API,
 // answered by the scout through its own budget guard and quota counter: the scout when it started this tool, else a
@@ -30,6 +32,7 @@ import { WINDOWS } from './lib/windows.mjs'
 import { isBlock, runYtdlp } from './lib/ytdlp.mjs'
 import { fmtDur, fmtViews, renderMarkdown } from './lib/render.mjs'
 import { renderTitleTest, titleTest } from './lib/title-test.mjs'
+import { hooksMarkdown, pickVideos, subArgs, subFile, videoSection, vttLines } from './lib/hooks.mjs'
 import { FOUNDATION_ROOT } from '../core/lib/foundation.mjs'
 import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
 
@@ -485,7 +488,46 @@ function titles(dir, out) {
   console.log(`yt outliers: ${result.n} unique titles from ${folders} searches, written to ${out}`)
 }
 
-const USAGE = 'usage: yt outliers search <config.json> [--no-api] | yt outliers early <out dir> <channel url>... [--first 20] | yt outliers titles <finder dir> <out.md>'
+// yt outliers hooks: subtitles of the top picks, first `sec` seconds, one file. One yt-dlp call per video, no video downloaded.
+function hooks(args) {
+  const opt = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : null)
+  const valued = new Set(['--top', '--ids', '--sec', '--out'])
+  const pos = args.filter((a, i) => !a.startsWith('--') && !valued.has(args[i - 1]))
+  if (pos.length !== 1) fail('usage: yt outliers hooks <outliers.json | search out dir> [--top 8] [--ids a,b] [--sec 60] [--out hooks.md]')
+  const given = path.resolve(pos[0])
+  const file = fs.existsSync(given) && fs.statSync(given).isDirectory() ? path.join(given, 'outliers.json') : given
+  if (!fs.existsSync(file)) fail(`${file} does not exist: run yt outliers search first`)
+  let list
+  try { list = JSON.parse(fs.readFileSync(file, 'utf8')) } catch (e) { fail(`could not read ${file}: ${e.message}`) }
+  const top = Number(opt('--top') ?? 8)
+  const untilSec = Number(opt('--sec') ?? 60)
+  if (!Number.isInteger(top) || top < 1) fail('--top needs a whole number, 1 or more')
+  if (!Number.isFinite(untilSec) || untilSec <= 0) fail('--sec needs seconds')
+  let picks
+  try { picks = pickVideos(list, { top, ids: opt('--ids')?.split(',').map((x) => x.trim()).filter(Boolean) ?? null }) } catch (e) { fail(e.message) }
+  if (!picks.length) fail(`${file} has no videos`)
+  const dir = path.dirname(file)
+  const subs = path.join(dir, 'subs')
+  fs.mkdirSync(subs, { recursive: true })
+  const sections = picks.map((v, k) => {
+    let found = subFile(subs, v.id)
+    let why = null
+    if (!found) {
+      const r = runYtdlp(YT_DLP, subArgs(subs), `https://www.youtube.com/watch?v=${v.id}`, { spawnOpts: { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] } })
+      found = subFile(subs, v.id)
+      if (!found) why = r.error ? `yt-dlp did not run (${r.error.message})` : isBlock(r.stderr) ? 'yt-dlp was refused (bot check or 429); try again later' : r.status !== 0 ? `yt-dlp failed: ${String(r.stderr ?? '').trim().split('\n').pop()}` : 'the video has no English subtitles (a wordless video?)'
+    }
+    const lines = found ? vttLines(fs.readFileSync(found, 'utf8'), { untilSec }) : null
+    if (found && !lines.length) why = `no spoken words in the first ${untilSec} s`
+    console.error(`  ${k + 1}/${picks.length} ${v.id}: ${lines?.length ? `${lines.length} lines` : why}`)
+    return videoSection(v, k, { lines, why, untilSec })
+  })
+  const out = path.resolve(opt('--out') ?? path.join(dir, 'hooks.md'))
+  fs.writeFileSync(out, hooksMarkdown(sections, { source: file, untilSec }))
+  console.log(`yt outliers hooks: ${picks.length} videos, written to ${out}`)
+}
+
+const USAGE = 'usage: yt outliers search <config.json> [--no-api] | yt outliers early <out dir> <channel url>... [--first 20] | yt outliers titles <finder dir> <out.md> | yt outliers hooks <outliers.json | dir> [--top 8] [--ids a,b] [--sec 60] [--out hooks.md]'
 const args = process.argv.slice(2)
 if (args[0] === 'search' && args[1] && !args[1].startsWith('--')) await search(path.resolve(args[1]), { noApi: args.includes('--no-api') })
 else if (args[0] === 'early' && args[1] && args[2]) {
@@ -493,6 +535,7 @@ else if (args[0] === 'early' && args[1] && args[2]) {
   const n = ni > 0 ? Number(args[ni + 1]) : 20
   await early(path.resolve(args[1]), args.slice(2).filter((a, i, all) => a !== '--first' && all[i - 1] !== '--first'), n)
 } else if (args[0] === 'titles' && args[1] && args[2]) titles(path.resolve(args[1]), path.resolve(args[2]))
+else if (args[0] === 'hooks') hooks(args.slice(1))
 else {
   console.error(USAGE)
   process.exit(2)

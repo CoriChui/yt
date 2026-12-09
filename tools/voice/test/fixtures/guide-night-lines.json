@@ -1,0 +1,53 @@
+{
+ "from": "what-if-boss-ai night 2026-12-08: the guide lines placed by hand (voice/guide-lines.json, voice/place.json)",
+ "lines": [
+  {
+   "slug": "S01-01",
+   "text": "You get one week with an AI boss.",
+   "slotStart": 0,
+   "slotEnd": 4.2,
+   "sec": 2.068,
+   "at": 0
+  },
+  {
+   "slug": "S01-03",
+   "text": "By Friday, somebody in this office is getting replaced. Who?",
+   "slotStart": 4.2,
+   "slotEnd": 8.6,
+   "sec": 3.477,
+   "at": 4.2
+  },
+  {
+   "slug": "S01-05",
+   "text": "Maybe you. The CEO sits upstairs.",
+   "slotStart": 8.6,
+   "slotEnd": 13.0,
+   "sec": 2.221,
+   "at": 8.6
+  },
+  {
+   "slug": "S01-06",
+   "text": "Your new boss lives in every screen. It loves the team already. You just want your coffee in peace.",
+   "slotStart": 13.0,
+   "slotEnd": 21.3,
+   "sec": 5.128,
+   "at": 13.0
+  },
+  {
+   "slug": "S02-01",
+   "text": "On Monday, the boss starts scoring everyone by their clicks. It thinks more clicks mean more work.",
+   "slotStart": 21.3,
+   "slotEnd": 29.3,
+   "sec": 4.837,
+   "at": 21.3
+  },
+  {
+   "slug": "S02-03",
+   "text": "You click once. Your coworker clicks twice.",
+   "slotStart": 29.6,
+   "slotEnd": 33.2,
+   "sec": 2.266,
+   "at": 29.6
+  }
+ ]
+}

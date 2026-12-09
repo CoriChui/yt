@@ -91,7 +91,8 @@ test('the sidecar has the cut hash, the voice key, the flag, one row per beat an
   assert.deepEqual(s.beats.map((b) => b.previewLen), [2, 3, 2])
   assert.deepEqual(s.beats.map((b) => b.previewStart), [0, 2, 5], 'previewStart is the running sum of previewLen')
   assert.deepEqual(s.voiceLines, [{ n: 1, sec: 1 }, { n: 3, sec: 3 }], 'half a second a word in the fake')
-  assert.deepEqual(s.notes, [])
+  // beat 3's 3 s line has 1.75 s (2 s less the 0.25 lead): the draft says it runs over, by timeline time
+  assert.deepEqual(s.notes, ['draft voice: beat 3 "Three" at 0:05.3: 3.00 s line in a 1.75 s slot, runs 1.25 s past its slot (ends 0:08.3, the slot ends 0:07.0)'])
   assert.ok(fs.existsSync(`${r.dest}.cut-stamp.json`), 'the video has its cut stamp')
 })
 
@@ -394,8 +395,8 @@ test('engine guide without the guide Python falls back to say with one note', as
   const p = project()
   const sayCalls = []
   const r = await makeDraft(withEngine(p, { engine: 'guide' }), { recording: () => false, say: fakeSay(sayCalls), ff: fakeFf(), run: fakeRun(), guide: { python: path.join(p.dir, 'missing', 'python') } })
-  assert.equal(r.notes.length, 1)
   assert.match(r.notes[0], /guide voice is not installed.*using say/)
+  assert.ok(r.notes.slice(1).every((n) => /^draft voice: beat \d+ .* past its slot/.test(n)), 'the only other notes are lines that run past their slot')
   assert.equal(sayCalls.length, 2, 'the lines were read by say')
   assert.equal(r.sidecar.voiceKey.engine, undefined, 'the key is the say key')
   assert.equal(r.sidecar.voiceLines.length, 2)

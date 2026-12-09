@@ -3,7 +3,9 @@
 //                            page and a PNG sheet in <out>/storyboard/, plus the paper edit in the video
 //                            folder. Never renders: it works on a half-built cut. Both name the cut's
 //                            fingerprint, also kept in <out>/storyboard/<cut>-storyboard.json for approve.
-//                            Refused while OBS records (it runs ffmpeg once per beat).
+//                            Refused while OBS records (it runs ffmpeg once per beat). A beat whose `standin` starts
+//                            with "new" (a new shot not drawn yet), or a stand-in with no picture, gets a drawn stand-in
+//                            tile: its plate dimmed, the shot id and framing, the purpose and the words from the note.
 // yt storyboard --built [cut.json]   a contact sheet of the BUILT cut: one frame per beat from the built preview,
 //                            the beat number and timeline time on each tile, one image per 12 beats, in
 //                            <out>/storyboard/<cut>-built-N.png. For the critic. Never touches the approval.
@@ -29,6 +31,7 @@ import { verifyDir } from '../roughcut/verify.mjs';
 import { fmtTimeline, timelineStarts } from '../roughcut/lib/timeline.mjs';
 import { makeDraft, readDraft, RECORDING_MESSAGE } from './lib/draft.mjs';
 import { extractFrames, planFrames } from './lib/frames.mjs';
+import { withStandinTiles } from './lib/standin-tile.mjs';
 import { builtPlan, builtPreview, builtTiles, chunk, sheetNames } from './lib/built.mjs';
 import { pickFont, sheetHtml, sheetPng } from './lib/sheet.mjs';
 import { timelinePage } from './lib/timeline-page.mjs';
@@ -194,7 +197,8 @@ try {
     const draftNow = readDraft(config, file);
     const dir = join(config.paths.output, 'storyboard');
     mkdirSync(dir, { recursive: true });
-    const plan = planFrames(raw, { config, motion });
+    // a new shot not drawn yet (standin "new ...") or a stand-in with no picture gets a drawn stand-in tile, never an old frame
+    const plan = withStandinTiles(planFrames(raw, { config, motion }), { cut: raw, root, config, dir: join(dir, 'standins'), font: pickFont(config) });
     const read = readCut(raw, { config });
     const starts = timelineStarts(read);
     const sb = config.storyboard ?? {};
@@ -227,7 +231,8 @@ try {
 
     if (quiet) return;
     const stand = tiles.filter((t) => t.note).length;
-    console.log(`storyboard: cut ${hash.slice(0, 8)}, ${tiles.length} beats, ${fmtTimeline(starts.at(-1).end)} long${stand ? `, ${stand} with a note on the frame` : ''}`);
+    const drawn = tiles.filter((t) => t.kind === 'standin-tile').length;
+    console.log(`storyboard: cut ${hash.slice(0, 8)}, ${tiles.length} beats, ${fmtTimeline(starts.at(-1).end)} long${stand ? `, ${stand} with a note on the frame` : ''}${drawn ? `, ${drawn} new shot${drawn === 1 ? '' : 's'} drawn as stand-in tiles` : ''}`);
     console.log(`  page   ${html}`);
     console.log(`  sheet  ${png}`);
     console.log(`  paper  ${paper}`);

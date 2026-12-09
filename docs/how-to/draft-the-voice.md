@@ -166,6 +166,7 @@ Then `yt voice lint` until no `spoken-` warning is left. A draft under 100 words
 - `beat-gone` also names a beat in a live line's span that the cut doesn't have.
 - `silent-line`, `span-silent`: a version gives words to a beat in the facts' `silent` list, or its span runs over one. A silent beat is never `beat-missing`.
 - `old-pick-id`: a version has the id of the line picked for another beat.
+- The shape of the whole talk (`tools/voice/lib/talk-shape.mjs`, thresholds in `story.thresholds`): `caption-like` (over half the lines are one short sentence on one beat, none running over a span), `thin-talk` (under 90 words a minute over the beats the draft speaks for, or a silent run over 30 s) and `repeat-line` (a line says again what an earlier one said, numbers aside). Warnings only, and quiet under six lines.
 - By ear (`tools/core/lib/by-ear.mjs`, heuristics for plain English): `fragment` (more than `story.thresholds.fragmentPctMax`, 20%, of the line's sentences have no verb: "Double.", "Day one."), `gapped-clause` ("and she, a drill"), `gag-list` (`gagSubjectsMin`, 3, comma-joined clauses with different subjects in one sentence), `bare-possessive` ("Hers waves" with no "her X" before it).
 
 `yt voice lint voice/lines.json` reads a guide lines file (`{ lines: [{ n, slug, text, slotStart, slotEnd }] }`, the guide voice's input) as one track: the by-ear checks, `fragments` over the whole track, and `squeeze` on a line over a picked style's `wpm.max`, else `audio.maxWpm` (180), words a minute of its slot.
