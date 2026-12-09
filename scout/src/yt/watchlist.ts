@@ -1,6 +1,7 @@
 import { getDb } from '../db.js';
 import { loadChannels, type ChannelEntry } from '../config.js';
 import { ytGet } from './api.js';
+import { observePackaging, pickThumbUrl } from './packaging.js';
 import { isShort, outlierRatio, parseIsoDuration, viewSpeed } from './outliers.js';
 
 const TRACK_DAYS = 14;
@@ -19,7 +20,7 @@ interface YtPlaylistItem {
 }
 interface YtVideo {
   id: string;
-  snippet?: { title?: string; publishedAt?: string; channelId?: string };
+  snippet?: { title?: string; publishedAt?: string; channelId?: string; thumbnails?: Record<string, { url?: string }> };
   contentDetails?: { duration?: string };
   statistics?: { viewCount?: string; likeCount?: string; commentCount?: string };
 }
@@ -98,6 +99,12 @@ export async function snapshotVideos(ids: string[], now: Date, opts: { source?: 
       maxResults: 50,
     }, opts);
     const seen = new Set<string>();
+    // Before the title is overwritten below: a changed title or thumbnail is recorded for `just wins`. Never blocks the snapshot.
+    try {
+      await observePackaging((data.items ?? []).map((v) => ({ id: v.id, title: v.snippet?.title ?? '', thumbUrl: pickThumbUrl(v.snippet?.thumbnails) })), now);
+    } catch (e) {
+      console.error(`[packaging] ${e instanceof Error ? e.message : String(e)}`);
+    }
     for (const v of data.items ?? []) {
       seen.add(v.id);
       const dur = parseIsoDuration(v.contentDetails?.duration ?? '');

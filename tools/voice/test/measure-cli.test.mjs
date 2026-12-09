@@ -63,3 +63,18 @@ test('measure phrases counts a candidate list over the captions', () => {
   assert.deepEqual(JSON.parse(r.out).map((p) => [p.phrase, p.channels]), [['kind of', 2], ['I fixed it', 1]])
   assert.match(s.run('measure', 'phrases', 'caps').err, /--list/)
 })
+
+test('measure passages writes the passage bank with the owner sample, and refuses no --out', () => {
+  const s = setup()
+  const long = Array.from({ length: 12 }, (_, i) => `00:00:${String(i * 5).padStart(2, '0')}.000 --> 00:00:${String(i * 5 + 5).padStart(2, '0')}.000\nso i made the thing number ${i} and it was kind of fine you know and then i looked at it again`).join('\n\n')
+  fs.writeFileSync(path.join(s.caps, 'Alpha.aaaaaaaaaaa.en-orig.vtt'), `WEBVTT\n\n${long}\n`)
+  fs.writeFileSync(path.join(s.dir, 'voice.md'), '# V\n\n## The model\n\n"Honestly, I built a city."\n')
+  assert.match(s.run('measure', 'passages', 'caps').err, /needs --out/)
+  const r = s.run('measure', 'passages', 'caps', '--n', '3', '--owner', 'voice.md', '--out', 'out/passages.json')
+  assert.equal(r.code, 0, r.err)
+  assert.match(r.out, /wrote .*passages\.json: \d passages/)
+  const j = JSON.parse(fs.readFileSync(path.join(s.dir, 'out', 'passages.json'), 'utf8'))
+  assert.equal(j.version, 1)
+  assert.ok(j.passages.some((p) => p.owner && /built a city/.test(p.text)))
+  assert.match(s.run('measure', 'passages', 'caps', '--out', 'x.json', '--owner', 'talk.md').err, /no "## The model" sample/)
+})

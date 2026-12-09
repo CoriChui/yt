@@ -10,6 +10,7 @@ export const MARKERS = {
   tense: ['was', 'were', 'had', 'did', 'got', 'made', 'decided', 'realized', 'thought', 'it was', 'i wanted to', 'i decided to'],
   softeners: ['kind of', 'a little bit', 'actually', 'really', 'pretty', 'just', 'i think', 'a bunch of', 'basically', 'probably'],
   connectors: ['so', 'but', 'and then', 'because', 'then', 'which', 'so i', 'turns out', 'so now', "let's"],
+  talk: ['i mean', 'you know'],
   pointing: ['this is', "that's", 'here', 'look', 'you can see', 'right here'],
   progress: ['day', 'first', 'next', 'finally', 'now', 'at this point', 'for now'],
 }

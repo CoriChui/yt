@@ -6,7 +6,9 @@ It comes from the captions of 42 videos on 15 game devlog channels (2026-12-08, 
 
 ## What still holds from the channel and the shared rules
 
-- Only listed facts. No invented event, count, reason, quote, opinion or feeling. A number is said only when the picture shows it.
+- Only listed facts for what happened: no invented event, count, reason, quote or feeling. A number is said only when the picture shows it, and said the way people talk ("like five tanks", "about two grand"); an exact figure only when the exact figure is the point.
+- Reactions to the picture are wanted, because a talk without them reads as a report (owner, 2026-12-09, after a blind judge marked every drafted stretch "written"). A reaction is a question or remark about what the viewer can see right now: "wait, why is it selling that?", "okay, that's actually kind of smart", "that's not going to work". It's the owner watching, never a claim about how the owner felt back then, and never a new event. A guess about why an AI did something is said as a guess ("I think it's trying to...") and matches the AI's own reply in the log.
+- Think out loud between facts: an aside, a half-turn ("which, I mean, fair enough"), a sentence that leans on the one before. Not every beat needs a fact; some just react.
 - "I" is the owner only, and needs the owner's own message as a fact. Everything else says who did it, by its name.
 - Lines join by what happens. No link word ("so now", "let's", "now that", "turns out", "step two", "done") and no wrap-up. `speech.scripted` in the channel config has the list lint marks.
 - A joke only on a real failure, said flat. Never a joke about how a tool or an AI feels: say what it did.

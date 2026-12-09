@@ -128,3 +128,11 @@ test('phrases: how many channels say each candidate, with where and a short quot
   assert.equal(fix.quote, 'of bad. So I fixed it, and then it')
   assert.equal(fix.url, 'https://www.youtube.com/watch?v=aaaaaaaaaaa&t=4s')
 })
+
+test('the lexicon counts "i mean" and "you know" as the talk group', () => {
+  const dir = caps({ 'A.aaaaaaaaaaa.en-orig.vtt': 'WEBVTT\n\n00:00:00.000 --> 00:00:05.000\nI mean, it works, you know. It works.\n' })
+  const r = lexicon(captionFiles([dir]), {})
+  assert.equal(r.markers.talk['i mean'], 125)
+  assert.equal(r.markers.talk['you know'], 125)
+  assert.equal(r.markerChannels.talk['i mean'], 1)
+})

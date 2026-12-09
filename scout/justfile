@@ -92,6 +92,11 @@ sweep *args:
 shipped id video:
     npx tsx src/index.ts --shipped "$@"
 
+# title and thumbnail changes on tracked videos, with views per hour before and after (--days N for recent ones, --json for the rows)
+[positional-arguments]
+wins *args:
+    npx tsx src/index.ts --wins {{args}}
+
 # one video's retention, traffic, stats and reach as JSON (read only; yt measure keeps the dated copy)
 [positional-arguments]
 video-detail id:

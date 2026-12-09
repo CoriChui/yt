@@ -53,6 +53,18 @@
         "lexicon": {"type": "string", "minLength": 1}
       }
     },
+    "spoken": {
+      "type": "object", "additionalProperties": false,
+      "description": "how yt voice lint holds a draft to the lexicon's spoken markers (yt voice spoken); every key is optional. A style with no lexicon.json gets no spoken check",
+      "properties": {
+        "groups": {"type": "array", "uniqueItems": true, "minItems": 1, "items": {"type": "string", "minLength": 1}, "description": "the lexicon marker groups that count as spoken; default softeners, talk, pointing"},
+        "low": {"type": "number", "exclusiveMinimum": 0, "description": "warn when a group is under this share of the field's rate; default 0.5"},
+        "high": {"type": "number", "exclusiveMinimum": 0, "description": "warn when a group is over this multiple of the field's rate; default 1.5"},
+        "single": {"type": "number", "exclusiveMinimum": 0, "description": "warn when one marker is over this multiple of its rate; default 2"},
+        "minWords": {"type": "integer", "minimum": 1, "description": "a draft shorter than this gets no rate warning; default 100"}
+      }
+    },
+    "passages": {"type": "string", "minLength": 1, "description": "the passage bank's path under <outputBase>; default voice-styles/<id>/passages.json"},
     "bank": {"type": "string", "minLength": 1, "description": "the bank's path under <outputBase>; default voice-styles/<id>/bank.json"},
     "situations": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"}, "description": "the situations this style's bank sorts its lines by; one with no entries yet is listed with 0, and the writer takes the nearest one"}
   }
