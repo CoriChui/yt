@@ -86,8 +86,8 @@ export function main(argv, { cwd = process.cwd(), env = process.env, log = conso
     stageOf(rest[0])
     // judged by its files, not by an older mismatch or failure
     const stage = readStages({ root, config, state: { ...state, mismatch: {}, runs: state.runs.filter((r) => r.stage !== rest[0] || r.ok) }, baseline, now }).find((s) => s.id === rest[0])
-    // a stage that reads as done is accepted by this end: its rules check and the judge's scores must stand first
-    const blockers = rest[1] === '--failed' || stage.state !== 'done' ? [] : stageBlockers({ root, config, stageId: stage.id, rulesDir })
+    // a stage that reads as done (or was done and reopened for its rules) is accepted by this end: its rules check and the judge's scores must stand first
+    const blockers = rest[1] === '--failed' || (stage.state !== 'done' && !stage.reopened) ? [] : stageBlockers({ root, config, stageId: stage.id, rulesDir })
     if (blockers.length) throw fail(`${stage.title} is not ended: ${blockers.join('; ')}`)
     let r
     const ended = writeState(root, (s) => { r = endRun(s, stage, { failed: rest[2]?.trim() ?? null, session, now }) })

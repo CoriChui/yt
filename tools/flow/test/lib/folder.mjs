@@ -26,7 +26,7 @@ export function folder(t, fx = {}) {
       return approve(root, cut, 'yes', { config, record: { hash: cutHash(cut, { motion: null, fps: config.timeline.fps }) }, now: () => new Date(at) })
     },
     hash: (cut) => cutHash(cut, { motion: null, fps: config.timeline.fps }),
-    stages(more = {}) { return readStages({ root, config, now: Date.parse('2026-12-01T00:00:00Z'), ...more }) },
+    stages(more = {}) { return readStages({ root, config, now: Date.parse('2026-12-01T00:00:00Z'), rulesDir: null, ...more }) },
     stage(id, more) { return f.stages(more).find((s) => s.id === id) },
     recordedAt(iso) { f.out('state/rec.log', `2026-01-01T00:00:00.000Z rec: recording stopped, /x/old.mp4\n${iso} rec: recording stopped, /x/a.mp4\n`) },
   }

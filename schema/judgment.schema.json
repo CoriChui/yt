@@ -33,7 +33,7 @@
           "id": { "type": "string", "minLength": 1, "description": "The option's id as yt rules judgment <step> prints it (title-1, thumbnail-2, a hook id, beat#1a)." },
           "of": { "type": "string", "pattern": "^[0-9a-f]{16}$", "description": "The hash of this option as judged. Written by --stamp." },
           "score": { "type": "number", "minimum": 0, "maximum": 10 },
-          "verdict": { "enum": ["keep", "rewritten", "dropped"], "description": "keep: no YouTuber rule fails. rewritten: the judge put a true version in the option file in place of a failing one, and scored the new one. dropped: it fails a YouTuber rule and no true version exists; it stays in the file and can never be picked." },
+          "verdict": { "enum": ["keep", "rewritten", "dropped", "picked"], "description": "keep: no YouTuber rule fails. rewritten: the judge put a true version in the option file in place of a failing one, and scored the new one. dropped: it fails a YouTuber rule and no true version exists; it stays in the file and can never be picked. picked: the owner already picked it and it fails a YouTuber rule; the judge leaves it as it is, and the fail waits for the owner (a fix, or a waiver in their words in rules/<step>.json)." },
           "fails": {
             "description": "Strict YouTuber rules (the first group of yt rules checklist <step>) this option fails, as judged now. A kept option has none. A YouTuber note or an Our-data rule goes in notes.",
             "type": "array",

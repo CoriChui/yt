@@ -9,6 +9,9 @@ import { fileURLToPath } from 'node:url'
 import { folder } from '../../tools/flow/test/lib/folder.mjs'
 import { call, started } from '../../tools/flow/test/lib/transcript.mjs'
 import { readState } from '../../tools/flow/lib/state.mjs'
+import { RULES_DIR, loadBank } from '../../tools/rules/lib/bank.mjs'
+import { checklist } from '../../tools/rules/lib/checklist.mjs'
+import { videoContext } from '../../tools/rules/lib/context.mjs'
 
 const guard = join(dirname(fileURLToPath(import.meta.url)), '..', 'guard.mjs')
 
@@ -123,6 +126,9 @@ test('started in a plain folder: nothing', (t) => {
 // a video that has a hook to pick up: the next step is an agent's (start is done, the hook is missing)
 function driven(t, { flow = {}, drive = true } = {}) {
   const f = video(t, { flow: { ...flow, drive } })
+  // the start's rules check stands, so the next step is the hook and not the start reopened for its rules
+  const bank = loadBank(RULES_DIR)
+  f.put('rules/idea.json', checklist(bank, 'idea', videoContext(bank, [], { root: f.root })).lines.map((l) => ({ id: l.split(' ')[0], verdict: 'pass', why: 'x' })))
   f.start()
   f.prompt('go on')
   f.log = (...rows) => f.put('../log.jsonl', rows.join('\n') + '\n')

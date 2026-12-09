@@ -143,7 +143,8 @@ export function judgmentStatus({ root, config, step, foundationRoot, rulesDir = 
     const misplaced = arr(o.fails).filter((f) => groupOfId(bank, f.id) !== 'creator')
     if (misplaced.length) problems.push(`${o.id} lists ${misplaced.map((f) => `${f.id} (${GROUPS[groupOfId(bank, f.id)].title})`).join(', ')} under fails; only strict YouTuber rules go there, move ${misplaced.length > 1 ? 'them' : 'it'} to notes`)
     const strict = arr(o.fails).filter((f) => groupOfId(bank, f.id) === 'creator')
-    if (o.verdict !== 'dropped' && strict.length) problems.push(`${o.id} fails a YouTuber rule (${strict.map((f) => f.id).join(', ')}) and is not dropped; drop it or rewrite it`)
+    // the owner's pick is never changed by the judge: its fail waits in rules/<step>.json for the owner's fix or waiver
+    if (o.verdict !== 'dropped' && o.verdict !== 'picked' && strict.length) problems.push(`${o.id} fails a YouTuber rule (${strict.map((f) => f.id).join(', ')}) and is not dropped; drop it or rewrite it (or mark it picked when the owner already picked it)`)
   }
   for (const b of arr(doc.best)) {
     const bad = b.options.filter((id) => !ids.has(id) || dropped.has(id))
@@ -168,6 +169,7 @@ export function scoreText(status, id) {
   const parts = [`${e.score}/10`]
   if (e.verdict === 'dropped') parts.push(`dropped: ${arr(e.fails).map((f) => f.id).join(', ')}`)
   else if (e.verdict === 'rewritten') parts.push('rewritten')
+  else if (e.verdict === 'picked') parts.push('picked, fails wait for the owner')
   if (arr(e.notes).length) parts.push(`notes: ${e.notes.map((n) => n.id).join(', ')}`)
   if (status.changed.includes(id)) parts.push('changed since judged')
   return `[${parts.join(', ')}]`

@@ -18,7 +18,8 @@ import { coveredBy, silentLabels } from '../../voice/lib/draft.mjs'
 import { pickHow, videoStyle } from '../../voice/lib/styles.mjs'
 import { JUDGE_HOW, judgmentStatus } from '../../rules/lib/judgment.mjs'
 import { flowOf } from './config.mjs'
-import { JUDGED } from './rules-check.mjs'
+import { JUDGED, reopenUnruled } from './rules-check.mjs'
+import { RULES_DIR } from '../../rules/lib/bank.mjs'
 import { beatsSource, lastBuild, mtime, outliersText, outputOf, readJson, readPick, readText, recordedAt, recordedPlan, sha, stampOf } from './inputs.mjs'
 
 export const TITLES = {
@@ -378,7 +379,7 @@ function applyState(stage, { state, baseline }) {
 /**
  * The judge comes before the owner: a stage waiting for the owner's pick waits for the judge's scores first, and a stage
  * whose options changed after judging (a rewrite, a re-pointed ref after recording) is stale. A stage picked before the
- * judge existed, with no judgment at all, stays as it is; yt flow end and accept still ask for one.
+ * judge existed, with no judgment at all, is reopened after applyState by reopenUnruled (rules-check.mjs).
  */
 function judgedGate(id, s, c) {
   if (!JUDGED[id] || s.broken || !['owner', 'done'].includes(s.state)) return s
@@ -395,7 +396,8 @@ function judgedGate(id, s, c) {
 }
 
 /** Every stage in order. Never throws: a file that cannot be read makes its stage the owner's, with the file named. */
-export function readStages({ root, config, state = null, baseline = null, now = Date.now(), foundationRoot = FOUNDATION_ROOT }) {
+/** rulesDir: the rules bank a done stage is held against (reopenUnruled); null leaves done stages as their files say. */
+export function readStages({ root, config, state = null, baseline = null, now = Date.now(), foundationRoot = FOUNDATION_ROOT, rulesDir = RULES_DIR }) {
   const c = { root, config, state, now, foundationRoot, output: outputOf(root, config), stop: recordedAt(root, config), recorded: recordedPlan(root, config) }
   const bad = {}
   const safe = (id, fn, other) => {
@@ -423,7 +425,8 @@ export function readStages({ root, config, state = null, baseline = null, now = 
       s = owner(e.message, 'fix the file', { broken: true })
     }
     const stage = { id, title: TITLES[id], doneAt: null, ...s, hash: all[id] }
-    return applyState(stage, { state, baseline })
+    const applied = applyState(stage, { state, baseline })
+    return rulesDir ? reopenUnruled(applied, { root, config, rulesDir, foundationRoot, baseline }) : applied
   })
 }
 
