@@ -1,0 +1,11 @@
+{
+  "videos": {
+    "v1": { "title": "First video", "channel": "Chan A" },
+    "v2": { "title": "Second video", "channel": "Chan B" }
+  },
+  "speakers": {
+    "Staffer": { "tier": "staff" },
+    "Toppy": { "tier": "top" },
+    "Randy": { "tier": "other" }
+  }
+}

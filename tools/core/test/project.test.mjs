@@ -229,7 +229,7 @@ test('a video that names a channel gets its layer, and its own values still win'
 
 test('an unknown channel is a ConfigError that names the known ids', () => {
   const root = tmp(); video(root, { ...GOOD, channel: 'nope' })
-  assert.throws(() => loadConfig(root), e => e instanceof ConfigError && /agent-devlog, ai-stories, story/.test(e.message))
+  assert.throws(() => loadConfig(root), e => e instanceof ConfigError && /agent-devlog, ai-commentary, ai-stories, story/.test(e.message))
 })
 
 test('a bad channel config.json refuses, or with lenient comes back as defaults with the error', () => {

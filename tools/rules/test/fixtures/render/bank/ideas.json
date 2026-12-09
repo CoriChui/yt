@@ -1,0 +1,76 @@
+[
+  {
+    "id": "ID1",
+    "concept": "ideas",
+    "rule": "One lane sentence.",
+    "short": "Short ID1.",
+    "detail": "Detail ID1.",
+    "sources": [
+      {
+        "video": "v1",
+        "speaker": "Toppy",
+        "at": "1:05",
+        "quote": "Quote."
+      }
+    ],
+    "evidence": "B",
+    "formats": {
+      "build": {
+        "fit": "yes"
+      },
+      "commentary": {
+        "fit": "yes"
+      },
+      "character": {
+        "fit": "yes"
+      }
+    },
+    "status": "active",
+    "related": [],
+    "checkable": "judge",
+    "stage": "Idea",
+    "verdict": "ADAPT",
+    "why": {
+      "text": "Because ID1.",
+      "basis": "creator"
+    },
+    "alias": "R41"
+  },
+  {
+    "id": "ID2",
+    "concept": "ideas",
+    "rule": "Write a rough title at the idea gate.",
+    "short": "Short ID2.",
+    "detail": "Detail ID2.",
+    "sources": [
+      {
+        "video": "v1",
+        "speaker": "Toppy",
+        "at": "1:05",
+        "quote": "Quote."
+      }
+    ],
+    "evidence": "B",
+    "formats": {
+      "build": {
+        "fit": "yes"
+      },
+      "commentary": {
+        "fit": "yes"
+      },
+      "character": {
+        "fit": "yes"
+      }
+    },
+    "status": "active",
+    "related": [],
+    "checkable": "judge",
+    "stage": "Idea",
+    "verdict": "ADOPT",
+    "why": {
+      "text": "Because ID2.",
+      "basis": "creator"
+    },
+    "alias": "R1"
+  }
+]

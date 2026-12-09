@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { SCOUT_ROOT, activeChannel } from '../channel.js';
 import type { IdeaInput } from './types.js';
@@ -35,17 +35,55 @@ export function ruleSection(name: string, file = RULES_FILE): RuleSection {
   if (!part) throw new Error(`${file} has no "${name}" section`);
   const lines = part.split('\n').slice(1);
   const rules = lines.flatMap((line) => {
-    const m = line.match(/^- (R\d+) \(/);
+    const m = line.match(/^- ([A-Z]{1,2}\d+) \(/);
     return m ? [{ id: m[1], line }] : [];
   });
   return { name, text: lines.join('\n').trim(), rules };
 }
 
+const BANK_DIR = join(FOUNDATION_ROOT, 'rules', 'bank');
+const ALIASES_FILE = join(FOUNDATION_ROOT, 'rules', 'aliases.json');
+interface BankEntry { id: string; alias?: string; mergedInto?: string }
+
+/** The rules bank as far as ids go: the aliases and each principle's alias and merge target. Empty when the bank is missing. */
+function bankIds(): { aliases: Record<string, string>; byId: Map<string, BankEntry> } {
+  const byId = new Map<string, BankEntry>();
+  let aliases: Record<string, string> = {};
+  try {
+    aliases = JSON.parse(readFileSync(ALIASES_FILE, 'utf8'));
+    for (const f of readdirSync(BANK_DIR).filter((x) => x.endsWith('.json'))) {
+      for (const p of JSON.parse(readFileSync(join(BANK_DIR, f), 'utf8')) as BankEntry[]) byId.set(p.id, p);
+    }
+  } catch {
+    // no bank: only the ids written in the section count
+  }
+  return { aliases, byId };
+}
+
+/** The ids a rule id stands for: itself, plus the new id and alias of the principle it resolves to (aliases, then mergedInto). */
+function sameRule(id: string, bank = bankIds()): string[] {
+  const out = [id];
+  let cur: string | undefined = bank.aliases[id] ?? id;
+  const seen = new Set<string>();
+  while (cur && !seen.has(cur)) {
+    seen.add(cur);
+    const p = bank.byId.get(cur);
+    if (!p) break;
+    if (!p.mergedInto) {
+      out.push(p.id, ...(p.alias ? [p.alias] : []));
+      break;
+    }
+    cur = p.mergedInto;
+  }
+  return out;
+}
+
 /** Why a list of cited rule ids is refused, or null. Every id must be in the section; the list may not be empty. */
 export function citeProblem(cited: unknown, section: RuleSection): string | null {
   const ids = section.rules.map((r) => r.id);
+  const bank = bankIds();
   if (!Array.isArray(cited) || cited.length === 0) return `rulesApplied must list the ${section.name} rule ids you applied (${ids.join(', ')}): read the ${section.name} section of creator-rules.md, in judge-brief.md`;
-  const bad = cited.find((c) => typeof c !== 'string' || !ids.includes(c.trim()));
+  const bad = cited.find((c) => typeof c !== 'string' || !sameRule(c.trim(), bank).some((x) => ids.includes(x)));
   if (bad !== undefined) return `rulesApplied cites "${String(bad)}", which is not a rule in the ${section.name} section (${ids.join(', ')})`;
   return null;
 }
@@ -176,7 +214,8 @@ export function channelProfile(): string | null {
 export function pitchWarnings(idea: IdeaInput, o: { profile?: string | null; file?: string; table?: HookTable; aiException?: AiHeadlineException | null } = {}): RuleWarning[] {
   const ids = new Set(ruleSection('Idea', o.file).rules.map((r) => r.id));
   const ctx: Ctx = { idea, table: o.table ?? hookTable(), profile: o.profile !== undefined ? o.profile : channelProfile(), aiException: o.aiException !== undefined ? o.aiException : aiHeadlineException() };
-  return CHECKED_RULES.filter((id) => ids.has(id)).flatMap((id) => CHECKS[id](ctx).map((message) => ({ rule: id, message })));
+  const bank = bankIds();
+  return CHECKED_RULES.filter((id) => sameRule(id, bank).some((x) => ids.has(x))).flatMap((id) => CHECKS[id](ctx).map((message) => ({ rule: id, message })));
 }
 
 /** True when the video this command runs for has its hook picked (hook/pick.json). The yt wrapper passes the folder as YT_VIDEO_ROOT. */

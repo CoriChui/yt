@@ -11,7 +11,7 @@ The owner asks for a recording: the agent makes it, start to end, without them. 
 
 When the owner says they will play or do the shot, they do it and you record it. Don't replace their play with a bot or a headless run.
 
-- A game: use the project's own game launcher if it has one (nes-rebuild: `tools/bin/game setup`, then `tools/bin/game`). It opens the game in a clean app window, points the OBS game scene at that window and makes the scene live. Then start recording.
+- A game: use the project's own game launcher if it has one (for example `tools/bin/game setup`, then `tools/bin/game`). It opens the game in a clean app window, points the OBS game scene at that window and makes the scene live. Then start recording.
 - Anything else: the OBS steps below.
 - Also keep the game's input log when it has one, as a backup.
 

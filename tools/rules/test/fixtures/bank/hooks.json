@@ -1,0 +1,257 @@
+[
+  {
+    "id": "HK1",
+    "concept": "hooks",
+    "rule": "Rule HK1.",
+    "short": "Short HK1.",
+    "detail": "Detail.",
+    "sources": [
+      {
+        "video": "v1",
+        "speaker": "Toppy",
+        "at": "1:05",
+        "quote": "Open on the payoff."
+      }
+    ],
+    "evidence": "C",
+    "formats": {
+      "build": {
+        "fit": "yes"
+      },
+      "commentary": {
+        "fit": "yes"
+      },
+      "character": {
+        "fit": "yes"
+      }
+    },
+    "status": "active",
+    "related": [],
+    "checkable": "judge",
+    "stage": "Hook",
+    "verdict": "ADOPT",
+    "why": {
+      "text": "Why HK1 holds.",
+      "basis": "creator"
+    }
+  },
+  {
+    "id": "HK2",
+    "concept": "hooks",
+    "rule": "Rule HK2.",
+    "short": "Short HK2.",
+    "detail": "Detail.",
+    "sources": [
+      {
+        "video": "v1",
+        "speaker": "Randy",
+        "at": "0:10"
+      }
+    ],
+    "evidence": "C",
+    "formats": {
+      "build": {
+        "fit": "yes"
+      },
+      "commentary": {
+        "fit": "yes"
+      },
+      "character": {
+        "fit": "yes"
+      }
+    },
+    "status": "active",
+    "related": [],
+    "checkable": "judge",
+    "stage": "Hook",
+    "verdict": "ADOPT",
+    "why": {
+      "text": "Why HK2 holds.",
+      "basis": "creator"
+    }
+  },
+  {
+    "id": "HK3",
+    "concept": "hooks",
+    "rule": "Rule HK3.",
+    "short": "Short HK3.",
+    "detail": "Detail.",
+    "sources": [
+      {
+        "video": "v1",
+        "speaker": "Randy",
+        "at": "0:10"
+      }
+    ],
+    "evidence": "A",
+    "formats": {
+      "build": {
+        "fit": "yes"
+      },
+      "commentary": {
+        "fit": "yes"
+      },
+      "character": {
+        "fit": "yes"
+      }
+    },
+    "status": "active",
+    "related": [],
+    "checkable": "judge",
+    "stage": "Hook",
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "contradicted",
+      "note": "n",
+      "source": "r",
+      "date": "2026-12-01"
+    },
+    "why": {
+      "text": "Why HK3 holds.",
+      "basis": "creator"
+    }
+  },
+  {
+    "id": "HK4",
+    "concept": "hooks",
+    "rule": "Rule HK4.",
+    "short": "Short HK4.",
+    "detail": "Detail.",
+    "sources": [
+      {
+        "video": "v1",
+        "speaker": "Randy",
+        "at": "0:10"
+      }
+    ],
+    "evidence": "A",
+    "formats": {
+      "build": {
+        "fit": "yes"
+      },
+      "commentary": {
+        "fit": "yes"
+      },
+      "character": {
+        "fit": "yes"
+      }
+    },
+    "status": "rejected",
+    "related": [],
+    "checkable": "judge",
+    "stage": "Hook",
+    "verdict": "ADOPT",
+    "whyNot": "Hard rule.",
+    "why": {
+      "text": "Why HK4 holds.",
+      "basis": "creator"
+    }
+  },
+  {
+    "id": "HK5",
+    "concept": "hooks",
+    "rule": "Rule HK5.",
+    "short": "Short HK5.",
+    "detail": "Detail.",
+    "sources": [
+      {
+        "video": "v1",
+        "speaker": "Randy",
+        "at": "0:10"
+      }
+    ],
+    "evidence": "A",
+    "formats": {
+      "build": {
+        "fit": "yes"
+      },
+      "commentary": {
+        "fit": "yes"
+      },
+      "character": {
+        "fit": "yes"
+      }
+    },
+    "status": "merged",
+    "related": [],
+    "checkable": "judge",
+    "stage": "Hook",
+    "verdict": "ADOPT",
+    "mergedInto": "HK2",
+    "why": {
+      "text": "Why HK5 holds.",
+      "basis": "creator"
+    }
+  },
+  {
+    "id": "HK6",
+    "concept": "hooks",
+    "rule": "Rule HK6.",
+    "short": "Short HK6.",
+    "detail": "Detail.",
+    "sources": [
+      {
+        "video": "v1",
+        "speaker": "Randy",
+        "at": "0:10"
+      }
+    ],
+    "evidence": "A",
+    "formats": {
+      "build": {
+        "fit": "no"
+      },
+      "commentary": {
+        "fit": "yes"
+      },
+      "character": {
+        "fit": "yes"
+      }
+    },
+    "status": "active",
+    "related": [],
+    "checkable": "judge",
+    "stage": "Hook",
+    "verdict": "ADOPT",
+    "why": {
+      "text": "Why HK6 holds.",
+      "basis": "creator"
+    }
+  },
+  {
+    "id": "HK7",
+    "concept": "hooks",
+    "rule": "Rule HK7.",
+    "short": "Short HK7.",
+    "detail": "Detail.",
+    "sources": [
+      {
+        "video": "v1",
+        "speaker": "Randy",
+        "at": "0:10"
+      }
+    ],
+    "evidence": "A",
+    "formats": {
+      "build": {
+        "fit": "yes"
+      },
+      "commentary": {
+        "fit": "yes"
+      },
+      "character": {
+        "fit": "yes"
+      }
+    },
+    "status": "active",
+    "related": [],
+    "checkable": "judge",
+    "stage": "Hook",
+    "verdict": "ADOPT",
+    "owner": "voice-style",
+    "why": {
+      "text": "Why HK7 holds.",
+      "basis": "creator"
+    }
+  }
+]

@@ -9,6 +9,8 @@ autoCompactWindow: 200000
 
 You write the voice draft for one video. You start fresh. You propose; the owner picks, edits or drops every line. You can't ask the owner anything, so what only they know goes in the line as `[what's needed]` and in your report.
 
+Your brief carries the `script` rules checklist. Check the files against every line and write `rules/script.json` (`yt rules check script rules/script.json` validates it).
+
 Run in the video folder (the one with `video.json` and `cut.json`). `<output>` is `paths.output` in `video.json`, else `~/Movies/yt/<slug>`.
 
 Read these and nothing else: the sheet, `voice-facts.json`, `voice-draft.json` and `voice-monologue.md` if there are any, the video's voice style (its rules, moves, patterns and lexicon, as `yt voice style show` names them), the passages, the bank, and what the brief names. Not `capture/`, not older drafts, not the conversation's files.

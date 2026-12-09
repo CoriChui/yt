@@ -29,8 +29,19 @@ export function measureFilter(target = -14, peak = -1, lra = 11) {
 /** Second pass: feeds the first measurement back in and applies one fixed gain (linear). */
 // The fix aims `margin` dB under the true-peak ceiling: in linear mode loudnorm can land a little over its
 // own TP target (seen: -0.95 dBTP for a -1 target), and the check judges the result against the ceiling.
+// When that gain would push the peaks over the ceiling, loudnorm cannot stay linear and lands short of the
+// target (seen: -15.3 LUFS for -14 on a take at -18.9 LUFS and -0.4 dBTP). A limiter runs first then, holding the
+// sample peaks a further LIMIT_SLACK dB down so the true peaks still fit after the gain.
+const LIMIT_SLACK = 1;
+export function limitFor(m, target = -14, peak = -1, margin = 0.5) {
+  const room = peak - margin - (target - m.i) - LIMIT_SLACK;
+  if (m.tp + (target - m.i) <= peak - margin) return null;
+  return Math.min(1, Math.max(0.0625, 10 ** (room / 20)));
+}
 export function fixFilter(m, target = -14, peak = -1, lra = 11, margin = 0.5) {
-  return `loudnorm=I=${target}:TP=${peak - margin}:LRA=${lra}:measured_I=${m.i}:measured_TP=${m.tp}:measured_LRA=${m.lra}:measured_thresh=${m.thresh}:offset=${m.offset}:linear=true:print_format=json`;
+  const limit = limitFor(m, target, peak, margin);
+  const pre = limit === null ? '' : `alimiter=limit=${limit.toFixed(4)}:level=0:attack=5:release=50,`;
+  return `${pre}loudnorm=I=${target}:TP=${peak - margin}:LRA=${lra}:measured_I=${m.i}:measured_TP=${m.tp}:measured_LRA=${m.lra}:measured_thresh=${m.thresh}:offset=${m.offset}:linear=true:print_format=json`;
 }
 
 export function formatReport(m, v, target, peak) {

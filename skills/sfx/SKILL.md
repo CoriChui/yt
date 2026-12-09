@@ -12,6 +12,8 @@ Run this in a video folder (one with `video.json` and `cut.json`). This skill is
 
 Hand the job to `yt:sound-designer` with this brief: the video folder path, the part to do (effects), the arguments above as the owner's words, and a pointer to `brief.md`. Start it in the background when the lead has other work. It cannot ask the owner anything, so it returns every choice in its report.
 
+Run `yt rules checklist sfx` in the video folder. Check the video's own files against every line; read a line's detail with `yt rules show <id>` only when you need it. Write `rules/sfx.json` (one entry per id: pass, fail, na or waived, the reason, a timeline time where it applies). End the report with `yt rules summary sfx`: what failed, in two groups. A failed YouTuber rule gets fixed, or the owner waives it in their words (verdict waived). A failed our-data rule is a note. Put the checklist text in the agent's brief.
+
 The agent proposes and never picks. The owner listens in the studio, clicks Use, and runs `yt audio sfx apply --write` themselves. The procedure, the rules and the file shapes are in `agents/sound-designer.md`; the how-to is `docs/how-to/pick-sound-cues.md`.
 
 If the owner wants both music and effects, send one brief with part: both, or start the second only after the first reports. Never run two sound designers at once.
