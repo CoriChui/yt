@@ -7,9 +7,12 @@ import { checklist } from '../../rules/lib/checklist.mjs'
 import { videoContext } from '../../rules/lib/context.mjs'
 import { failGroups } from '../../rules/lib/summary.mjs'
 import { stepCheck } from '../../rules/lib/step-check.mjs'
+import { splitStep } from '../../rules/lib/judgment.mjs'
+import { settledBefore } from './legacy.mjs'
 
 /** The stages that show the owner options, and the rules steps whose options they are: the judge scores them first. */
-export const JUDGED = { hook: ['hook'], candidates: ['packaging'], style: ['style'], lines: ['script'], storyboard: ['storyboard'], sound: ['music', 'sfx'] }
+/** The thumbnail and the title are one packaging step, judged in one file; each stage stands on its own part of it. */
+export const JUDGED = { hook: ['hook'], thumbnail: ['packaging:thumbnail'], title: ['packaging:title'], style: ['style'], lines: ['script'], storyboard: ['storyboard'], sound: ['music', 'sfx'] }
 
 const asList = (v) => (Array.isArray(v) ? v : typeof v === 'string' ? [v] : [])
 
@@ -17,7 +20,9 @@ const asList = (v) => (Array.isArray(v) ? v : typeof v === 'string' ? [v] : [])
 export function stageSteps(stageId, rulesDir = RULES_DIR) {
   let mapped = []
   try { mapped = asList(JSON.parse(readFileSync(join(rulesDir, 'steps.json'), 'utf8')).flowStages?.[stageId]) } catch { /* no bank: only the judged steps */ }
-  return [...new Set([...mapped, ...asList(JUDGED[stageId])])]
+  // a judged part ("packaging:thumbnail") stands in for its whole step, so the other part's options don't hold this stage
+  const judged = asList(JUDGED[stageId])
+  return [...new Set([...mapped.filter((s) => !judged.some((j) => j !== s && splitStep(j).step === s)), ...judged])]
 }
 
 /**
@@ -43,12 +48,13 @@ const WRITER = {
  * A stage settled before the flow was switched on is left alone (an exported video is not reworked).
  */
 export function reopenUnruled(stage, { root, config, rulesDir = RULES_DIR, foundationRoot, baseline = null }) {
-  if (stage.state !== 'done' || stage.broken || (stage.hash && baseline?.settled?.[stage.id] === stage.hash)) return stage
+  if (stage.state !== 'done' || stage.broken || settledBefore(stage, baseline)) return stage
   const steps = stageSteps(stage.id, rulesDir)
   if (!steps.length) return stage
-  for (const step of steps) {
-    const problems = stepCheck({ root, config, step, rulesDir, foundationRoot }).problems
+  for (const name of steps) {
+    const problems = stepCheck({ root, config, step: name, rulesDir, foundationRoot }).problems
     if (!problems.length) continue
+    const step = splitStep(name).step
     const fails = problems[0].includes('YouTuber rules failed') || problems[0].includes('waived for')
     const how = fails ? `fix the failed rules or get the owner's waiver in their words (yt rules summary ${step})` : `${WRITER[step] ?? `the agent for the ${step} step`} writes rules/${step}.json (yt rules checklist ${step})${problems[0].includes('not judged') || problems[0].includes('after judging') ? `, scores the options and stamps them (yt rules judgment ${step} --stamp)` : ''}`
     return { ...stage, state: 'stale', by: fails ? 'owner' : 'agent', why: problems[0].replace(/: (run yt rules checklist|the yt:judge agent) .*$/, ''), how, evidence: true, reopened: step }

@@ -51,7 +51,8 @@ export function judgedProblems(doc, judgment) {
   const warnings = []
   const pick = doc?.pick
   if (pick && judgment.state !== 'none') {
-    const own = judgment.state === 'fresh' ? [pickProblem(judgment, `title-${pick.title}`), pickProblem(judgment, `thumbnail-${pick.thumbnail}`)] : [pickProblem(judgment, `title-${pick.title}`)]
+    const ids = [pick.title !== undefined && `title-${pick.title}`, pick.thumbnail !== undefined && `thumbnail-${pick.thumbnail}`].filter(Boolean)
+    const own = judgment.state === 'fresh' ? ids.map((id) => pickProblem(judgment, id)) : [pickProblem(judgment, ids[0])]
     problems.push(...own.filter(Boolean).map((m) => `pick: ${m}`))
     const at = String(judgment.doc?.judge?.at ?? '').slice(0, 10)
     if (judgment.state === 'fresh' && at && typeof pick.date === 'string' && pick.date < at) warnings.push(`the pick (${pick.date}) was made before the judge scored the set (${at}); show the owner the scores and ask whether it stands`)
@@ -65,9 +66,12 @@ export function judgedProblems(doc, judgment) {
  */
 export function candidatesPreflight(run) {
   let reason = ''
-  if (run.missing) reason = 'no packaging/candidates.json; /yt:candidates drafts it from the hook pick'
+  const pick = run.doc?.pick
+  if (run.missing) reason = 'no packaging/candidates.json; /yt:candidates drafts the thumbnail ideas from the idea'
   else if (run.problems.length) reason = `the candidates have ${run.problems.length} problem${run.problems.length > 1 ? 's' : ''} (${run.problems[0]}); run yt packaging candidates`
-  else if (!run.doc?.pick) reason = 'no pick: the owner picks a title and a thumbnail (/yt:candidates)'
+  else if (!pick) reason = 'no pick: the owner picks a thumbnail, then a title (/yt:candidates)'
+  else if (pick.thumbnail === undefined) reason = 'no thumbnail pick: the owner picks the thumbnail first (/yt:candidates)'
+  else if (pick.title === undefined) reason = Array.isArray(run.doc.titles) && run.doc.titles.length ? 'no title pick: the owner picks the title (/yt:candidates)' : 'no titles yet: /yt:candidates writes them after the thumbnail pick'
   if (!reason && run.judged?.problems.length) return { ok: true, warn: true, detail: `${run.judged.problems[0]} (yt packaging candidates)` }
   if (!reason) return { ok: true, warn: false, detail: '' }
   if (run.required) return { ok: false, warn: false, detail: reason }

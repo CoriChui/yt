@@ -43,16 +43,15 @@ test('flow is off without the key, and its caps have defaults', () => {
   assert.equal(flowStages({ root: '/nope', config: {} }), null)
 })
 
-test('ep2: the next step is the candidates, the brief draft does not count, and the voice mode is the owner\'s', (t) => {
+test('ep2: the next step is the brief, the brief draft does not count, and the voice mode is the owner\'s', (t) => {
   const f = fixture(t, 'ep2')
   const s = f.stages()
   assert.deepEqual(states(s), {
-    start: 'done', hook: 'done', candidates: 'stale', brief: 'missing', data: 'missing', style: 'missing', draft: 'owner', lines: 'owner', record: 'owner',
+    start: 'done', thumbnail: 'done', title: 'done', hook: 'done', brief: 'missing', data: 'missing', style: 'missing', draft: 'owner', lines: 'owner', record: 'owner',
     moments: 'missing', cut: 'missing', storyboard: 'missing', voice: 'owner', sound: 'missing', build: 'missing', readings: 'owner',
   })
-  assert.deepEqual(s.map((x) => x.id).slice(4, 10), ['data', 'style', 'draft', 'lines', 'record', 'moments'])
-  assert.equal(nextStep(s).id, 'candidates')
-  assert.match(nextStep(s).why, /by time$/)
+  assert.deepEqual(s.map((x) => x.id).slice(5, 11), ['data', 'style', 'draft', 'lines', 'record', 'moments'])
+  assert.equal(nextStep(s).id, 'brief')
   const by = Object.fromEntries(s.map((x) => [x.id, x]))
   assert.match(by.brief.why, /The question/)
   assert.match(by.draft.why, /voice\.mode is free/)
@@ -63,7 +62,7 @@ test('ep2: the next step is the candidates, the brief draft does not count, and 
 test('gta6: the storyboard is approved, the brief is next', (t) => {
   const s = fixture(t, 'gta6').stages()
   assert.deepEqual(states(s), {
-    start: 'done', hook: 'done', candidates: 'done', brief: 'missing', data: 'missing', record: 'owner', moments: 'missing', cut: 'done',
+    start: 'done', thumbnail: 'done', title: 'done', hook: 'done', brief: 'missing', data: 'missing', record: 'owner', moments: 'missing', cut: 'done',
     style: 'done', draft: 'missing', lines: 'owner', storyboard: 'done', voice: 'owner', sound: 'missing', build: 'missing', readings: 'owner',
   })
   assert.equal(nextStep(s).id, 'brief')
@@ -73,7 +72,7 @@ test('gta6: the storyboard is approved, the brief is next', (t) => {
 test('motion-design-comparison: voice in, the storyboard stale, the turn of the brief blank', (t) => {
   const s = fixture(t, 'mdc').stages()
   assert.deepEqual(states(s), {
-    start: 'done', hook: 'done', candidates: 'done', brief: 'missing', data: 'missing', record: 'owner', moments: 'missing', cut: 'done',
+    start: 'done', thumbnail: 'done', title: 'done', hook: 'done', brief: 'missing', data: 'missing', record: 'owner', moments: 'missing', cut: 'done',
     style: 'done', draft: 'missing', lines: 'owner', storyboard: 'stale', voice: 'done', sound: 'missing', build: 'missing', readings: 'owner',
   })
   assert.match(s.find((x) => x.id === 'brief').why, /not filled: The turn$/)
@@ -109,51 +108,82 @@ test('hook: no candidates, no pick, a pick that is gone', (t) => {
   assert.deepEqual([f.stage('hook').state, f.stage('hook').by], ['stale', 'owner'])
 })
 
-test('candidates: missing, waiting for the pick, stale by time, and settled by a recorded run', (t) => {
-  const f = folder(t, { files: { 'hook/candidates.json': JSON.stringify(CANDS), 'hook/candidates.md': 'x' } })
-  f.put('hook/pick.json', PICK, '2026-11-20T10:00:00Z')
-  assert.equal(f.stage('candidates').state, 'missing')
-  f.put('packaging/candidates.json', { pick: null }, '2026-11-19T10:00:00Z')
-  assert.equal(f.stage('candidates').state, 'stale', 'older than the hook: nothing for the owner to pick from')
-  f.put('packaging/candidates.json', { pick: null })
-  assert.equal(f.stage('candidates').state, 'owner')
-  f.put('packaging/candidates.json', { pick: { title: 't' } }, '2026-11-19T10:00:00Z')
-  const old = f.stage('candidates')
-  assert.equal(old.state, 'stale')
-  assert.match(old.why, /by time$/)
-  const ran = { runs: [{ stage: 'candidates', hash: old.hash, start: '2026-11-21T00:00:00Z', end: '2026-11-21T00:10:00Z', ok: true }] }
-  assert.equal(f.stage('candidates', { state: ran }).state, 'done')
-  f.put('packaging/candidates.json', { pick: { title: 't' } }, '2026-11-22T10:00:00Z')
-  f.put('hook/pick.json', { ...PICK, id: 'a', sentence: 'other' }, '2026-11-23T10:00:00Z')
-  assert.equal(f.stage('candidates', { state: ran }).state, 'stale')
+test('the thumbnail comes right after the idea, then the title, then the hook; neither needs the hook pick', (t) => {
+  const f = folder(t)
+  assert.deepEqual(f.stages().map((x) => x.id).slice(0, 4), ['start', 'thumbnail', 'title', 'hook'])
+  assert.deepEqual([f.stage('thumbnail').state, f.stage('thumbnail').why], ['missing', 'no thumbnail ideas'])
+  assert.deepEqual([f.stage('title').state, f.stage('title').why], ['missing', 'no title candidates'])
+  const thumbs = [{ idea: 'x', moment: 'planned:x', words: '' }, { idea: 'y', moment: 'planned:y', words: '' }]
+  f.put('packaging/candidates.json', { titles: [], thumbnails: thumbs, pick: null })
+  assert.deepEqual([f.stage('thumbnail').state, f.stage('thumbnail').why], ['missing', 'the packaging options are not judged'])
+  judge(f, 'packaging')
+  assert.deepEqual([f.stage('thumbnail').state, f.stage('thumbnail').by], ['owner', 'owner'])
+  assert.match(f.stage('thumbnail').how, /yt rules judgment packaging\)$/)
+  assert.equal(f.stage('title').state, 'missing')
+  const pick = { thumbnail: 1, words: 'the first one', date: '2026-12-09' }
+  f.put('packaging/candidates.json', { titles: [], thumbnails: thumbs, pick })
+  assert.equal(f.stage('thumbnail').state, 'done')
+  assert.equal(nextStep(f.stages().slice(1)).id, 'title', 'after the idea (start), the title is next')
 })
 
-test('candidates: the owner sees them after the judge; a change after judging, or a failing option kept, makes the stage stale', (t) => {
-  const f = folder(t, { files: { 'hook/candidates.json': JSON.stringify(CANDS), 'hook/candidates.md': 'x' } })
-  f.put('hook/pick.json', PICK, '2026-11-20T10:00:00Z')
-  const set = { titles: [{ text: 'One', angle: 'a', facts: [] }, { text: 'Two', angle: 'b', facts: [] }], thumbnails: [{ idea: 'x', moment: 'planned:x', words: '' }], pick: null }
-  f.put('packaging/candidates.json', set)
-  assert.deepEqual([f.stage('candidates').state, f.stage('candidates').why], ['missing', 'the packaging options are not judged'])
+test('title: new titles after the thumbnail pick go to the judge, and never reopen the picked thumbnail', (t) => {
+  const f = folder(t)
+  const thumbs = [{ idea: 'x', moment: 'planned:x', words: '' }]
+  const pick = { thumbnail: 1, words: 'that one', date: '2026-12-09' }
+  f.put('packaging/candidates.json', { titles: [], thumbnails: thumbs, pick })
   judge(f, 'packaging')
-  assert.equal(f.stage('candidates').state, 'owner')
+  const titles = [{ text: 'One', angle: 'a', facts: [] }, { text: 'Two', angle: 'b', facts: [] }]
+  f.put('packaging/candidates.json', { titles, thumbnails: thumbs, pick })
+  assert.equal(f.stage('thumbnail').state, 'done', 'the titles are not part of the thumbnail')
+  const open = f.stage('title')
+  assert.deepEqual([open.state, open.by, open.why], ['stale', 'agent', 'the packaging options changed after judging (not judged: title-1, title-2)'])
+  judge(f, 'packaging')
+  assert.deepEqual([f.stage('title').state, f.stage('title').by], ['owner', 'owner'])
   judge(f, 'packaging', (id) => (id === 'title-2' ? { fails: [{ id: 'TI2', why: 'x' }] } : {}))
-  assert.equal(f.stage('candidates').state, 'stale')
-  assert.match(f.stage('candidates').how, /drops or rewrites it/)
+  assert.equal(f.stage('title').state, 'stale')
+  assert.match(f.stage('title').how, /drops or rewrites it/)
+  assert.equal(f.stage('thumbnail').state, 'done')
   judge(f, 'packaging')
-  f.put('packaging/candidates.json', { ...set, pick: { title: 1, thumbnail: 1, words: 'one', date: '2026-12-09' } })
-  assert.equal(f.stage('candidates', { state: { runs: [{ stage: 'candidates', hash: f.stage('candidates').hash, end: new Date(Date.now() + 1e3).toISOString(), ok: true }] } }).state, 'done', 'the pick is not part of what was judged')
-  f.put('packaging/candidates.json', { ...set, thumbnails: [{ idea: 'x', moment: 'moment:m1', words: '' }], pick: { title: 1, thumbnail: 1, words: 'one', date: '2026-12-09' } })
-  const after = f.stage('candidates', { state: { runs: [{ stage: 'candidates', hash: f.stage('candidates').hash, end: new Date(Date.now() + 1e3).toISOString(), ok: true }] } })
+  f.put('packaging/candidates.json', { titles, thumbnails: thumbs, pick: { ...pick, title: 2 } })
+  assert.equal(f.stage('title').state, 'done', 'the pick is not part of what was judged')
+  f.put('packaging/candidates.json', { titles, thumbnails: [{ idea: 'x', moment: 'moment:m1', words: '' }], pick: { ...pick, title: 2 } })
+  const after = f.stage('thumbnail')
   assert.deepEqual([after.state, after.why], ['stale', 'the packaging options changed after judging (changed: thumbnail-1)'])
+  assert.equal(f.stage('title').state, 'done')
 })
 
-test('candidates: a thumbnail with an image waits for yt packaging glance before the judge, and a changed image makes a done stage stale', (t) => {
+test('an old folder: the joined candidates stage in its baseline and state counts for both new stages', (t) => {
+  const f = folder(t, { files: { 'hook/candidates.json': JSON.stringify(CANDS), 'hook/candidates.md': 'x' } })
+  f.put('hook/pick.json', PICK)
+  f.put('packaging/candidates.json', { titles: [{ text: 'One', angle: 'a', facts: [] }], thumbnails: [{ idea: 'x', moment: 'planned:x', words: '' }], pick: null })
+  judge(f, 'packaging')
+  const old = f.stage('thumbnail').legacyHash
+  assert.equal(old, f.stage('title').legacyHash)
+  assert.deepEqual(['thumbnail', 'title'].map((id) => f.stage(id).state), ['owner', 'owner'])
+  const settled = { settled: { candidates: old } }
+  assert.deepEqual(['thumbnail', 'title'].map((id) => f.stage(id, { baseline: settled }).state), ['done', 'done'])
+  const accepted = { accepted: { candidates: { hash: old, words: 'take it', at: '2026-12-01T00:00:00Z' } } }
+  assert.deepEqual(['thumbnail', 'title'].map((id) => f.stage(id, { state: accepted }).state), ['done', 'done'])
+  f.rm('packaging/candidates.json')
+  assert.deepEqual(['thumbnail', 'title'].map((id) => f.stage(id, { baseline: { skipped: ['candidates'] } }).state), ['skipped', 'skipped'])
+})
+
+test('an old folder past its storyboard with no packaging yet: the thumbnail is the next work and nothing after it changes', (t) => {
+  const f = fixture(t, 'gta6')
+  const before = states(f.stages())
+  f.rm('packaging/candidates.json')
+  const s = f.stages()
+  assert.deepEqual(states(s), { ...before, thumbnail: 'missing', title: 'missing' })
+  assert.equal(nextStep(s).id, 'thumbnail')
+})
+
+test('thumbnail: a thumbnail with an image waits for yt packaging glance before the judge, and a changed image makes a done stage stale', (t) => {
   const f = folder(t, { files: { 'hook/candidates.json': JSON.stringify(CANDS), 'hook/candidates.md': 'x' } })
   f.put('hook/pick.json', PICK, '2026-11-20T10:00:00Z')
   f.put('packaging/sketches/one.png', 'one')
   const set = { titles: [{ text: 'One', angle: 'a', facts: [] }], thumbnails: [{ idea: 'x', moment: 'planned:x', words: '', sketch: 'packaging/sketches/one.png' }], pick: null }
   f.put('packaging/candidates.json', set)
-  const first = f.stage('candidates')
+  const first = f.stage('thumbnail')
   assert.equal(first.state, 'missing')
   assert.match(first.why, /^no packaging\/glance.json for the thumbnail images/)
   assert.match(first.how, /^yt packaging glance, then the yt:judge agent for the packaging step/)
@@ -161,12 +191,12 @@ test('candidates: a thumbnail with an image waits for yt packaging glance before
   f.put('packaging/glance.png', 'png')
   f.put('packaging/glance.json', { stamp: glanceStamp(images), thumbnails: images.map((i) => ({ id: i.id, source: i.rel, hash: i.hash })) })
   judge(f, 'packaging', (id) => (id === 'thumbnail-1' ? { glance: { seen: 'one red box', feeling: 'alarm', verdict: 'pass' } } : {}))
-  assert.equal(f.stage('candidates').state, 'owner')
+  assert.equal(f.stage('thumbnail').state, 'owner')
   f.put('packaging/candidates.json', { ...set, pick: { title: 1, thumbnail: 1, words: 'one', date: '2026-12-09' } })
-  const runs = () => ({ runs: [{ stage: 'candidates', hash: f.stage('candidates').hash, end: new Date(Date.now() + 1e3).toISOString(), ok: true }] })
-  assert.equal(f.stage('candidates', { state: runs() }).state, 'done')
+  const runs = () => ({ runs: [{ stage: 'thumbnail', hash: f.stage('thumbnail').hash, end: new Date(Date.now() + 1e3).toISOString(), ok: true }] })
+  assert.equal(f.stage('thumbnail', { state: runs() }).state, 'done')
   f.put('packaging/sketches/one.png', 'two')
-  const after = f.stage('candidates', { state: runs() })
+  const after = f.stage('thumbnail', { state: runs() })
   assert.equal(after.state, 'stale')
   assert.match(after.why, /the thumbnail images changed after the glance \(thumbnail-1\)/)
   assert.match(after.how, /^yt packaging glance/)
@@ -417,7 +447,7 @@ test('a wrong effort fails the stage, so do two failed runs on the same inputs, 
 
 test('a broken file makes its stage the owner\'s and nothing throws', (t) => {
   const f = folder(t, { config: { flow: { beats: 'plan.json' } } })
-  for (const [p, id] of [['hook/pick.json', 'hook'], ['packaging/candidates.json', 'candidates'], ['plan.json', 'cut'], ['voice-facts.json', 'draft']]) {
+  for (const [p, id] of [['hook/pick.json', 'hook'], ['packaging/candidates.json', 'thumbnail'], ['packaging/candidates.json', 'title'], ['plan.json', 'cut'], ['voice-facts.json', 'draft']]) {
     f.put('plan.json', [{ title: 'a' }])
     f.put(p, '{ half')
     const s = f.stage(id)
@@ -430,7 +460,7 @@ test('a broken file makes its stage the owner\'s and nothing throws', (t) => {
   f.config.flow = {}
   assert.equal(f.stage('build').state, 'owner')
   f.put('hook/candidates.json', '[')
-  assert.equal(f.stages().length, 16)
+  assert.equal(f.stages().length, 17)
 })
 
 test('odd shapes in the files do not throw: arrays where an object is expected, a folder where a file is', (t) => {
@@ -438,12 +468,12 @@ test('odd shapes in the files do not throw: arrays where an object is expected, 
   for (const p of ['hook/pick.json', 'hook/candidates.json', 'packaging/candidates.json', 'cut.json', 'voice-facts.json', 'voice-draft.json', 'measure/shipped.json', 'flow/data-check.json']) {
     for (const v of ['null', '[]', '"x"', '3', '{"beats":{}}', '{"candidates":{}}']) {
       f.put(p, v)
-      assert.equal(f.stages().length, 16, `${p} = ${v}`)
+      assert.equal(f.stages().length, 17, `${p} = ${v}`)
     }
   }
   mkdirSync(join(f.root, 'moments', 'moments.json'), { recursive: true })
-  assert.equal(f.stages().length, 16)
-  assert.equal(f.stages({ state: { runs: 'x' }, baseline: 3 }).length, 16)
+  assert.equal(f.stages().length, 17)
+  assert.equal(f.stages({ state: { runs: 'x' }, baseline: 3 }).length, 17)
 })
 
 test('an animated video: the scenario after the brief, no recording or moments, no voice when wordless', (t) => {

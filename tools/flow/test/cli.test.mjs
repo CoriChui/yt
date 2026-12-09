@@ -51,14 +51,16 @@ test('the list names the next step, and --json carries every stage', (t) => {
   assert.equal(r.status, 0, r.stderr)
   assert.match(r.stdout, /^Flow: next is /)
   const j = JSON.parse(f.yt('--json').stdout)
-  assert.equal(j.stages.length, 16)
+  assert.equal(j.stages.length, 17)
+  assert.deepEqual(j.stages.slice(0, 4).map((x) => x.id), ['start', 'thumbnail', 'title', 'hook'])
   // the start is done by its files, but no idea rules check stands: it is reopened for the judge
   assert.equal(j.next.id, 'start')
   assert.equal(j.next.state, 'stale')
   assert.match(j.next.why, /rules check missing for idea/)
   assert.match(j.next.how, /the yt:judge agent for the idea step writes rules\/idea\.json/)
   passRules(f, 'idea')
-  assert.equal(JSON.parse(f.yt('--json').stdout).next.id, 'hook')
+  // the thumbnail comes second, right after the idea (owner, 2026-12-09)
+  assert.equal(JSON.parse(f.yt('--json').stdout).next.id, 'thumbnail')
 })
 
 test('start and end keep the inputs, the session and what it spent; an end on a missing stage is a failed run', (t) => {

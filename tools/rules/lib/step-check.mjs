@@ -4,10 +4,10 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import { RULES_DIR, loadBank } from './bank.mjs'
+import { RULES_DIR, loadBank, resolveId } from './bank.mjs'
 import { checklist } from './checklist.mjs'
 import { videoContext } from './context.mjs'
-import { judgmentStatus } from './judgment.mjs'
+import { judgmentStatus, splitStep } from './judgment.mjs'
 import { stepFiles } from './options.mjs'
 import { failGroups } from './summary.mjs'
 
@@ -15,6 +15,12 @@ const mtime = (f) => statSync(f, { throwIfNoEntry: false })?.mtimeMs ?? 0
 
 /** The owner's own words in a waiver: something in quotes. */
 export const hasOwnerWords = (why) => /["“][^"”]{2,}["”]/.test(String(why ?? ''))
+
+/**
+ * The rule concepts a part of a step answers for: a strict fail on a title rule does not hold back the thumbnail, which the
+ * owner picked first. A rule of another concept stays with the whole step.
+ */
+export const PART_CONCEPTS = { packaging: { thumbnail: ['thumbnails', 'style-brand'], title: ['titles'] } }
 
 /** The checklist ids of a step for this video, or null when the bank can't be read. */
 function wantedIds(step, { root, rulesDir }) {
@@ -46,9 +52,10 @@ export function rulesFile({ root, config, step }) {
  * files (a step with no options; a step with options goes by its judgment's stamp instead), a YouTuber rule failed, a waiver
  * without the owner's words, and the judgment's own problems. judgment: the judgmentStatus, or null for a step without options.
  */
-export function stepCheck({ root, config, step, rulesDir = RULES_DIR, foundationRoot }) {
+export function stepCheck({ root, config, step: name, rulesDir = RULES_DIR, foundationRoot }) {
+  const { step, part } = splitStep(name)
   const problems = []
-  const judgment = judgmentStatus({ root, config, step, foundationRoot, rulesDir })
+  const judgment = judgmentStatus({ root, config, step: name, foundationRoot, rulesDir })
   const want = wantedIds(step, { root, rulesDir })
   if (want && want.ids.length) {
     const file = rulesFile({ root, config, step })
@@ -65,7 +72,9 @@ export function stepCheck({ root, config, step, rulesDir = RULES_DIR, foundation
           const newer = stepFiles(step, { root, config, foundationRoot }).filter((f) => mtime(f) > mtime(file))
           if (newer.length) problems.push(`rules check is stale for ${step}: ${newer.map((f) => f.slice(root.length + 1) || f).join(', ')} changed after rules/${step}.json`)
         }
-        const g = failGroups(want.bank, entries.filter((e) => e?.id)).creator
+        const concepts = part ? PART_CONCEPTS[step]?.[part] : null
+        const ours = (e) => !concepts || concepts.includes(resolveId(want.bank, e.id)?.concept)
+        const g = failGroups(want.bank, entries.filter((e) => e?.id && ours(e))).creator
         if (g.failed.length) problems.push(`${g.failed.length} YouTuber rules failed for ${step} (${g.failed.map((f) => f.id).join(', ')}): fix them or get the owner's waiver, yt rules summary ${step}`)
         const bare = g.waived.filter((w) => !hasOwnerWords(w.why))
         if (bare.length) problems.push(`waived for ${step} without the owner's words in quotes (${bare.map((w) => w.id).join(', ')}): a waiver holds what the owner said`)

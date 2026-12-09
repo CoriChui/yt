@@ -15,12 +15,12 @@ const FIXTURE = ['--fixture', 'fixtures/pitch.json']
 const rules = (dir, ...args) => spawnSync(process.execPath, [yt, 'rules', 'judgment', 'packaging', ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '' } })
 
 /** The judge's scores for every option in the folder's candidates, then stamped by the tool. over(id) changes one entry. */
-function judge(dir, over = () => ({})) {
+function judge(dir, over = () => ({}), best = [{ options: ['title-2', 'thumbnail-1'], score: 8, why: 'the ring answers the question' }]) {
   const d = JSON.parse(readFileSync(join(dir, 'packaging', 'candidates.json'), 'utf8'))
   const ids = [...d.titles.map((_, k) => `title-${k + 1}`), ...d.thumbnails.map((_, k) => `thumbnail-${k + 1}`)]
   const options = ids.map((id, k) => ({ id, score: 9 - (k % 5), verdict: 'keep', fails: [], notes: [], why: `reason for ${id}`, ...over(id) }))
   mkdirSync(join(dir, 'judge'), { recursive: true })
-  writeFileSync(join(dir, 'judge', 'packaging.json'), JSON.stringify({ step: 'packaging', judge: { model: 'test-model', at: '2026-12-09T10:00:00.000Z' }, options, best: [{ options: ['title-2', 'thumbnail-1'], score: 8, why: 'the ring answers the question' }] }))
+  writeFileSync(join(dir, 'judge', 'packaging.json'), JSON.stringify({ step: 'packaging', judge: { model: 'test-model', at: '2026-12-09T10:00:00.000Z' }, options, best }))
   const r = rules(dir, '--stamp')
   assert.match(r.stdout + r.stderr, /stamped judge\/packaging\.json/, r.stdout + r.stderr)
   return dir
@@ -71,7 +71,17 @@ test('a pick prints with the owner\'s words', () => {
   d.thumbnails[1].moment = 'planned:both robots'
   const r = run(judge(withDoc(d)), ...FIXTURE)
   assert.equal(r.status, 0, r.stdout + r.stderr)
-  assert.match(r.stdout, /pick: title 2, thumbnail 1 \("the second, with the ring", 2026-11-16\)/)
+  assert.match(r.stdout, /pick: thumbnail 1, title 2 \("the second, with the ring", 2026-11-16\)/)
+  assert.ok(r.stdout.indexOf('thumbnails:') < r.stdout.indexOf('titles:'), 'the thumbnails print first')
+})
+
+test('the thumbnail pick before any title prints and passes', () => {
+  const d = doc({ titles: [], pick: { thumbnail: 1, words: 'the ring', date: '2026-12-09' } })
+  d.thumbnails[1].moment = 'planned:both robots'
+  const r = run(judge(withDoc(d), () => ({}), []), ...FIXTURE)
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.match(r.stdout, /titles: none yet; they are written after the thumbnail pick/)
+  assert.match(r.stdout, /pick: thumbnail 1, title not yet \("the ring", 2026-12-09\)/)
 })
 
 test('a problem is printed and exits 1', () => {

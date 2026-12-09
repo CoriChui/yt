@@ -16,22 +16,24 @@ import { beatHashes } from '../../roughcut/lib/cut-hash.mjs'
 import { motionListFor } from '../../roughcut/lib/shot-beats.mjs'
 import { coveredBy, silentLabels } from '../../voice/lib/draft.mjs'
 import { pickHow, videoStyle } from '../../voice/lib/styles.mjs'
-import { JUDGE_HOW, judgmentStatus } from '../../rules/lib/judgment.mjs'
+import { JUDGE_HOW, judgmentStatus, splitStep } from '../../rules/lib/judgment.mjs'
 import { flowOf } from './config.mjs'
 import { JUDGED, reopenUnruled } from './rules-check.mjs'
+import { LEGACY, settledBefore } from './legacy.mjs'
 import { RULES_DIR } from '../../rules/lib/bank.mjs'
 import { beatsSource, lastBuild, mtime, outliersText, outputOf, readJson, readPick, readText, recordedAt, recordedPlan, sha, stampOf } from './inputs.mjs'
 
 export const TITLES = {
-  start: 'start', hook: 'hook', candidates: 'title and thumbnail', brief: 'story brief', scenario: 'scenario', data: 'data check', record: 'recording',
+  start: 'start', thumbnail: 'thumbnail', title: 'title', hook: 'hook', brief: 'story brief', scenario: 'scenario', data: 'data check', record: 'recording',
   moments: 'moments', cut: 'cut', style: 'voice style', draft: 'voice draft', lines: 'voice lines', storyboard: 'storyboard', voice: 'voice', sound: 'music and effects',
   build: 'build and final watch', readings: 'readings',
 }
 /** The stages after which the owner clears the session (docs/how-to/follow-the-flow.md). */
 export const BOUNDARIES = ['storyboard', 'build']
 
-export const ORDER = ['start', 'hook', 'candidates', 'brief', 'scenario', 'data', 'record', 'moments', 'cut', 'style', 'draft', 'lines', 'storyboard', 'voice', 'sound', 'build', 'readings']
+export const ORDER = ['start', 'thumbnail', 'title', 'hook', 'brief', 'scenario', 'data', 'record', 'moments', 'cut', 'style', 'draft', 'lines', 'storyboard', 'voice', 'sound', 'build', 'readings']
 const DONE = new Set(['done', 'skipped'])
+
 
 /** An animated video plans its shots in a scenario (video.json scenario) and records nothing; voice.mode none has no voice. */
 export const scenarioOf = (config) => (typeof config?.scenario === 'string' && config.scenario ? config.scenario : null)
@@ -77,6 +79,9 @@ export function blankSections(text, template = readFileSync(join(FOUNDATION_ROOT
 /** The outliers the picked hook's facts point at, as ids. */
 const outlierRefs = (candidate) => arr(candidate?.facts).map((f) => /^o:(.+)$/.exec(String(f?.ref ?? ''))?.[1]).filter(Boolean)
 
+/** A pick of one part: a number from yt packaging candidates (older folders wrote the text). */
+const picked = (v) => v !== undefined && v !== null && v !== ''
+
 const READ = {
   start(c) {
     return c.config?.slug ? done('video.json is there') : missing('video.json has no slug', '/yt:start')
@@ -97,14 +102,20 @@ const READ = {
     return done(`picked: ${pick.id}`)
   },
 
-  candidates(c) {
-    const file = join(c.root, 'packaging', 'candidates.json')
-    const how = 'write packaging/candidates.json (docs/how-to/write-packaging-candidates.md)'
-    const doc = readJson(file)
-    if (!doc) return missing('no title and thumbnail candidates', how)
-    const why = staleWhy({ ...c, id: 'candidates', hash: c.hash, out: file, inputs: [join(c.root, 'hook', 'pick.json')], what: 'the hook pick' })
-    if (!doc.pick) return why ? stale(why, how) : owner('the owner picks the title and the thumbnail', 'show every candidate in full, then write the pick with the owner\'s words', { evidence: true })
-    return why ? stale(why, how) : done('picked')
+  thumbnail(c) {
+    const how = 'write the 3 thumbnail ideas in packaging/candidates.json (docs/how-to/make-the-thumbnail.md)'
+    const doc = readJson(join(c.root, 'packaging', 'candidates.json'))
+    if (!arr(doc?.thumbnails).length) return missing('no thumbnail ideas', how)
+    if (!picked(doc.pick?.thumbnail)) return owner('the owner picks the thumbnail', 'show every thumbnail in full with packaging/glance.png, then write pick.thumbnail with the owner\'s words', { evidence: true })
+    return done(`picked: thumbnail ${doc.pick.thumbnail}`)
+  },
+
+  title(c) {
+    const how = 'write the 10 titles in packaging/candidates.json, after the thumbnail pick (docs/how-to/write-packaging-candidates.md)'
+    const doc = readJson(join(c.root, 'packaging', 'candidates.json'))
+    if (!arr(doc?.titles).length) return missing('no title candidates', how)
+    if (!picked(doc.pick?.title)) return owner('the owner picks the title', 'show every title in full with its score beside the picked thumbnail, then write pick.title with the owner\'s words', { evidence: true })
+    return done(`picked: title ${doc.pick.title}`)
   },
 
   brief(c) {
@@ -337,7 +348,9 @@ function hashes(c) {
   const vf = v ? resolve(c.root, expandHome(v)) : null
   return {
     scenario: sha([pick, readText(join(c.root, 'brief.md')), scenarioOf(c.config) ? readText(resolve(c.root, scenarioOf(c.config))) : null]),
-    start: sha(c.config?.slug), hook: sha([c.config?.pitch?.id ?? null, sha(outliersText(c.root))]), candidates: sha(pick), brief: sha(pick),
+    start: sha(c.config?.slug), hook: sha([c.config?.pitch?.id ?? null, sha(outliersText(c.root))]), brief: sha(pick),
+    // the thumbnail and the title come before the hook, so they stand on the idea only; candidates is the old joined stage's
+    thumbnail: sha(['thumbnail', c.config?.pitch?.id ?? c.config?.slug ?? null]), title: sha(['title', c.config?.pitch?.id ?? c.config?.slug ?? null]), candidates: sha(pick),
     data: sha([pick, c.recorded ? text : c.beats.hash]), record: sha(pick), moments: sha(c.stop), cut: sha([c.stop, sha(readText(join(c.root, 'moments', 'moments.json')))]),
     style: sha(readJson(join(c.root, 'video.json'))?.voice?.style ?? null), draft: sha([facts, text]), lines: sha(readText(join(c.root, 'voice-draft.json'))), storyboard: c.beats.stamp ?? c.beats.hash,
     voice: sha([v ?? null, sha(readText(join(c.root, 'voice-draft.json')))]), sound: beatsOnly, build: sha([c.beats.stamp, vf, vf ? mtime(vf) : 0]), readings: sha(readText(join(c.root, 'measure', 'shipped.json'))),
@@ -361,11 +374,15 @@ export const RETRY_ONLY = new Set(['brief', 'data'])
 
 /** The stages that need the owner after two failed tries or a run at the wrong effort; skipped and accepted ones from the baseline. */
 function applyState(stage, { state, baseline }) {
-  if (arr(baseline?.skipped).includes(stage.id) && !stage.evidence && !DONE.has(stage.state)) return { ...stage, state: 'skipped', why: 'before the flow was switched on' }
-  if (!DONE.has(stage.state) && baseline?.settled?.[stage.id] === stage.hash) return { ...stage, state: 'done', by: 'agent', why: 'the video was exported before the flow was switched on' }
-  const said = state?.accepted?.[stage.id]
+  const was = LEGACY[stage.id]
+  const old = was ? { id: was, hash: stage.legacyHash } : null
+  const skippedIds = arr(baseline?.skipped)
+  if ((skippedIds.includes(stage.id) || (old && skippedIds.includes(old.id))) && !stage.evidence && !DONE.has(stage.state)) return { ...stage, state: 'skipped', why: 'before the flow was switched on' }
+  if (!DONE.has(stage.state) && settledBefore(stage, baseline)) return { ...stage, state: 'done', by: 'agent', why: 'the video was exported before the flow was switched on' }
+  const said = state?.accepted?.[stage.id] ?? (old && state?.accepted?.[old.id]?.hash === old.hash ? { ...state.accepted[old.id], hash: stage.hash } : undefined)
   if (!DONE.has(stage.state) && said?.hash === stage.hash && !RETRY_ONLY.has(stage.id)) return { ...stage, state: 'done', why: `the owner accepted it as it is (${stage.why})` }
-  if (['stale', 'missing'].includes(stage.state) && stage.evidence && baseline?.accepted?.[stage.id] === stage.hash) return { ...stage, state: 'done', why: `as it was when accepted (${stage.why})` }
+  const took = baseline?.accepted?.[stage.id] === stage.hash || (old && baseline?.accepted?.[old.id] === old.hash)
+  if (['stale', 'missing'].includes(stage.state) && stage.evidence && took) return { ...stage, state: 'done', why: `as it was when accepted (${stage.why})` }
   const m = state?.mismatch?.[stage.id]
   if (m) return asOf(stage, m.line ?? 'it ran at the wrong effort')
   const since = RETRY_ONLY.has(stage.id) ? Date.parse(said?.at ?? '') || 0 : 0
@@ -387,11 +404,11 @@ function judgedGate(id, s, c) {
     const j = judgmentStatus({ root: c.root, config: c.config, step, foundationRoot: c.foundationRoot })
     if (j.state === 'none' || (j.state === 'fresh' && !j.problems.length)) continue
     if (s.state === 'done' && j.state !== 'stale') continue
-    const how = j.state === 'fresh' ? `the yt:judge agent for the ${step} step drops or rewrites it` : (j.how ?? JUDGE_HOW(step))
+    const how = j.state === 'fresh' ? `the yt:judge agent for the ${j.step} step drops or rewrites it` : (j.how ?? JUDGE_HOW(step))
     return { ...s, state: j.state === 'missing' ? 'missing' : 'stale', by: 'agent', why: j.problems[0].replace(`: ${JUDGE_HOW(step)}`, ''), how, evidence: j.state === 'missing' ? s.evidence : true }
   }
   return s.state === 'owner' && JUDGED[id].some((step) => judgmentStatus({ root: c.root, config: c.config, step, foundationRoot: c.foundationRoot }).state === 'fresh')
-    ? { ...s, how: `${s.how ? `${s.how}; ` : ''}show every option in full with its score (yt rules judgment ${JUDGED[id].join(', ')})` }
+    ? { ...s, how: `${s.how ? `${s.how}; ` : ''}show every option in full with its score (yt rules judgment ${[...new Set(JUDGED[id].map((x) => splitStep(x).step))].join(', ')})` }
     : s
 }
 
@@ -424,7 +441,7 @@ export function readStages({ root, config, state = null, baseline = null, now = 
     } catch (e) {
       s = owner(e.message, 'fix the file', { broken: true })
     }
-    const stage = { id, title: TITLES[id], doneAt: null, ...s, hash: all[id] }
+    const stage = { id, title: TITLES[id], doneAt: null, ...s, hash: all[id], ...(LEGACY[id] ? { legacyHash: all[LEGACY[id]] } : {}) }
     const applied = applyState(stage, { state, baseline })
     return rulesDir ? reopenUnruled(applied, { root, config, rulesDir, foundationRoot, baseline }) : applied
   })
