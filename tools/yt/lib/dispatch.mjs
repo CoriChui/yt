@@ -24,6 +24,7 @@ export const TOOLS = {
   flow: 'flow/flow.mjs',
   freeze: 'capture/freeze.mjs',
   cut: 'roughcut/cut.mjs',
+  demand: 'demand/demand.mjs',
   doctor: 'doctor/doctor.mjs',
   draft: 'draft/draft.mjs',
   eval: 'eval/eval.mjs',
