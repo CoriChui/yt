@@ -61,13 +61,15 @@ function inside(root, rel, what) {
   return p
 }
 
-/** The full path of every part: { dir, rules, moves, patterns, lexicon, data, bank, research }. */
+/** The full path of every part: { dir, rules, moves, patterns, lexicon, data, bank, passages, calibration, research }. */
 export function styleFiles(style, { foundationRoot = FOUNDATION_ROOT, outputBase }) {
   const dir = dirOf(foundationRoot, style.id)
   const data = join(outputBase, STYLES_DIR, style.id)
   const out = { dir, data, research: join(data, 'research') }
   for (const part of PARTS) out[part] = style.files?.[part] ? inside(foundationRoot, style.files[part], `${style.id}: files.${part}`) : join(dir, FILE[part])
   out.bank = style.bank ? inside(outputBase, style.bank, `${style.id}: bank`) : join(data, 'bank.json')
+  out.calibration = join(data, 'calibration.json')
+  out.passages = style.passages ? inside(outputBase, style.passages, `${style.id}: passages`) : join(data, 'passages.json')
   return out
 }
 

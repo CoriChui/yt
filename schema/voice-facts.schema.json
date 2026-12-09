@@ -1,8 +1,38 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "voice-facts.json",
-  "description": "What a voice line may say, per beat label. A fact has a source. kind owner is the owner's own message, word for word, and the only ground for an \"I\" in the voice.",
+  "description": "What a voice line may say, per beat label, under mustSay the lines it must say, and under silent the beats that get no words. A fact has a source. kind owner is the owner's own message, word for word, and the only ground for an \"I\" in the voice.",
   "type": "object",
+  "properties": {
+    "mustSay": {
+      "type": "array",
+      "description": "Lines or points the owner approved that the voice must say. yt voice live tells the writer of the beat's moment, keeps them through every pass and fails when one is lost. exact: the words go in as written (compared without case and punctuation); otherwise the point must come across.",
+      "items": {
+        "type": "object",
+        "required": ["beat", "say", "source"],
+        "additionalProperties": false,
+        "properties": {
+          "beat": { "type": "string", "minLength": 1, "description": "The label of the beat it is said on." },
+          "say": { "type": "string", "minLength": 1 },
+          "exact": { "type": "boolean" },
+          "source": { "type": "string", "minLength": 1, "description": "Where the owner approved it, such as a decision id (D25)." }
+        }
+      }
+    },
+    "silent": {
+      "type": "array",
+      "description": "Beats left wordless on purpose (a pause, a montage, a tail). yt voice live ends the moment before each one and starts a new one after it, writes no words on it and never runs a line over it; lint, the pick page and the flow need no line for it. A must-say line on a silent beat is an error. Unlike ownSound, it changes nothing in the audio.",
+      "items": {
+        "type": "object",
+        "required": ["beat", "source"],
+        "additionalProperties": false,
+        "properties": {
+          "beat": { "type": "string", "minLength": 1, "description": "The label of the beat." },
+          "source": { "type": "string", "minLength": 1, "description": "Where it was decided, such as a decision id (D34) or a scenario shot id." }
+        }
+      }
+    }
+  },
   "additionalProperties": {
     "type": "array",
     "items": {

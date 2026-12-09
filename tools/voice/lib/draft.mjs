@@ -10,11 +10,19 @@ import { bannedIn, notShown, repeatedOpeners, scriptedIn, termsIn } from '../../
 import { findEmDashes } from '../../core/lib/text-rules.mjs'
 import { voiceRuns } from '../../roughcut/lib/voice-runs.mjs'
 import { bankParts } from './bank.mjs'
+import { numberFindings } from './numberlint.mjs'
+import { silentOf } from './sheet.mjs'
+import { codeContext, wordFindings } from './wordlint.mjs'
+import { fillerIn, spokenFindings, trackLines } from './spoken.mjs'
 
 /** `picked` when the owner kept the line the cut has; the line itself is in `edited`, so the pick never means an older wording. */
 export const NOW = 'now'
 /** `bank` on a version that is the owner's own draft with its grammar fixed: there is no bank line behind it. */
 export const OWN = 'owner'
+/** `bank` on a version written from a monologue: no phrase-bank key behind it, the wording came from the passages and the bank together. */
+export const MONO = 'monologue'
+/** `bank` and `template` on a version written live (yt voice live): no phrase-bank entry behind it, and it may cover several beats (`span`). */
+export const LIVE = 'live'
 
 const RUN = 8 // words in a row that count as copied
 const OPENERS = new Set(['look', 'okay', 'well'])
@@ -41,6 +49,10 @@ export function draftProblems(draft) {
     for (const v of b.versions) {
       if (ids.has(v.id)) out.push(`beat "${b.label}": version id "${v.id}" is used twice`)
       ids.add(v.id)
+    }
+    for (const v of b.versions) {
+      if (v.span && v.span[0] !== b.label) out.push(`beat "${b.label}": version "${v.id}" has a span that does not start with its own beat`)
+      if (v.span && new Set(v.span).size !== v.span.length) out.push(`beat "${b.label}": version "${v.id}" names a beat twice in its span`)
     }
     for (const v of b.versions) if (v.bank === OWN && !b.none?.comment) out.push(`beat "${b.label}": version "${v.id}" says it is the owner's own draft, and the beat has no comment from the owner`)
     if (b.suggest !== undefined && !b.versions.some((v) => v.id === b.suggest)) out.push(`beat "${b.label}": suggest "${b.suggest}" is not one of its versions`)
@@ -97,8 +109,63 @@ function copyIndex(bank) {
   return { runs, whole }
 }
 
+/** For the copy check against the passages: every run of RUN words, with its passage's id. */
+function passageRuns(passages) {
+  const runs = new Map()
+  for (const p of passages) {
+    const w = words(p.text)
+    for (let i = 0; i + RUN <= w.length; i++) runs.set(w.slice(i, i + RUN).join(' '), p.id)
+  }
+  return runs
+}
+
 /** The line the owner picked for a drafted beat, as edited, or undefined. */
 export const saidIn = (d) => (d.picked === undefined ? undefined : d.edited ?? d.versions.find((v) => v.id === d.picked)?.text)
+
+/**
+ * The beats a picked live line covers beyond its own: Map of label -> the label of the beat that holds the picked line. Those
+ * beats stay silent: the line runs on over them (a voiceSpan in the cut).
+ */
+export function coveredBy(draft) {
+  const out = new Map()
+  for (const d of draft.beats) {
+    const v = d.picked === undefined ? null : d.versions.find((x) => x.id === d.picked)
+    for (const l of v?.span?.slice(1) ?? []) out.set(l, d.label)
+  }
+  return out
+}
+
+/**
+ * The beats the draft leaves silent on purpose: a beat with no version, no pick and no owner's comment, that no version's span
+ * runs over (the beats under a live line's span get an empty entry too, and those are not silent on purpose).
+ */
+export function draftSilent(draft) {
+  const beats = Array.isArray(draft?.beats) ? draft.beats.filter((d) => d && typeof d === 'object') : []
+  const offered = new Set(beats.flatMap((d) => (Array.isArray(d.versions) ? d.versions : []).flatMap((v) => (Array.isArray(v?.span) ? v.span : []).slice(1))))
+  return new Set(beats.filter((d) => Array.isArray(d.versions) && !d.versions.length && d.picked === undefined && d.edited === undefined && !d.none && !offered.has(d.label)).map((d) => d.label))
+}
+
+/** Every beat left silent on purpose: Map of label -> where it was decided (the facts' source, or "the draft"). facts: voice-facts.json. */
+export function silentLabels({ draft = null, facts = null } = {}) {
+  const out = new Map(silentOf(facts).map((x) => [x.beat, x.source]))
+  for (const l of draft ? draftSilent(draft) : []) if (!out.has(l)) out.set(l, 'the draft')
+  return out
+}
+
+/**
+ * The room a version has: the beat itself, or for a live line over several beats the total of their lengths, the words that
+ * fit in it, what is on screen in all of them and the facts of all of them. byLabel: Map of label -> sheetBeats entry.
+ * Returns { beat, missing: [labels the cut doesn't have] }.
+ */
+export function roomFor(b, v, byLabel) {
+  if (!v?.span || v.span.length < 2) return { beat: b, missing: [] }
+  const list = v.span.map((l) => byLabel.get(l))
+  const missing = v.span.filter((l, i) => !list[i])
+  const have = list.filter(Boolean)
+  const sec = have.reduce((a, x) => a + (x.len ?? x.sec), 0)
+  const rate = b.wps ?? (b.sec > 0 ? b.maxWords / b.sec : 0)
+  return { beat: { ...b, sec, maxWords: Math.floor(sec * rate + 1e-6), picture: have.map((x) => x.picture).join(' '), facts: have.flatMap((x) => x.facts) }, missing }
+}
 
 /** What any one line is checked for, wherever it comes from: how it sounds, the video's names, the things the shot lacks. */
 export function lineWarnings(text, { speech, terms, picture = '' } = {}) {
@@ -113,16 +180,20 @@ export function lineWarnings(text, { speech, terms, picture = '' } = {}) {
 const openers = (text) => sentences(text).map((s) => (LEAD_INS.has(s[0]) ? s[1] : s[0])).filter((w) => OPENERS.has(w)).length
 
 /** [{ id, beat, version, detail }]. bank null skips the bank checks and says so once. beats: sheetBeats. */
-export function lintDraft({ draft, beats, bank, opening, ear = {}, speech, terms }) {
+export function lintDraft({ draft, beats, bank, opening, ear = {}, speech, terms, spoken = null, passages = null }) {
   const out = []
   const add = (id, beat, version, detail) => out.push({ id, beat, version, detail })
   const byLabel = new Map(beats.map((b) => [b.label, b]))
   const index = bank ? copyIndex(bank) : null
   const keys = new Set((bank ?? []).map((e) => e.key))
+  const lifted = passages ? passageRuns(passages) : null
+  const codes = codeContext(beats.flatMap((b) => (b.facts ?? []).map((f) => f.text)), terms)
   if (!bank) add('bank-missing', null, null, 'no phrase bank here: the copy, key and full-read checks were skipped')
   else {
     const missing = bankParts(bank).filter((p) => !draft.bankRead.includes(p.code)).map((p) => p.n)
-    if (missing.length) add('bank-not-read', null, null, `the draft has no code for part${missing.length > 1 ? 's' : ''} ${missing.join(', ')} of the bank, so it was not read whole, or the bank changed since`)
+    // a draft of live lines only never read the bank
+    const liveOnly = draft.beats.some((d) => d.versions.length) && draft.beats.every((d) => d.versions.every((v) => v.bank === LIVE))
+    if (missing.length && !liveOnly) add('bank-not-read', null, null, `the draft has no code for part${missing.length > 1 ? 's' : ''} ${missing.join(', ')} of the bank, so it was not read whole, or the bank changed since`)
   }
 
   // what any line is checked for, the writer's or the owner's edit
@@ -133,6 +204,10 @@ export function lintDraft({ draft, beats, bank, opening, ear = {}, speech, terms
     if (time) add('time-word', b.label, id, `"${time[0]}"`)
     for (const s of bannedIn(t, opening)) add('stock', b.label, id, `"${s}"`)
     if (findEmDashes(t).length) add('em-dash', b.label, id, 'has an em-dash')
+    const um = fillerIn(t)
+    if (um) add('filler', b.label, id, `"${um}" is never scripted; the creators cut most of them, so say it without`)
+    for (const n of numberFindings(t)) add(n.id, b.label, id, n.detail)
+    for (const w of wordFindings(t, { codes })) add(w.id, b.label, id, w.detail)
     for (const p of earLine(t, ear)) add(p.id, b.label, id, p.detail)
     for (const w of lineWarnings(t, { speech, terms, picture: b.picture })) add(w.id, b.label, id, w.detail)
   }
@@ -143,14 +218,27 @@ export function lintDraft({ draft, beats, bank, opening, ear = {}, speech, terms
       add('beat-gone', d.label, null, 'the cut has no beat with this label')
       continue
     }
-    const known = new Set(b.facts.map((f) => f.id))
     for (const v of d.versions) {
-      text(b, v.id, v.text)
+      const { beat: room, missing } = roomFor(b, v, byLabel)
+      for (const l of missing) add('beat-gone', b.label, v.id, `its span has "${l}", which the cut doesn't have`)
+      if (b.silent) add('silent-line', b.label, v.id, `the beat is silent on purpose (${b.silent}), and this version gives it words`)
+      for (const l of (v.span ?? []).slice(1)) if (byLabel.get(l)?.silent) add('span-silent', b.label, v.id, `its span runs over "${l}", which is silent on purpose (${byLabel.get(l).silent})`)
+      const known = new Set(room.facts.map((f) => f.id))
+      text(room, v.id, v.text)
       if (v.bank === OWN) continue
       if (!v.facts.length) add('no-fact', b.label, v.id, 'no fact is listed')
       for (const f of v.facts) if (!known.has(f)) add('unknown-fact', b.label, v.id, `"${f}" is not a fact of this beat`)
+      if (lifted) {
+        const w = words(v.text)
+        for (let i = 0; i + RUN <= w.length; i++) {
+          const run = w.slice(i, i + RUN).join(' ')
+          if (!lifted.has(run)) continue
+          add('copied-passage', b.label, v.id, `"${run}" is in passage ${lifted.get(run)}`)
+          break
+        }
+      }
       if (!index) continue
-      if (!keys.has(v.bank)) add('unknown-bank', b.label, v.id, `"${v.bank}" is not in the bank`)
+      if (v.bank !== MONO && v.bank !== LIVE && !keys.has(v.bank)) add('unknown-bank', b.label, v.id, `"${v.bank}" is not in the bank`)
       const w = words(v.text)
       for (let i = 0; i + RUN <= w.length; i++) {
         const run = w.slice(i, i + RUN).join(' ')
@@ -161,7 +249,7 @@ export function lintDraft({ draft, beats, bank, opening, ear = {}, speech, terms
       for (const s of pieces(v.text)) if (index.whole.has(s)) add('copied-sentence', b.label, v.id, `"${s}" is a whole sentence of ${index.whole.get(s)}`)
     }
     if (d.picked === undefined) continue
-    if (d.edited !== undefined) text(b, d.picked, d.edited)
+    if (d.edited !== undefined) text(roomFor(b, d.versions.find((v) => v.id === d.picked), byLabel).beat, d.picked, d.edited)
     const said = saidIn(d) ?? ''
     const hole = said.match(PLACEHOLDER)
     if (hole) add('placeholder', b.label, d.picked, `${hole[0]} still needs the owner's answer`)
@@ -176,8 +264,8 @@ export function lintDraft({ draft, beats, bank, opening, ear = {}, speech, terms
     }
   }
 
-  const drafted = new Set(draft.beats.map((d) => d.label))
-  for (const b of beats) if (!b.ownSound && !b.covered && !drafted.has(b.label)) add('beat-missing', b.label, null, 'the draft has nothing for this beat')
+  const drafted = new Set([...draft.beats.map((d) => d.label), ...draft.beats.flatMap((d) => d.versions.flatMap((v) => v.span ?? []))])
+  for (const b of beats) if (!b.ownSound && !b.covered && !b.silent && !drafted.has(b.label)) add('beat-missing', b.label, null, 'the draft has nothing for this beat')
 
   // openers: over any ten beats in a row of the cut, in the lines the owner picked (as edited) and in each version letter
   const picked = (d) => {
@@ -206,6 +294,7 @@ export function lintDraft({ draft, beats, bank, opening, ear = {}, speech, terms
       add('opener', x.label, x.id, `"look", "okay" or "well" opens more than ${OPENER_MAX} sentences in ten beats`)
     })
   }
+  if (spoken) for (const w of spokenFindings(trackLines(draft, beats), spoken)) add(w.id, w.beat, w.version, w.detail)
   return out
 }
 
