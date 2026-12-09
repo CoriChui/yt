@@ -96,6 +96,24 @@ export function readLog(file) {
   return { prompt, effort, model }
 }
 
+/** Which of our agents just ended, and when it started (ms, or null): { agent, startedAt }, or null when it is none of ours. */
+export function stoppedAgent(input, dir = AGENTS) {
+  const log = input?.agent_transcript_path ?? null
+  let meta = null
+  try {
+    meta = JSON.parse(readFileSync(String(log).replace(/\.jsonl$/, '.meta.json'), 'utf8'))
+  } catch { /* older runs have none */ }
+  const type = meta?.spawnedAgentType ?? meta?.agentType ?? input?.agent_type ?? null
+  const agent = ownType(type) ?? ownType(input?.agent_type) ?? actsAs(readLog(log).prompt, dir)
+  if (!agent) return null
+  let startedAt = null
+  if (log && existsSync(log)) {
+    const first = parse(part(log, HEAD_BYTES, false).split('\n')[0])
+    startedAt = Date.parse(first?.timestamp ?? '') || null
+  }
+  return { agent, startedAt }
+}
+
 /**
  * A finished agent against its file, from the stop hook's input: { agent, stage, known, ok, line }, or null when it is none of
  * ours. known: the effort was found somewhere. line: the one sentence to say, null when all is right. Without an effort only

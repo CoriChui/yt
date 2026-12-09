@@ -20,6 +20,7 @@ const ALIASES = {
   'hook: raw folders': [decide[0], 'rawDirs'],
   'hook: visible browser': [decide[0], 'visible browser'],
   'hook: uploads denied': [decide[0], 'denyCommands'],
+  'hook: publish denied': [decide[0], 'denyCommands'],
   'git push asks': [decide[0], 'push'],
   'hook: heavy jobs while recording': [decide[0], 'heavyCommands'],
   'hook: agent context': ['hooks/lib/agent-context.mjs', 'WARN_AT'],
@@ -105,7 +106,7 @@ test('the resolver refuses what does not exist', () => {
 })
 
 test('the resolver accepts the forms AGENTS.md uses', () => {
-  for (const b of ['yt cut lint, preview and timeline', 'yt build: honesty, line vs picture', 'QA loudness step', '/yt:hook', 'commit hook, yt doctor', 'hook: uploads denied, git push asks', 'yt packaging check, QA privacy']) {
+  for (const b of ['yt cut lint, preview and timeline', 'yt build: honesty, line vs picture', 'QA loudness step', '/yt:hook', 'commit hook, yt doctor', 'hook: publish denied, git push asks', 'yt packaging check, QA privacy']) {
     assert.equal(resolves(b), true, b)
   }
 })

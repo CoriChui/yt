@@ -61,3 +61,17 @@ test('lerp is a straight line between its ends, clamped on both sides', () => {
     assert.ok(Math.abs(lerp(t, a, b, from, to) - (from + (to - from) * k)) < 1e-12)
   }
 })
+
+test('EASE.expo is easeOutExpo: 0 at 0, 1 at 1, rising, most of the move done by the middle', () => {
+  assert.equal(typeof EASE.expo, 'function')
+  assert.equal(EASE.expo(0), 0)
+  assert.equal(EASE.expo(1), 1)
+  assert.ok(EASE.expo(0.5) > 0.9, `at 0.5 it is ${EASE.expo(0.5)}`)
+  assert.ok(Math.abs(EASE.expo(0.25) - (1 - Math.pow(2, -2.5))) < 1e-12)
+  let prev = 0
+  for (let i = 1; i <= 1000; i++) {
+    const y = EASE.expo(i / 1000)
+    assert.ok(y >= prev && y <= 1, `at ${i / 1000} gives ${y}`)
+    prev = y
+  }
+})

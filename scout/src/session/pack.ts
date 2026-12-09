@@ -13,6 +13,7 @@ import { queryPitches } from '../pitch/store.js';
 import { latestVerdicts } from './verdicts.js';
 import { eventsLine } from '../events/events.js';
 import { packagingOutliers } from './outliers.js';
+import { packagingWins, winsPackLines } from './wins.js';
 import { latestSweep, sweepBreakouts, type Breakout } from './sweep.js';
 import { activeChannel } from '../channel.js';
 import { loadIdeaConfig } from '../idea/config.js';
@@ -238,6 +239,8 @@ export function buildPack(now: Date): string {
     const from = o.queries.length ? ` · from "${oneLine(o.queries.join('; '), 50)}"` : '';
     return `- o:${o.id} · ${oneLine(o.channel, 40)}: ${oneLine(o.title, 90)} · ${n(o.views)} views · ${o.score.toFixed(1)}x usual · ${o.uploadDate ?? 'date unknown'}${from}`;
   }), 'none yet (run just find-outliers "<search>")'));
+
+  out.push(...section('Packaging changes', winsPackLines(packagingWins(now)), 'none yet: needs a tracked video whose title or thumbnail changed, with 3 readings on each side (just wins)'));
 
   let releases = 0;
   const rising = risingSignals(now, 200)

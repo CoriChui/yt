@@ -13,6 +13,7 @@ import { importOutliers } from './session/outliers.js';
 import { linkShipped } from './session/shipped.js';
 import { findOutliers } from './session/finder.js';
 import { runSweep } from './session/sweep.js';
+import { packagingWins, winsReport } from './session/wins.js';
 import { serveParent } from './yt/broker.js';
 import { basename, dirname, resolve } from 'node:path';
 import { execFile } from 'node:child_process';
@@ -122,6 +123,15 @@ async function session(): Promise<boolean> {
       if (!id || !video) throw new Error('usage: --shipped <pitch-id> <video id or link>');
       const p = linkShipped(id, video);
       console.log(`shipped: ${p.title} -> ${p.videoId}`);
+    });
+    return true;
+  }
+  if (has('--wins')) {
+    await command(() => {
+      const [days] = has('--days') ? after('--days') : [];
+      if (has('--days') && !(Number(days) > 0)) throw new Error('usage: --wins [--days <n>] [--json]');
+      const rows = packagingWins(now, { sinceDays: days ? Number(days) : undefined });
+      process.stdout.write(has('--json') ? `${JSON.stringify(rows, null, 2)}\n` : winsReport(rows, now));
     });
     return true;
   }

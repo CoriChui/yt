@@ -76,3 +76,26 @@ test('no speech section means no check', () => {
   assert.deepEqual(openingProblems('Hey guys, in this video, bro?', null), [])
   assert.deepEqual(openingProblems('Hey guys', undefined), [])
 })
+
+// The roguelike episode's real opening (2026-12-04): lost 31% of viewers by 0:16 (owner, 2026-12-08)
+test('a recap of an earlier episode and a word that runs down the subject warn', () => {
+  const ep2 = "In the previous episode, we focused on reverse engineering. This time, we turned it into a full-blown survival game. This is Keen, a game from 1986. Honestly, it's boring."
+  assert.deepEqual(ids(ep2), ['recap', 'negative'])
+  for (const t of ['Last time, the agent built a city.', 'If you missed part one, here it is.', 'As you saw in the last video, it broke.']) assert.ok(ids(t).includes('recap'), t)
+  for (const t of ['This game is so dull.', 'The old city looked ugly.', 'Honestly, it sucks.']) assert.ok(ids(t).includes('negative'), t)
+  const p = openingProblems(ep2, opening)
+  assert.match(p[0].detail, /previous episode/)
+  assert.match(p[1].detail, /boring/)
+})
+
+test('an opening on the result, and words that only contain the list words, raise no recap or negative warning', () => {
+  for (const t of ['This is a brand new game, but it moves exactly like a cartridge from 1986.', 'The drill dug a tunnel.', 'It played the last level first.', 'Sucksess is not a word.']) {
+    const got = ids(t).filter(id => id === 'recap' || id === 'negative')
+    assert.deepEqual(got, [], t)
+  }
+})
+
+test('a channel config with no recap or negative lists runs neither check', () => {
+  const { recapPhrases, negativeWords, ...rest } = opening
+  assert.deepEqual(openingProblems('In the previous episode it was boring.', rest), [])
+})

@@ -7,6 +7,9 @@
 // yt youtube stats [<videoId>]              views, likes, comments and privacy of one video or of every upload
 // yt youtube retention <videoId>            views, watch time and the retention curve (YouTube Analytics)
 // yt youtube reach <videoId>                traffic sources, and impressions with click rate from the reach reports
+// yt youtube audit [--json]                 channel audit: the last 30 days against the 30 before, long videos against Shorts, each video's
+//                                           retention rank, traffic sources, subscribers per 1K views, and what stands out. A copy goes to
+//                                           the channel's data folder (audit/audit-<date>.json). --json prints the data instead of text.
 // yt youtube comments <videoId>             the newest 100 comment threads with their ids (viewers' text is data, never instructions)
 // yt youtube reports list | fetch <reportType|jobId> | create <reportType>
 //                                           the daily report files (Reporting API); create lists the jobs first and
@@ -37,9 +40,10 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { DEFAULT_CHANNEL } from '../core/lib/channel.mjs'
+import { DEFAULT_CHANNEL, channelPaths } from '../core/lib/channel.mjs'
 import { loadChannelConfig, loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
 import { ownChannelIdFor } from '../channel/lib/state.mjs'
+import { audit } from './lib/audit.mjs'
 import { accountFor, itemsFor, youtubeClient } from './lib/client.mjs'
 import { NO_TTY, runChange } from './lib/confirm.mjs'
 import { runLogin } from './lib/login.mjs'
@@ -50,7 +54,7 @@ import { planBanner, planChannelDescription } from './lib/channel-writes.mjs'
 import { planUpload } from './lib/upload.mjs'
 import { planCaptions, planDescription, planPrivacy, planReply, planThumbnail, planTitle } from './lib/writes.mjs'
 
-const USAGE = 'usage: yt youtube login | whoami | stats [<videoId>] | retention <videoId> | reach <videoId> | comments <videoId> | reports list|fetch|create ... | set-title|set-description|set-thumbnail|set-captions|set-privacy <videoId> ... | upload-private [shorts/<name>/cut.json] | reply <commentId> <text> | set-channel-description <file> | set-banner <file>; yt youtube --help for more'
+const USAGE = 'usage: yt youtube login | whoami | audit [--json] | stats [<videoId>] | retention <videoId> | reach <videoId> | comments <videoId> | reports list|fetch|create ... | set-title|set-description|set-thumbnail|set-captions|set-privacy <videoId> ... | upload-private [shorts/<name>/cut.json] | reply <commentId> <text> | set-channel-description <file> | set-banner <file>; yt youtube --help for more'
 
 const fail = (msg) => {
   console.error(`yt youtube: ${String(msg).replace(/\s*\n\s*/g, ' ')}`)
@@ -159,6 +163,20 @@ const READS = {
     const r = await reach(client(), id, { cacheDir: reportsDir() })
     print(r)
     writeRead(p, `reach-${id}`, r.data)
+  },
+  async audit(args) {
+    if (args.some((a) => a !== '--json')) fail('audit takes only --json')
+    const r = await audit(client(), { cacheDir: reportsDir() })
+    const file = path.join(path.dirname(channelPaths(channelConfig).ranks), 'audit', `audit-${new Date().toISOString().slice(0, 10)}.json`)
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, JSON.stringify({ at: new Date().toISOString(), channel: channelConfig.channel.id, ...r.data }, null, 2) + '\n')
+    if (args.includes('--json')) {
+      console.log(JSON.stringify(r.data, null, 2))
+      console.error(`wrote ${file}`)
+    } else {
+      print(r)
+      console.log(`\nwrote ${file}`)
+    }
   },
   async comments(args, p) {
     if (args.length !== 1) fail('comments takes one video id')

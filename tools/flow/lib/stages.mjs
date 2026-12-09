@@ -14,24 +14,28 @@ import { LABELS, WINDOW_HOURS } from '../../measure/lib/retention.mjs'
 import { approvalStatus, readSheetRecord, sheetRecordFile } from '../../storyboard/lib/approval.mjs'
 import { beatHashes } from '../../roughcut/lib/cut-hash.mjs'
 import { motionListFor } from '../../roughcut/lib/shot-beats.mjs'
+import { coveredBy, silentLabels } from '../../voice/lib/draft.mjs'
+import { pickHow, videoStyle } from '../../voice/lib/styles.mjs'
+import { JUDGE_HOW, judgmentStatus } from '../../rules/lib/judgment.mjs'
 import { flowOf } from './config.mjs'
+import { JUDGED } from './rules-check.mjs'
 import { beatsSource, lastBuild, mtime, outliersText, outputOf, readJson, readPick, readText, recordedAt, recordedPlan, sha, stampOf } from './inputs.mjs'
 
 export const TITLES = {
   start: 'start', hook: 'hook', candidates: 'title and thumbnail', brief: 'story brief', scenario: 'scenario', data: 'data check', record: 'recording',
-  moments: 'moments', cut: 'cut', draft: 'voice draft', lines: 'voice lines', storyboard: 'storyboard', voice: 'voice', sound: 'music and effects',
+  moments: 'moments', cut: 'cut', style: 'voice style', draft: 'voice draft', lines: 'voice lines', storyboard: 'storyboard', voice: 'voice', sound: 'music and effects',
   build: 'build and final watch', readings: 'readings',
 }
 /** The stages after which the owner clears the session (docs/how-to/follow-the-flow.md). */
 export const BOUNDARIES = ['storyboard', 'build']
 
-export const ORDER = ['start', 'hook', 'candidates', 'brief', 'scenario', 'data', 'record', 'moments', 'cut', 'draft', 'lines', 'storyboard', 'voice', 'sound', 'build', 'readings']
+export const ORDER = ['start', 'hook', 'candidates', 'brief', 'scenario', 'data', 'record', 'moments', 'cut', 'style', 'draft', 'lines', 'storyboard', 'voice', 'sound', 'build', 'readings']
 const DONE = new Set(['done', 'skipped'])
 
 /** An animated video plans its shots in a scenario (video.json scenario) and records nothing; voice.mode none has no voice. */
 export const scenarioOf = (config) => (typeof config?.scenario === 'string' && config.scenario ? config.scenario : null)
 const ANIMATED_SKIP = ['record', 'moments']
-const VOICELESS_SKIP = ['draft', 'lines', 'voice']
+const VOICELESS_SKIP = ['style', 'draft', 'lines', 'voice']
 
 const done = (why, more = {}) => ({ state: 'done', why, by: 'agent', how: '', evidence: true, ...more })
 const missing = (why, how, more = {}) => ({ state: 'missing', why, by: 'agent', how, evidence: false, ...more })
@@ -178,6 +182,15 @@ const READ = {
     return missing(c.beats.kind === 'planned' ? 'the beats are planned, there is no cut of the recording yet' : 'cut.json has no beats', how)
   },
 
+  style(c) {
+    const s = videoStyle({ root: c.root, config: c.config, foundationRoot: c.foundationRoot })
+    const how = pickHow(c.foundationRoot)
+    if (s.source === 'picked') return done(`picked: ${s.id}`)
+    if (s.source === 'unknown') return owner(`voice.style "${s.id}" is not a style here`, how, { evidence: true })
+    if (s.source === 'before') return done(s.style ? `no style picked; it reads as ${s.id}, the channel's style from before styles` : 'no style picked; drafted before styles, with the channel\'s own voice files')
+    return owner('the owner picks a voice style', how)
+  },
+
   draft(c) {
     const { beats } = c.beats
     const factsFile = join(c.root, 'voice-facts.json')
@@ -194,15 +207,17 @@ const READ = {
     const how = 'the yt:script-writer agent (docs/how-to/draft-the-voice.md)'
     const labels = beats.map((b) => b.label)
     if (!facts || typeof facts !== 'object' || !Object.keys(facts).length) return missing('no voice-facts.json, so nothing a line may say', 'write voice-facts.json from the record (docs/how-to/draft-the-voice.md), then the yt:script-writer agent')
-    const orphan = Object.keys(facts).filter((l) => !labels.includes(l))
-    const bare = beats.filter((b) => !b.quiet && !arr(facts[b.label]).length).map((b) => b.label)
+    const orphan = Object.keys(facts).filter((l) => l !== 'mustSay' && l !== 'silent' && !labels.includes(l))
+    const draft = readJson(draftFile)
+    // a beat left silent on purpose (the facts' silent list, or an empty entry in the draft no span runs over) needs no facts and no line
+    const silent = silentLabels({ draft: arr(draft?.beats).length ? draft : null, facts })
+    const bare = beats.filter((b) => !b.quiet && !silent.has(b.label) && !arr(facts[b.label]).length).map((b) => b.label)
     const about = [orphan.length ? `facts with no beat: ${list(orphan)}` : '', bare.length ? `beats with no facts: ${list(bare)}` : ''].filter(Boolean).join('; ')
     const say = (t) => (about ? `${t}; ${about}` : t)
-    const draft = readJson(draftFile)
     if (!draft) return missing(say('no voice draft'), how)
     const drafted = arr(draft.beats).map((b) => b.label)
     const gone = drafted.filter((l) => !labels.includes(l))
-    const bareDraft = beats.filter((b) => !b.quiet && !drafted.includes(b.label)).map((b) => b.label)
+    const bareDraft = beats.filter((b) => !b.quiet && !silent.has(b.label) && !drafted.includes(b.label)).map((b) => b.label)
     if (gone.length || bareDraft.length) {
       const bits = [gone.length ? `drafted for a beat that is gone: ${list(gone)}` : '', bareDraft.length ? `no draft: ${list(bareDraft)}` : ''].filter(Boolean)
       return stale(say(bits.join('; ')), how)
@@ -216,7 +231,10 @@ const READ = {
     if (isFree(c.config)) return done('a talked-over video has no lines to pick')
     const draft = readJson(join(c.root, 'voice-draft.json'))
     if (!arr(draft?.beats).length) return owner('no lines to pick yet', '')
-    const open = arr(draft.beats).filter((b) => b.picked === undefined && b.edited === undefined).map((b) => b.label)
+    const covered = coveredBy(draft)
+    const facts = readJson(join(c.root, 'voice-facts.json'))
+    const silent = silentLabels({ draft, facts: facts && typeof facts === 'object' ? facts : null })
+    const open = arr(draft.beats).filter((b) => b.picked === undefined && b.edited === undefined && !covered.has(b.label) && !silent.has(b.label)).map((b) => b.label)
     const noneOf = arr(draft.beats).filter((b) => open.includes(b.label) && b.none && !b.none.answered).map((b) => b.label)
     if (open.length && noneOf.length === open.length) return missing(`the owner took no version for ${list(noneOf, 3)}`, 'the yt:script-writer agent writes new versions from their comments (docs/how-to/draft-the-voice.md)', { evidence: true })
     if (open.length) return owner(`${open.length} of ${draft.beats.length} lines not picked: ${list(open, 3)}`, 'yt voice pick, and give the owner the page link', { evidence: true })
@@ -320,7 +338,7 @@ function hashes(c) {
     scenario: sha([pick, readText(join(c.root, 'brief.md')), scenarioOf(c.config) ? readText(resolve(c.root, scenarioOf(c.config))) : null]),
     start: sha(c.config?.slug), hook: sha([c.config?.pitch?.id ?? null, sha(outliersText(c.root))]), candidates: sha(pick), brief: sha(pick),
     data: sha([pick, c.recorded ? text : c.beats.hash]), record: sha(pick), moments: sha(c.stop), cut: sha([c.stop, sha(readText(join(c.root, 'moments', 'moments.json')))]),
-    draft: sha([facts, text]), lines: sha(readText(join(c.root, 'voice-draft.json'))), storyboard: c.beats.stamp ?? c.beats.hash,
+    style: sha(readJson(join(c.root, 'video.json'))?.voice?.style ?? null), draft: sha([facts, text]), lines: sha(readText(join(c.root, 'voice-draft.json'))), storyboard: c.beats.stamp ?? c.beats.hash,
     voice: sha([v ?? null, sha(readText(join(c.root, 'voice-draft.json')))]), sound: beatsOnly, build: sha([c.beats.stamp, vf, vf ? mtime(vf) : 0]), readings: sha(readText(join(c.root, 'measure', 'shipped.json'))),
   }
 }
@@ -357,9 +375,28 @@ function applyState(stage, { state, baseline }) {
   return stage
 }
 
+/**
+ * The judge comes before the owner: a stage waiting for the owner's pick waits for the judge's scores first, and a stage
+ * whose options changed after judging (a rewrite, a re-pointed ref after recording) is stale. A stage picked before the
+ * judge existed, with no judgment at all, stays as it is; yt flow end and accept still ask for one.
+ */
+function judgedGate(id, s, c) {
+  if (!JUDGED[id] || s.broken || !['owner', 'done'].includes(s.state)) return s
+  for (const step of JUDGED[id]) {
+    const j = judgmentStatus({ root: c.root, config: c.config, step, foundationRoot: c.foundationRoot })
+    if (j.state === 'none' || (j.state === 'fresh' && !j.problems.length)) continue
+    if (s.state === 'done' && j.state !== 'stale') continue
+    const how = j.state === 'fresh' ? `the yt:judge agent for the ${step} step drops or rewrites it` : JUDGE_HOW(step)
+    return { ...s, state: j.state === 'missing' ? 'missing' : 'stale', by: 'agent', why: j.problems[0].replace(`: ${JUDGE_HOW(step)}`, ''), how, evidence: j.state === 'missing' ? s.evidence : true }
+  }
+  return s.state === 'owner' && JUDGED[id].some((step) => judgmentStatus({ root: c.root, config: c.config, step, foundationRoot: c.foundationRoot }).state === 'fresh')
+    ? { ...s, how: `${s.how ? `${s.how}; ` : ''}show every option in full with its score (yt rules judgment ${JUDGED[id].join(', ')})` }
+    : s
+}
+
 /** Every stage in order. Never throws: a file that cannot be read makes its stage the owner's, with the file named. */
-export function readStages({ root, config, state = null, baseline = null, now = Date.now() }) {
-  const c = { root, config, state, now, output: outputOf(root, config), stop: recordedAt(root, config), recorded: recordedPlan(root, config) }
+export function readStages({ root, config, state = null, baseline = null, now = Date.now(), foundationRoot = FOUNDATION_ROOT }) {
+  const c = { root, config, state, now, foundationRoot, output: outputOf(root, config), stop: recordedAt(root, config), recorded: recordedPlan(root, config) }
   const bad = {}
   const safe = (id, fn, other) => {
     try { return fn() } catch (e) { bad[id] = e.message; return other }
@@ -371,8 +408,8 @@ export function readStages({ root, config, state = null, baseline = null, now = 
   const all = hashes(c)
   let order = ORDER
   if (c.beats.kind === 'planned' && (!isFree(config) || c.conflict)) {
-    const rest = ORDER.filter((id) => id !== 'draft' && id !== 'lines')
-    rest.splice(rest.indexOf('record'), 0, 'draft', 'lines')
+    const rest = ORDER.filter((id) => !['style', 'draft', 'lines'].includes(id))
+    rest.splice(rest.indexOf('record'), 0, 'style', 'draft', 'lines')
     order = rest
   }
   if (scenarioOf(config)) order = order.filter((id) => !ANIMATED_SKIP.includes(id))
@@ -381,7 +418,7 @@ export function readStages({ root, config, state = null, baseline = null, now = 
   return order.map((id) => {
     let s
     try {
-      s = bad[id] ? owner(bad[id], 'fix the file', { broken: true }) : READ[id]({ ...c, hash: all[id] })
+      s = bad[id] ? owner(bad[id], 'fix the file', { broken: true }) : judgedGate(id, READ[id]({ ...c, hash: all[id] }), c)
     } catch (e) {
       s = owner(e.message, 'fix the file', { broken: true })
     }

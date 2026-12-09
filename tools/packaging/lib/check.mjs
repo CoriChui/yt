@@ -46,7 +46,7 @@ const inside = (p, dir) => p === dir || p.startsWith(dir + path.sep);
 /** The owner's private words (packaging.privacyWordsFile, a file outside any repo): { words, problem }. */
 export function privacyWords(config, { root, foundation = FOUNDATION_ROOT }) {
   const f = config.packaging?.privacyWordsFile;
-  if (!f) return { words: [], problem: 'packaging.privacyWordsFile is not set: point it at your list of private words (a file outside the repo) so the check can look for them' };
+  if (!f) return { words: [], problem: null };   // owner 2026-12-08: the private-words list is optional; no list, no check
   const p = path.resolve(root, expandHome(f));
   if (inside(p, path.resolve(root)) || inside(p, path.resolve(foundation))) return { words: [], problem: `packaging.privacyWordsFile ${p} is inside the repo; keep the list outside it` };
   if (!fs.existsSync(p)) return { words: [], problem: `packaging.privacyWordsFile is ${p}, but there is no such file` };

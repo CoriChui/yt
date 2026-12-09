@@ -74,7 +74,7 @@ test('a privacy word from the owner list fails wherever it is, and the list must
   writeFileSync(f, '# mine\nwonderland\n')
   assert.deepEqual(privacyWords({ ...config, packaging: { ...config.packaging, privacyWordsFile: f } }, { root: '/repo/video', foundation: '/repo' }), { words: ['wonderland'], problem: null })
   assert.match(privacyWords({ ...config, packaging: { ...config.packaging, privacyWordsFile: '/repo/video/words.txt' } }, { root: '/repo/video', foundation: '/repo' }).problem, /inside the repo/)
-  assert.match(privacyWords(config, { root: '/repo/video', foundation: '/repo' }).problem, /packaging\.privacyWordsFile is not set/)
+  assert.deepEqual(privacyWords(config, { root: '/repo/video', foundation: '/repo' }), { words: [], problem: null })   // no list set: no check, no problem
 })
 
 test('an em-dash or a stock phrase fails, naming the field and line', () => {

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { candidates, hook, sampleCopy, saveCandidates } from './helpers.mjs'
@@ -229,4 +229,18 @@ test('free take: a greeting in the trimmed spoken opening is a warning, and exit
   const r = score(dir)
   assert.equal(r.status, 0, r.stderr)
   assert.match(r.stderr, /spoken opening \(free take, trimmed\): greeting/)
+})
+
+test('pick on an unjudged set warns; a candidate the judge dropped is refused', () => {
+  const dir = sampleCopy()
+  const warned = hook(dir, 'pick', 'c2', '--words', 'this one')
+  assert.equal(warned.status, 0, warned.stderr)
+  assert.match(warned.stdout, /warning: the pick stands on options that are not judged/)
+  const ids = candidates(dir).candidates.filter((c) => !c.skipped).map((c) => c.id)
+  const options = ids.map((id) => ({ id, score: id === 'c2' ? 1 : 7, verdict: id === 'c2' ? 'dropped' : 'keep', fails: id === 'c2' ? [{ id: 'HK2', why: 'w' }] : [], notes: [], why: 'w' }))
+  mkdirSync(join(dir, 'judge'), { recursive: true })
+  writeFileSync(join(dir, 'judge', 'hook.json'), JSON.stringify({ step: 'hook', judge: { model: 'm', at: '2026-12-09T10:00:00Z' }, options }))
+  const r = hook(dir, 'pick', 'c2', '--words', 'this one')
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /c2 was dropped by the judge \(HK2\)/)
 })

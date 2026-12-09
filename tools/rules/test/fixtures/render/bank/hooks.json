@@ -1,0 +1,187 @@
+[
+  {
+    "id": "HK2",
+    "concept": "hooks",
+    "rule": "Show the promised picture in the first 10 s.",
+    "short": "Short HK2.",
+    "detail": "Detail HK2.",
+    "sources": [
+      {
+        "video": "v1",
+        "speaker": "Toppy",
+        "at": "1:05",
+        "quote": "Quote."
+      }
+    ],
+    "evidence": "B",
+    "formats": {
+      "build": {
+        "fit": "yes"
+      },
+      "commentary": {
+        "fit": "yes"
+      },
+      "character": {
+        "fit": "yes"
+      }
+    },
+    "status": "active",
+    "related": [],
+    "checkable": "judge",
+    "stage": "Hook",
+    "verdict": "ADAPT",
+    "why": {
+      "text": "Because HK2.",
+      "basis": "creator"
+    },
+    "alias": "R6",
+    "enforced": "[yt cut story: promise-first]"
+  },
+  {
+    "id": "HK1",
+    "concept": "hooks",
+    "rule": "Open on the payoff.",
+    "short": "Short HK1.",
+    "detail": "Detail HK1.",
+    "sources": [
+      {
+        "video": "v1",
+        "speaker": "Toppy",
+        "at": "1:05",
+        "quote": "Quote."
+      }
+    ],
+    "evidence": "A",
+    "formats": {
+      "build": {
+        "fit": "yes"
+      },
+      "commentary": {
+        "fit": "yes"
+      },
+      "character": {
+        "fit": "yes"
+      }
+    },
+    "status": "active",
+    "related": [],
+    "checkable": "judge",
+    "stage": "Hook",
+    "verdict": "ADOPT",
+    "why": {
+      "text": "Because HK1.",
+      "basis": "creator"
+    },
+    "alias": "R15"
+  },
+  {
+    "id": "HK9",
+    "concept": "hooks",
+    "rule": "A new rule with no old id.",
+    "short": "Short HK9.",
+    "detail": "Detail HK9.",
+    "sources": [
+      {
+        "video": "v1",
+        "speaker": "Toppy",
+        "at": "1:05",
+        "quote": "Quote."
+      }
+    ],
+    "evidence": "B",
+    "formats": {
+      "build": {
+        "fit": "yes"
+      },
+      "commentary": {
+        "fit": "yes"
+      },
+      "character": {
+        "fit": "yes"
+      }
+    },
+    "status": "active",
+    "related": [],
+    "checkable": "judge",
+    "stage": "Hook",
+    "verdict": "ADOPT",
+    "why": {
+      "text": "Because HK9.",
+      "basis": "creator"
+    }
+  },
+  {
+    "id": "HK4",
+    "concept": "hooks",
+    "rule": "Pause before the reveal.",
+    "short": "Short HK4.",
+    "detail": "Detail HK4.",
+    "sources": [
+      {
+        "video": "v1",
+        "speaker": "Toppy",
+        "at": "1:05",
+        "quote": "Quote."
+      }
+    ],
+    "evidence": "B",
+    "formats": {
+      "build": {
+        "fit": "yes"
+      },
+      "commentary": {
+        "fit": "yes"
+      },
+      "character": {
+        "fit": "yes"
+      }
+    },
+    "status": "testing",
+    "related": [],
+    "checkable": "judge",
+    "stage": "Hook",
+    "verdict": "ADOPT",
+    "why": {
+      "text": "Because HK4.",
+      "basis": "creator"
+    },
+    "measure": "Retention at the reveal over 10 videos."
+  },
+  {
+    "id": "HK5",
+    "concept": "hooks",
+    "rule": "Fake a cliffhanger.",
+    "short": "Short HK5.",
+    "detail": "Detail HK5.",
+    "sources": [
+      {
+        "video": "v1",
+        "speaker": "Toppy",
+        "at": "1:05",
+        "quote": "Quote."
+      }
+    ],
+    "evidence": "D",
+    "formats": {
+      "build": {
+        "fit": "yes"
+      },
+      "commentary": {
+        "fit": "yes"
+      },
+      "character": {
+        "fit": "yes"
+      }
+    },
+    "status": "rejected",
+    "related": [],
+    "checkable": "judge",
+    "stage": "Hook",
+    "verdict": "ADOPT",
+    "why": {
+      "text": "Because HK5.",
+      "basis": "creator"
+    },
+    "whyNot": "The honesty rules win."
+  }
+]

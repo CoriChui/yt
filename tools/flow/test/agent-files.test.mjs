@@ -17,6 +17,8 @@ function video(t, { flow = {} } = {}) {
   const f = folder(t)
   f.put('video.json', { slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, capture: 'final', paths: { output: f.output }, ...(flow ? { flow } : {}) })
   f.put('scratchpad.md', PAD)
+  // the script writer's verdict file is there, so only the flow's own line is about the agent
+  f.put('rules/script.json', [])
   f.env = { ...process.env, YT_PROJECT: '', HOME: f.base, YT_SESSIONS: join(f.base, 'ties') }
   f.run = (event, input = {}) => spawnSync(process.execPath, [guard, event], { input: JSON.stringify({ cwd: f.root, session_id: 's1', ...input }), encoding: 'utf8', env: f.env })
   f.log = (name, { prompt = ACTING, meta = null, effort = null, model = 'x-opus-5' } = {}) => {
@@ -107,9 +109,38 @@ test('an agent with no stage is said and marks nothing; one that is none of ours
   assert.equal(f.run('agent-stop', { agent_transcript_path: '/nowhere.jsonl' }).stdout, '')
 })
 
-test('flow off: nothing at an agent\'s stop', (t) => {
+test('flow off: nothing from the flow at an agent\'s stop', (t) => {
   const f = video(t, { flow: null })
   assert.equal(f.run('agent-stop', { agent_transcript_path: f.log('h'), effort: { level: 'medium' } }).stdout, '')
+})
+
+test('an agent that ends a rules step without its verdict file gets one line, with the flow or without it', (t) => {
+  for (const flow of [{}, null]) {
+    const f = video(t, { flow })
+    const critic = f.log('k', { meta: { agentType: 'yt:critic' }, prompt: 'read the cut', model: 'x-sonnet-5', effort: 'medium' })
+    assert.match(JSON.parse(f.run('agent-stop', { agent_transcript_path: critic }).stdout).systemMessage, /the critic ended without writing rules\/build\.json; send it back/)
+    f.put('rules/build.json', [])
+    assert.equal(f.run('agent-stop', { agent_transcript_path: critic }).stdout, '')
+    const judge = f.log('j', { meta: { agentType: 'yt:judge' }, prompt: 'step packaging', effort: 'medium' })
+    assert.match(JSON.parse(f.run('agent-stop', { agent_transcript_path: judge }).stdout).systemMessage, /the judge ended without writing judge\/<step>\.json/)
+    f.put('judge/packaging.json', {})
+    assert.match(JSON.parse(f.run('agent-stop', { agent_transcript_path: judge }).stdout).systemMessage, /without writing rules\/packaging\.json/)
+    f.put('rules/packaging.json', [])
+    assert.equal(f.run('agent-stop', { agent_transcript_path: judge }).stdout, '')
+  }
+})
+
+test('the sound designer needs one of its two verdict files; an agent that started after the file was written needs a new one', (t) => {
+  const f = video(t, { flow: null })
+  const sd = f.log('m', { meta: { agentType: 'yt:sound-designer' }, prompt: 'music', model: 'x-sonnet-5' })
+  assert.match(JSON.parse(f.run('agent-stop', { agent_transcript_path: sd }).stdout).systemMessage, /rules\/music\.json or rules\/sfx\.json/)
+  f.put('rules/music.json', [])
+  assert.equal(f.run('agent-stop', { agent_transcript_path: sd }).stdout, '')
+  const later = join(f.root, '..', 'agents', 'later.jsonl')
+  f.put('../agents/later.jsonl', JSON.stringify({ type: 'user', timestamp: new Date(Date.now() + 60e3).toISOString(), message: { content: 'x' } }) + '\n')
+  f.put('../agents/later.meta.json', { agentType: 'yt:critic' })
+  f.put('rules/build.json', [])
+  assert.match(JSON.parse(f.run('agent-stop', { agent_transcript_path: later }).stdout).systemMessage, /rules\/build\.json/)
 })
 
 test('the new events fail open: a broken config, a broken state, broken input', (t) => {

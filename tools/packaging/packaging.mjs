@@ -30,6 +30,7 @@ import { loadMusicIndex, musicLibrary } from '../audio/lib/music-library.mjs';
 import { currentExport } from '../export/lib/current.mjs';
 import { finalCandidateCheck } from './lib/candidates.mjs';
 import { runCandidates } from './lib/candidates-run.mjs';
+import { judgmentLines, scoreText } from '../rules/lib/judgment.mjs';
 import { citeProblem, ruleSection } from '../core/lib/creator-rules.mjs';
 import { defaultList, listConfig, shortOf } from '../core/lib/short.mjs';
 import { checkShortPackaging, shortDescription, shortPackagingWarnings, SHORT_PACKAGING } from './lib/short.mjs';
@@ -140,6 +141,8 @@ async function check({ root, config }, argv) {
   const final = finalCandidateCheck({ upload, doc: cand.doc, stale: cand.stale, required: cand.required, problems: cand.problems });
   problems.push(...final.problems);
   warnings.push(...final.warnings);
+  // the judge's scores: a warning here, so a video picked before the judge existed still ships; yt packaging candidates fails on them
+  for (const m of [...(cand.judged?.problems ?? []), ...(cand.judged?.warnings ?? [])]) warnings.push(`candidates: ${m}`);
   if (priv.problem) problems.push({ where: 'privacy', message: priv.problem });
   if (ocr.problem) problems.push({ where: 'thumbnail image', message: ocr.problem });
   // subscription music: a note that does not block, and a problem once audio.music.subscriptionUntil has passed
@@ -229,16 +232,21 @@ function candidates({ root, config }, argv) {
     const titles = Array.isArray(r.doc.titles) ? r.doc.titles : [];
     const thumbs = Array.isArray(r.doc.thumbnails) ? r.doc.thumbnails : [];
     console.log('titles:');
-    titles.forEach((t, k) => console.log(`  ${k + 1}. ${t.text}  (angle: ${t.angle}; facts: ${(t.facts ?? []).join(', ') || 'none'})${r.stale.titles.has(k + 1) ? ' (stale)' : ''}`));
+    const j = r.judgment;
+    const why = (id) => { const e = j?.byId.get(id); return e ? `\n      ${e.why}${(e.fails ?? []).map((f) => `\n      fails ${f.id}: ${f.why}`).join('')}${(e.notes ?? []).map((n) => `\n      note ${n.id}: ${n.why}`).join('')}` : ''; };
+    titles.forEach((t, k) => console.log(`  ${k + 1}. ${t.text}  ${scoreText(j, `title-${k + 1}`)}  (angle: ${t.angle}; facts: ${(t.facts ?? []).join(', ') || 'none'})${r.stale.titles.has(k + 1) ? ' (stale)' : ''}${why(`title-${k + 1}`)}`));
     console.log('thumbnails:');
-    thumbs.forEach((t, k) => console.log(`  ${k + 1}. ${t.idea}  (moment: ${t.moment}; words: "${t.words}")${r.stale.thumbnails.has(k + 1) ? ' (stale)' : ''}`));
+    thumbs.forEach((t, k) => console.log(`  ${k + 1}. ${t.idea}  ${scoreText(j, `thumbnail-${k + 1}`)}  (moment: ${t.moment}; words: "${t.words}")${r.stale.thumbnails.has(k + 1) ? ' (stale)' : ''}${why(`thumbnail-${k + 1}`)}`));
+    for (const l of judgmentLines(j).filter((l) => l.startsWith('  best: '))) console.log(l);
+    if (j?.doc) console.log(`judged by ${j.doc.judge.model} at ${j.doc.judge.at}: ${j.state}`);
     const p = r.doc.pick;
     console.log(p ? `pick: title ${p.title}, thumbnail ${p.thumbnail} ("${p.words}", ${p.date})` : 'pick: none yet; the owner picks');
   }
-  for (const w of r.warnings) console.log(`  warning: ${w}`);
-  for (const p of r.problems) console.log(`  problem: ${p}`);
-  if (r.problems.length) {
-    console.log(`  ${r.problems.length} problem${r.problems.length > 1 ? 's' : ''}: fix them and run yt packaging candidates again`);
+  const problems = [...r.problems, ...(r.judged?.problems ?? [])];
+  for (const w of [...r.warnings, ...(r.judged?.warnings ?? [])]) console.log(`  warning: ${w}`);
+  for (const p of problems) console.log(`  problem: ${p}`);
+  if (problems.length) {
+    console.log(`  ${problems.length} problem${problems.length > 1 ? 's' : ''}: fix them and run yt packaging candidates again`);
     process.exit(1);
   }
   console.log(`  Packaging rules applied: ${r.doc.rulesApplied.join(', ')} (creator-rules.md, Packaging section)`);
