@@ -60,6 +60,8 @@ Still needs a human, once per machine:
 
 `yt cast video <file.cast> [--from T] [--to T] [--speed N]` renders a stretch of a cast to MP4. A cast longer than `cast.maxRenderSec` (10 minutes) needs `--from`/`--to`, or `--all` to render it whole: a 40-minute cast takes agg about 20 minutes. It renders with the terminal's theme and font from `cast` in config. T is seconds or a wall-clock time like `10:42`. It needs `agg` and `ffmpeg`.
 
+`yt cast demo <script.json>` records a labelled demo cast later, for a shot nobody captured: `docs/how-to/record-a-demo-cast.md`.
+
 A cast can show tokens, your user name, the host and private paths. `yt cast redact <file.cast>` writes a copy with those drawn over, and `yt cast video` refuses a stretch that still has any unless you pass `--allow-unredacted`. See `docs/how-to/redact-a-cast.md`.
 
 ## When something else uses OBS

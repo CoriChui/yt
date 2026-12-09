@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // yt cast video <cast> [--from T] [--to T] [--all] [--out file.mp4] [--speed N] [--terms <file>]... [--allow-unredacted]
 // yt cast redact <in.cast> [--terms <file>] [-o out.cast] [--check]   (see redact.mjs)
+// yt cast demo <script.json> [--out <dir>] [--redact] [--video]   (see demo.mjs)
 //
 // video renders a terminal cast (<video>/casts/) to an MP4 that looks like the recording window: the theme,
 // font and size in config.cast, at config.cast.fps. T is seconds into the cast or a wall-clock time
@@ -17,13 +18,14 @@ import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
 import { cleanForRender, cutCast, inRawFolder, lengthOf, readCastFile, serializeCast, toOffset } from './lib/cast.mjs';
 import { mask, scanCast, videoMatchers } from './lib/redact.mjs';
 import { aggArgs, renderPlan } from './lib/render.mjs';
+import { DEMO_USAGE, demoMain } from './demo.mjs';
 import { missingTermsMessage, REDACT_USAGE, redactMain, sidecarTerms, when } from './redact.mjs';
 import { exitIfOff } from '../capture/lib/settings.mjs';
 
 // a final video records nothing: the off line before any argument or OBS call
 exitIfOff();
 
-const USAGE = `usage: yt cast video <cast> [--from T] [--to T] [--all] [--out file.mp4] [--speed N] [--terms <file>] [--allow-unredacted]\n       ${REDACT_USAGE.replace('usage: ', '')}`;
+const USAGE = `usage: yt cast video <cast> [--from T] [--to T] [--all] [--out file.mp4] [--speed N] [--terms <file>] [--allow-unredacted]\n       ${REDACT_USAGE.replace('usage: ', '')}\n       ${DEMO_USAGE.replace('usage: ', '')}`;
 const [sub, ...args] = process.argv.slice(2);
 const usage = (msg = USAGE) => {
   console.error(msg);
@@ -34,6 +36,7 @@ const fail = (msg) => {
   process.exit(1);
 };
 if (sub === 'redact') process.exit(redactMain(args));
+if (sub === 'demo') process.exit(demoMain(args));
 if (sub !== 'video') usage();
 const opt = (name) => {
   const i = args.indexOf(name);
