@@ -1,6 +1,6 @@
 // The rules check warning: done stages only, mapped stages only, never a failure.
 import assert from 'node:assert/strict'
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -54,4 +54,25 @@ test('a broken bank does not fail the flow', (t) => {
   assert.deepEqual(rulesWarnings({ root: f.root, stages: [done('hook')], rulesDir: join(f.base, 'nope') }), [])
   writeFileSync(join(f.rulesDir, 'steps.json'), '{ not json')
   assert.deepEqual(f.run([done('hook')]), [])
+})
+
+const STUDY = {
+  id: 'HK90', concept: 'hooks', origin: 'study', stat: 'commentary 2.8x, p 0.04', rule: 'Rule HK90.', short: 'Short HK90.', detail: 'Detail.', sources: [],
+  evidence: 'C', formats: { build: { fit: 'yes' }, commentary: { fit: 'yes' }, character: { fit: 'yes' } }, status: 'active', related: [],
+  checkable: 'judge', stage: 'Hook', verdict: 'ADOPT', why: { text: 'Why HK90 holds.', basis: 'ourData' },
+  ourData: { verdict: 'untested', note: 'n', source: 's.md', date: '2026-12-09' },
+}
+
+test('a failed YouTuber rule warns with its id; a failed our-data rule does not', (t) => {
+  const f = setup(t)
+  const file = join(f.rulesDir, 'bank', 'hooks.json')
+  writeFileSync(file, JSON.stringify([...JSON.parse(readFileSync(file, 'utf8')), STUDY]))
+  const ids = checklist(loadBank(f.rulesDir), 'hook').lines.map((l) => l.split(' ')[0])
+  assert.ok(ids.includes('HK90'))
+  const creatorId = ids.find((id) => id !== 'HK90')
+  const write = (failing) => writeFileSync(join(f.root, 'rules', 'hook.json'), JSON.stringify(ids.map((id) => ({ id, verdict: failing.includes(id) ? 'fail' : 'pass', why: 'x' }))))
+  write(['HK90'])
+  assert.deepEqual(f.run([done('hook')]), [])
+  write([creatorId, 'HK90'])
+  assert.deepEqual(f.run([done('hook')]), [`1 YouTuber rules failed for hook (${creatorId}): fix them or get the owner's waiver, yt rules summary hook`])
 })

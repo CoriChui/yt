@@ -1,5 +1,5 @@
 // Prints a capped checklist of the principles a step should check: eligible ones only, strongest first.
-import { eligible, formatProblem, strength, tierOf } from './bank.mjs'
+import { GROUPS, eligible, formatProblem, originOf, strength, tierOf } from './bank.mjs'
 
 const DEFAULT_CAP = 6000
 
@@ -29,8 +29,12 @@ function adaptation(p, format) {
  */
 export function lineOf(bank, p, format) {
   const status = p.status === 'active' ? '' : ` [${p.status}]`
-  return `${p.id} ${p.short} (grade ${p.evidence}, ${tierOf(bank, p).best})${status}${adaptation(p, format)}`
+  const from = originOf(p) === 'study' ? `our data: ${p.stat ?? p.ourData?.note ?? 'no numbers'}` : `grade ${p.evidence}, ${tierOf(bank, p).best}`
+  return `${p.id} ${p.short} (${from})${status}${adaptation(p, format)}`
 }
+
+/** The heading line of one checklist group. */
+export const groupHeading = (origin) => `${GROUPS[origin].title} (${GROUPS[origin].rule}):`
 
 /**
  * Keeps as many of the lines (already sorted strongest first) as fit in `cap` characters together with the
@@ -48,7 +52,8 @@ export function capLines(lines, cap, tail, extra = []) {
  * The checklist of one step. Concepts the step names that have no bank file yet are listed in `missing`.
  * An unknown format is noted in `notes` and not used as a filter. owner voice-style principles are left out of the
  * script step when the video has a voice style.
- * Returns { lines, cut, missing, notes, text }.
+ * The text has two groups: YouTuber rules (strict) and our data (hints). `lines` holds both, YouTuber rules first.
+ * Returns { lines, creatorLines, studyLines, cut, missing, notes, text }.
  */
 export function checklist(bank, step, { format, voiceStyle, cap = bank.steps?.cap ?? DEFAULT_CAP } = {}) {
   const concepts = bank.steps?.steps?.[step]
@@ -64,14 +69,21 @@ export function checklist(bank, step, { format, voiceStyle, cap = bank.steps?.ca
     if (eligible(bank, p, { format: useFormat, voiceStyle: step === 'script' ? voiceStyle : false })) picked.push(p)
   }
   picked.sort(byStrength(bank))
-  const all = picked.map((p) => lineOf(bank, p, useFormat))
-  const tailConcepts = (cut) => [...new Set(picked.slice(picked.length - cut).map((p) => p.concept))].join(' or ')
+  // Our data lines are few and always kept; the cap cuts the weakest YouTuber rules.
+  const study = picked.filter((p) => originOf(p) === 'study')
+  const creator = picked.filter((p) => originOf(p) === 'creator')
+  const studyLines = study.map((p) => lineOf(bank, p, useFormat))
+  const all = creator.map((p) => lineOf(bank, p, useFormat))
+  const tailConcepts = (cut) => [...new Set(creator.slice(creator.length - cut).map((p) => p.concept))].join(' or ')
   const extra = missing.length ? [`no bank file yet: ${missing.join(', ')}`] : []
-  const headerOf = (n) => `${step}: ${n} of ${all.length} lines for ${useFormat ?? 'all formats'}`
+  const headerOf = (n) => `${step}: ${n + studyLines.length} of ${all.length + studyLines.length} lines for ${useFormat ?? 'all formats'}`
   const tail = (c) => `${c} more in the bank (weaker tier or grade): yt rules list ${tailConcepts(c)}`
-  const { kept, cut } = capLines(all, cap - headerOf(all.length).length - 1, tail, extra)
-  const out = [headerOf(kept.length), ...kept]
+  const studyBlock = studyLines.length ? [groupHeading('study'), ...studyLines] : []
+  const fixedSize = [headerOf(all.length), groupHeading('creator'), ...studyBlock].join('\n').length + 1
+  const { kept, cut } = capLines(all, cap - fixedSize, tail, extra)
+  const out = [headerOf(kept.length)]
+  if (kept.length || cut) out.push(groupHeading('creator'), ...kept)
   if (cut) out.push(tail(cut))
-  out.push(...extra)
-  return { lines: kept, cut, missing, notes, text: out.join('\n') }
+  out.push(...studyBlock, ...extra)
+  return { lines: [...kept, ...studyLines], creatorLines: kept, studyLines, cut, missing, notes, text: out.join('\n') }
 }

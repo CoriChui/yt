@@ -4727,5 +4727,264 @@
     "checkable": "none",
     "stage": "none",
     "verdict": "ADOPT"
+  },
+  {
+    "id": "TH83",
+    "concept": "thumbnails",
+    "origin": "study",
+    "stat": "pooled 1.7x, p 0.015, commentary 4.0x",
+    "rule": "Use a before/after or comparison thumbnail: two sides that look clearly different at a glance.",
+    "short": "Thumbnail shows a before/after or a clear comparison.",
+    "detail": "Round 1, H5 (pre-registered): 78 of 384 videos, 1.70x pooled (raw p 0.015, Holm 0.09). By format: build 1.45x (49), commentary 3.95x (15, p 0.006), character 1.23x (14). Round 2 exploratory split thumbnail 1.35x (p 0.10). It leans positive in four rounds and none proved it.",
+    "why": {
+      "text": "A comparison gives the viewer a question before the click: which side wins, what changed.",
+      "basis": "ourData"
+    },
+    "sources": [],
+    "evidence": "C",
+    "formats": {
+      "build": {
+        "fit": "yes"
+      },
+      "commentary": {
+        "fit": "yes"
+      },
+      "character": {
+        "fit": "yes"
+      }
+    },
+    "status": "active",
+    "related": [],
+    "checkable": "judge",
+    "stage": "Packaging",
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "untested",
+      "note": "pooled 1.7x, p 0.015, commentary 4.0x. Not corrected for many tests, a hint.",
+      "source": "2026-12-08-success-formula.md",
+      "date": "2026-12-09"
+    }
+  },
+  {
+    "id": "TH84",
+    "concept": "thumbnails",
+    "origin": "study",
+    "stat": "build 1.9x, p 0.013",
+    "rule": "In a build video, make the thumbnail text add something the title does not say.",
+    "short": "Build: thumbnail text adds to the title, never repeats it.",
+    "detail": "Round 2, T5 (pre-registered): build 1.90x (132 of 188, raw p 0.013, 90% interval clear of zero). Commentary flat (1.02x). Character went the other way (0.42x), see TH85.",
+    "why": {
+      "text": "Title and thumbnail are read together; repeated words waste half the space.",
+      "basis": "ourData"
+    },
+    "sources": [],
+    "evidence": "C",
+    "formats": {
+      "build": {
+        "fit": "yes"
+      },
+      "commentary": {
+        "fit": "no"
+      },
+      "character": {
+        "fit": "no"
+      }
+    },
+    "status": "active",
+    "related": [],
+    "checkable": "judge",
+    "stage": "Packaging",
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "untested",
+      "note": "build 1.9x, p 0.013. Not corrected for many tests, a hint.",
+      "source": "2026-12-08-success-formula.md",
+      "date": "2026-12-09"
+    }
+  },
+  {
+    "id": "TH85",
+    "concept": "thumbnails",
+    "origin": "study",
+    "stat": "character 0.4x when text adds to the title",
+    "rule": "In a character story, use no thumbnail text, or words taken from the title.",
+    "short": "Character: no thumbnail text, or the title's own words.",
+    "detail": "Round 2, T5: character videos whose thumbnail text added to the title did 0.42x (69 of 107). Untested the other way round, so this is a lean.",
+    "why": {
+      "text": "In a character story the picture carries the question; extra words compete with the face.",
+      "basis": "ourData"
+    },
+    "sources": [],
+    "evidence": "D",
+    "formats": {
+      "build": {
+        "fit": "no"
+      },
+      "commentary": {
+        "fit": "no"
+      },
+      "character": {
+        "fit": "yes"
+      }
+    },
+    "status": "active",
+    "related": [],
+    "checkable": "judge",
+    "stage": "Packaging",
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "untested",
+      "note": "character 0.4x when text adds to the title. Not corrected for many tests, a hint.",
+      "source": "2026-12-08-success-formula.md",
+      "date": "2026-12-09"
+    }
+  },
+  {
+    "id": "TH86",
+    "concept": "thumbnails",
+    "origin": "study",
+    "stat": "commentary 1.6x, character 2.2x, p 0.02",
+    "rule": "In commentary and character videos, put a face or character with one strong, clear emotion on the thumbnail.",
+    "short": "Commentary, character: a face or character with one strong emotion.",
+    "detail": "Round 2, T4 (pre-registered): character 2.20x (51 of 107, p 0.02, interval clear of zero), commentary 1.57x (32 of 89, p 0.06, interval clear of zero). Build went the other way: 0.50x on 24 videos.",
+    "why": {
+      "text": "An emotion is read in a split second at phone size and makes the viewer ask what caused it.",
+      "basis": "ourData"
+    },
+    "sources": [],
+    "evidence": "C",
+    "formats": {
+      "build": {
+        "fit": "no"
+      },
+      "commentary": {
+        "fit": "yes"
+      },
+      "character": {
+        "fit": "yes"
+      }
+    },
+    "status": "active",
+    "related": [],
+    "checkable": "judge",
+    "stage": "Packaging",
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "untested",
+      "note": "commentary 1.6x, character 2.2x, p 0.02. Not corrected for many tests, a hint.",
+      "source": "2026-12-08-success-formula.md",
+      "date": "2026-12-09"
+    }
+  },
+  {
+    "id": "TH87",
+    "concept": "thumbnails",
+    "origin": "study",
+    "stat": "character 2.7x, p 0.06",
+    "rule": "In a character story, check the thumbnail at phone size: the face and the hero read at a glance.",
+    "short": "Character: thumbnail reads at phone size.",
+    "detail": "Round 2, T3 (pre-registered): character 2.65x (91 of 107, p 0.06). Build 0.96x and commentary 0.64x, so no effect seen there.",
+    "why": {
+      "text": "Most views come on a phone, where a busy picture turns into noise.",
+      "basis": "ourData"
+    },
+    "sources": [],
+    "evidence": "C",
+    "formats": {
+      "build": {
+        "fit": "no"
+      },
+      "commentary": {
+        "fit": "no"
+      },
+      "character": {
+        "fit": "yes"
+      }
+    },
+    "status": "active",
+    "related": [],
+    "checkable": "judge",
+    "stage": "Packaging",
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "untested",
+      "note": "character 2.7x, p 0.06. Not corrected for many tests, a hint.",
+      "source": "2026-12-08-success-formula.md",
+      "date": "2026-12-09"
+    }
+  },
+  {
+    "id": "TH88",
+    "concept": "thumbnails",
+    "origin": "study",
+    "stat": "1.8x, p 0.002, exploratory",
+    "rule": "Try a number in the thumbnail.",
+    "short": "A number in the thumbnail.",
+    "detail": "Round 2 exploratory (uncorrected): 111 of 384 videos with a number in the thumbnail did 1.78x (p 0.002). Not pre-registered, needs a fresh sample.",
+    "why": {
+      "text": "A number is concrete and fast to read, and sets a scale the viewer wants to check.",
+      "basis": "ourData"
+    },
+    "sources": [],
+    "evidence": "D",
+    "formats": {
+      "build": {
+        "fit": "yes"
+      },
+      "commentary": {
+        "fit": "yes"
+      },
+      "character": {
+        "fit": "yes"
+      }
+    },
+    "status": "active",
+    "related": [],
+    "checkable": "judge",
+    "stage": "Packaging",
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "untested",
+      "note": "1.8x, p 0.002, exploratory. Not corrected for many tests, a hint.",
+      "source": "2026-12-08-success-formula.md",
+      "date": "2026-12-09"
+    }
+  },
+  {
+    "id": "TH89",
+    "concept": "thumbnails",
+    "origin": "study",
+    "stat": "1.4x, p 0.03, exploratory",
+    "rule": "Keep the thumbnail bright and high in contrast at phone size.",
+    "short": "Bright, high-contrast thumbnail at phone size.",
+    "detail": "Round 2 exploratory (uncorrected): a standout, high-contrast thumbnail did 1.44x (p 0.03).",
+    "why": {
+      "text": "A bright thumbnail stands out in a feed of others.",
+      "basis": "ourData"
+    },
+    "sources": [],
+    "evidence": "D",
+    "formats": {
+      "build": {
+        "fit": "yes"
+      },
+      "commentary": {
+        "fit": "yes"
+      },
+      "character": {
+        "fit": "yes"
+      }
+    },
+    "status": "active",
+    "related": [],
+    "checkable": "judge",
+    "stage": "Packaging",
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "untested",
+      "note": "1.4x, p 0.03, exploratory. Not corrected for many tests, a hint.",
+      "source": "2026-12-08-success-formula.md",
+      "date": "2026-12-09"
+    }
   }
 ]

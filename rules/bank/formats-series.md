@@ -15,6 +15,7 @@ Aprilynne Alter (1:04): Niche is the main topic or type of content. Pick somethi
 Aprilynne Alter (11:22): Mistake one: pivoting every other upload so you never learn what works (give the first lane at least 10 focus videos). Mistake two: not changing even when it is clearly not working (50 videos, nothing works, your first hypothesis was wrong). Mistake three: spreading across YouTube, TikTok, Instagram and Twitter at once; pick one platform and build momentum. Mistake four: expecting too much from early uploads; three months of consistent videos with no results usually means you have not done it long enough, YouTube is a long game. She also suggests finding creator friends for accountability. Sticking through picking a lane, launching intentionally and uploading consistently puts you in the top 10% of creators.
 
 The four early mistakes from Alter (11:22): pivoting every other upload so you never learn what works; not changing even when 50 videos show it is not working; spreading over YouTube, TikTok, Instagram and Twitter at once (pick one platform and build momentum); and expecting too much from early uploads (three months of steady videos with no results usually means not long enough, YouTube is a long game). She also suggests creator friends for accountability, and says that sticking through picking a lane, launching on purpose and uploading steadily puts you in the top 10% of creators. Pivoting is allowed too: see the principle on changing format. Each upload should be better or different from the one before.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable none
 - Format build: adapt, Our lane is one sentence per channel (R41). Hold it for the first 10 builds before moving it.
 - Format commentary: yes, Pick the explainer lane, publish at least 10 in it, then read the signal.
@@ -32,6 +33,7 @@ The four early mistakes from Alter (11:22): pivoting every other upload so you n
 Paddy Galloway (32:01): The biggest and most competitive topics are not where to start. Nearly every channel he has grown to massive size started in something small and expanded. Example: Forest Galante, now the most viewed wildlife channel, signed at 20 to 30,000 views a video in 2023. His niche within the niche of wildlife was extinct animals (lizards, dangerous animals, thylacines, the Tasmanian tiger). Now the channel does private tours of big zoos and videos with big cats, at millions of views, but did not start that way. The host agrees: start with deep, narrow e-commerce operators, then CPG operators, then expand to business operators.
 
 Craig (0:30): His mistake was making random videos about one thing one day and another the next, all under his own name, hoping people would like all of it. That did not work and he had to get clear on his channel topic. If you focus at least at first on a specific target audience, it is a lot easier to know who you are making videos for and what your next video should be. If starting today he would look for the intersection of passion (what you love talking about), proficiency (what you actually have experience in and can speak to with authority) and profit (what you could make money on, if you see YouTube as a business model).
+- From: YouTuber rules
 - Status: merged, grade B, ADOPT, stage none, checkable none
 - mergedInto: ID58
 - Format build: yes, Start with one kind of build and widen after the first wins.
@@ -49,6 +51,7 @@ Craig (0:30): His mistake was making random videos about one thing one day and a
 Think Media host (8:16): Most creators post in crowded niches against established creators. Look for an underserved audience: a specific game that just launched, or a side quest of a particular game. Competition is highest for lazy content and the broadest appeal, and less fierce when you niche down for a target group. His own case: his personal channel started too broad (tech, editing techniques, concert reviews) and then narrowed to budget Sony Alpha cameras and lenses, and he became known as that channel. He recommends the book Blue Ocean Strategy.
 
 The Studio team (8:48): the triangle is a supply and demand gap, something unique you can do, and consistency through a format.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes, The gap is AI agents building a real game or tool, narrated and in order.
 - Format commentary: adapt, Check what the explainer lane already has before picking a topic.
@@ -64,6 +67,7 @@ The Studio team (8:48): the triangle is a supply and demand gap, something uniqu
 - Detail: The vidIQ presenter, citing Tim Danilov who coined 'niche bending', says most people think a niche is a topic like gardening. The market is a massive, stable category (finance, fitness, gaming, DIY) and you cannot invent a new one. The format is the part you can change.
 
 vidIQ presenter (1:17): The presenter, citing creator Tim Danilov who coined the term 'niche bending' (he took a faceless channel from zero to $56,000 a month in 30 days, another to 150 million views, another to $23,000 in under 90 days), says most people think a niche is a topic like gardening. Danilov's version: the niche is the combination of the format and the market. The market is a massive category (finance, fitness, gaming, DIY) that rarely changes; you cannot invent a new market. The format is the container for the content: how you deliver the information, such as a tier list, a 100-day challenge or a video essay. There are thousands of new formats every day, and that is the most creative part.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable none
 - Format build: yes, Market is games and apps, format is the agents-build-it episode.
 - Format commentary: yes, Market is the explainer topic, format is the animated what-if.
@@ -89,6 +93,7 @@ Define who the channel is for as a north star, list the topics that fit, and be 
 Jake Trinder (1:57:59): Trinder says Neil Patel's channel is hit or miss. Some videos have good strategy (he did the new rules of SEO) but he also makes videos on completely different topics. Viewers who come through one video do not click on the others because those are for a different audience, and the algorithm is unsure who to push the channel to. Define who the channel is for as a north star, list the topics that fit under it, and be picky about the packaging of each.
 
 Todd Beaupre (23:34): If the same diners will like both topics, put them on the same channel. If the two have different value propositions (upscale omakase versus quick grab and go pasta), use a different brand. Make it easy for the audience to know whether to expect the same thing. But the system still works if you choose wrong: it recommends across channels from viewer overlap, and inside one channel it tells videos apart. If a viewer only watches your short content or only your accessibility topic, it focuses on that. This also holds for long-form with shorts, podcasts and live streams on one channel. Avoid black and white thinking.
+- From: YouTuber rules
 - Status: active, grade B, ADAPT, stage Idea, checkable none
 - alias: R8
 - Format build: adapt, Games and tools may share a build audience; check before mixing in unrelated topics.
@@ -112,6 +117,7 @@ Paddy Galloway (40:16): The 80% rule has two parts: interest 80% plus of your au
 Paddy Galloway (27:48): Of 100 people who watched a video, at least 80 should also be interested in the next one, and it is what they will actually be interested in, not what you think they should be. There is a second part: the topics should overlap 80% and you do that 80% of the time, leaving 20% to go a little rogue and try something unique and different, like top of funnel. A channel should have a consistent theme and identity, and jumping around is a big problem. Home run, single base hit strategy: single base hits are solid simple videos that hit the right audience, and once a quarter or month or two you swing for a home run, which may miss or hit a 500k episode.
 
 Galloway also gives a swing rule: single base hits that reliably hit the right audience, and once a quarter or every month or two a home run swing that may miss or hit 500K. Colin and Samir keep the show as the engine and plan one total experiment per quarter. Channels that only milk one format have no bridge when it dries up, but Galloway favours milking over underusing ('run it till they stop you'). Alter's recipe version is in the principle on outlier recipes.
+- From: YouTuber rules
 - Status: active, grade A, ADOPT, stage none, checkable judge
 - Format build: yes, Judge each pitch against the last video's viewers.
 - Format commentary: yes, Same test for the next explainer.
@@ -127,6 +133,7 @@ Galloway also gives a swing rule: single base hits that reliably hit the right a
 - Detail: A channel that feels too narrow often has a topic problem, not an audience problem. Galloway: stay specific inside the episode and go a bit wider in the packaging, for example 'for brands' instead of 'for CPG brands', which does not drop the CPG audience. His 731 Woodworks example does the same from the format side, using viral formats on a hardcore topic.
 
 Paddy Galloway (26:57): A channel that feels too narrow often has a topic problem, not an audience problem. Videos for women, for men, for people in relationships each reach only 5 to 10% of the audience. You can go specific in the episode, but make the title and thumbnail a bit broader: for example from 'for CPG brands' to just 'for brands', which does not eliminate the CPG audience. Reit Seth style example: personal finance has a bigger TAM than home ownership only. Also compare TAM, niche TAM and your execution: the gap is probably large, you are probably not capturing 100% of your small niche yet.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable none
 - Format build: yes, Name the game or tool, not our setup, in the title.
 - Format commentary: yes
@@ -142,6 +149,7 @@ Paddy Galloway (26:57): A channel that feels too narrow often has a topic proble
 - Detail: MrBeast says most of his main-channel viewers do not play Minecraft, so gaming videos there would fragment the viewership and hurt returning viewers. Gaming, reacts and philanthropy go on their own channels, and the housing channel is called Don't Subscribe. He admits he fights with himself about this, since one focused channel would be more successful, but the main channel alone is not profitable, so the side channels fund main-channel videos.
 
 MrBeast (12:07): His main channel gets 30 plus million views a video and most of those viewers probably do not play Minecraft, statistically, so gaming videos there would not make sense. They would fragment the viewership and hurt returning viewers. People come to a channel for certain things, so gaming, reacts and philanthropy go on their own channels (the housing channel is called Don't Subscribe). He admits he fights with himself about this, since one channel focused alone would be more successful, but the main channel on its own is not profitable, so the other channels fund main channel videos (the gaming channel, running about a year, funded many main channel videos). The side channels are simpler, more relaxed productions with his style injected.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes, One audience per channel.
 - Format commentary: yes
@@ -156,6 +164,7 @@ MrBeast (12:07): His main channel gets 30 plus million views a video and most of
 - Detail: The main channel spends everything it makes on bigger videos, so more money means better videos. MrBeast added gaming first, then a react channel, which is the most profitable relative to expenses because it costs little. A few hundred grand a month from it goes into the main channel.
 
 MrBeast (41:10): The main channel could make a few million dollars hypothetically and he would spend a few million a month. He asked how to get more money to burn, started gaming, which made money, and threw that on the main channel the next month. Then they started a react channel, the most profitable relative to expenses because it does not cost much, and they put a few hundred grand a month from it into the main channel. These channels exist to pump money into the main channel.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: no, Needs several channels and a large budget.
 - Format commentary: no, Needs several channels and a large budget.
@@ -173,6 +182,7 @@ Ryan Trahan (42:35): He tells his story: a comedy commentary video (about Lauren
 Todd Beaupre (15:44): The system is video-centric and does not look for a single category for your content. The host adds that the algorithm follows audience choices: YouTube is not pushing longer videos, people watch on TVs and want longer videos, so they are recommended. He uses the line that puddles do not cause rain.
 
 The host with Trahan adds that this story is more common than the advice to pick one format and stick to it, and that most creators are not doing the format they began with. Pivoting is hard because it is public and a flop feels like an identity crisis.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes, Allowed, but log why.
 - Format commentary: yes
@@ -191,6 +201,7 @@ Jenny Hoyos (5:02): At 1K to 10K subs she noticed her long forms were 3 minutes,
 Jenny Hoyos (1:13:21): Her list of 10 favorite ideas turned out to be all food videos. She added mid ideas to avoid being a food creator and those flopped while the food ones did well anyway. She decided to make food on purpose since it is what she likes and what works, and they take less time. She says it is easier to monetize in a niche and brands see how they fit. Since the pivot she batch films about five Shorts in one day and sends them to editors.
 
 Hoyos (5:02): about 9 months to reach 1,000 subscribers, stretches of 100 to 1,000 views per Short; make at least 20 videos, maybe 100, before deciding to change. Since the pivot she batch films about five Shorts a day and sends them to editors.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: adapt, Read our own last 10 builds for what repeats.
 - Format commentary: adapt, Read our own last 10 for what repeats.
@@ -205,6 +216,7 @@ Hoyos (5:02): about 9 months to reach 1,000 subscribers, stretches of 100 to 1,0
 - Detail: Craig says the pressure to feel like an expert is not real. You are well placed to help the person you were one or two years ago. His example: he and his wife just planted flowers, so a gardening channel would put him behind established channels with huge authority, but he could speak to people who planted their first flowers yesterday.
 
 Craig (1:55): There is a pressure to feel like an expert on your channel topic, and that is not the case. You are perfectly positioned to help the person you were about one or two years ago; you do not need to be seven years down the road. His example: he and his wife just planted flowers, so a gardening channel would put him behind established channels with huge authority, but he would be perfectly positioned to speak to people who planted their first flowers yesterday, which bigger YouTubers might not be doing. He could document the process and share his journey and findings.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes, We narrate what the agents did, as it happened.
 - Format commentary: adapt, Explainers still need real sources.
@@ -218,6 +230,7 @@ Craig (1:55): There is a pressure to feel like an expert on your channel topic, 
 - Detail: The same topic (cooking a burger) can be a tutorial or a door-to-door interview of Michelin chefs, and each gives a different reason to click. Tutorials: click to learn to do it yourself. Challenges: an urge to see the outcome, struggle and surprises. Breakdowns: a curiosity gap that only a click scratches. Commentary: a specific perspective, or the drama. Vlogs: a glimpse into someone's life, click from creators we know. Interviews: first-hand access to unique guests or experts. Alter says formats are usually picked by skill set, but also look at what already exists, and ask what value you want to give viewers.
 
 Aprilynne Alter (8:08): The same topic (cooking a burger) can be a tutorial or a door-to-door interview of Michelin chefs. Tutorials: we click to learn how to do something ourselves. Challenges: a natural urge to experience something we have never seen, to discover the outcome and the struggle, successes and surprises. Breakdowns answer questions we do not know the answer to and create a curiosity gap (between what we know and what we want to know), an itch only clicking scratches. Commentaries: a specific perspective, or just the drama. Vlogs: glimpses into others' lives, emphasis on personality, click from creators we know or for a perspective we resonate with or to vicariously live a different life. Interviews: first-hand conversations with unique guests or experts, to hear in-depth or exclusive information. As you decide, ask what value you want to give viewers. Formats are usually chosen by skill set, but also consider what already exists.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: yes, Ours is a challenge with a breakdown inside.
 - Format commentary: yes
@@ -231,6 +244,7 @@ Aprilynne Alter (8:08): The same topic (cooking a burger) can be a tutorial or a
 - Detail: Viewers do not assess thumbnails and titles in detail; they pattern match, looking for something they recognise and trust. A format they have watched a hundred times (a tier list, a blind taste test, a 30-day challenge) feels safe before they have to think. The host names the mere exposure effect: repetition breeds preference. He says it is the default setting of every brain on YouTube, not a flaw of the viewer.
 
 vidIQ host (1:26): Viewers do not assess thumbnails and titles in detail; they pattern match, hunting for something they recognise and trust, and anything that matches earns a brief moment of attention (he compares it to speed dating for content). A format the viewer has never seen feels like a risk; one they have watched a hundred times (a tier list, a blind taste test, a 30-day challenge) feels safe before they have had to think. Psychologists call this the mere exposure effect: repetition breeds preference, the more familiar something feels the more we like it. He says this is not a flaw of the viewer but the default factory setting of every brain that visits YouTube.
+- From: YouTuber rules
 - Status: active, grade D, ADOPT, stage none, checkable none
 - Format build: yes, Our show shell is the known format.
 - Format commentary: yes
@@ -256,6 +270,7 @@ Colin and Samir (1:32:28): Colin and Samir say the misguided view is that a chan
 Colin and Samir (12:42): Every upload has to answer the question 'do you want more stuff like this?'. If the viewer liked one video, the next video should be one they can jump to. They say it is not repeating the same video over and over, it is being empathetic to the viewer's experience. They guess the astrophotographer repeated his format in his next videos. Later they say to think of the channel as a show, so the expectation is clear, and that a channel full of unrelated things works less than it used to.
 
 Galloway (35:54) says it starts as a format ('I try things') and grows into a show slowly, with a name and an intro. He warns against the urge to 'cut the ribbon': it should feel like a natural evolution of a consistent format plus a bit of branding. Colin adds that without the show frame a video reads as 'this guy makes videos', and that YouTube sends you the next best video, not the next episode, so shows are still built from individual videos. Colin and Samir's test for a repeatable format: can you make it every week for 52 weeks? If production is too big, shrink it to its simplest form (Ryan Trahan on an iPhone, Marques Brownlee's Auto Focus). For brands: would you upload this if it were a TV show? Educational shell: a title, a thumbnail and a list with a clear promise (Colin and Samir prefer 'promise' to 'hook'), for example '17 purchases that save me time'. Colin and Samir's third rule: every upload should answer 'do you want more stuff like this?', and a channel full of unrelated things works less than it used to. The Studio team: the simplest way to be consistent in both uploads and quality is a format, what stays the same from video to video, and the point is that people know why they come back. Small-creator payoff, from Galloway: a show can bring 2 to 3 million views an episode instead of chasing a 20 million hit every time. The network model with many shows in one channel worked once (BuzzFeed's Worth It, the Try Guys) but those shows spun off to their own channels. Examples named by the three: Michelle Khare's Challenge Accepted, Hot Ones, Drew Ski's Could Have Been Love, Quinlan Blackwell's Feeding Starving Celebrities, Speed's Speed Ghost Pro, Sierra's longevity show 'human'. Red Bull is the counterexample, with spectacle videos that stay individual. Colin Rosenblum (2025 YouTube Culture and Trends report, 0:00) names the same shape: shows have trailers, episodes and release dates.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage Idea, checkable judge
 - alias: R48
 - Format build: yes, Shell: constraint, artifact, attempts, result. Fixed title pattern and thumbnail frame.
@@ -276,6 +291,7 @@ Galloway (35:54) says it starts as a format ('I try things') and grows into a sh
 - Detail: Pat Flynn's 60-day Pokemon pack-opening experiment: same format every day, a different pack, the same structure. He calls the secret 'the series' with an acronym: episodic, authentic, structured, and it yields a result. People follow a short because they want to know what comes next, not because they liked that one video.
 
 Pat Flynn (2:46): Pat's 60-day Pokemon pack-opening experiment: same format every day, different pack, same structure, so viewers know what to expect and he knows what tomorrow's video is. He calls the secret 'the series' and uses an acronym: episodic, authentic, structured, and it yields a result. He says people follow a short because they want to know what is coming next or want the same thing tomorrow, not because they liked the video. After day 35 one video hit 750,000 views and older ones started to climb as people went back to them. Viewers binge the earlier episodes and tell him they cannot wait for tomorrow. He is on day 647 with about 12 million views a day across platforms. His earlier experiments on TikTok, Reels and Facebook lacked a repeatable format.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable none
 - Format build: adapt, One structure per build; our builds are slow, so not daily.
 - Format commentary: adapt, Same structure per episode.
@@ -295,6 +311,7 @@ Jenny Hoyos (8:58): Buckets are repeatable formats and are probably 90 percent o
 Paddy Galloway (28:20): Borrowed from others. Jesser example: a bucket of going to NBA games (exclusive access to the NBA finals, 3 games in 24 hours, a G League game), another of trick shots. Use each bucket as a jump off point for brainstorming ('brainstorm more going-to-games ideas'). Do not be rigid: if an idea falls outside the bucket you should not refuse it, be flexible but keep a consistent catalog, not a scattergun approach. Buckets are basically series without episodic numbering, which does not work amazingly on YouTube. Most channels he works with that use buckets have three or four main ones. If you have 15 different styles of video that cannot fit in the same bucket, you may have a deeper problem.
 
 Hoyos (8:58): buckets are probably 90 percent of creating returning viewers on Shorts. Galloway (28:20): Jesser's buckets are going to NBA games and trick shots; do not refuse an idea outside a bucket, but keep a consistent catalog, not a scattergun. If you have 15 different styles that cannot fit in the same bucket, you may have a deeper problem. Galloway calls buckets series without episode numbering, which does not work amazingly on YouTube. November grade B kept: the count of two to four agrees between two speakers, but the November audit saw Flynn and Trahan splitting from Galloway.
+- From: YouTuber rules
 - Status: active, grade B, ADAPT, stage Idea, checkable none
 - alias: R127
 - Format build: yes, Game builds, tool builds, agent duels.
@@ -314,6 +331,7 @@ Pat Flynn (12:50): Asked whether to commit to hundreds of days, he says short sp
 Paddy Galloway (6:31): Ryan Trahan's penny series (crossing America from one penny, a new episode every day) gained 2 million subscribers in a month. Paddy says daily vlogs were huge five years ago, but YouTube has been dominated by high-effort content uploaded a few times a month with big stakes and big budgets, and vlogs are usually worse at holding retention. If you give the algorithm a choice between two videos it picks the one with higher attention. Ryan fused the daily vlog with the current optimised meta by making the series itself a high-stakes challenge. For comparison, Ryan has done more than double the views per month Casey Neistat did in his prime. Paddy's three-part formula: give the algorithm what it wants (retention), solve the episodic problem for new viewers, and engineer hype (audience hacking).
 
 Galloway (6:31): Trahan's penny series gained 2 million subscribers in a month. Galloway's formula: give the algorithm what it wants (retention), solve the episodic problem for new viewers, and engineer hype. He adds that if the algorithm has a choice between two videos it picks the one with higher attention. Flynn found his format name after 6 days and did not expect to run it this long; he is on day 647. Flynn's examples of short spurts: 'I will work out every day for 30 days, follow this transformation'.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage Idea, checkable none
 - alias: R128
 - Format build: yes, Real goal, time frame and stakes from the build log only.
@@ -329,6 +347,7 @@ Galloway (6:31): Trahan's penny series gained 2 million subscribers in a month. 
 - Rule: Use running jokes and rivalries only when they really happened; never engineer one.
 - Why (inference): A joke or rivalry made up for the camera breaks the rule against invented events, and viewers can tell.
 - Detail: No raw line in the extraction matched this cluster. It comes from the November audit (grade C, two sources, kind AGENT). The audit changed it to: only recurring events that really happened, never engineered. Our honesty rules back it: no invented events.
+- From: YouTuber rules
 - Status: active, grade C, ADAPT, stage Idea, checkable judge
 - alias: R129
 - Format build: adapt, Only a recurrence that really happened in the build log.
@@ -346,6 +365,7 @@ MrBeast (33:07): He says that if he made ten 30-minute episodes of one thing it 
 Paddy Galloway (35:54): Paddy says it starts as a format ('I try things') and then it becomes a show with a name and an intro. He warns against the human urge to 'cut the ribbon'. It has to feel like a natural evolution: consistent format, a bit of branding mixed in, and before you know it it feels like a show. Colin adds that the same video found alone reads as 'this guy makes videos', but with an intro, a show name and a clear purpose ('Finding Meaning') you are more inclined to look for the next episode. Pitfall noted: YouTube's platform is set up to send you the next best video, not the next episode, so shows are still built from individual videos.
 
 Galloway (28:20): buckets are series without episode numbering, which does not work amazingly on YouTube. MrBeast's wording: ten 30-minute episodes of one thing does not belong on YouTube, and he wants a streaming show as a side quest with YouTube as the number one priority.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage Hook, checkable judge
 - alias: R140
 - Format build: yes, One-line catch-up at the top of a build.
@@ -370,6 +390,7 @@ Todd Beaupre (17:35): Viewers feel overwhelmed by choice. Short form works becau
 Channel Makers host (10:15): After the Made on YouTube event the host calls the episodic content feature the one that blows the others out of the water, though no creator at the event was talking about it. YouTube is making content more serial, with episodes and seasons, almost like a whole show on YouTube. It applies beyond fiction and documentaries: education channels, casual entertainment, hobby, vlog style, fitness can do it with a little planning. They are planning their whole content strategy for the rest of the year and 2025 around long-form episodic features.
 
 Colin Rosenblum (0:00): examples are Druski's dating show 'Coulda Been Love', IShowSpeed's 'Speed Goes Pro', Quenlin Blackwell's interview show; these have trailers, episodes and release dates. Zack Nani, a French creator, won exclusive online broadcast rights to the French U21 national football team. Creators match programming to how people watch, with longer form, series, shows and live. Channel Makers host (10:15): after the Made on YouTube event the host calls the episodic content feature the one that blows the others out of the water; it applies beyond fiction to education, casual entertainment, hobby, vlog and fitness with a little planning. The real driver is TV viewing, where YouTube has passed Netflix and Disney as the most watched platform on TVs. Todd Beaupre (YouTube, 15:44 via the host): YouTube is not pushing longer videos; people watch on TVs and want longer videos, so they are recommended. Beaupre (17:35): this decision fatigue drives growth in longer videos and in super short swipeable videos. Tension to keep in view: the host at 10:15 plans a whole strategy around episodic features, while the principle on stand-alone episodes says each episode must stand alone.
+- From: YouTuber rules
 - Status: active, grade A, ADOPT, stage Idea, checkable none
 - alias: R45
 - Format build: yes, Backs long builds, not padding.
@@ -396,6 +417,7 @@ Colin and Samir (34:41): If a video can be repeated, you can copy and paste its 
 Sean Cannell (21:40): After 10, 20, 30 videos, review the themes and which one or two videos did best, and ask how to repeat. Make a follow-up, part two, a series or a related spin-off. Sometimes you find your subscribers are more interested in a topic than you thought, and that should influence the next videos. Also batch produce: shoot four videos instead of one to save energy and be more efficient.
 
 Colin and Samir (34:41): in the first 10 to 20 videos you are searching for formats, and it never ends. 'The fast approaching death of Hot Ones' could be done for another show or entity because that is more likely to work than repeating it. Cannell (21:40): sometimes you find your subscribers care about a topic more than you thought, and that should influence what you make next. Ed (8:19): his first test on what he thought was the avatar's biggest issue tanked; the next idea got 800 views in 24 hours; a day later the first was picked up by browse and suggested. Two adjacent hits in one week showed which topic area the audience wanted. Cannell's batching line, 'shoot four videos instead of one', is in the principle on batching. Needs a first win; our own sample says episode 1 usually wins (15 of 19), which is selection bias, so use R100 against the last 10.
+- From: YouTuber rules
 - Status: active, grade B, ADAPT, stage Idea, checkable none
 - alias: R79
 - Format build: yes, Repeat the format with a new build subject.
@@ -414,6 +436,7 @@ Colin and Samir (34:41): in the first 10 to 20 videos you are searching for form
 - Detail: At 1K to 10K subscribers, Alter says double down on what works. An outlier is relative: if you normally get 300 views and one gets 1,200, that is an outlier and a signal that something attracts a wider audience. The recipe has four parts: audience, value, format (the structure that delivers the value) and vibe (editing style, pacing, word choice, environment). When all four stay fixed the channel feels cohesive. She does not mean the same video over and over: there should be a throughline.
 
 Aprilynne Alter (22:00): At 1K to 10K, double down on what works. An outlier is relative: if you normally get 300 views and one gets 1,200, that is an outlier, and a signal something attracts a wider audience. The recipe has four parts: audience, value, format (the structure that delivers the value: vlog, challenge, breakdown, interview) and vibe (editing style, pacing, word choice, environment). When all four stay consistent the channel feels cohesive and viewers who like one video enjoy the next. She does not mean the same video over and over, but there should be a throughline. Her rule of thumb is the 80% rule.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable judge
 - Format build: yes, Write the four parts down for each repeated build.
 - Format commentary: yes
@@ -427,6 +450,7 @@ Aprilynne Alter (22:00): At 1K to 10K, double down on what works. An outlier is 
 - Detail: MrBeast filmed the hotel video for about 10 hours because they did not know what they wanted. By the yacht video they had already made the plane ticket video and the hotels, so they knew what it would hold. Transitions came out smoother, and they did not over film. The hosts say the yacht video was far better than the hotel one.
 
 MrBeast (20:01): The hotel video was filmed for about 10 hours in the hotels because they did not know what they wanted to put in. By the yacht video they had already done the plane ticket video (a 1 dollar ticket compared all the way up to 500k) and the hotels, so they knew roughly what the video would hold. The transitions came out smoother too, and they did not over film. The hosts say the yacht video was infinitely better than the hotel one.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes, A fixed shell means a known edit shape.
 - Format commentary: yes
@@ -445,6 +469,7 @@ MrBeast (21:36): He says the learning comes from doing the same content over and
 MrBeast (50:12): MrBeast made seven or eight $1 versus videos and all went nuclear. The $1 vs $500,000 private jet video was the most viewed on the platform in the last 365 days (excluding the Google ad), and other entries in that series were also near the top. He still stopped. He says if he did five more, around the third or fourth people would think they had seen ten of these. He says he believes in ending on a format while it is not too old, and that formats from 2020 would have fizzled out. He adds that for other creators he does not recommend what he does and they should probably milk the format more, but he has so many ideas that other eight videos could be something more original. He notes his channel has wide variety: abandoned city, facing a fear, private islands, protecting 500,000 dollars, seven days in solitary, rescuing 100 dogs, building wells.
 
 MrBeast (50:12): he has so many ideas that the other eight videos could be something more original; his channel's variety includes an abandoned city, facing a fear, private islands, protecting 500,000 dollars, seven days in solitary, rescuing 100 dogs and building wells. Formats from 2020 would have fizzled out. Why: people feel the energy of a fresh idea, and fresh videos keep viewership rising.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable none
 - Format build: adapt, Vary the artifact; keep the shell.
 - Format commentary: adapt, Vary the premise; keep the shell.
@@ -460,6 +485,7 @@ MrBeast (50:12): he has so many ideas that the other eight videos could be somet
 - Detail: MrBeast compares his channel to Love Death and Robots: every episode is a different story and length (robots taking over the world for 20 minutes, pirates with a mutiny in 8), but the same themes run through all. For his channel the themes are doing good, helping people, hopefully great storytelling and the boys having fun. The core things apply to every format and mixing up the rest is easy.
 
 MrBeast (31:41): He compares his channel to Love Death and Robots on Netflix: every episode is a different story and length (robots taking over the world for 20 minutes, pirates with a mutiny in 8 minutes), but the same themes run through all of them across seasons. For his channel the themes are doing good, helping people, hopefully great storytelling, and the boys having fun. The core things apply to every format and will always be there, and he mixes up the rest as much as possible.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes, Our core: agents, a real build, an honest result.
 - Format commentary: yes
@@ -475,6 +501,7 @@ MrBeast (31:41): He compares his channel to Love Death and Robots on Netflix: ev
 Paddy Galloway (15:20): Paddy says a creator is not limited to formats in their own niche. Instead of only looking at other golf channels, look at adjacent niches and ask which format they use that nobody in yours does yet, such as a one dollar versus ten dollar versus hundred dollar golf club. The Milky Way video was built on a format that had worked for others, like a 5 minute haircut versus a 50 minute haircut. Much of his consulting success is just seeing what works across niches and adapting it. Taking a format from your own niche invites 'I did that first', but a format imported from another niche feels fresh. Colin and Samir call this being a magician: a magician told them he does not need new tricks, only to show his tricks to audiences who haven't seen them.
 
 Paddy Galloway (24:36): Example: the 731 Woodworks channel. Woodworking looks like a niche you cannot make viral because it is all about tools, but many of his videos use viral formats: testing woodworking hacks, 99% of woodworkers get this thing wrong, this tool is now illegal in seven and a half states, the most expensive woodworking tool in the world, comparing a famous saw to a 500 dollar saw. The core is hardcore woodworkers, but the topics are made interesting to hobbyists and people who like making things. Instead of reviewing a specific saw model, the video says this tool is so good it should be illegal.
+- From: YouTuber rules
 - Status: merged, grade B, ADOPT, stage none, checkable none
 - mergedInto: ID34
 - Format build: yes
@@ -496,6 +523,7 @@ Paddy Galloway (2:36): Most viral videos fall into at least one of these themes:
 Aprilynne Alter (11:38): Ryan Trahan's 30-day penny series (2022) combined a proven challenge (trading up from a penny, which he had done with success before) with a daily vlog format. Result: 311.2 million views combined, millions raised for Feeding America, fastest-growing YouTuber at the time. At that time daily vlogging was out of style and hyper-sensationalised challenges were growing stale; he took the best parts of each and made a challenge viewers could relate to, with surprises and suspense. Other mixes: Life of Reesa (tutorial plus cinematic vlog), Hot Ones (interview plus challenge), Mark Rober (challenges with breakdowns and commentary), Cleo Abram (breakdowns, vlogs, interviews). To choose a mix, go back to the value: to educate mix in tutorials or breakdowns, to connect personally mix in vlogs or commentary. Also break down what formats your favourite YouTubers use and why you enjoy them.
 
 Galloway (6:31): Ryan fused the daily vlog with the current optimised meta by making the series itself a high-stakes challenge. Galloway on the Red Bull video: he says it is not really a race, since the drone follows the car, and he was never more confident uploading a video. Alter: break down what formats your favourite YouTubers use and why you enjoy them.
+- From: YouTuber rules
 - Status: merged, grade A, ADOPT, stage none, checkable none
 - mergedInto: ID33
 - Format build: yes, Challenge plus build log plus a rival agent.
@@ -517,6 +545,7 @@ Sean Cannell (12:37): Make your version in your voice, style, niche and brand, b
 Jenny Hoyos (45:44): For the secret room video she knew secret rooms were an outlier but thought it would be cringe because everyone did it. She decided having a YouTube channel is cringe anyway, so views are what matter. But she added the $0 element and her mom yelling at her, which is the Jenny way: doing it on a budget and with a family or kid angle. The 13 million view video that got her to 1 million subscribers copied a Mark Rober idea but included her mom and the mother-daughter banter her videos are known for. She says if you just copy others, no one will subscribe or engage.
 
 Cannell (12:37): you cannot copyright a YouTube title (about 400 versions of his book title on Amazon, which he finds poor branding); using 'how to scale your contractor business fast' does not mean you cannot. You are not copying the content, you are remixing the concept. Hoyos (45:44): she thought secret rooms would be cringe because everyone did it, then decided having a YouTube channel is cringe anyway, so views are what matter.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable none
 - Format build: yes, Our twist is the agents.
 - Format commentary: yes
@@ -531,6 +560,7 @@ Cannell (12:37): you cannot copyright a YouTube title (about 400 versions of his
 - Detail: Alter: if hundreds of videos cover the same topic in the same format, why would anyone click yours? There are exactly two ways to be remarkable. Better: improve the idea with a better title, thumbnail or execution. Her example: a MrBeast train crash idea had been done a year earlier simulated in a video game; MrBeast used a real train and a real giant pit. Better is hard when great content exists, so best-in-class creators often focus on being significantly different.
 
 Aprilynne Alter (10:32): If hundreds of videos cover the same topic in the same format, especially from larger creators, why would anyone click yours? You need to be remarkable, and there are exactly two ways: significantly better or significantly different. Better: improve on an idea already done, through a better title, thumbnail or execution. Example: a MrBeast train crash idea had been done a year earlier simulated in a video game; MrBeast used a real train and a real giant pit. Better is easier said than done when great content exists, so best-in-class creators often focus on being significantly different.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -544,6 +574,7 @@ Aprilynne Alter (10:32): If hundreds of videos cover the same topic in the same 
 - Detail: Galloway's examples: 'I went to every Christian denomination church', 'I bought every robot vacuum, here's the best', 'I read every self-help book, here are the seven most important lessons', 'I bought every accessory for a Tesla'. People take 'every' too literally: the creator read a lot, to the point where it is basically every. Colin's read: it is a level of effort the viewer will not make, a big curiosity gap. Galloway adds it feels whole and expansive, like Ramit Sethi's 'I've made millions of people rich, here's my entire playbook' or 'all my business knowledge in 37 minutes'.
 
 Paddy Galloway (44:20): Examples named: 'I went to every Christian denomination church', 'I bought every robot vacuum, here's the best', 'I read every self-help book, here's the seven most important lessons', 'I bought every accessory for a Tesla', 'every level of X' with colors, and Colin's joke 'I watched every YouTube video, here are the four best'. Paddy says people take it too literally: the creator read a lot, to the point where it is basically every. Colin's reading: it is a level of effort the viewer will not make, a big curiosity gap. Paddy adds that it also feels whole and expansive, like 'my entire playbook' (the Ramit Sethi video 'I've made millions of people rich, here's my entire playbook') or the 'all my business knowledge in 37 minutes' style.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: adapt, We have to build the whole set for real; never claim 'every' without it.
 - Format commentary: adapt, Only with real sources.
@@ -557,6 +588,7 @@ Paddy Galloway (44:20): Examples named: 'I went to every Christian denomination 
 - Detail: Let's Talk Game Design sees two kinds. A technical devlog is about code, processes and the engine; it appeals to people who also code and is the easiest to keep up because the content is made as you work. A design devlog is about the why: decisions in game design or art, how you reached them and what they do for quality. He knows the second best, and says everything else follows from this choice.
 
 Let's Talk Game Design (1:17): He sees two kinds of devlog. A technical devlog focuses on code, processes and the engine; it is popular with people who also code and is the easiest to update consistently because the content is made automatically as you work. A design devlog focuses on the why: decisions in game design or art, how you arrived at them and what they do for the quality of the game. He says he knows the second one best. Everything below follows from that choice.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes, Ours is a technical devlog told as a story.
 - Format commentary: no, Devlog is a build form.
@@ -570,6 +602,7 @@ Let's Talk Game Design (1:17): He sees two kinds of devlog. A technical devlog f
 - Detail: Keep a screen recorder (he recommends OBS) running in the background and take clips, even hour-long recordings, as you work. It gives a steady stream of footage and the process is hard to reconstruct afterwards. He admits he does not make technical devlogs himself but watches many.
 
 Let's Talk Game Design (1:17): Make the devlog as you go along rather than assembling the process after a big milestone. Have a screen recorder (he recommends OBS) running in the background and take clips or even hour-long recordings as you work, capturing the process and what it does. He admits he does not make technical devlogs himself but watches many.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes, Our agents' casts and recordings serve this.
 - Format commentary: no, Not a recorded form.
@@ -583,6 +616,7 @@ Let's Talk Game Design (1:17): Make the devlog as you go along rather than assem
 - Detail: A design devlog is less about how you made something and more about what led to a decision, your thought process and how it affects quality. His last devlog was about what makes a good twin stick shooter and does not end by showing one, since he will not know if it is good until it is on Steam. Footage is B-roll while you talk, or you come back and record bits that reinforce the point. His topics: graphics, level design, sound and music, player feedback and critique, each explored through the game he is making.
 
 Let's Talk Game Design (5:08): A design devlog is less about how you made something and more about what brought you to the decision, your thought process and how it affects the game's quality. His last devlog was about what makes a good twin stick shooter, and it does not end with showing one because he will not know if it is good until it is on Steam. Because it is about what you would like to do, recording the process matters less; footage serves as B-roll while you talk, or you can come back and purposely record bits that reinforce the point. His video topics: graphics, level design, sound and music, player feedback and critique, each explored through the game he is making.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: adapt, One topic per build; the reasoning comes from the build log.
 - Format commentary: no, Devlog is a build form.
@@ -596,6 +630,7 @@ Let's Talk Game Design (5:08): A design devlog is less about how you made someth
 - Detail: Mark Rober's premise: five people he knows challenge him to a robot battle, their five robots against his one. After the fight the busted robot pieces they signed are given away, and the viewer is told to go watch the video on Dude Perfect's channel to find out how to get some of it.
 
 Mark Rober (15:38): The premise: challenged to a robot battle by five people he knows, with their five robots against his one. After the fight, the busted robot pieces they signed are given away, and the viewer is told to go watch the video on Dude Perfect's channel to find out how to get some of it.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: no, Needs another creator.
 - Format commentary: no, Needs another creator.
@@ -609,6 +644,7 @@ Mark Rober (15:38): The premise: challenged to a robot battle by five people he 
 - Detail: For his Prime show MrBeast plans an episode zero, a prelude to episode one on his YouTube channel. If he only says go watch it on Prime people shrug. If they see a prelude they understand the vibe and see that they are going all out, which he thinks will get more people to watch.
 
 MrBeast (15:51): For the Prime show he plans an episode zero or prelude to episode one on his YouTube channel. If he only says go watch it on Prime people shrug. If they see a prelude they understand the vibe and see that they are going all out, which he thinks will get more people to watch.
+- From: YouTuber rules
 - Status: active, grade D, ADOPT, stage none, checkable none
 - Format build: adapt, A short preview of the next long build, spoken plainly.
 - Format commentary: adapt, Same, if we ever post elsewhere.
@@ -622,6 +658,7 @@ MrBeast (15:51): For the Prime show he plans an episode zero or prelude to episo
 - Detail: Hillier-Smith on Airrack's pizza restaurant callback: it serves three audiences. Super fans get a nostalgic call back; passive subscribers who have not paid much attention learn that other videos exist; new viewers learn what other types of videos he makes and see that it is consistent with his brand. What they could have done better: show a thumbnail from that video and say go back and watch it.
 
 Hayden Hillier-Smith (2:29): Airrack mentions the pizza restaurant he made a year before. Hayden says a call back is important for three audiences: the super fans, who get a nostalgic call back; the passive subscribers who have not paid much attention, who are now told that other videos exist; and the new viewers, who are told what other types of videos he makes and see that it is consistent with his brand. He says there is a value for each type. What they could have done better is show a thumbnail from that video and say go back and watch this video.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: yes
 - Format commentary: yes
@@ -645,6 +682,7 @@ Alter (7:46): at the end of each launch video add a call to action ('If you like
 Folded from PR40 (pacing-retention): End with a three-step pitch for the next video: link back to this video, open a curiosity gap, then a call to action with a promise.
 
 George calls it the closest thing to a hack for YouTube: a change in how he does the call to action at the end to get people to watch another video. It blasts the channel average click through at the end, pretty much without fail, and people DM him results. He does not drop pleasantries entirely, but gives the impression there is more to learn. Step one, link: link back to something discussed in this video so it feels like a natural next point. Step two, curiosity gap: relate to that thing and open a gap, like although you enjoyed learning X, you will not be able to properly apply it until you know why. Step three, the call to action with a promise: watch this video so that you can achieve what they want. It relies on picking a very relevant video. Make them feel something they watched is incomplete.
+- From: YouTuber rules
 - Status: active, grade B, ADAPT, stage Idea, checkable judge
 - alias: R23
 - Format build: yes, End on what is next; end screen to our best related build.
@@ -672,6 +710,7 @@ Renee Ritchie (12:11): Renee notes that Todd has talked before about the power o
 Ed (Film Booth) (6:32): His plan: video one targets a breaking news item to hopefully get the ball rolling and bring a few views and initial audience; videos two, three and four target evergreen search terms; video five targets the frustrations, interests and goals from the avatar sheet. The key is to make the videos work with the earlier ones: if someone finds a video in search, what would they want to know next after watching it. He then wrote title ideas and made the videos.
 
 Ritchie (4:15): the more someone who loved this video will love the next, the more likely they click; some think this is constraining, but it is the audience you created. Ritchie (12:11, with Todd Beaupre): a series or journey gives the viewer a next video to want, and a larger related catalog is a great signal for the system. Ed (Film Booth, 6:32): for his first five videos he planned video one on breaking news to get things rolling, videos two to four on evergreen search terms, and video five on the frustrations, interests and goals from his avatar sheet; the key is to make each work with the earlier ones, asking what a searcher would want to know next. He then wrote the titles.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable judge
 - Format build: yes, Name the next build a viewer would click.
 - Format commentary: yes
@@ -693,6 +732,7 @@ Hillia Smith (8:06): He recalls when the golden rule was a 3 minute 30 video. Yo
 Paddy Galloway (5:12): Beluga's videos are two and three minutes, but he makes bingeable loops of content so the average session time is long. Session time is the total duration someone watches YouTube content, not just one video. From YouTube's view: a viewer shown a 10 minute video might click off halfway and leave, giving 5 minutes of session time, but the same viewer shown a Beluga video might watch three more all the way through, giving over 8 minutes of session time.
 
 Hillia Smith (8:06): he wants his own videos under five minutes, cites rising TikTok session time, and says to focus on session times and long session journeys, not single-video views and watch time. You want people to finish and ask how to get more, not say they had enough. Galloway (5:12): session time is the total duration someone watches YouTube content, not one video, which is why length is irrelevant if people watch from start to finish. The length point disagrees with the pro-long-form view on TV; see the principle on TV viewing.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable none
 - Format build: adapt, Our builds are long; the rule applies to the next-video pointer, not to length.
 - Format commentary: adapt, Short explainers can chain.
@@ -715,6 +755,7 @@ MrBeast (22:49): A small YouTuber can upload a video a day, all average, and non
 vidIQ presenter (7:50): Being consistent is not bad advice but it becomes bad advice if you let it control the entire creative process. vidIQ looked at channels that reached 10,000 subscribers in the last year: 74% had upload gaps of two or more weeks during their growth phase, nearly 70% uploaded less than once a week on average, and the median breakout channel uploaded one video every two weeks. One unique high-quality video every few weeks can be far more impactful than three videos every week just to hit three. And if a rigid schedule does work and the channel blows up, you are locked into an unsustainable schedule and either burn out or upload stale content to honour it.
 
 Galloway (30:55): exceptions are time-specific content like news and tech reviews. Beginners should post as much as they can without burning out, to get reps (see the principle on publishing often early). After that, do not be scattergun: it is better to miss this week's video than post a bad one that will not satisfy viewers and churns them. He has to de-program YouTubers, even with a million subscribers, from this treadmill. Noah Kagan: three or four videos a week for two years; in the six months after he started with Galloway they cut it to three or four a month and long form took off; they set a rule that if something cannot get 100K views they do not make it, and the first video they did together got 4.5 million. MrBeast (22:49): a schedule you keep with weaker videos hurts longevity because viewers notice. vidIQ (7:50): one unique high-quality video every few weeks can be more impactful than three a week just to hit three; and if a rigid schedule works and the channel blows up, you are locked into an unsustainable pace and either burn out or post stale content. Galloway (8:57): a Mark-style weekly upload would be good but one video a month makes an insane video.
+- From: YouTuber rules
 - Status: active, grade A, ADOPT, stage none, checkable none
 - Format build: yes, Our builds are slow and each is a big swing; that fits.
 - Format commentary: yes
@@ -731,6 +772,7 @@ Galloway (30:55): exceptions are time-specific content like news and tech review
 - Detail: The vidIQ presenter: if there were a magic number they would tell you. A 20 to 30 minute length might suit film and animation but not education. Many creators end up on a merry-go-round of simple tricks and back where they started. YouTube keeps changing.
 
 vidIQ presenter (5:11): For video length, if there were a magic number they would tell you. 20 to 30 minutes might be good for film and animation but not for education. Each channel and creator has their own unique problems and solutions. Many creators end up on a never-ending merry-go-round trying one simple trick after another and end up back where they started. YouTube is constantly changing. Make content you are proud of and try to improve with every upload.
+- From: YouTuber rules
 - Status: active, grade D, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -754,6 +796,7 @@ Channel Makers hosts (7:52): When a channel is brand new YouTube has no idea who
 Nate Black (2:37): To combat small channel rules, give the platform more focused data, which in human terms means more videos, as long as they are as good as you can make them. If you are too booked up, he suggests being decisive about dropping everything that does not contribute to publishing more quality videos, a concept from a book he read. The more tests you give, the more likely you get traction and a proven backlog of content. If the goal is to get out of small channel hell, drop everything else and do this.
 
 Alter (11:22): at 10K subscribers frequency can drop a little (twice a week to weekly, or weekly to every 10 days) while you improve packaging, but not by much; after growth began she overthought, wanted every video to be a masterpiece and made only three videos in 7 months. Momentum only builds if you keep uploading. The first videos will be rough; those who start with documentary-quality ones are usually already filmmakers. Alter also says to post one to two videos a week early. MrBeast (24:36): for the average person improve one thing each time: the second video more effort on the script, the third a new editing trick, the fourth better voice inflection, the fifth a thumbnail tip, the sixth a title; there are endless ways (colouring, frame rate, filming, jokes, pacing). Freak cases like Liza Koshy or Emma Chamberlain have good personalities and need fewer, like a 7 foot 5 NBA player. Aprilynne adds you need time between uploads to look at retention and drop-offs. Channel Makers (7:52): one host published 30 videos in 30 days on a brand new channel; the first days got nothing, he tried a few Shorts because YouTube experiments faster with them, one video gained traction, YouTube found a possible audience profile, and later videos were tested on those people and reached more of them. YouTube tests new channels conservatively and does not hate you. Channel Makers (5:39): videos stay in testing after the first day or two and the level-off is never totally flat, so do not think only your newest videos matter. Nate Black (2:37): if you are too booked up, drop everything that does not help you publish more quality videos; the more tests you give, the more likely you get traction and a proven backlog. This is the opposite of the previous principle for creators past the beginner stage; R63 (improve one thing per video) is kept in the after-upload concept.
+- From: YouTuber rules
 - Status: active, grade A, ADOPT, stage none, checkable none
 - Format build: adapt, Our builds are slow. Take the lesson as improve one thing per build.
 - Format commentary: yes
@@ -772,6 +815,7 @@ Alter (11:22): at 10K subscribers frequency can drop a little (twice a week to w
 - Detail: Craig's big mistake was very inconsistent uploads, which he also sees in students. The fix is the calendar: what day is shooting, what day is editing, when you upload. It builds trust with yourself that you can do it, and with YouTube, which sees a consistent creator, and the audience gets used to you. He says one or two videos a week gives growth. The weekly target itself was rejected here (R37, in the ideas concept); only the calendar habit is kept.
 
 Craig (3:19): His big mistake was very inconsistent uploads, which he sees in students too. The best way is to put it on the calendar: what day is shooting day, what day is editing day, when you upload. It builds trust with yourself that you can do it, and with YouTube, which sees a consistent creator and rewards that consistency; the audience also gets used to you publishing frequently. Being consistent is one of the biggest hacks. Post one or two videos a week and you will definitely start seeing growth.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: adapt, Keep the calendar for our own builds; no weekly target.
 - Format commentary: adapt, Calendar for the explainer, no weekly target.
@@ -787,6 +831,7 @@ Craig (3:19): His big mistake was very inconsistent uploads, which he sees in st
 Aprilynne Alter (3:16): Without a deadline it is easy to keep pushing: 'I'll film when I'm ready', 'I'll upload once I tweak the script again'. Pick a date, circle it on the calendar, set a phone reminder, and treat it as a non-negotiable appointment. Do not give yourself weeks or months. A short deadline helps you focus on what matters and cuts overthinking. The goal is not a perfect video, it is a video; once it is out you have something real to learn from.
 
 Think Media host (0:13): He would just hit record and hit upload, not plan for six months. Many creators spend weeks or months researching gear and waiting for everything to be perfect; for him it was the studio space. The first video is probably your worst, and his first video was so embarrassing he archived it for years (he did not understand storytelling or composition). Once you post it you build confidence, your focus increases, you get clarity on what to make next and the channel starts to build.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -804,6 +849,7 @@ Think Media host (0:13): He would just hit record and hit upload, not plan for s
 Colin and Samir (24:16): A creator lists six principles of influence. Scarcity: uploading once every eight months and it is a big deal, like Michael Reeves with high quality, low quantity. Consistency is the opposite: uploading every day so the creator becomes part of a routine. You can combine them, for example uploading once a year but doing so consistently.
 
 Garrett (director) (24:38): Nico (spelled Nico omala in the captions) posts about once every three months, and everyone sits down to watch right away, which gives close to perfect retention. They call Nico possibly the best storyteller on YouTube for how he uses editing, graphics and story, and his challenge is a simple story crafted into a magnum opus.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes, Our big slow builds lean on scarcity.
 - Format commentary: yes
@@ -826,6 +872,7 @@ The Studio team (9:53): There is no magic number of posts per week that makes yo
 Ali Abdaal (10:25): With a full-time job, family and health it is hard to do YouTube in 5 to 10 hours a week. Build systems like McDonald's, where any 16-year-old gives the same result, to create valuable content aligned with your strategy without eating huge amounts of time.
 
 Cannell (21:40): shoot four videos instead of one to save energy. Hoyos (1:13:21): she batch films about five Shorts in one day. The Studio team (9:53): no magic number of posts per week; do not batch so long that you never release.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable none
 - Format build: yes, Several builds in flight, each from the same shell.
 - Format commentary: yes
@@ -844,6 +891,7 @@ Cannell (21:40): shoot four videos instead of one to save energy. Hoyos (1:13:21
 - Detail: MrBeast filmed his 'Hi in X years' videos all at once when he had 8,000 subscribers: he cranked out a bunch and scheduled them for 6 months, a year, 5 years and 10 years. The next one is 'Hi in 10 years', due two years from the recording. He films himself as a 17 year old failing a history test and talks to the future.
 
 MrBeast (17:30): He filmed his Hi in X years videos all at once when he had 8,000 subscribers: he cranked out a bunch of videos and scheduled them, this goes in 6 months, this in a year, this in 5 years, this in 10 years. The next one is Hi in 10 years, due two years from the recording. He films himself as a 17 year old failing a history test and talks to the future.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: no, The idea needs the creator's face and own life.
 - Format commentary: no, The idea needs the creator's face and own life.
@@ -857,6 +905,7 @@ MrBeast (17:30): He filmed his Hi in X years videos all at once when he had 8,00
 - Detail: In the earlier versus videos (the million dollar hotel room) someone showed him around and told him what was in each room, and low-energy guides make it boring. On the billion dollar yacht video he cleared the area and told the boys to go be stupid, so they found things themselves (jump off the boat, press a button and react). The owner of the boat showed them through it afterwards, so anything missed still got told and they had the shots. He says this change took the video from a B to an A++, and that you only learn it by doing the same type of content over and over. The viewer gets to see an experience they will never have; pressing a button and reacting is cool, someone explaining it is lame.
 
 MrBeast (20:33): In the earlier versus videos (the million dollar hotel room) someone showed him around and told him what was in each room. Those people are usually low energy and it gets boring (next to your bed is a pillow, a bit of chocolate). On the billion dollar yacht video he clears the area and tells the boys to go be stupid and do what they want, so they discover things themselves (jump off the boat, press a button and react). The owner of the boat comes and shows them through it after they are done being idiots, so anything missed still gets told and they still have those shots. He says this one change took the video from a B to an A++ with the same filming done differently, and that you only learn it by doing the same type of content over and over.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: no, The idea needs people on camera.
 - Format commentary: no, The idea needs people on camera.
@@ -870,6 +919,7 @@ MrBeast (20:33): In the earlier versus videos (the million dollar hotel room) so
 - Detail: Asked about vlogging (Emma Chamberlain), MrBeast says she is naturally funny and it is a skill, but she is tied to her personality: if you do not like her you will not watch, only so big that can go, and it is all on your shoulders. The host notes his format does not need a good mood, because the story work beforehand ensures the reaction, while a personality channel needs the creator in a good place. MrBeast does whatever he thinks makes the best video, and if more personal made it better he would do it.
 
 MrBeast (1:28:15): Asked about vlogging (Emma Chamberlain), he says she is naturally funny and that it is a skill, but she is tied down to her personality: if you do not like her you will not watch, and there is only so big that can go, and it is all on your shoulders, a lot of pressure. The host notes his format lends itself to not needing a good mood because it is the story work beforehand that ensures the reaction, whereas a personality channel needs the creator in a good place. MrBeast says he does whatever he thinks will make the best video, and if more personal made it better he would do it.
+- From: YouTuber rules
 - Status: active, grade D, ADOPT, stage none, checkable none
 - Format build: no, The advice is about on-camera personalities; our channel has no face.
 - Format commentary: no, The advice is about on-camera personalities; our channel has no face.
@@ -883,6 +933,7 @@ MrBeast (1:28:15): Asked about vlogging (Emma Chamberlain), he says she is natur
 - Detail: Colin and Samir research every vertical before going in and watch everything in it: how hosts talk to the audience, colours, episode length, how often they post, opening lines, theme song, what titles include, punctuation in titles, white strokes around heads in thumbnails. Then they ask whether they can play in the space, where people are not saying what they want to say, and whether there are enough collaborators for a community. Then they write a year of titles and log lines, about 100.
 
 Colin and Samir (4:15): Their channel launch process is very prepared. They research every vertical and watch everything in it: how hosts talk to the audience, the colors, episode length, how often they post, opening lines, whether there is a theme song, what titles include, whether titles use punctuation, whether thumbnails have a white stroke around heads. Then they ask whether they can play in the space, where people are not saying the things they want to say, and whether there are enough collaborators to be part of a community. Then they write a year's worth of content titles and log lines, about 100.
+- From: YouTuber rules
 - Status: merged, grade C, ADOPT, stage none, checkable none
 - mergedInto: ID54
 - Format build: yes
@@ -897,6 +948,7 @@ Colin and Samir (4:15): Their channel launch process is very prepared. They rese
 - Detail: Renee Ritchie: make 5 to 10 videos on a subject you love so you keep going, trying a variety of formats. Be a viewer first: see what interests you and which formats work. Popular formats: 'I tried every hamburger, every French fry, every airplane' (an expert tries a variety and rates them), one dollar to a million, one to 100, cheap to luxury, this versus that, pro versus amateur, talking heads and explainers. Find a few people who do it well, see what resonates, do not copy but take inspiration. Post the 5 to 10, see which gets the most views and best comments, lean into those, make videos the viewer who just watched one would love, then be consistent and keep iterating. Ed (Film Booth) plans news first, then evergreen, then avatar topics.
 
 Renee Ritchie (21:36): Her one-two-three: make 5 to 10 videos on a subject you are passionate about so you keep making them, and try a variety of formats. Be a viewer, the most valuable thing a creator can do: see what interests you and what formats work. A format is a way people put a video together, like a procedural on television. Popular ones: 'I tried every hamburger, every French fry, every airplane' (someone with expertise tries a variety and rates them), one dollar to a million, one to 100, escalating from cheap to luxury, this versus that, pro versus amateur, talking heads and explainers. Find a few people who do it well, see what is similar and what resonates with you, don't copy but take inspiration. Post the 5 to 10, see which gets the most views and best comments, lean into those, make videos the person who just watched that video would love, then be consistent and keep iterating.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes, Five to ten builds, then read what worked.
 - Format commentary: yes
@@ -915,6 +967,7 @@ Paddy Galloway (2:35): Paddy says YouTube measures a video by click through rate
 Paddy Galloway (3:53): Beluga mentioned and linked his new channel at every opportunity, made community posts about it and funneled traffic to his new videos through end screens. This only brought in a few thousand viewers, but it was the spark that lit the fire: YouTube had an audience to test the videos with, and if click through rate and average view duration were good the algorithm started pushing the videos to more people. With the channel set up right, an injection of people can snowball.
 
 Colin and Samir (6:19): For the Style Theory channel they reached a million subscribers in 62 hours by sending people from every other channel straight to it with the message to go watch now. They landed on five 20 minute episodes, so a viewer who finished them all gave 100 minutes of watch time on a brand new channel. The flood of watch minutes was so large that YouTube flagged it as possible spam and tried to demonetize the channel.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable none
 - Format build: adapt, We have no audience yet; useful only once we do.
 - Format commentary: adapt, Same.
@@ -934,6 +987,7 @@ Colin and Samir (5:33): They launch with five videos on day one, not an empty ch
 Aprilynne Alter (7:46): She calls it close to a YouTube cheat code. Two reasons: it raises total watch time from the start (toward the 1,000 subscribers and 4,000 watch hours needed for AdSense), and more importantly it helps YouTube work out who the videos are for. At the end of each launch video add a call to action ('If you liked this video, you'll probably like this one about X, Y and Z') and link it in the end screen, making a bingeable loop. If a viewer watches two, three or four videos back to back, YouTube concludes this type of person likes this type of video and shows them to similar people. She did this on her own channel and those four are still the most watched of her first three months. The Fearless team launches channels with five videos on day one that together give the thesis of the channel. Think of the set as the foundation: someone who watches all four back to back should understand what the channel is about and why to stay. Planning the four helps refine the lane. Build a small cohesive world rather than one perfect viral video.
 
 Alter (7:46): think of the set as a small cohesive world, not one perfect viral video. Someone who watches all four back to back should understand what the channel is about and why to stay, and planning the four helps refine the lane.
+- From: YouTuber rules
 - Status: rejected, grade B, ADOPT, stage none, checkable none
 - alias: R93
 - whyNot: Not required, and our builds are slow. Keep only this: the first video shows the lane.
@@ -951,6 +1005,7 @@ Alter (7:46): think of the set as a small cohesive world, not one perfect viral 
 - Detail: Galloway: YouTube is not choosing new or old, long or short; it promotes whatever people click on (if everyone clicked six-hour black-screen videos titled 'video one', that would be shown). The TV example: people say YouTube prioritises long videos because they do better on TV, but the audience prefers longer videos on TV (a 4-minute video on a TV feels wrong). Videos that hold people long and leave them satisfied are the most evergreen; his feed shows videos from 8 years to 2 hours old. For small creators it is almost a pure meritocracy: you get a small pool and if you do not get clicks and watches you are dead to them; a smaller creator who makes a better video gets more views.
 
 Paddy Galloway (1:53:09): Videos that hold people a long time and leave them satisfied become the most evergreen; his feed shows videos from 8 years to 2 hours old. YouTube is not choosing new or old: it promotes whatever people click on (if everyone clicked only 6-hour black-screen videos titled video one, that would be what is shown). Example: TV was 15 to 20 percent of his clients' traffic five or six years ago and is 50 to 60 percent now. People say YouTube prioritises longer videos because they do better on TV, but it is the audience that prefers longer videos on TV (a 4-minute video on a TV feels wrong), so longer videos get promoted there. The algorithm is always right behind the audience. The small-creator chance: you get a small pool and if you do not get clicks and watches you are dead to them. It is almost a pure meritocracy: a smaller creator who makes a better video gets more views, and small creators are more flexible than big ones.
+- From: YouTuber rules
 - Status: merged, grade B, ADOPT, stage none, checkable none
 - mergedInto: AU38
 - Format build: yes
@@ -966,6 +1021,7 @@ Paddy Galloway (1:53:09): Videos that hold people a long time and leave them sat
 - Detail: Galloway: the hardest part of his job is consistency. He is not impressed by one viral video but by one that goes viral again and again in multiple niches (his team has worked on entertainment, sports, wildlife, finance, education, astrophotography). His rule when signing a client: they must be able to become the biggest channel in its niche, even a small one (the biggest ClickUp systems channel on YouTube).
 
 Paddy Galloway (2:34:33): The hardest part of his job is doing it consistently. He is not impressed by one viral video; he is impressed by someone who makes a viral video again and again in multiple niches (his team has worked on entertainment, sports, wildlife, finance, education, astrophotography). His rule when signing a client is that they must be able to grow it into the biggest channel in its niche, even if the niche is small (for example, the biggest ClickUp systems channel on YouTube).
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -982,6 +1038,7 @@ Paddy Galloway (2:34:33): The hardest part of his job is doing it consistently. 
 Kevin Allocca (57:04): Samir's takeaway: because personalisation is rising, you can build a tight core community, and a big part of that is opening participation so people join the conversation you start. Fans become creators, creators are fans. Colin and Samir's example: their Discord has a meme iceberg showing layers of fandom, from watching the main interviews to niche references; people who work with them started as fans; other channels clip their show and curate it for their own community, and a short from an interview they did not cut got 1.5 million views against a couple hundred thousand for the full interview. Watching events live with a creator is another form (Dude Perfect on Thursday Night Football, the Mannings, a Brazilian creator who got World Cup rights).
 
 Ed Lawrence (22:00): to turn a first-time viewer into a community member, make videos where people laugh, smile, learn something and click another at the end. His channel is built to be fun, not hard work, and it divides: he has opinions people may not agree with, and people who love it come back. He also builds an email list (a weekly update) and Twitter, as a more refined community, and says treating viewers with respect builds trust. Most subscribers have probably never made a video or quit.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: adapt, Open the repo or the prompts to viewers, if we choose to.
 - Format commentary: adapt, Comments and fan clips.
@@ -996,6 +1053,7 @@ Ed Lawrence (22:00): to turn a first-time viewer into a community member, make v
 - Detail: From YouTube's 2025 Culture and Trends report. IShowSpeed live streamed around the world and fans met him where he was. Another example in the report: a Berlin sports channel that began as football content and became a real football club with supporters, matches and crowds. The takeaway: strong communities are built on the platform and the most meaningful moments are in real life.
 
 Samir Chaudry (6:41): Communities find each other on YouTube before meeting in person. IShowSpeed live streamed around the world and fans met him where he was. Another example in the report: Dela Sports Berlin (name may be misheard) started as creators making football content and became a true football club with real supporters, matches and crowds. The takeaway: strong communities are built on the platform, and the most meaningful moments for them happen in real life.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: no, Needs real-life events; not part of our format.
 - Format commentary: no, Needs real-life events; not part of our format.
@@ -1009,6 +1067,7 @@ Samir Chaudry (6:41): Communities find each other on YouTube before meeting in p
 - Detail: MrBeast says traditional shows film one season, post it, wait six months to a year, then greenlight a second season that takes another year. His answer is to finish season one, take a little time off and go straight into season two without waiting for the first to post. You have to believe in your work before you do it, and then when fans ask for more, season two is ready and can drop two or three months later. It needs data and knowledge so the person making the call knows people will watch. He points at Severance as a show whose delay did not help.
 
 MrBeast (1:39:02): He says traditional shows film one season, post it, wait six months to a year to see what people think, and then greenlight a second season, which takes another year of production. His answer is to finish filming season one, take a little time off, and go straight into season two without waiting for the first to post. You have to believe in your work before you do it; then by the time fans ask for more, season two is ready and can drop two or three months later. It needs data and knowledge so the person making the call knows people will watch. He points at Severance as a show whose delay did not help.
+- From: YouTuber rules
 - Status: active, grade D, ADOPT, stage none, checkable none
 - Format build: adapt, Start the next build while the last one is in edit.
 - Format commentary: adapt, Same.
@@ -1022,9 +1081,22 @@ MrBeast (1:39:02): He says traditional shows film one season, post it, wait six 
 - Detail: A Try Guys guest says the through line in their best videos is doing something tied to a commonly held passion or identity, such as ballet or making a pie. An expert is the source of authority and the Try Guys are the crash test dummies. Food has been their best performer.
 
 Colin and Samir (22:28): A Try Guys guest says the through line in their best videos is doing something related to a commonly held passion or identity, such as ballet or making a pie. Then an expert is the source of authority and the Try Guys are the crash test dummies. Food has been their best performer.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: no, Needs hosts on camera.
 - Format commentary: no, Needs hosts on camera.
 - Format character: no, Needs hosts on camera.
 - Source: Colin and Samir, 8XSssH3B_Dk at 22:28: "we are going to do something that is related to a commonly held passion or identity"
+
+## FS61: Bigger projects as 15+ minute videos.
+
+- Rule: Plan the bigger projects as longer videos, 15 minutes or more.
+- Why (ourData): A longer video on a big project gives more watch time per click.
+- Detail: Round 1 exploratory (uncorrected): 103 of 384 videos at 15 minutes or more did 2.03x (p 0.001). Length is mixed with topic: longer videos may be the channel's bigger projects, so this shows what goes with views, not what causes them.
+- From: our data, 2.0x, p 0.001, exploratory
+- Status: active, grade D, ADOPT, stage Idea, checkable judge
+- Format build: yes
+- Format commentary: yes
+- Format character: yes
+- Our data: untested, 2.0x, p 0.001, exploratory. Not corrected for many tests, a hint. (2026-12-08-success-formula.md, 2026-12-09)
 

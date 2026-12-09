@@ -2894,5 +2894,79 @@
     "checkable": "none",
     "stage": "none",
     "verdict": "ADOPT"
+  },
+  {
+    "id": "TI51",
+    "concept": "titles",
+    "origin": "study",
+    "stat": "build 2.4x, p 0.06",
+    "rule": "In a build video, put the real time span in the title, like \"in 7 days\". It must be true.",
+    "short": "Build: a true time span in the title.",
+    "detail": "Round 1, H1 (pre-registered): build 2.44x (16 of 188, p 0.06, bootstrap interval clear of zero). It repeats the earlier build-only study. Commentary went the other way (0.31x on 7), character had none.",
+    "why": {
+      "text": "A time span turns a project into a challenge with a clock, which sets the stakes before the click.",
+      "basis": "ourData"
+    },
+    "sources": [],
+    "evidence": "C",
+    "formats": {
+      "build": {
+        "fit": "yes"
+      },
+      "commentary": {
+        "fit": "no"
+      },
+      "character": {
+        "fit": "no"
+      }
+    },
+    "status": "active",
+    "related": [],
+    "checkable": "judge",
+    "stage": "Packaging",
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "untested",
+      "note": "build 2.4x, p 0.06. Not corrected for many tests, a hint.",
+      "source": "2026-12-08-success-formula.md",
+      "date": "2026-12-09"
+    }
+  },
+  {
+    "id": "TI52",
+    "concept": "titles",
+    "origin": "study",
+    "stat": "1.8x, p 0.007, exploratory",
+    "rule": "Try a question in the title.",
+    "short": "A question in the title.",
+    "detail": "Round 1 exploratory (uncorrected): a question mark in the title, 53 of 384 videos, 1.80x (p 0.007).",
+    "why": {
+      "text": "A question opens a gap the viewer wants closed.",
+      "basis": "ourData"
+    },
+    "sources": [],
+    "evidence": "D",
+    "formats": {
+      "build": {
+        "fit": "yes"
+      },
+      "commentary": {
+        "fit": "yes"
+      },
+      "character": {
+        "fit": "yes"
+      }
+    },
+    "status": "active",
+    "related": [],
+    "checkable": "judge",
+    "stage": "Packaging",
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "untested",
+      "note": "1.8x, p 0.007, exploratory. Not corrected for many tests, a hint.",
+      "source": "2026-12-08-success-formula.md",
+      "date": "2026-12-09"
+    }
   }
 ]

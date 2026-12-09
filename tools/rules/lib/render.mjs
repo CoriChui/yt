@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs'
 import { findBannedWord, findEmDashes } from '../../core/lib/text-rules.mjs'
-import { resolveId } from './bank.mjs'
+import { originOf, resolveId } from './bank.mjs'
 
 export const AUDIT_FILE = join(FOUNDATION_ROOT, 'workspace/features/learning-material/rules/audit.md')
 export const STAGES = ['Idea', 'Hook', 'Script', 'Cut', 'Shorts', 'Packaging', 'After publish']
@@ -30,7 +30,12 @@ function byLabel(a, b) {
   return x.localeCompare(y, 'en', { numeric: true })
 }
 
-const inStatus = (bank, status) => [...bank.principles.values()].filter((p) => p.status === status).sort(byLabel)
+// Study rules (our own view studies) are kept out of the stage sections and get their own section.
+const inStatus = (bank, status) => [...bank.principles.values()].filter((p) => p.status === status && originOf(p) === 'creator').sort(byLabel)
+const studies = (bank) => [...bank.principles.values()].filter((p) => p.status === 'active' && originOf(p) === 'study').sort(byLabel)
+const STUDY_INTRO = 'Hints from our own view studies, not from the YouTubers. None passed correction, so a fail is a note, never a block. Each line names the formats it fits.'
+const fits = (p) => ['build', 'commentary', 'character'].filter((f) => p.formats?.[f]?.fit !== 'no').join(', ')
+const studyLine = (p) => `- ${p.id} (${fits(p)}; ${p.stat}): ${p.rule}`
 
 /** One line of the stage file, with the format of its section. */
 // The stage file prints stageText and stageGrade (the wording the owner adapted) when a principle has them.
@@ -61,6 +66,8 @@ export function renderCreatorRules(bank) {
   }
   out.push('## Testing', '', TESTING_INTRO, '', ...inStatus(bank, 'testing').map(testingLine), '')
   out.push('## Rejected', '', REJECTED_INTRO, '', ...inStatus(bank, 'rejected').map(rejectedLine))
+  const study = studies(bank)
+  if (study.length) out.push('', '## Our data', '', STUDY_INTRO, '', ...study.map(studyLine))
   return `${out.join('\n')}\n`
 }
 
@@ -70,6 +77,7 @@ export function renderConcept(bank, concept) {
   const out = [`# ${concept}`, '', 'Generated from the JSON of the same name. Edit the JSON, then run `yt rules render --write`.', '']
   for (const p of list) {
     out.push(`## ${p.id}: ${p.short}`, '', `- Rule: ${p.rule}`, `- Why (${p.why?.basis}): ${p.why?.text}`, `- Detail: ${p.detail}`)
+    out.push(`- From: ${originOf(p) === 'study' ? `our data, ${p.stat}` : 'YouTuber rules'}`)
     out.push(`- Status: ${p.status}, grade ${p.evidence}, ${p.verdict}, stage ${p.stage}, checkable ${p.checkable}`)
     for (const k of ['alias', 'mergedInto', 'measure', 'whyNot', 'enforced', 'owner']) if (p[k]) out.push(`- ${k}: ${p[k]}`)
     for (const [f, v] of Object.entries(p.formats ?? {})) out.push(`- Format ${f}: ${v.fit}${v.how ? `, ${v.how}` : ''}`)
@@ -95,6 +103,7 @@ export function lint(bank, { auditFile = AUDIT_FILE, dir } = {}) {
     if (p.status === 'merged' && !p.mergedInto) problems.push(`${at}: status merged needs mergedInto`)
     if (p.status === 'rejected' && !p.whyNot) problems.push(`${at}: status rejected needs whyNot`)
     if (p.status === 'testing' && !p.measure) problems.push(`${at}: status testing needs measure`)
+    if (originOf(p) === 'study' && (!p.stat || !p.ourData)) problems.push(`${at}: a study rule needs stat and ourData`)
     if (typeof p.short === 'string' && words(p.short) > MAX_SHORT_WORDS) problems.push(`${at}: short is over ${MAX_SHORT_WORDS} words`)
     const texts = [...TEXT_FIELDS.map((k) => p[k]), p.why?.text, p.ourData?.note].filter((t) => typeof t === 'string')
     if (texts.some((t) => findEmDashes(t).length)) problems.push(`${at}: has an em-dash`)

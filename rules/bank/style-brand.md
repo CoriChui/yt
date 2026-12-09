@@ -11,6 +11,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 Channel Makers hosts (9:32): The channel lens is what you think your channel and videos are about. The audience profile is what YouTube thinks the channel is about, and it usually does not match the lens, which is why many videos do not spread. If you go all over the place YouTube takes a long time to work it out, and some creators take years. If you stay on a smaller portion of the topic, YouTube figures it out much faster. If one video in the lens does not do well that is fine; you try another, and when one takes off YouTube builds an audience profile around it that over time fills more of the lens. Advice number one for a new or small channel, or one that has not found success after a long time, is to define the channel lens and not end up with whatever lens the content happens to produce. Over time the audience profile may not match what you think it should be, which is why a video you thought was a perfect fit can fall outside it and not spread.
 
 Channel Makers hosts (26:19): Asked if the model applies to channels with no topic, they say MrBeast's channel is not about cars, it is about challenges, and he sticks to a reasonably narrow band; he has said it took him years of publishing before he figured it out. Mark Rober's channel is not about squirrels or glitter or pranks; it is about engineering cool stuff to solve a problem. He made an earlier video on the size of the solar system that did well but does not fit, and once he went all in on glitter bomb type videos with his mechanical engineering background, that is his happy place and it does incredibly well. For big channels the picture looks the same as for small ones, except each video is slightly different, all are close together and each has unique value, which makes it obvious to YouTube who the audience profile is. The circle looks small but holds an enormous number of people because the appeal is so broad, and for MrBeast the audience is all of YouTube.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable none
 - Format build: yes, Write the lens for the agent-builds-it channel and test each pitch against it.
 - Format commentary: yes, The lens is the explainer slot (what-if and explainers), not one topic.
@@ -28,6 +29,7 @@ Channel Makers hosts (26:19): Asked if the model applies to channels with no top
 Jake Trinder (1:57:59): Trinder says Neil Patel's channel is hit or miss. Some videos have good strategy (he did the new rules of SEO) but he also makes videos on completely different topics. Viewers who come through one video do not click on the others because those are for a different audience, and the algorithm is unsure who to push the channel to. Define who the channel is for as a north star, list the topics that fit under it, and be picky about the packaging of each.
 
 Todd Beaupre (23:34): If the same diners will like both topics, put them on the same channel. If the two have different value propositions (upscale omakase versus quick grab and go pasta), use a different brand. Make it easy for the audience to know whether to expect the same thing. But the system still works if you choose wrong: it recommends across channels from viewer overlap, and inside one channel it tells videos apart. If a viewer only watches your short content or only your accessibility topic, it focuses on that. This also holds for long-form with shorts, podcasts and live streams on one channel. Avoid black and white thinking.
+- From: YouTuber rules
 - Status: merged, grade B, ADOPT, stage none, checkable none
 - mergedInto: FS5
 - Format build: yes, Hold build videos to one viewer; a different viewer gets a different channel.
@@ -43,6 +45,7 @@ Todd Beaupre (23:34): If the same diners will like both topics, put them on the 
 - Detail: Many channels cover the same topic with a completely different feel and appeal to very different audiences, almost different wedges. You may think you are going for one audience while your tone tells YouTube it is another.
 
 Channel Makers hosts (21:25): Many channels cover similar topics but have a completely different feel, and some appeal to very different audiences, so you could almost consider them different wedges even though they are on the same topic. Tone and personality are huge factors. They warn that you might think you are going for one audience while your tone tells YouTube it is another audience.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: yes, Narration tone is part of the lens: pick it once for the channel.
 - Format commentary: yes, Tone of the explainer voice is set per channel.
@@ -60,6 +63,7 @@ Channel Makers host (0:46): The question is what you can do because of your life
 Paddy Galloway (2:38:12): He quotes Peter Thiel's Zero to One idea of monopolies and operating in a market of one. When any space becomes more competitive, which YouTube is, ask what are my moats, what are my monopolies on content that I can play on.
 
 Marques Brownlee (6:31): The channel's one sentence for strategy. The reason is that viewers click on outliers and trends for the topic, not for you, so to make people come back you need a reason that is yours. Two readings are given. One speaker says combine two unlike genres or skills: Coffeezilla does investigative pieces on tech, crypto and finance, but adds an editorial visual direction like a Blade Runner 2049 neo-noir film, which creates events the community rallies around. The other says use what you have that others do not: free time, access to an industry, a skill. Swell Entertainment is a commentary channel that uses event logistics knowledge and a lack of fear to take you inside the story. Another example: Miles flew to Beijing to shoot a video on driving Chinese EVs in China, because car YouTubers covered Chinese EVs and viewers were interested, but nobody made a comprehensive video from there.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes, Our edge is agents building real things live; state it and show it in every title.
 - Format commentary: yes, Name the one angle or skill the explainer has that others lack.
@@ -77,6 +81,7 @@ Marques Brownlee (6:31): The channel's one sentence for strategy. The reason is 
 Jenny Hoyos (1:20:10): Her number one advice for starting from zero is the blue ocean strategy (she points to a Harvard video). Many people on YouTube make the same videos, so yours need to be different. Create your own niche, your own content format and style. It takes time but you are more likely to blow up.
 
 vidIQ presenter (5:31): TierZoo looks like a gaming channel (thumbnails with strength rankings, health bars, knockout screens) but is an animal biology channel. The market is zoology and nature documentaries (traditional, calm, slow, like David Attenborough); the format is competitive gaming (patch notes, tier lists). It is not just packaging: the script itself uses the language, such as 'cooperative loot sharing play style', 'the devs have nerfed humans', 'tree sloths survived the Anthropocene update'. It works because it unlocks a new audience: a normal nature documentary competes with National Geographic, while this speaks to people who would never watch one, entertaining them in the way they expect and tricking them into learning.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: adapt, Our format is agents building things on screen; borrow the idea of a game-style frame only if it stays true to the build.
 - Format commentary: yes, Fits what-if and explainer: dress a dry topic in another format's language.
@@ -93,6 +98,7 @@ vidIQ presenter (5:31): TierZoo looks like a gaming channel (thumbnails with str
 Aprilynne Alter (7:22): She has seen channels where every title looks vaguely familiar and every thumbnail follows a format seen before. Views are respectable but nothing ties the channel together beyond topic: no overarching brand identity, no signature content, nothing that makes someone choose them over anyone else covering the subject using outlier theory. She compares it to the long-form version of a Shorts channel that only does trends: you might get views, but no one knows who you are and no one comes back for you.
 
 Aprilynne Alter (15:56): She is not telling people to abandon outlier theory or optimization: she is working on a video on how title capitalization affects clickability, and most people will trade some creative freedom for growth. But the creators who will thrive are those who are both strategic and original. The video that defines your channel, that people share and rewatch, will not come from an outlier spreadsheet; it will come from you.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes, Keep the outlier research, and add one signature element per video that only this channel would do.
 - Format commentary: yes, Same.
@@ -109,6 +115,7 @@ Aprilynne Alter (15:56): She is not telling people to abandon outlier theory or 
 Paddy Galloway (4:19): MrBeast is purpose driven: he has a mission to take his videos to a level never seen before on YouTube and to make the world a better place while doing so. This gives strong audience buy-in, a term Paddy uses for how dedicated a subscriber base is to supporting the creator. With some YouTubers you feel you are lining their pockets when you buy merch or watch ads; with Jimmy you feel you are helping him change YouTube and make other people's lives better. Standing for something attracts people, and casual viewers become super fans who back him, so when he sells to his audience he gets results (a cube of shirts he has to sign). You do not need goals this crazy: ask how much audience buy-in your content creates, and sometimes to make more money you have to think about more than money.
 
 Paddy Galloway (9:00): It is easy to see YouTube as toxic, built on bringing people down to fight your way to the top. MrBeast is a perfect example that by being a genuinely positive and likable person you can still rise to the very top. He says maybe this is the most important lesson of them all.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: adapt, State a mission for the channel in one line; the likable-person half needs a narrator, not a face.
 - Format commentary: adapt, Same.
@@ -129,6 +136,7 @@ Aprilynne Alter (2:26): She says she cannot stress enough: do not worry about ge
 The Studio design team (Brandon, Tim, Michael) (24:17): The process was not linear: they started with design, which influenced sound and then video. A brand is not just a logo and palette. Once they defined the foundations (Studio Channel is authentic, real, unrefined, run and gun) the rest followed: which typeface, what camera, what sound, how scripted the videos are. They say design is not the right starting point for everyone and it is not about technical skills, it is the thematic foundation.
 
 The Studio design team (Brandon, Tim, Michael) (22:24): They compiled every thought and through line on a whiteboard, connected them, and figured out which floated to the top. One mood board idea (a Gaussian blur, theatrical studio light with gels, blur and grain) was unique but did not apply to photography or thumbnails and lacked reach. Curation is about longevity and usefulness for what you make and deliver to the audience, and not being too precious: an idea can be perfect in a vacuum. They explored three distinct concept categories (tech with a custom typeface and icons, an S logo made of pieces and pills with a pattern, and a totally different one) and pitched them to the team, then settled after several versions.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: yes, Write the archetype and values for Agent Devlog once; use them to settle look, sound and script.
 - Format commentary: yes, Same, per channel.
@@ -145,6 +153,7 @@ The Studio design team (Brandon, Tim, Michael) (22:24): They compiled every thou
 - Detail: Before starting, define what success means: money, more time, experiences. Colin would want a channel that fits a life goal like getting outside more.
 
 Colin and Samir (6:26): Before starting, define what success means: money, more time, experiences. Colin would want a channel that aligns with a life goal like getting outside more. To make it tangible, write out from start to finish what a dream day looks like, then a week and a year, and what success means in terms of what you do with your time, which doors it unlocks, how much money you need. Without frameworks the internet is an ever-expanding space where anything is possible, which is one of the fastest paths to burnout, confusion and a weird relationship with making videos. Success is just the opportunity to do more of what you already do, so make sure you like what the channel is about, because you will spend a lot of time in that community and work.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: adapt, The owner sets the goal; the lead records it in one line. The money half stays out of public material.
 - Format commentary: adapt, Same.
@@ -158,6 +167,7 @@ Colin and Samir (6:26): Before starting, define what success means: money, more 
 - Detail: A creator says half his early content was stuff he did not want to be known for. He chose category B, deep intensive challenges, and cut category A even though low-hanging fruit would do well.
 
 Colin and Samir (35:55): A creator says half his early content was stuff he did not want to be known for. He chose category B, deep intensive challenges, and cut category A even though it is hard to avoid low-hanging fruit that will do very well. He found the return on that investment is even better: brands respect you more and subscribers know they are coming for high quality every time. A YouTube channel is a resume you cannot control, since anyone looking at it can click on one thing that makes or breaks the decision to work with you or subscribe. Every piece of content should show the quality of the channel, even without many views.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: yes, Do not publish filler videos or low-effort Shorts that dilute the channel.
 - Format commentary: yes, Same.
@@ -173,6 +183,7 @@ Colin and Samir (35:55): A creator says half his early content was stuff he did 
 Channel Makers host (2:39): Consistency has several parts: publishing consistency (if you publish weekly, publish weekly and do not leave gaps), but also consistency in the topics you talk about, in the branding, and in the thumbnail style. Wide swings in any of those make it really hard for YouTube to test your videos with an audience and get consistent results. He praises the example channel for similar thumbnails, a similar background and setting, and a similar way of presenting, with a little evolution toward more engaging videos over time. The algorithm does not push videos out; it takes videos that exist and pulls them toward people it thinks will like them. If videos are inconsistent in style, tone, publishing frequency and even days and time of day, it has a hard time testing them and finding the audience.
 
 Renee Ritchie (5:04): With MrBeast you see the thumbnail, click, and know you will be satisfied, with no risk. A channel with random videos is like a restaurant that makes random food, and viewers ask if they want to go there tonight. So you look at retention across videos, not only in a video. Like In-N-Out, you know what you get. You can still grow, as restaurants change menus, but let the audience come with you. A TV show without consistent episodes is hard to watch week after week. If you want variety, think of an overarching framework people can attach to: Dr. Mike or Legal Eagle do movies, interviews, reactions and news, but it is all for doctors or lawyers, so those people always relate.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: yes, Keep the intro, look, length and slot steady across build videos.
 - Format commentary: yes, Same across the explainers.
@@ -191,6 +202,7 @@ Chucky (2:28): Trust is what makes people come back and click your videos. If Mr
 Jake Thomas (34:47): He has seen titles in his niche that are totally stupid and untrue with a million views and terrible content. He is thinking long term about what is best for his audience, quality over quantity, being the most reputable source in the niche. He believes credibility and authenticity are the two things AI cannot take over.
 
 Pat Flynn (1:51): He opens a pack daily and shares it whether the card is good or bad. Other creators only show the good hits, but he wanted to be relatable. He calls relatable the key word today because everything is so fake and manufactured. He did it without showing his face and without linking to his other channels.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: yes, Fits the Honesty rules: real runs, real fails, no bait.
 - Format commentary: yes, Fits: no bait, say what is uncertain.
@@ -206,6 +218,7 @@ Pat Flynn (1:51): He opens a pack daily and shares it whether the card is good o
 - Detail: Ryan uploaded the series at 10am Eastern each day so people could make it part of their daily morning routine. He used the same music throughout (one track is basically the theme tune of his own sitcom), and his outro song was searched 147,000 times that month.
 
 Paddy Galloway (2:36): Ryan uploaded the series at 10am Eastern each day so people can make it part of their daily morning routine. He used the same music throughout the series (one track is basically the theme tune of his own sitcom), and his outro song was searched 147,000 times that month. Paddy calls it a master class in how to build familiarity with an audience.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable judge
 - Format build: adapt, Fixed slot and a recurring sound yes; keep inside the music budget in AGENTS.md.
 - Format commentary: adapt, Same.
@@ -219,6 +232,7 @@ Paddy Galloway (2:36): Ryan uploaded the series at 10am Eastern each day so peop
 - Detail: Jenny Hoyos's series remaking fast food items for a dollar shows the location front, the logo in the middle, the food item next to it and '$1 burrito', '$1 sandwich' or '$1 burger' in the middle, always perfectly aligned. More people know the fast food place than know her.
 
 Jenny Hoyos (10:27): Her series remaking fast food items for a dollar: instead of showing her face she shows the location front, with the logo in the middle, the food item next to it, and '$1 burrito', '$1 sandwich', '$1 burger' in the middle, always perfectly aligned. More people know the fast food place than know her. It is a playlist and viewers binge it and know it is her from the framing.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: yes, A series gets one fixed thumbnail and title-card layout.
 - Format commentary: yes, Same.
@@ -239,6 +253,7 @@ Chucky (4:12): Consistency is important. Many people find a format, for example 
 Paddy Galloway (8:13): All Tommy's channel thumbnails look alike, with the same expression and the same T-shirts. Branding in business is a logo; on YouTube it is the thumbnail. Also his relatability: a teenager who knows how to grow a channel like someone far more experienced, in a niche aimed at people his age.
 
 The Studio design team (Brandon, Tim, Michael) (20:13): Brand is described as a gut feeling a person has about a product, service or experience. In an infinite sea of content you need to stand out, mostly through the content itself, but also with a noticeable attribute that someone can pick out in a thread of different thumbnails as you.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable judge
 - Format build: yes, Fixed thumbnail template for the channel.
 - Format commentary: yes, Fixed template for the channel.
@@ -255,6 +270,7 @@ The Studio design team (Brandon, Tim, Michael) (20:13): Brand is described as a 
 - Detail: Galloway on how people enjoyed your last video.
 
 Paddy Galloway (1:07:21): It is not only idea, title and thumbnail but how people enjoyed your last video: if you liked it you click the next. So sometimes a creator with great content and a recognisable brand gets clicks with a plain thumbnail (he mentions Outdoor Boys posting a screenshot). Dilemma: you may find a more optimal thumbnail style, but if you change it people will not know it is you, so you A/B test options. The host's channel is doing that: keeping the POV of the guest and the same colour theme, but adding images on the left instead of clean typography; they tested a version where 80 percent was the same and only the left-hand images changed (Peter Rahal, David Protein thumbnail), and it is going nuclear. Change incrementally, not the colour, so you do not lose the brand equity.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: yes, A/B test one change at a time and keep the colour theme.
 - Format commentary: yes, Same.
@@ -270,6 +286,7 @@ Paddy Galloway (1:07:21): It is not only idea, title and thumbnail but how peopl
 The Studio design team (Brandon, Tim, Michael) (25:19): It is easy to get stuck in the ideation phase because it is addictive and fun, and work in a vacuum may not deliver as planned. They found the style around video number three or four by feel (this felt right, that did not). After about a dozen videos a thumbnail treatment started to get in the way of people understanding what they were looking at and became a friction point, so they changed it. Being able to adapt is important.
 
 Aprilynne Alter (25:09): Expect your style to shift over time: look at favorite YouTubers sorted by oldest to see how different they were at the start. If you feel lost, develop taste by watching a lot more YouTube, watching each video once for the content and once for the style, noting visuals, rhythm and delivery. In your own videos run tiny experiments, see how a change feels and keep or toss elements. The more you create, the clearer the style becomes.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes, Review the look after about a dozen videos and again each year.
 - Format commentary: yes, Same.
@@ -284,6 +301,7 @@ Aprilynne Alter (25:09): Expect your style to shift over time: look at favorite 
 - Detail: Alter: viewers make assumptions the moment they click, and she names five ingredients of visual style.
 
 Aprilynne Alter (3:01): As soon as we click a video our brains make assumptions before a single word is said: color grading, fonts, even the way text pops up. They are subtle signals about what kind of creator you are and what experience you give. She shows three frames that anyone in the productivity space would identify as an Ali Abdaal video. She names five ingredients of visual style: color palette, set design, wardrobe, typography and visual effects.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: yes, Settle grade, type and text motion once for the channel.
 - Format commentary: yes, Same.
@@ -299,6 +317,7 @@ Aprilynne Alter (3:01): As soon as we click a video our brains make assumptions 
 Aprilynne Alter (4:01): Colors are psychological triggers, not only aesthetics. Ali Abdaal's turquoise blue and salmon orange read as trustworthy and creative, with warm hues giving playfulness and approachability, which gives the productive friend impression. Cleo Abram could have used a classic tech journalism palette of blacks and grays with one neon color, but that gives a bleak vision of the future. She chose a solarpunk look of dark browns, greens and blues, an earthy and optimistic future that matches her archetype.
 
 Aprilynne Alter (5:14): When building a palette aim for six colors: one dominant color, one primary accent color, three secondary accent colors and one standard text color. You can have more or fewer but these six give a solid foundation. Once set, the colors become the thread tying together thumbnails, graphics, typography and even set design, so get a picture of the palette before the rest of the visual style.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable script
 - Format build: yes, AGENTS.md already says colours keep one meaning and one backdrop per video; fix the six once.
 - Format commentary: yes, Same.
@@ -313,6 +332,7 @@ Aprilynne Alter (5:14): When building a palette aim for six colors: one dominant
 - Detail: Alter on font choice and case.
 
 Aprilynne Alter (8:14): Font choice sends subconscious signals about your archetype. Use two to three main fonts for header, body and accent text. Choose the case: sentence case is easiest to read, all caps is good for emphasis, all lowercase feels informal, aesthetic or intimate. Educational channels use a lot of text to make points; entertainment channels may use it to accent certain words. Decide the font and case for each common use case in your videos.
+- From: YouTuber rules
 - Status: active, grade D, ADOPT, stage none, checkable script
 - Format build: yes, Fits the motion kit type choices.
 - Format commentary: yes, Same.
@@ -326,6 +346,7 @@ Aprilynne Alter (8:14): Font choice sends subconscious signals about your archet
 - Detail: Alter: the same map visual can be polished for a journalist or amateur for a goofy adventurer.
 
 Aprilynne Alter (9:45): Not every creator needs visual effects; some rely on camera work. If you use them, they should fit your identity. A map visualization could be polished and professional for a serious journalist, or intentionally amateur and playful for a goofy adventurer: same concept, totally different execution. Pick whether yours is polished and high production, gentle and hand-drawn, chaotic and exaggerated, or clean and minimal. Build a signature effect pack: go-to transitions, overlays and text effects, and how elements come on and off screen. Use the same ones consistently.
+- From: YouTuber rules
 - Status: active, grade D, ADOPT, stage none, checkable judge
 - Format build: yes, AGENTS.md: one ease and one set of durations per video, hard cuts by default.
 - Format commentary: yes, Same.
@@ -339,6 +360,7 @@ Aprilynne Alter (9:45): Not every creator needs visual effects; some rely on cam
 - Detail: Alter on the camera as a creative choice.
 
 Aprilynne Alter (22:00): Camera setup is a creative choice: a tripod feels stable, polished and professional; handheld feels personal, raw and dynamic; gimbal or drone movement gives a high production professional feel. If Ryan Trahan used a polished static setup it would take away from his spontaneous, goofy energy. If Legal Eagle ditched his professional setup for a handheld vlog, his legal breakdowns would feel less authoritative. Think through your own mix of shots and filming techniques, because framing is as much part of delivery as speaking.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: adapt, No real camera in build; the screen framing and capture style play the same part.
 - Format commentary: adapt, Virtual camera moves play this role.
@@ -354,6 +376,7 @@ Aprilynne Alter (22:00): Camera setup is a creative choice: a tripod feels stabl
 Aprilynne Alter (5:45): The environment you film in is a storytelling tool, not a background. MrBeast's sets are massive, immersive and high-stakes, reinforcing scale and spectacle. Legal Eagle's neat bookshelves and polished setup read as an academic, professional lawyer. Nerd Forge has a studio like peeking into a wizard's study with an artistic medieval fantasy look. You do not need a custom set: it can be an external environment that fits the content. To find yours, take screenshots of videos where you love the feel of the space and pin spaces on Instagram or Pinterest that match your archetype, then add small intentional elements to your filming space.
 
 MrBeast (4:37): The hosts did not realise every set is custom built for the video. He says you could think let's reuse a set and film as many videos on it as possible, but a custom set is part of the story. He has a team and facilities ready to custom make things for the stories. For the world's hardest escape room, each room is part of the story so each is custom built based on retention; they scouted the best escape rooms and found them pretty terrible, so they built their own to make it epic.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable judge
 - Format build: adapt, AGENTS.md: one backdrop per video, a change is a beat the owner approved.
 - Format commentary: adapt, Same.
@@ -368,6 +391,7 @@ MrBeast (4:37): The hosts did not realise every set is custom built for the vide
 - Detail: Film Booth on Shelby's small room, GH5 camera, wires and hard drives left visible.
 
 Film Booth (7:01): Shelby's set is two doors behind her and a small room with a bed, with no distractions: tidy, minimal and real, and she has not hidden her wires or hard drives. Most people do not have giant filming spaces. She shot on a Panasonic GH5, not a very expensive camera. If you spend ages on setup or fine details each time you film, spend that time working out how to tell your story.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes, Do not over-polish scene setup.
 - Format commentary: yes, Same.
@@ -383,6 +407,7 @@ Film Booth (7:01): Shelby's set is two doors behind her and a small room with a 
 Aprilynne Alter (16:28): Style is the glue that holds the video together however many visuals or animations you use. Consistent colour grading makes every shot part of the same story. When text overlays and motion graphics share the same font, colour palette and animation style they create a visual rhythm that ties sections together and reinforces your brand, so the video feels unmistakably yours.
 
 Aprilynne Alter (23:52): Ask whether the edit matches the tone, personality and brand you want, whether music choices, colour grading and sound effects fit your vibe, whether typography is cohesive, and whether the video reflects your voice and what the audience expects from you. She says a killer edit is not technical prowess but a video that resonates and shows who you are as a creator. She also says there is no one right way, and to pick one concept to improve with each edit.
+- From: YouTuber rules
 - Status: active, grade D, ADOPT, stage none, checkable judge
 - Format build: yes, Matches AGENTS.md: one backdrop and one motion style per video.
 - Format commentary: yes, Same.
@@ -397,6 +422,7 @@ Aprilynne Alter (23:52): Ask whether the edit matches the tone, personality and 
 - Detail: Film Booth compares Johnny Harris's polished maps with Ryan Trahan's simple one.
 
 Film Booth host (2:53): Johnny Harris's polished motion-graphics maps suit serious explainers about why McDonald's ice cream machines are broken. Ryan Trahan's simple map graphic is just as engaging because it matches the playful tone of his video; putting a swish Johnny Harris map into Ryan's video, or Ryan's crude graphic into Johnny's, would make the viewer lose trust.
+- From: YouTuber rules
 - Status: merged, grade C, ADOPT, stage none, checkable judge
 - mergedInto: ED4
 - Format build: yes, Check each motion graphic against the channel tone.
@@ -411,6 +437,7 @@ Film Booth host (2:53): Johnny Harris's polished motion-graphics maps suit serio
 - Detail: Trinder's client Glenn Coco example, with numbers.
 
 Jake Trinder (16:15): Client Glenn Coco's first video, speed running cold calls from zero dollars to first sale (I show everything), had a very raw thumbnail and raw video, got 300,000 views and made over 100,000 dollars in 30 days; the first 12 videos made a million dollars in 6 months. A polished 50 minute summary or fancy edits would not have satisfied the expectation. Editing can remove friction but cannot rescue a weak idea or empty video.
+- From: YouTuber rules
 - Status: merged, grade B, ADOPT, stage none, checkable judge
 - mergedInto: ED2
 - Format build: yes, A raw build log should look like one.
@@ -425,6 +452,7 @@ Jake Trinder (16:15): Client Glenn Coco's first video, speed running cold calls 
 - Detail: Film Booth host on the five tools and on who you edit for.
 
 Film Booth host (10:48): Every YouTuber shown, extreme or chilled, uses all five; the question is how far. Quoting a message attributed to Casey Neistat that the best steakhouses serve a fillet with nothing else, he disagrees: some viewers like franchise food covered in sauce, some ask for ketchup in a posh steakhouse. Ask what kind of viewer you have, think about their expectations when they click and the tone they trust, choose a side, edit for them and forget everyone else.
+- From: YouTuber rules
 - Status: active, grade D, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -440,6 +468,7 @@ Film Booth host (10:48): Every YouTuber shown, extreme or chilled, uses all five
 Paddy Galloway (3:32): There is a clear strategy behind MrBeast's videos but they never feel too polished, for example leaving in a contestant saying I need a snack and a rule argument that is checked on camera. Galloway says MrBeast limits his videos to 1080p on purpose: I do not like the way high quality footage looks, I do not ever want things to feel too produced, it always has to feel like a YouTube video.
 
 MrBeast (36:58): He says traditional media people do not get why they do what they do. They purposely use bad cameras so it feels more real, and he thinks 4K looks like you are a TV show. There are very few people on earth who have made YouTube videos at a high level and understand this; it is completely different from television and most production.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable judge
 - Format build: adapt, Keep real runs and fails visible; but AGENTS.md slick bar for designed shots still holds.
 - Format commentary: adapt, Same.
@@ -454,6 +483,7 @@ MrBeast (36:58): He says traditional media people do not get why they do what th
 - Detail: Johnny Harris's channel has no brand package; each video gets its own art-direction tab.
 
 Johnny Harris (42:41): The channel has no brand package because they like to do something new every time. Each video gets an art-direction page (a tab in a Google Doc): how to treat archive photos and video (for the Mormon video, enigmatic mysterious symbols), how to film (cozy and warm, camera A and camera B), the animation and text style (fuzzy Chernobyl style, with a little distortion, like the Soviet TV titles of the HBO series), set design, color palette, typography. His visual producer turns his words into a mood board, and he reacts to it. He describes the vibe in words, not only shows it. Reference screenshots come from the internet, Pinterest, old paper, and previous videos. He also keeps a moment type for soul moments, visual vibes between evidence moments, before chapter titles.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: adapt, We keep one look per channel; use the page to brief the motion designer.
 - Format commentary: adapt, Same.
@@ -469,6 +499,7 @@ Johnny Harris (42:41): The channel has no brand package because they like to do 
 Channel Makers (6:15): The Sasquatch video is told in a dark setting with snow in the background fading into darkness, and when the man tells his story you can see the cold on his breath. It puts you in the scene, you feel a chill and a little scared, which is what you want: you want to forget you are watching a YouTube video. They note it feels like a documentary even though it is the smallest channel in the group and has nowhere near the budget of National Geographic.
 
 Channel Makers (8:24): Steve's setup is homey and gourmet, not dark and bar-like, and they say a rougher bar look would also have been fine if that were his style, but he does the style he chose really well. Even his apron ties into this is who I am. They note that he did not use cuts like the other videos to bring visual interest as new scenes pop up: the bottles and his setup were enough, and the cuts would have pulled away from his message.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: no, Both examples are physical on-camera sets; our channels have no face or set. Keep as inspiration for backdrops.
 - Format commentary: no, Both examples are physical on-camera sets; our channels have no face or set. Keep as inspiration for backdrops.
@@ -483,6 +514,7 @@ Channel Makers (8:24): Steve's setup is homey and gourmet, not dark and bar-like
 - Detail: Mark Rober's squirrel obstacle course as an Ocean's 11 style heist.
 
 Mark Rober (2:20): The squirrels are a gang of professional thieves planning a Mission Impossible, Ocean's 11-style mega walnut heist. The course is a casino (as in Ocean's 11), a helicopter like Mission Impossible, a hideout with blueprints, air vents, a laser maze where they harness their inner Catherine Zeta Jones, and a safe. The roles come from heist films, the squirrels get a lost-tool scene that recreates an iconic scene, and the narration reads their behaviour as planning, hypotheses and confidence.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: adapt, Use as a frame for a build with a clear goal.
 - Format commentary: yes, Works for explainers.
@@ -496,6 +528,7 @@ Mark Rober (2:20): The squirrels are a gang of professional thieves planning a M
 - Detail: Mark Rober's Cybertank is called she and her.
 
 Mark Rober (0:00): The Cybertank is called she and her. It has googly eyes (menacing) and a fashionable mustache that doubles as a weapon. The narration says she is working her way up the dude chain and that someone shaved her mustache as a final degrading parting shot, and the trash talk about the eyes (I do not like his eyes on me).
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: yes, Give the agents or the thing being built a character.
 - Format commentary: adapt, Fits where an object is the hero.
@@ -509,6 +542,7 @@ Mark Rober (0:00): The Cybertank is called she and her. It has googly eyes (mena
 - Detail: Mark Rober's introductions of Joe (BPS Space) and Adam Steltzner.
 
 Mark Rober (2:33): Joe appears with the line: he has a fascinating channel called BPS Space, he is self-taught with no engineering degree and recently landed a launched rocket SpaceX-style after seven years of trying. Then the role split: Joe was in charge of tracking and guiding the rocket to the mattress with the movable tail fins, while Mark was in charge of the payload (an egg oven with heaters and release mechanisms). Adam Steltzner is introduced the same way, as the chief engineer for Perseverance and Mars sample return, with a PhD from Caltech.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: adapt, Same for each agent or tool: one line on what it is and its job.
 - Format commentary: yes, Introduce each source or expert this way.
@@ -522,6 +556,7 @@ Mark Rober (2:33): Joe appears with the line: he has a fascinating channel calle
 - Detail: Pat Flynn's Diglett thumbs, Steve the kitchen timer and a friendly rival.
 
 Pat Flynn (35:11): His thumbs: people mocked them in the early days (club thumbs). He leaned in and called them Diglett thumbs, a Pokemon that looks like them. Now he signs Diglett cards at conventions and people ask 'are you the should I open it guy?' and ask to see his thumbs. On the long form channel, time is a rival personified as a kitchen timer with googly eyes named Steve; they sold 500 Steve plushies in 2 minutes. On the short channel, a friendly rival (his friend Alex, who is not on the channel) is the subject of a running dig over the Latios Latias card, with a screenshot of his crying face; viewers love the rivalry. He compares it to the In-N-Out secret menu: people talk about it because they know something others do not. He calls it brand language, with recurring themes and characters, and it makes the elements and principles of storytelling still matter in short form.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: yes, Recurring agent personalities and running gags.
 - Format commentary: yes, Recurring character or joke.
@@ -539,6 +574,7 @@ MrBeast (39:03): The hosts raise the term beastify: people copying his footsteps
 Ed Lawrence (5:39): He says there will only ever be one Marques Brownlee, so anyone copying his style will at best become a watered-down version of him. For Aaron to avoid riding in the MKBHD wake he had to differentiate, and he did it with some of the best retention hacks Ed has ever seen, and that is one of the biggest reasons his videos now get millions of views.
 
 Let's Talk Game Design (7:44): A big part of design devlogs is that the creator must find their own voice and personality for presenting the game. There is no point trying to be him or anyone else; you will cringe looking back in a year. With design devlogs the audience wants to know why and not how.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: yes, Our build channel needs its own voice, not a copy of another devlog.
 - Format commentary: yes
@@ -556,6 +592,7 @@ Let's Talk Game Design (7:44): A big part of design devlogs is that the creator 
 Cleo Abram (18:33): The hosts note that Cleo's thumbnails are rooted in realism, which is not the YouTube meta. Cleo says for a while she thought she had to be like MrBeast and ZHC, with a logo as the channel profile picture, and she changed hers to an eyeball, which meant nothing for her. She says it was a correlation is not causation mistake: looking at the top and not realizing she is just a human who wants to connect and make videos she loves. She changed her font from corporate to one that is on everyone's computer because it feels like her, and says creators should find what song, font and video feels like them. Realistic thumbnails with a subtle face feel legit and connected to her.
 
 Ryan Trahan (9:05): He copied the top: he thought he had to be like MrBeast and ZHC with a logo as channel name and profile picture, and changed his profile picture to an eyeball, which has nothing to do with him. He calls it a correlation is not causation situation. He is just a human being who wants to connect, not build an empire. Now he changed his font from corporate to a normal one that is on everyone's computer because it feels like him. He found realistic thumbnails with a subtle face feel like him and that he feels more connected to them. The host adds that the concepts are rooted in realism and the titles may be sensational with a superlative (24 hours in the world's quietest room) but the video is rooted in the relationship with the people he meets.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: adapt, Font, music and look yes; the face and profile picture half does not apply.
 - Format commentary: adapt, Same.
@@ -570,6 +607,7 @@ Ryan Trahan (9:05): He copied the top: he thought he had to be like MrBeast and 
 - Detail: MrBeast on clones, at 75 percent speed with the volume down.
 
 MrBeast (1:02:31): MrBeast says watching MrBeast clones physically hurt his head. He would put a video on at 75 percent speed with the volume down and think it was aggressive. He wrote down the things he found annoying, then made sure his own videos did not do them. He says it was one of the best ways to improve and that he might not have adjusted as fast without them. He suggests creators being copied do the same. The method: instead of asking how to make my content better, look at other content, write what you do not like, and apply that to yours.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: yes, Use it on other devlogs.
 - Format commentary: yes
@@ -583,6 +621,7 @@ MrBeast (1:02:31): MrBeast says watching MrBeast clones physically hurt his head
 - Detail: Hayden Hillier-Smith on a joke taken from How To Basic and a vlog that is a love letter to It's Always Sunny.
 
 Hayden Hillier-Smith (8:46): They talk about original thought versus the opposite of original thought: for one joke they took a page out of How To Basic. Hayden says they are very open in acknowledging what inspires them, and that was the best way to present that joke with that sense of humor. Also the whole vlog is a love letter to It's Always Sunny.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: yes
 - Format commentary: yes
@@ -600,6 +639,7 @@ Colin and Samir (25:34): Similarity: people want something that feels similar bu
 Hillia Smith (2:24): His tip for someone wondering how to express themselves in their editing: identify something that is cliche and challenge it.
 
 Colin and Samir (28:40): A guest says that at the beginning they would not have had the confidence to end a video on failure. You take risks along the way, note which got a response (never take that risk again, or more of a response there) and collect data. Their first song, for the jetpack video, felt like a huge risk because they thought you cannot make music for a YouTube video, it broke the rules. The comments were affirming: that was weird and fun, we like the song. It only came from slowly building confidence and being comfortable looking dumb and failing publicly.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -615,6 +655,7 @@ Colin and Samir (28:40): A guest says that at the beginning they would not have 
 - Detail: Hayden Hillier-Smith on 99 Originals.
 
 HillierSmith (6:49): When he started he learned from books, mentors and schools: practical knowledge everyone else has, so his videos began to look like everyone else's and did not stand out. He chose to forget everything he knew and edit from the heart. Example: the farewell project '99 Originals' with Logan Paul after working together on over 500 videos from 2016 to 2022. He did not think about formulas, but the three act structure, microbeats, punchline editing, the rule of three, callbacks and bookend storytelling were all in his subconscious, used the way you walk, so he could put all his creative energy into editing with his heart. The last video he edited for Logan: Logan in a zero gravity plane surrounded by Polaroids that looked to him like timelines; as Logan floated he imagined floating through the timelines they made together, and when gravity kicks in and the Polaroids come down it feels like he is putting down his time with Logan. He says you cannot express this in words but you can through editing.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -628,6 +669,7 @@ HillierSmith (6:49): When he started he learned from books, mentors and schools:
 - Detail: Galloway with Colin and Samir. The extractor marked the lines about the dropout creator as face-based; the main idea does not need a face.
 
 Paddy Galloway (31:04): Paddy says every video that looks strategic is probably already being made by another creator or by AI, so ask what you actually have to say. He urges every channel to make about one in four or five videos that does not follow every rule: not the most optimized title and thumbnail, but one the team wants to make and which builds the relationship. Colin and Samir's own example: a therapeutic video with no business case that got 120,000 views, mostly from subscribers, after which viewers said they knew them better. Paddy uses a soccer analogy: a striker who misses one game after six scoring games does not get benched, and the algorithm is not going to punish you for one experiment. He says public view counts are less useful now (20 million view videos are common; dubbing makes four-times differences), and notes that satisfaction would be the better measure but YouTube does not provide it. He tells of a 50 to 100 million subscriber creator who dropped out of school at 15 to do YouTube, but his audience did not know it; Paddy: 'People watch humans at the end of the day', and when big spectacle videos are democratized personality takes over.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: adapt, Keep the one-in-four-or-five share; show our own agents' choices, not a face.
 - Format commentary: adapt, Same.
@@ -641,6 +683,7 @@ Paddy Galloway (31:04): Paddy says every video that looks strategic is probably 
 - Detail: Hayden Hillier-Smith and Logan Paul made a video every day for over a year and a half.
 
 Hayden Hillier-Smith (10:03): Hayden worked with Logan Paul from 2017 for about seven or eight years. They made a video every single day for over a year and a half. Early vlogs are awful, but quality got better and better because Logan's philosophy was never to settle: make something great, then do it better next time, we never max out. They took a break in 2018 to figure out what they could give the audience that they also enjoyed making, which led to the 2020 quarantine vlogs posted three days a week instead of seven, condensed and highly entertaining. He says the theory plus doing it at the same time matters. 'You finished it, now do it again' develops creative muscle memory: you know exactly what to do and can execute right away. He also says it is good to look back and roast your old work.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -654,6 +697,7 @@ Hayden Hillier-Smith (10:03): Hayden worked with Logan Paul from 2017 for about 
 - Detail: Colin Rosenblum on Technoblade (10 million subscribers gained since June 30, 2022) and Outdoor Boys (a third of the total in 2025).
 
 Colin Rosenblum (7:35): People subscribe to show they are fans and to express loyalty, gratitude and belonging. After Technoblade passed away the channel kept growing and has gained 10 million subscribers since the announcement on June 30, 2022, not for new videos but as a digital memorial ('I was here'). The Outdoor Boys' Luke Nichols gained a third of his total subscribers in 2025 after posting his goodbye video. Subscribers still matter but with a deeper meaning.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -667,6 +711,7 @@ Colin Rosenblum (7:35): People subscribe to show they are fans and to express lo
 - Detail: Kevin Allocca (YouTube staff) names Dream, vtubers and an AI-faced singer.
 
 Kevin Allocca (23:45): Kevin points at Dream, one of the biggest breakthrough creators in recent years, whose face most people did not know for most of that time and it did not matter, because he is an incredible entertainer and great at the game. He sees AI faces and virtual humans (vtubers, a Korean singer whose face is AI generated) as a way for people who do not want to be on camera, or want to present differently from how they look, to express themselves. Animated characters such as Mickey Mouse last for generations, so a virtual creator could be passed on to a successor.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - alias: R96
 - Format build: yes, Our channels already have no face.
@@ -684,6 +729,7 @@ Kevin Allocca (23:45): Kevin points at Dream, one of the biggest breakthrough cr
 Paddy Galloway (2:27:20): Red Bull example: there is no point in a Red Bull video where someone says make sure you buy a Red Bull. They are about to do something awesome, and right before it they drink a Red Bull. It is seamless product placement. He also frames the stages for a creator: ads and sponsors first (45-second integrations), then digital products, then a physical business (Feastables, Joyride candy), but everything is downstream of views.
 
 MrBeast (1:06:33): The hosts say Feastables is in almost every video now and it does not feel like a brand deal. There are set-up moments, like the one in the yacht video where he goes around having people try it and asks random people what they think, and jokes with Pete Davidson. He says it works because he is excited about the product and has worked hard to make it. He calls this the gold standard: build your own product and organically talk about it, so you do not even have to think about it. He also says if brands will not pay what a video is worth, do it yourself.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: no, We have no product and AGENTS.md bans money in public material; the sponsor-read side is already a retention cliff.
 - Format commentary: no, We have no product and AGENTS.md bans money in public material; the sponsor-read side is already a retention cliff.
@@ -704,6 +750,7 @@ Johnny (18:34): Asked if he should launch his own product, the answer is no if h
 Marques Brownlee (29:56): His channel does minimal sponsors and keeps them closely knit with sponsors they believe in. Others do many or as few as possible, and everyone draws the line in a different place. He says a small change in the count does not change how the audience sees it; going from zero sponsors to some is a big change in expectations, and it is more about the quality of the sponsor.
 
 Aprilynne Alter (24:34): Brand deals are a lot of work, slow production, add approval rounds, and can hurt performance and retention if the integration does not feel seamless. They shift your focus when only a few hundred dollars are on offer; better to improve videos, packaging and doubling down on what works. At the 10K to 100K stage she accepts them for reinvestment, buying back time and energy to make more videos without burnout.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: adapt, No deals now; if one comes, match to the build topic and keep money details out of public material.
 - Format commentary: adapt, Same.
@@ -723,6 +770,7 @@ Aprilynne Alter (24:34): Brand deals are a lot of work, slow production, add app
 Paddy Galloway (2:02:01): His scorched-earth take: do not have a YouTube channel unless you will put in the time and effort to grow it. He criticises huge brands that post corporate training videos or just host ads, naming OpenAI's channel as a dumping ground of random things (for them an ad account would be better). Either get good at the skill of what gains attention, or hire a strategist or creative director behind the camera (often a young person who lives and breathes content). The clients that crush it, such as Red Bull, the Philadelphia Eagles, Yeti and the Oscars, take it seriously. Plan for about 18 to 24 months of patience, getting a bit better and learning something from each video. When hiring, look for YouTubers who already make interesting content and have grown something, not people trained in other things who just make things look cool.
 
 Paddy Galloway (35:56): Brands should ask if YouTube is a content dumping ground like Vimeo or something that strengthens the brand and makes it more premium. A tech company worth tens of billions had awful corporate training videos on its channel, and nobody will watch that and think it is a cool company. Red Bull does not treat its channel as advertising that needs ROI tracking; it builds the brand. For a supplement brand there are two directions: SEO education (a slow grind he finds least exciting), or a premium model like Red Bull and the Philadelphia Eagles, where the brand is built from its people: ambassadors with unique stories, a series like everyone's morning routine. It is not about those people being famous but about something unique in them. Sometimes 50 to 100k of the right viewers is worth more than millions (hair care channel).
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: no, Not a brand channel.
 - Format commentary: no, Not a brand channel.
@@ -737,6 +785,7 @@ Paddy Galloway (35:56): Brands should ask if YouTube is a content dumping ground
 - Detail: Aprilynne Alter on the four questions and on reinvesting income.
 
 Aprilynne Alter (34:45): List everything in the process from brainstorming through scripting, filming, editing, packaging, uploads and emails, and estimate the time each takes. For each ask four questions: could it be eliminated, shortened or simplified, automated, or delegated. For delegation ask who would do it in a perfect world, even if you have no hires. Example: you love scripting so keep it; editing takes forever so get help; uploading is tedious so delegate. Reinvest the income in higher quality with less stress, because scale comes from systems that compound the effort.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes, Our tools already automate steps; use the audit to find the next one.
 - Format commentary: yes
@@ -751,6 +800,7 @@ Aprilynne Alter (34:45): List everything in the process from brainstorming throu
 - Detail: Alter on wardrobe as the supporting player.
 
 Aprilynne Alter (7:34): Wardrobe is the supporting player: a few well-placed shots but mostly it should just exist. Consider how your archetype dresses: a trusted doctor in scrubs, a quirky bestie in pajamas or thrifted finds, a productive friend in simple t-shirts or hoodies. Consistent choices make you recognizable; a signature outfit, hairstyle or accessory helps if someone sketched you from memory. Unless the clothing accentuates a profession or your sense of fashion, keep it neutral.
+- From: YouTuber rules
 - Status: active, grade D, ADOPT, stage none, checkable none
 - Format build: no, A person's wardrobe; our channels have no face.
 - Format commentary: no, A person's wardrobe; our channels have no face.
@@ -770,6 +820,7 @@ Let's Talk Game Design (12:52): The easiest way to come across well on YouTube i
 Paddy Galloway (2:32:44): On what Mr. Beast gets wrong: little, because he prioritises views at all costs; but you could argue there is value in sometimes not getting the 200 million view video and instead making the audience feel more connected to you or showing more personality. He says there are more layers to Jimmy that he would like to see in the videos.
 
 MrBeast (1:42:02): He used to be Robot Man, screaming and saying things like that, and says he is a lot more natural now. Sometimes he tells the boys to do whatever they want on the yacht and that is what goes in the video. He calls it a huge breakthrough that people want to see something more natural, and says he does not have to scream to hold people's retention. He says it sounds obvious in hindsight.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: no, These describe an on-camera person. For a narrated channel, tone comes from the voice style.
 - Format commentary: no, These describe an on-camera person. For a narrated channel, tone comes from the voice style.
@@ -792,6 +843,7 @@ MrBeast (33:58): He has been looking for another person to join the squad for ab
 MrBeast (31:44): The host hopes the huge show still feels very YouTube, with creator cameos and moments like MrBeast flying a drone and landing it next to a cat. MrBeast says that moment was not strategic: a cat walked up and he grabbed a drone. He says he and his crew are naturally a bit stupid and silly, so they do dumb things the whole time, a camera is always on, and the editors put the funny moments in. He says the same when they make each other laugh on camera.
 
 MrBeast (1:27:36): MrBeast says in the most recent video he talks more than in any video before, with almost a vlog feel, and he expects 250 to 300 million views. The average view duration is about 11 minutes of people just watching him talk. The hosts say it builds a totally different connection.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: no, Depends on on-camera people.
 - Format commentary: no, Depends on on-camera people.
@@ -809,6 +861,7 @@ MrBeast (1:27:36): MrBeast says in the most recent video he talks more than in a
 Ed (6:01): Beyonce had a fear of performing so she used character invention: a character who performs outside your comfort zone (her Sasha Fierce, brave and confident, which changes her posture and the way she speaks). It is not Beyonce on stage, it is the character, which let her get over the fear. He says it is about as authentic as a Gucci t-shirt but better than not starting. He made his own, a character called Ed who is the face of Film Booth, the performer and a safety net from the trolls. For a new channel about business and marketing he needs a new face who is not afraid of having his credibility challenged. How: think about what you want to come across, give it those traits, make sure nobody is home and the windows are shut, write a paragraph script, hit record and belt it out with as much energy as you can, then again with less energy and again with less. Watch the clips back and you will see the version of you that is not an imposter, and name it.
 
 Philipp Humm (1:20:12): Six styles: conversational friend, performer, raw truth teller, charismatic flirt, quirky storyteller, guide. Film one simple tip in all six, watch back, double down on the one that felt most like you and fun. If a style feels strange, it is unfamiliar, not inauthentic; authenticity is built over time.
+- From: YouTuber rules
 - Status: active, grade D, ADOPT, stage none, checkable none
 - Format build: no, On-camera delivery; the owner narrates with a cloned voice, set in the voice style.
 - Format commentary: no, On-camera delivery; the owner narrates with a cloned voice, set in the voice style.
@@ -823,6 +876,7 @@ Philipp Humm (1:20:12): Six styles: conversational friend, performer, raw truth 
 - Detail: Philipp Humm, same script, studio against a walk down the street.
 
 Philipp Humm (25:39): He ran TikTok tests with the same script and delivery: one filmed in a studio, one walking down the street. The walk got 3,000 more views. Try a balcony, a park, a walk or a car; car videos work weirdly well, for example lawyer Jefferson Fischer whose entire channel is filmed in his car.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable none
 - Format build: no, Needs a filmed person.
 - Format commentary: no, Needs a filmed person.
@@ -836,6 +890,7 @@ Philipp Humm (25:39): He ran TikTok tests with the same script and delivery: one
 - Detail: Marques Brownlee on why the channel is not called MKBHD.
 
 Marques Brownlee (28:07): His channel is called Marques Brownlee, not MKBHD, which was forced by Google Plus requiring real names and turned out to help. A name that is just you lets you make videos about whatever you want instead of being restricted by a brand or topic. A catchy brand name is fine, but after a long time it can restrict what you feel you can do. His high production quality (anamorphic shots just because it is fun) is authentic to him because he likes video gear, and other tech channels that do not go crazy on production are authentic too.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: no, Tied to a person's own name.
 - Format commentary: no, Tied to a person's own name.
@@ -849,6 +904,7 @@ Marques Brownlee (28:07): His channel is called Marques Brownlee, not MKBHD, whi
 - Detail: Nate Black's farmers market example.
 
 Nate Black (6:29): Audiences act differently around small channels. His farmers market example: you behave differently at a booth with a crowd than at an empty one where the seller makes eye contact a mile away, and the same in a clothing store with five employees: too much pressure. The audience a small channel gets is okay being early adopters, the only person at the booth, with time to take a chance on you, and is often deeper in a niche. So acknowledge that your channel is smaller, with your audience: they see that you are present and authentic and respect it. Comments like 'wow, why isn't this channel bigger' or 'this video deserves way more views' are an indicator you are doing it right.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: no, Marked as a person on camera by the extractor; the idea of honesty about size may still help the voice.
 - Format commentary: no, Marked as a person on camera by the extractor; the idea of honesty about size may still help the voice.
@@ -862,6 +918,7 @@ Nate Black (6:29): Audiences act differently around small channels. His farmers 
 - Detail: Ryan Trahan on the last penny series.
 
 Ryan Trahan (1:19): He says that in the past he was not acknowledging what the viewer wanted or even what he wanted. He ran the channel the way the people at the top did, with retention as a primary focus and exploiting click-through any way possible. When the last penny series took off he took a step back: made the team smaller, made production value lower, made it more about himself and his weaknesses, everything that makes him human. People gravitated to that. Then he asked how to do this with viral concepts. He still takes packaging seriously and says he has to do good titles and thumbnails that grab attention, but he credits the viewership to telling the story in a different way than you would expect from the title.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: no, About the creator's own weaknesses on camera.
 - Format commentary: no, About the creator's own weaknesses on camera.
@@ -875,6 +932,7 @@ Ryan Trahan (1:19): He says that in the past he was not acknowledging what the v
 - Detail: Marques Brownlee and Ed Lawrence on tech reviews.
 
 Marques Brownlee (4:53): He contrasts the two with creators who do an over-the-top exuberant 150 percent version of themselves. Marques says in a clip that his evolution has not gone that way because he does not find it makes the videos better: to him the tech is the star of the show, and he is not trying to make himself more interesting but focused on sharing the tech. Ed says for a creator to admit that is tough but smart, because he knows what his viewers really care about, and so everything he does is steady and calculated, slow in YouTube terms, a style that works for his viewers and is a retention beast. Aaron is the same: calm and reassuring.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: no, About an on-camera host's style; for us the build is the star.
 - Format commentary: no, About an on-camera host's style; for us the build is the star.
@@ -888,6 +946,7 @@ Marques Brownlee (4:53): He contrasts the two with creators who do an over-the-t
 - Detail: Hayden Hillier-Smith and Ashley on the editor as a character.
 
 Hayden Hillier-Smith (27:52): YouTube editing differs from film and TV because the audience knows there is an editor: you can make jokes in the edit, cut to the editor on the timeline, or make something undramatic the most melodramatic thing possible. Hayden says editors used to be silent narrators; once the illusion broke, creators began to play with it. Part of his signature style is that the editor can make fun of the subject: someone acting like they are on Jackass gets Beethoven, someone in a dark night of the soul gets weird clown music. Ashley adds a gap in newer creators: wanting to be cool influencers, they do not let the editor tease them, and getting an editing style right needs a subject secure enough for the editor to tease them. Not everyone gets it; 'just put some orchestral music on' is not it.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: no, Needs an on-camera subject.
 - Format commentary: no, Needs an on-camera subject.
@@ -901,6 +960,7 @@ Hayden Hillier-Smith (27:52): YouTube editing differs from film and TV because t
 - Detail: The Studio team on Becca Farshace's 'take tech outside'.
 
 The Studio design team (Brandon, Tim, Michael) (27:18): Example: Becca Farshace's 'take tech outside', with a nature aesthetic even in merch (a t-shirt with a phone and a nest of eggs), where the whole brand comes from one statement true to her. Three takeaways: do the assets feel useful and applicable to your videos, what is your audience's reception (what to fine tune, throw out or reformat), and truth and honesty, which people see from a million miles away. It also matters for sustainability because you burn out if you are not true to your morals and your content.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: no, Marked as a solo person by the extractor.
 - Format commentary: no, Marked as a solo person by the extractor.
@@ -914,6 +974,7 @@ The Studio design team (Brandon, Tim, Michael) (27:18): Example: Becca Farshace'
 - Detail: Ed (Film Booth) had been faceless; on camera sponsorship emails flooded in.
 
 Ed (Film Booth) (8:40): He had been making faceless videos, never on camera. Because things were going so well he decided to get in front of the lens and it made the biggest difference. Suddenly his inbox was flooded with sponsorship emails from brands, which he did not expect, and he was about to start his sixth sponsored video.
+- From: YouTuber rules
 - Status: rejected, grade C, ADOPT, stage none, checkable none
 - whyNot: AGENTS.md: no face anywhere in script, packaging or thumbnails.
 - Format build: no, Breaks the no-face rule in AGENTS.md.

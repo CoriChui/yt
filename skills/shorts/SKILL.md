@@ -16,7 +16,7 @@ Read before you draft: the Short's `cut.json`, the long video's `cut.json` (`pea
 
 Read the channel's voice file first: `yt channel path voice` prints `voice.md` (a channel without one exits 1, and has no voice file to follow). A Short's lines are the long video's lines or the owner's own words, with repeats and stalls trimmed. Never write one yourself. A line the Short needs and neither has is the owner's to say, or goes to the script writer in the long video's `voice-draft.json` for their pick.
 
-Run `yt rules checklist shorts` in the video folder. Check the video's own files against every line; read a line's detail with `yt rules show <id>` only when you need it. Write `rules/shorts.json` (one entry per id: pass, fail or n/a, the reason, a timeline time where it applies). Name the fails in the report.
+Run `yt rules checklist shorts` in the video folder. Check the video's own files against every line; read a line's detail with `yt rules show <id>` only when you need it. Write `rules/shorts.json` (one entry per id: pass, fail, na or waived, the reason, a timeline time where it applies). End the report with `yt rules summary shorts`: what failed, in two groups. A failed YouTuber rule gets fixed, or the owner waives it in their words (verdict waived). A failed our-data rule is a note.
 
 ## Steps
 

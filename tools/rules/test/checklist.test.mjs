@@ -53,10 +53,10 @@ test('checklist keeps the strongest when it cuts', () => {
     make('AA2', 'a', 'Staffer', 'A'),
     make('AA3', 'a', 'Toppy', 'B'),
   ]
-  const r = checklist(fake(list, { steps: { s: ['a'] } }), 's', { cap: 195 })
+  const r = checklist(fake(list, { steps: { s: ['a'] } }), 's', { cap: 257 })
   assert.deepEqual(r.lines.map((l) => l.split(' ')[0]), ['AA2'])
   assert.equal(r.cut, 2)
-  const wider = checklist(fake(list, { steps: { s: ['a'] } }), 's', { cap: 250 })
+  const wider = checklist(fake(list, { steps: { s: ['a'] } }), 's', { cap: 312 })
   assert.deepEqual(wider.lines.map((l) => l.split(' ')[0]), ['AA2', 'AA3'])
 })
 
@@ -115,4 +115,30 @@ test('the added how counts against the cap', () => {
   const withHow = checklist(b, 's', { format: 'build' })
   assert.ok(withHow.text.length <= 6000, String(withHow.text.length))
   assert.ok(withHow.lines.length < plain.lines.length)
+})
+
+test('checklist splits YouTuber rules from our data and never cuts our data', () => {
+  const list = [
+    make('AA1', 'a', 'Staffer', 'A'),
+    make('AA2', 'a', 'Toppy', 'B'),
+    make('AA3', 'a', 'Nobody', 'D', { origin: 'study', stat: 'build 1.9x, p 0.013', sources: [], ourData: { verdict: 'untested', note: 'n', source: 's', date: '2026-12-09' } }),
+  ]
+  const r = checklist(fake(list, { steps: { s: ['a'] } }), 's')
+  const text = r.text.split('\n')
+  assert.ok(text[1].startsWith('YouTuber rules (strict'), r.text)
+  const at = text.findIndex((l) => l.startsWith('Our data ('))
+  assert.ok(at > 2, r.text)
+  assert.equal(text[at + 1], 'AA3 Short AA3 word word word word word word word word word word (our data: build 1.9x, p 0.013)')
+  assert.deepEqual(r.studyLines.map((l) => l.split(' ')[0]), ['AA3'])
+  assert.deepEqual(r.lines.map((l) => l.split(' ')[0]), ['AA1', 'AA2', 'AA3'])
+  const tight = checklist(fake(list, { steps: { s: ['a'] } }), 's', { cap: 260 })
+  assert.deepEqual(tight.studyLines.map((l) => l.split(' ')[0]), ['AA3'], 'our data stays when the cap cuts')
+  assert.ok(tight.cut >= 1, tight.text)
+})
+
+test('a study rule reaches the checklist with no creator source, but not for a format it does not fit', () => {
+  const p = make('AA1', 'a', 'Nobody', 'D', { origin: 'study', stat: 's', sources: [], formats: { character: { fit: 'no' } }, ourData: { verdict: 'untested', note: 'n', source: 's', date: '2026-12-09' } })
+  const b = fake([p], { steps: { s: ['a'] } })
+  assert.equal(checklist(b, 's', { format: 'build' }).studyLines.length, 1)
+  assert.equal(checklist(b, 's', { format: 'character' }).studyLines.length, 0)
 })
