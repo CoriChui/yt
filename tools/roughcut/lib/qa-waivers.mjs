@@ -34,7 +34,7 @@ export const RULES = [
   // designed beats
   'camera-move', 'caption-overlap', 'edge-text', 'empty-start', 'empty-end',
   // look of designed scenes (provisional)
-  'frame-height', 'backdrop-mismatch', 'heading-overlap', 'one-stagger', 'linear-move', 'reference-distance',
+  'frame-height', 'overlay-covers-footage', 'backdrop-mismatch', 'heading-overlap', 'one-stagger', 'linear-move', 'reference-distance',
   // sound cues (provisional)
   'sound-off',
   // repeated footage
@@ -48,7 +48,7 @@ export const RULES = [
   // a designed shot still shows a name the video lists as cut
   'cut-name-on-screen',
   // words
-  'banned-design-word', 'banned-voice-word', 'illustration-label', 'quote-source',
+  'banned-design-word', 'banned-voice-word', 'illustration-label', 'quote-source', 'unexplained-code',
   // a draft voice in a final (never waivable)
   'draft-voice-in-final',
   // music that ducks under a draft speech file in a final (a warning)
