@@ -1,0 +1,71 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "voice style",
+  "description": "voice-styles/<id>/style.json: one reusable voice for the script writer and the voice checks (docs/explanation/voice-styles.md). No quotes here: they live with the bank under <outputBase>/voice-styles/<id>/.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "title", "about", "wpm", "source"],
+  "properties": {
+    "id": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
+    "title": {"type": "string", "minLength": 1},
+    "about": {"type": "string", "minLength": 1, "description": "what kind of video it is for, in one or two sentences"},
+    "wpm": {
+      "type": "object", "additionalProperties": false, "required": ["max", "why"],
+      "description": "the target speech speed in words a minute. max sets the room per beat (yt voice sheet) and the too-fast warning (yt voice lint)",
+      "properties": {
+        "min": {"type": "number", "exclusiveMinimum": 0},
+        "max": {"type": "number", "exclusiveMinimum": 0, "maximum": 400},
+        "why": {"type": "string", "minLength": 1, "description": "where the range comes from: the owner's words, the measure"}
+      }
+    },
+    "source": {
+      "type": "object", "additionalProperties": false, "required": ["made"],
+      "properties": {
+        "made": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+        "category": {"type": "string", "minLength": 1},
+        "videos": {"type": "integer", "minimum": 0},
+        "channels": {"type": "integer", "minimum": 0},
+        "words": {"type": "integer", "minimum": 0},
+        "notes": {"type": "string"},
+        "measured": {
+          "type": "array", "description": "per channel, numbers only",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["channel"],
+            "properties": {
+              "channel": {"type": "string", "minLength": 1},
+              "videos": {"type": "integer", "minimum": 0},
+              "wpm": {"type": ["number", "null"]},
+              "wordsPerSentence": {"type": ["number", "null"]},
+              "firstPerson": {"type": ["number", "null"], "description": "first-person words per 1,000"},
+              "energy": {"enum": ["calm", "deadpan", "hyped", "mixed"]}
+            }
+          }
+        }
+      }
+    },
+    "files": {
+      "type": "object", "additionalProperties": false,
+      "description": "foundation-relative paths for parts that live outside voice-styles/<id>/; a part not named here is voice-styles/<id>/<part>",
+      "properties": {
+        "rules": {"type": "string", "minLength": 1},
+        "moves": {"type": "string", "minLength": 1},
+        "patterns": {"type": "string", "minLength": 1},
+        "lexicon": {"type": "string", "minLength": 1}
+      }
+    },
+    "spoken": {
+      "type": "object", "additionalProperties": false,
+      "description": "how yt voice lint holds a draft to the lexicon's spoken markers (yt voice spoken); every key is optional. A style with no lexicon.json gets no spoken check",
+      "properties": {
+        "groups": {"type": "array", "uniqueItems": true, "minItems": 1, "items": {"type": "string", "minLength": 1}, "description": "the lexicon marker groups that count as spoken; default softeners, talk, pointing"},
+        "low": {"type": "number", "exclusiveMinimum": 0, "description": "warn when a group is under this share of the field's rate; default 0.5"},
+        "high": {"type": "number", "exclusiveMinimum": 0, "description": "warn when a group is over this multiple of the field's rate; default 1.5"},
+        "single": {"type": "number", "exclusiveMinimum": 0, "description": "warn when one marker is over this multiple of its rate; default 2"},
+        "minWords": {"type": "integer", "minimum": 1, "description": "a draft shorter than this gets no rate warning; default 100"}
+      }
+    },
+    "passages": {"type": "string", "minLength": 1, "description": "the passage bank's path under <outputBase>; default voice-styles/<id>/passages.json"},
+    "bank": {"type": "string", "minLength": 1, "description": "the bank's path under <outputBase>; default voice-styles/<id>/bank.json"},
+    "situations": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"}, "description": "the situations this style's bank sorts its lines by; one with no entries yet is listed with 0, and the writer takes the nearest one"}
+  }
+}

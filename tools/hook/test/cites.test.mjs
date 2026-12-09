@@ -1,7 +1,8 @@
 // yt hook score and yt packaging candidates are raw commands that used to skip /yt:hook and /yt:candidates, so the
 // Hook and Packaging sections of creator-rules.md never loaded. Each now refuses a file that cites no rule ids and prints the section.
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
@@ -13,6 +14,29 @@ test('ruleSection reads the ids and the text of a stage from creator-rules.md', 
   assert.ok(s.ids.includes('R6') && s.ids.includes('R15'))
   assert.match(s.text, /throat-clearing/)
   assert.throws(() => ruleSection('Nope'), /no "Nope" section/)
+})
+
+test('ruleSection reads new-shape ids and Gap lines', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cites-'))
+  const file = join(dir, 'rules.md')
+  writeFileSync(file, '## Hook\n- ID65 (grade B, ADAPT): a title.\n- R6 (grade B, ADAPT): x\n- SS39 (grade C, ADOPT): y\n- Gap 9: z\n')
+  assert.deepEqual(ruleSection('Hook', file).ids, ['ID65', 'R6', 'SS39'])
+})
+
+test('citeProblem accepts an old R id whose principle is in the section under a new id', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cites-'))
+  const file = join(dir, 'rules.md')
+  writeFileSync(file, '## Idea\n- ID65 (grade B, ADAPT): a title.\n- R4 (grade B, ADOPT): pitch.\n')
+  const s = ruleSection('Idea', file)
+  const o = { command: 'yt hook score', slash: '/yt:hook' }
+  assert.equal(citeProblem(['R1'], s, o), null)
+  assert.equal(citeProblem(['ID65', 'R4'], s, o), null)
+  assert.match(citeProblem(['R2'], s, o), /"R2", which is not a rule/)
+})
+
+test('citeProblem follows a merge: R130 resolves to the R81 line', () => {
+  const s = { name: 'Script', text: '', ids: ['R81'] }
+  assert.equal(citeProblem(['R130'], s, { command: 'c', slash: '/s' }), null)
 })
 
 test('citeProblem needs ids from the section and names the slash command', () => {

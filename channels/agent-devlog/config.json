@@ -62,6 +62,32 @@
         "in this video",
         "in today's video"
       ],
+      "recapPhrases": [
+        "previous episode",
+        "last episode",
+        "previous video",
+        "last video",
+        "last time",
+        "previously on",
+        "in part one",
+        "in part 1",
+        "if you missed",
+        "if you haven't seen",
+        "as you saw"
+      ],
+      "negativeWords": [
+        "boring",
+        "dull",
+        "ugly",
+        "terrible",
+        "awful",
+        "lame",
+        "sucks",
+        "useless",
+        "mediocre",
+        "garbage",
+        "trash"
+      ],
       "sponsorPhrases": [
         "sponsored by",
         "our sponsor",
@@ -91,6 +117,8 @@
       "subscribePhrases": "same bakeoff: a subscribe ask in the first 20 s is a warning",
       "introPhrases": "same bakeoff: 'in this video' is a warning in the first 20 s",
       "sponsorPhrases": "same bakeoff: a sponsor mention in the first 20 s is a warning",
+      "recapPhrases": "owner, 2026-12-08, after the channel read: the roguelike episode opened 'In the previous episode...' and lost 31% of its viewers by 0:16 (2.0% click rate, 45% left at 0:30, against 56 to 60% on the videos that opened on the result). A stranger has not seen the last episode; open on this one. A warning",
+      "negativeWords": "same read: its second line called the subject boring ('Honestly, it's boring') before anything new was shown. A word that runs down the thing the viewer is about to watch, in the first 20 s, is a warning; later, as a setup for the fix, it is fine",
       "bannedPhrases": "stock lines forum complaints name as the sound of an AI-written script; a warning after the opening, kept only on purpose"
     }
   },

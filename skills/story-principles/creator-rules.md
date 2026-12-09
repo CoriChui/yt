@@ -1,7 +1,7 @@
 # Creator rules by stage
 
-Advice pulled from 51 how-to-YouTube videos, merged into 150 clusters and audited. Each line says where it comes from: its cluster id and its grade.
-Grade A to D comes from `workspace/features/learning-material/rules/audit.md`: A is numbers from two creators or from YouTube staff, B is numbers from one creator or named examples, C is experience, D is opinion. The evidence is thin, so none of this blocks a build.
+Advice pulled from 113 how-to-YouTube videos, merged into 120 principles listed here. Each line says where it comes from: its id and its grade. The full bank is in `rules/bank/`, and `yt rules show <id>` prints one principle with its sources.
+Grade A to D comes from the bank (`rules/bank/`): A is numbers from two creators or from YouTube staff, B is numbers from one creator or named examples, C is experience, D is opinion. The evidence is thin, so none of this blocks a build.
 A line moves from Testing to its stage only when two of our videos agree and the owner says yes.
 
 ## Idea
@@ -30,7 +30,6 @@ A line moves from Testing to its stage only when two of our videos agree and the
 - R127 (grade B, ADAPT): Keep two to four loose buckets, such as game builds, tool builds and agent duels. Every episode stands alone.
 - R128 (grade B, ADOPT): Give each build a real goal, a time frame and stakes, taken only from the record.
 - R129 (grade C, ADAPT): Running jokes and rivalries only when they really happened. Never engineer one.
-- R130 (grade C, ADOPT): Run 80% core videos and 20% experiments. Pairs with R81.
 - R132 (grade C, ADOPT): Plan 18 to 24 months. Set the first review point after about 12 videos.
 - R146 (grade C, ADAPT): Read comments for what viewers doubted, not for the next topic.
 
@@ -54,6 +53,9 @@ A line moves from Testing to its stage only when two of our videos agree and the
 - R137 (grade C, ADOPT): Do not pad to reach a length. The dips list in this skill already says so.
 - R149 (grade C, ADOPT): No ending words before the last story beat: "in conclusion", "to wrap up", "at the end of the day". [yt cut story: ending-phrase]
 - Gap 9: no stock phrases and no em-dashes on voice lines, and no line that writes how something felt. [yt cut story: voice-stock]
+- SS99 (grade C, ADOPT): Wrap a lesson in a real personal moment, how you learned it by messing up or watching someone struggle, instead of a list of tips.
+- SS100 (grade C, ADOPT): Tell a conversion story: what one person struggled with before, how you helped, what changed after.
+- SS101 (grade C, ADOPT): Use the spectacle (a tournament, a challenge) as a primer, then follow the personal story of how the person changes as it really happens.
 
 ## Cut
 - R20 (grade C, ADAPT): Cap the edit loops. "Repeat until clean" has no stop, so the owner picks a round limit.
@@ -63,7 +65,14 @@ A line moves from Testing to its stage only when two of our videos agree and the
 - R138 (grade C, ADAPT): The edit style keeps the promise of the package. The critic asks it as one question.
 
 ## Shorts
-- Shorts rules come in once the Shorts work is on main.
+- R28 (grade B, ADAPT): Make the first frame of a Short its hook: show the result or the odd moment, no spoken intro, 3 words or fewer, and make it work on mute.
+- R84 (grade B, ADOPT): Treat the Shorts audience and the long-form audience as two separate audiences, do not expect Short subscribers to convert, and do not assume a hit Short works as a long video.
+- R95 (grade B, ADAPT): Plan the Short with the long video: decide before you make it which parts will be clipped, and build those parts with a setup and payoff inside a minute.
+- R114 (grade B, ADAPT): Make the Short a standalone story that closes its own loop, and open a bigger loop that only the long video answers.
+- R118 (grade B, ADOPT): Use one fixed, repeatable Short template with a name, and build long videos from the same kind of bits, so Shorts viewers who convert find the same feel.
+- R120 (grade B, ADAPT): Keep a visible mechanism running to the end of a Short only when it shows real data; no decorative timers or count chips.
+- R134 (grade B, ADOPT): Keep Shorts and long videos on one channel, and open a second channel only when the new topic would confuse the audience.
+- SH27 (grade C, ADOPT): Repurpose a long video into clips and vertical posts: cut a clip, treat it as its own video, and post clips on other platforms.
 
 ## Packaging
 - R10 (grade B, ADAPT): The thumbnail opens the gap and the title closes it, so they must not repeat each other. A judge reads whether the two do different jobs. [yt packaging candidates, check]
@@ -130,3 +139,31 @@ Do not propose these again.
 - R142 (grade C): Re-cut the order and move a later section up. Why not: Real chronology stays. Use a short, plainly spoken preview instead (R91).
 - R143 (grade C): Put text on screenshots to show the timeline. Why not: AGENTS.md bans label chips. Say it in the voice.
 - R148 (grade C): Slow motion on still B-roll. Why not: AGENTS.md says a hold stays still.
+- ED50 (grade C): Use visual elements and light sound effects to pull attention back when viewers may zone out, without overdoing it. Why not: Breaks AGENTS.md: effect cues go on story moments only, never on text or boxes appearing.
+- SB61 (grade C): Once a channel works, show your face on camera. Why not: AGENTS.md: no face anywhere in script, packaging or thumbnails.
+- SM34 (grade C): Reinforce a key fact with a cashier sound effect as the text of the amount appears. Why not: No effect cues on text appearing. Say the number in the voice.
+- SM43 (grade C): Make quiet details loud, like cloth movement under every turn, to connect separated effects. Why not: Dense sound under a whole sequence breaks the cue budget.
+- SS81 (grade D): Reorder events when alternating tension and calm gets repetitive (poetic lying). Why not: Breaks AGENTS.md: real chronology stays. Use a short, plainly spoken preview instead (R91, R142).
+- TH65 (grade C): Make one engineered photo that looks like a real captured moment. Why not: It shows an event that did not happen. AGENTS.md Honesty: never invent events.
+- TH66 (grade D): Tweak the thumbnail for tension, even at the cost of accuracy. Why not: It changes real facts. AGENTS.md Honesty: never invent.
+- VS30 (grade C): Move an interviewee's sentences around so the story they tell is consistent and in the clearest order. Why not: Real order and real words stay as said (AGENTS.md). We have no interviews.
+
+## Our data
+
+Hints from our own view studies, not from the YouTubers. None passed correction, so a fail is a note, never a block. Each line names the formats it fits.
+
+- FS61 (build, commentary, character; 2.0x, p 0.001, exploratory): Plan the bigger projects as longer videos, 15 minutes or more.
+- HK54 (commentary; commentary 2.8x, p 0.04): In commentary, get to the content inside the first 10 seconds.
+- HK55 (build, commentary, character; 1.4x, p 0.03, exploratory): Try a joke or a surprise in the first 30 seconds.
+- ID97 (build, commentary, character; 1.5x, p 0.03, exploratory): Try a what-if premise.
+- TH83 (build, commentary, character; pooled 1.7x, p 0.015, commentary 4.0x): Use a before/after or comparison thumbnail: two sides that look clearly different at a glance.
+- TH84 (build; build 1.9x, p 0.013): In a build video, make the thumbnail text add something the title does not say.
+- TH85 (character; character 0.4x when text adds to the title): In a character story, use no thumbnail text, or words taken from the title.
+- TH86 (commentary, character; commentary 1.6x, character 2.2x, p 0.02): In commentary and character videos, put a face or character with one strong, clear emotion on the thumbnail.
+- TH87 (character; character 2.7x, p 0.06): In a character story, check the thumbnail at phone size: the face and the hero read at a glance.
+- TH88 (build, commentary, character; 1.8x, p 0.002, exploratory): Try a number in the thumbnail.
+- TH89 (build, commentary, character; 1.4x, p 0.03, exploratory): Keep the thumbnail bright and high in contrast at phone size.
+- TI51 (build; build 2.4x, p 0.06): In a build video, put the real time span in the title, like "in 7 days". It must be true.
+- TI52 (build, commentary, character; 1.8x, p 0.007, exploratory): Try a question in the title.
+- VS55 (commentary, character; commentary 0.35x, character 0.25x when more "you"): In commentary and character videos, lean away from talking to the viewer as "you".
+- VS56 (build, commentary, character; 1.2 to 1.3x in all three, not significant): Use plain, short words in the voice.

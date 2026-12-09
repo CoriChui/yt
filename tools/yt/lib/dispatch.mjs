@@ -24,6 +24,7 @@ export const TOOLS = {
   flow: 'flow/flow.mjs',
   freeze: 'capture/freeze.mjs',
   cut: 'roughcut/cut.mjs',
+  demand: 'demand/demand.mjs',
   doctor: 'doctor/doctor.mjs',
   draft: 'draft/draft.mjs',
   eval: 'eval/eval.mjs',
@@ -45,6 +46,7 @@ export const TOOLS = {
   reels: 'reels/reels.mjs',
   replay: 'capture/replay.mjs',
   root: 'core/root.mjs',
+  rules: 'rules/rules.mjs',
   scout: { exec: 'scout/bin/scout' },
   session: 'session/session.mjs',
   shipped: 'measure/shipped.mjs',
@@ -74,7 +76,7 @@ export function resolveTool(name) {
 const SCOUT_RECIPES = {
   scout: 0, pack: 0, 'add-pitches': 1, verdict: '+', 'verdict-undo': 1, 'import-outliers': '+', 'find-outliers': '+',
   shipped: 2, 'video-detail': 1, suggest: '+', made: '+', 'seed-channels': '*', 'auth-youtube': 0, install: 0, test: 0, types: 0,
-  'idea-gather': '+', 'idea-brief': 1, 'idea-score': '+', 'idea-compare': '+', sweep: '*',
+  'idea-gather': '+', 'idea-brief': 1, 'idea-score': '+', 'idea-compare': '+', sweep: '*', wins: '*',
 }
 const NEVER_FROM_YT = ['digest', 'weekly', 'dev', 'once']
 

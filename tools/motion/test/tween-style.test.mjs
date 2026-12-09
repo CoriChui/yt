@@ -61,3 +61,9 @@ test('the shot props carry the video motionStyle, and nothing when it has none',
   assert.equal(shotProps(l, l.shots[0], { config, cut: null }).motionStyle, undefined)
   assert.deepEqual(shotProps(l, l.shots[0], { config: { ...config, motionStyle: style }, cut: null }).motionStyle, style)
 })
+
+test('a motionStyle with the expo ease and its durations has no problems', () => {
+  assert.deepEqual(motionStyleProblems({ ease: 'expo', durations: [0.65, 1.7] }), [])
+  const html = page([{ at: 0, dur: 0.65, ease: 'expo', from: { y: 30 }, to: { y: 0 } }, { at: 1, dur: 1.7, ease: 'expo', from: { x: 5 }, to: { x: 0 } }])
+  assert.deepEqual(tweenStyleWarnings(html, { ease: 'expo', durations: [0.65, 1.7] }), [])
+})

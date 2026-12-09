@@ -94,7 +94,7 @@ for (const n of PROCEDURES) {
 }
 
 const agentsDir = join(FOUNDATION_ROOT, 'agents')
-for (const name of ['editor', 'video-qa', 'critic', 'motion-designer', 'sound-designer', 'analyst', 'moments-miner', 'script-writer', 'beat-checker', 'scenario-writer', 'scenario-checker']) {
+for (const name of ['editor', 'video-qa', 'critic', 'motion-designer', 'sound-designer', 'analyst', 'moments-miner', 'script-writer', 'beat-checker', 'scenario-writer', 'scenario-checker', 'spoken-judge', 'judge']) {
   test(`agents/${name} has a name and a description and no hooks or permission fields`, () => {
     const text = readFileSync(join(agentsDir, `${name}.md`), 'utf8')
     const fm = frontmatter(text)
@@ -169,6 +169,21 @@ test('the scenario writer writes the scenario and never the cut; the checker nev
   assert.match(s, /yt:scenario-checker/)
   assert.match(s, /effort `xhigh`/)
   assert.match(s, /flow\/scenario-approved\.json/)
+})
+
+test('the judge scores cold, writes both files, never picks, and every option step sends it', () => {
+  const j = readFileSync(join(agentsDir, 'judge.md'), 'utf8')
+  const fm = frontmatter(j)
+  assert.match(fm.description, /do not do this work yourself/)
+  assert.match(fm.description, /never the writer's reasoning/)
+  assert.deepEqual([fm.model, fm.effort], ['opus', 'medium'])
+  for (const w of ['judge/<step>.json', 'rules/<step>.json', 'yt rules judgment <step> --stamp', 'Never pick', 'dropped', 'rewritten']) assert.ok(j.includes(w) || j.toLowerCase().includes(w.toLowerCase()), w)
+  const read = (p) => readFileSync(join(FOUNDATION_ROOT, p), 'utf8')
+  for (const [p, step] of [['commands/candidates.md', 'packaging'], ['commands/hook.md', 'hook'], ['commands/idea.md', 'idea'], ['docs/how-to/pick-a-voice-style.md', 'style'], ['skills/script/SKILL.md', 'script'], ['skills/paper-edit/SKILL.md', 'storyboard'], ['skills/music/SKILL.md', 'music'], ['skills/sfx/SKILL.md', 'sfx'], ['skills/shorts/SKILL.md', 'shorts']]) {
+    const t = read(p)
+    assert.match(t, /`yt:judge` agent/, p)
+    assert.ok(t.includes(`yt rules judgment ${step}`), `${p} names yt rules judgment ${step}`)
+  }
 })
 
 test('after-publish hands the reading to the analyst agent and never edits config itself', () => {

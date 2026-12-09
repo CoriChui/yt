@@ -10,10 +10,15 @@ function ctx(over = {}) {
   return { kind: 'video', root, cwd: root, config: { ...defaults, slug: 'my-video', title: 'My video', pitch: { id: 'abcdef12' } }, configErrors: [], recording: false, ...over }
 }
 
-test('upload command is denied in a video folder', () => {
-  const r = decidePreBash('curl -T v.mp4 https://www.googleapis.com/upload/youtube/v3/videos', ctx())
+test('a publish command on the deny list is denied in a video folder', () => {
+  const r = decidePreBash('butler push build user/game:mac', ctx())
   assert.equal(r.decision, 'deny')
   assert.match(r.reason, /owner/)
+})
+
+test('a YouTube upload is no longer denied (owner 2026-12-08: the upload block is removed)', () => {
+  for (const cmd of ['curl -T v.mp4 https://www.googleapis.com/upload/youtube/v3/videos', 'youtube-upload --title x v.mp4'])
+    assert.notEqual(decidePreBash(cmd, ctx()).decision, 'deny', cmd)
 })
 
 test('reading a file whose path holds the publishing words is not publishing (bug 20261118-135933-201a)', () => {
@@ -23,9 +28,8 @@ test('reading a file whose path holds the publishing words is not publishing (bu
     'jq .title "./packaging/upload.json" ~/web/youtube/x',
   ]) assert.equal(decidePreBash(cmd, ctx()).decision, 'allow', cmd)
   for (const cmd of [
-    'youtube-upload --title x v.mp4',
-    'cd ~/web/youtube/gta6; youtube-upload --title x v.mp4',
-    'curl -T v.mp4 www.googleapis.com/upload/youtube/v3/videos',
+    'butler push build user/game:mac',
+    'cd ~/web/youtube/gta6; butler push build user/game:mac',
   ]) assert.equal(decidePreBash(cmd, ctx()).decision, 'deny', cmd)
 })
 
@@ -95,7 +99,7 @@ test('writing into raw is denied', () => {
 
 test('broken video.json still applies the default guards', () => {
   const broken = ctx({ configErrors: ['/v/my-video/video.json: Unexpected end of JSON input'] })
-  assert.equal(decidePreBash('curl https://www.googleapis.com/upload/youtube/v3/videos', broken).decision, 'deny')
+  assert.equal(decidePreBash('butler push build user/game:mac', broken).decision, 'deny')
   assert.match(sessionStartSummary(broken, ''), /video\.json: Unexpected end/)
 })
 
@@ -301,7 +305,7 @@ test('yt archive clean asks in any folder; the other archive commands do not', (
   }
 })
 
-test('a Private upload asks the owner every time, in any folder; its preview and a public upload do not change (owner 2026-11-30)', () => {
+test('a Private upload asks the owner every time, in any folder; its preview is allowed and a public upload is no longer blocked (owner 2026-11-30, 2026-12-08)', () => {
   for (const kind of ['video', 'foundation', 'none']) {
     for (const c of ['yt youtube upload-private --yes', 'cd ~/x && yt youtube upload-private shorts/a/cut.json --yes', 'yt youtube upload-private --preview; yt youtube upload-private', 'node /r/tools/youtube/youtube.mjs upload-private --again', "bash -c 'yt youtube --channel story upload-private --yes'"]) {
       const r = decidePreBash(c, ctx({ kind }))
@@ -310,7 +314,7 @@ test('a Private upload asks the owner every time, in any folder; its preview and
     }
     for (const c of ['yt youtube upload-private --preview', 'grep -rn upload-private docs', 'git commit -m "yt youtube upload-private sends it"']) assert.equal(decidePreBash(c, ctx({ kind })).decision, 'allow', `${kind}: ${c}`)
   }
-  assert.equal(decidePreBash('yt youtube upload v.mp4', ctx()).decision, 'deny')
+  assert.notEqual(decidePreBash('yt youtube upload v.mp4', ctx()).decision, 'deny')   // owner 2026-12-08: the YouTube upload block is removed
 })
 
 const inVideo = ctx({ isVideoDir: () => true })

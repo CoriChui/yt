@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { factRefs } from '../../hook/lib/refs.mjs'
+import { judgmentStatus, pickProblem } from '../../rules/lib/judgment.mjs'
 import { checkCandidates } from './candidates.mjs'
 import { privacyWords } from './check.mjs'
 
@@ -25,16 +26,37 @@ export function runCandidates({ root, config, fixture = null, mode = 'before' })
   } catch (e) {
     return { ...base, missing: false, doc: null, problems: [`packaging/candidates.json is not valid JSON (${e.message})`] }
   }
+  const judgment = judgmentStatus({ root, config, step: 'packaging' })
+  const judged = { judgment, judged: judgedProblems(doc, judgment) }
   let refs
   try {
     refs = factRefs({ root, config, fixture, momentsRequired: false })
   } catch (e) {
-    return { ...base, missing: false, doc, problems: [e.message] }
+    return { ...base, ...judged, missing: false, doc, problems: [e.message] }
   }
-  if (mode === 'after' && !refs.momentIds) return { ...base, missing: false, doc, problems: ['no moments/moments.json yet; run /yt:moments first'] }
+  if (mode === 'after' && !refs.momentIds) return { ...base, ...judged, missing: false, doc, problems: ['no moments/moments.json yet; run /yt:moments first'] }
   const priv = privacyWords(config, { root })
   const r = checkCandidates(doc, { config, privacy: priv.words, refs, mode })
-  return { ...base, missing: false, doc, problems: r.problems, stale: r.stale, warnings: r.warnings }
+  return { ...base, ...judged, missing: false, doc, problems: r.problems, stale: r.stale, warnings: r.warnings }
+}
+
+/**
+ * What the judge's scores say about this set: the judgment's own problems (not judged, stale, a failing option kept) and a
+ * pick on an unjudged, stale or dropped option. yt packaging candidates fails on them; the final check and the rec preflight
+ * only warn, so a video picked before the judge existed is not blocked. A pick made the day before the judgment or earlier
+ * was made without the scores: a warning that says to show them.
+ */
+export function judgedProblems(doc, judgment) {
+  const problems = [...judgment.problems]
+  const warnings = []
+  const pick = doc?.pick
+  if (pick && judgment.state !== 'none') {
+    const own = judgment.state === 'fresh' ? [pickProblem(judgment, `title-${pick.title}`), pickProblem(judgment, `thumbnail-${pick.thumbnail}`)] : [pickProblem(judgment, `title-${pick.title}`)]
+    problems.push(...own.filter(Boolean).map((m) => `pick: ${m}`))
+    const at = String(judgment.doc?.judge?.at ?? '').slice(0, 10)
+    if (judgment.state === 'fresh' && at && typeof pick.date === 'string' && pick.date < at) warnings.push(`the pick (${pick.date}) was made before the judge scored the set (${at}); show the owner the scores and ask whether it stands`)
+  }
+  return { problems, warnings }
 }
 
 /**
@@ -46,6 +68,7 @@ export function candidatesPreflight(run) {
   if (run.missing) reason = 'no packaging/candidates.json; /yt:candidates drafts it from the hook pick'
   else if (run.problems.length) reason = `the candidates have ${run.problems.length} problem${run.problems.length > 1 ? 's' : ''} (${run.problems[0]}); run yt packaging candidates`
   else if (!run.doc?.pick) reason = 'no pick: the owner picks a title and a thumbnail (/yt:candidates)'
+  if (!reason && run.judged?.problems.length) return { ok: true, warn: true, detail: `${run.judged.problems[0]} (yt packaging candidates)` }
   if (!reason) return { ok: true, warn: false, detail: '' }
   if (run.required) return { ok: false, warn: false, detail: reason }
   return { ok: true, warn: true, detail: `${reason} (a folder from before candidates, so only a warning)` }

@@ -1,0 +1,553 @@
+{
+  "field": {
+    "channels": 15,
+    "videos": 42,
+    "words": 149651
+  },
+  "markers": {
+    "person": {
+      "i": 32.5,
+      "i'm": 4.2,
+      "i've": 1.7,
+      "my": 5.8,
+      "me": 2.9,
+      "we": 7,
+      "you": 14.6
+    },
+    "tense": {
+      "was": 6.8,
+      "were": 0.8,
+      "had": 1.9,
+      "did": 1.2,
+      "got": 1.9,
+      "made": 2.7,
+      "decided": 0.7,
+      "realized": 0.3,
+      "thought": 0.7,
+      "it was": 0.9,
+      "i wanted to": 0.5,
+      "i decided to": 0.4
+    },
+    "softeners": {
+      "kind of": 1.7,
+      "a little bit": 0.6,
+      "actually": 2.7,
+      "really": 3.3,
+      "pretty": 1.7,
+      "just": 7.8,
+      "i think": 1.4,
+      "a bunch of": 0.6,
+      "basically": 0.8,
+      "probably": 0.7
+    },
+    "connectors": {
+      "so": 12.8,
+      "but": 8.7,
+      "and then": 1.5,
+      "because": 1.6,
+      "then": 3.5,
+      "which": 3.8,
+      "so i": 2.9,
+      "turns out": 0.1,
+      "so now": 0.2,
+      "let's": 1.8
+    },
+    "talk": {
+      "i mean": 0.3,
+      "you know": 0.6
+    },
+    "pointing": {
+      "this is": 1.6,
+      "that's": 2.1,
+      "here": 2.2,
+      "look": 1.6,
+      "you can see": 0.2,
+      "right here": 0.1
+    },
+    "progress": {
+      "day": 1.3,
+      "first": 2.1,
+      "next": 1.1,
+      "finally": 0.7,
+      "now": 4.5,
+      "at this point": 0.3,
+      "for now": 0.2
+    }
+  },
+  "markerChannels": {
+    "person": {
+      "i": 15,
+      "i'm": 15,
+      "i've": 15,
+      "my": 15,
+      "me": 15,
+      "we": 15,
+      "you": 15
+    },
+    "tense": {
+      "was": 15,
+      "were": 14,
+      "had": 15,
+      "did": 14,
+      "got": 15,
+      "made": 15,
+      "decided": 14,
+      "realized": 12,
+      "thought": 15,
+      "it was": 15,
+      "i wanted to": 15,
+      "i decided to": 14
+    },
+    "softeners": {
+      "kind of": 14,
+      "a little bit": 13,
+      "actually": 14,
+      "really": 15,
+      "pretty": 15,
+      "just": 15,
+      "i think": 15,
+      "a bunch of": 13,
+      "basically": 14,
+      "probably": 14
+    },
+    "connectors": {
+      "so": 15,
+      "but": 15,
+      "and then": 14,
+      "because": 15,
+      "then": 15,
+      "which": 15,
+      "so i": 15,
+      "turns out": 9,
+      "so now": 11,
+      "let's": 12
+    },
+    "talk": {
+      "i mean": 10,
+      "you know": 12
+    },
+    "pointing": {
+      "this is": 14,
+      "that's": 14,
+      "here": 15,
+      "look": 15,
+      "you can see": 8,
+      "right here": 6
+    },
+    "progress": {
+      "day": 14,
+      "first": 15,
+      "next": 15,
+      "finally": 15,
+      "now": 14,
+      "at this point": 12,
+      "for now": 9
+    }
+  },
+  "ngrams": {
+    "2": [
+      {
+        "gram": "the game",
+        "channels": 15,
+        "per1000": 3.2
+      },
+      {
+        "gram": "want to",
+        "channels": 15,
+        "per1000": 1.8
+      },
+      {
+        "gram": "a little",
+        "channels": 15,
+        "per1000": 1.8
+      },
+      {
+        "gram": "if you",
+        "channels": 15,
+        "per1000": 1.7
+      },
+      {
+        "gram": "a lot",
+        "channels": 15,
+        "per1000": 1.7
+      },
+      {
+        "gram": "i think",
+        "channels": 15,
+        "per1000": 1.4
+      },
+      {
+        "gram": "to do",
+        "channels": 15,
+        "per1000": 1.4
+      },
+      {
+        "gram": "to get",
+        "channels": 15,
+        "per1000": 1.1
+      },
+      {
+        "gram": "i made",
+        "channels": 15,
+        "per1000": 1.1
+      },
+      {
+        "gram": "i don't",
+        "channels": 15,
+        "per1000": 1.1
+      },
+      {
+        "gram": "need to",
+        "channels": 15,
+        "per1000": 1
+      },
+      {
+        "gram": "a game",
+        "channels": 15,
+        "per1000": 1
+      },
+      {
+        "gram": "lot of",
+        "channels": 15,
+        "per1000": 1
+      },
+      {
+        "gram": "i had",
+        "channels": 15,
+        "per1000": 0.9
+      },
+      {
+        "gram": "i added",
+        "channels": 15,
+        "per1000": 0.8
+      },
+      {
+        "gram": "the first",
+        "channels": 15,
+        "per1000": 0.8
+      },
+      {
+        "gram": "i wanted",
+        "channels": 15,
+        "per1000": 0.8
+      },
+      {
+        "gram": "made a",
+        "channels": 15,
+        "per1000": 0.7
+      },
+      {
+        "gram": "wanted to",
+        "channels": 15,
+        "per1000": 0.7
+      },
+      {
+        "gram": "then i",
+        "channels": 15,
+        "per1000": 0.7
+      },
+      {
+        "gram": "when you",
+        "channels": 15,
+        "per1000": 0.7
+      },
+      {
+        "gram": "i could",
+        "channels": 15,
+        "per1000": 0.7
+      },
+      {
+        "gram": "i got",
+        "channels": 15,
+        "per1000": 0.7
+      },
+      {
+        "gram": "game and",
+        "channels": 15,
+        "per1000": 0.7
+      },
+      {
+        "gram": "the next",
+        "channels": 15,
+        "per1000": 0.6
+      },
+      {
+        "gram": "one of",
+        "channels": 15,
+        "per1000": 0.6
+      },
+      {
+        "gram": "to add",
+        "channels": 15,
+        "per1000": 0.6
+      },
+      {
+        "gram": "out of",
+        "channels": 15,
+        "per1000": 0.5
+      },
+      {
+        "gram": "back to",
+        "channels": 15,
+        "per1000": 0.5
+      },
+      {
+        "gram": "added a",
+        "channels": 15,
+        "per1000": 0.5
+      },
+      {
+        "gram": "the end",
+        "channels": 15,
+        "per1000": 0.5
+      },
+      {
+        "gram": "i thought",
+        "channels": 15,
+        "per1000": 0.5
+      },
+      {
+        "gram": "when i",
+        "channels": 15,
+        "per1000": 0.4
+      },
+      {
+        "gram": "would be",
+        "channels": 15,
+        "per1000": 0.4
+      },
+      {
+        "gram": "because i",
+        "channels": 15,
+        "per1000": 0.4
+      },
+      {
+        "gram": "had a",
+        "channels": 15,
+        "per1000": 0.4
+      },
+      {
+        "gram": "up a",
+        "channels": 15,
+        "per1000": 0.3
+      },
+      {
+        "gram": "will be",
+        "channels": 15,
+        "per1000": 0.3
+      },
+      {
+        "gram": "add a",
+        "channels": 15,
+        "per1000": 0.2
+      },
+      {
+        "gram": "going to",
+        "channels": 14,
+        "per1000": 2.6
+      }
+    ],
+    "3": [
+      {
+        "gram": "a lot of",
+        "channels": 15,
+        "per1000": 1
+      },
+      {
+        "gram": "i wanted to",
+        "channels": 15,
+        "per1000": 0.5
+      },
+      {
+        "gram": "going to be",
+        "channels": 14,
+        "per1000": 0.6
+      },
+      {
+        "gram": "i want to",
+        "channels": 14,
+        "per1000": 0.6
+      },
+      {
+        "gram": "i decided to",
+        "channels": 14,
+        "per1000": 0.4
+      },
+      {
+        "gram": "i'm going to",
+        "channels": 13,
+        "per1000": 0.7
+      },
+      {
+        "gram": "a little bit",
+        "channels": 13,
+        "per1000": 0.6
+      },
+      {
+        "gram": "a bunch of",
+        "channels": 13,
+        "per1000": 0.6
+      },
+      {
+        "gram": "to make a",
+        "channels": 13,
+        "per1000": 0.5
+      },
+      {
+        "gram": "i don't know",
+        "channels": 13,
+        "per1000": 0.4
+      },
+      {
+        "gram": "be able to",
+        "channels": 13,
+        "per1000": 0.4
+      },
+      {
+        "gram": "of the game",
+        "channels": 13,
+        "per1000": 0.4
+      },
+      {
+        "gram": "i added a",
+        "channels": 13,
+        "per1000": 0.3
+      },
+      {
+        "gram": "the game and",
+        "channels": 13,
+        "per1000": 0.3
+      },
+      {
+        "gram": "to make this",
+        "channels": 13,
+        "per1000": 0.1
+      },
+      {
+        "gram": "you want to",
+        "channels": 12,
+        "per1000": 0.4
+      },
+      {
+        "gram": "i made a",
+        "channels": 12,
+        "per1000": 0.3
+      },
+      {
+        "gram": "at this point",
+        "channels": 12,
+        "per1000": 0.3
+      },
+      {
+        "gram": "if you want",
+        "channels": 12,
+        "per1000": 0.3
+      },
+      {
+        "gram": "to make it",
+        "channels": 12,
+        "per1000": 0.3
+      },
+      {
+        "gram": "in the description",
+        "channels": 12,
+        "per1000": 0.3
+      },
+      {
+        "gram": "the game is",
+        "channels": 12,
+        "per1000": 0.2
+      },
+      {
+        "gram": "and if you",
+        "channels": 12,
+        "per1000": 0.2
+      },
+      {
+        "gram": "for the game",
+        "channels": 12,
+        "per1000": 0.2
+      },
+      {
+        "gram": "the first thing",
+        "channels": 12,
+        "per1000": 0.2
+      },
+      {
+        "gram": "so i made",
+        "channels": 12,
+        "per1000": 0.2
+      },
+      {
+        "gram": "some of the",
+        "channels": 12,
+        "per1000": 0.2
+      },
+      {
+        "gram": "to add a",
+        "channels": 12,
+        "per1000": 0.1
+      },
+      {
+        "gram": "in the game",
+        "channels": 11,
+        "per1000": 0.4
+      },
+      {
+        "gram": "to make the",
+        "channels": 11,
+        "per1000": 0.4
+      },
+      {
+        "gram": "is going to",
+        "channels": 11,
+        "per1000": 0.3
+      },
+      {
+        "gram": "the end of",
+        "channels": 11,
+        "per1000": 0.3
+      },
+      {
+        "gram": "one of the",
+        "channels": 11,
+        "per1000": 0.3
+      },
+      {
+        "gram": "i had to",
+        "channels": 11,
+        "per1000": 0.2
+      },
+      {
+        "gram": "little bit of",
+        "channels": 11,
+        "per1000": 0.2
+      },
+      {
+        "gram": "and you can",
+        "channels": 11,
+        "per1000": 0.2
+      },
+      {
+        "gram": "that you can",
+        "channels": 11,
+        "per1000": 0.2
+      },
+      {
+        "gram": "to work on",
+        "channels": 11,
+        "per1000": 0.2
+      },
+      {
+        "gram": "at the end",
+        "channels": 11,
+        "per1000": 0.2
+      },
+      {
+        "gram": "i think it's",
+        "channels": 11,
+        "per1000": 0.2
+      }
+    ]
+  }
+}

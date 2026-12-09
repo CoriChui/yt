@@ -16,7 +16,13 @@ test('yt youtube is registered', () => {
 test('--help lists the reads and the writes', () => {
   const r = run('--help')
   assert.equal(r.status, 0)
-  for (const w of ['login', 'whoami', 'retention', 'reach', 'comments', 'reports', 'set-title', 'set-privacy', 'reply', 'set-channel-description', 'set-banner']) assert.match(r.stdout, new RegExp(w))
+  for (const w of ['login', 'whoami', 'audit', 'retention', 'reach', 'comments', 'reports', 'set-title', 'set-privacy', 'reply', 'set-channel-description', 'set-banner']) assert.match(r.stdout, new RegExp(w))
+})
+
+test('audit takes only --json', () => {
+  const r = run('audit', 'v1')
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /audit takes only --json/)
 })
 
 test('a bad video id is refused before anything else', () => {
