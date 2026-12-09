@@ -188,7 +188,8 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "image": "picture"
   },
   {
     "id": "TH4",
@@ -254,7 +255,8 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "image": "picture"
   },
   {
     "id": "TH5",
@@ -456,7 +458,8 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "image": "picture"
   },
   {
     "id": "TH9",
@@ -676,7 +679,8 @@
     "verdict": "ADOPT",
     "alias": "R73",
     "stageText": "Pick a real frame just before the result happens. The frame must be real.",
-    "stageGrade": "B"
+    "stageGrade": "B",
+    "image": "picture"
   },
   {
     "id": "TH12",
@@ -735,7 +739,8 @@
     ],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "image": "picture"
   },
   {
     "id": "TH13",
@@ -956,7 +961,8 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "image": "picture"
   },
   {
     "id": "TH17",
@@ -1231,7 +1237,8 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "image": "picture"
   },
   {
     "id": "TH23",
@@ -1273,7 +1280,8 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "image": "picture"
   },
   {
     "id": "TH24",
@@ -1490,7 +1498,8 @@
     "verdict": "ADAPT",
     "alias": "R94",
     "stageText": "A cropped real UI frame can stop the scroll. Cover keys and names. The owner makes the art call.",
-    "stageGrade": "B"
+    "stageGrade": "B",
+    "image": "picture"
   },
   {
     "id": "TH28",
@@ -1607,7 +1616,8 @@
     "checkable": "script",
     "stage": "none",
     "verdict": "ADOPT",
-    "alias": "R14"
+    "alias": "R14",
+    "image": "picture"
   },
   {
     "id": "TH30",
@@ -1675,7 +1685,8 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "image": "picture"
   },
   {
     "id": "TH31",
@@ -1731,7 +1742,8 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "image": "picture"
   },
   {
     "id": "TH32",
@@ -1811,7 +1823,8 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "image": "picture"
   },
   {
     "id": "TH33",
@@ -1929,7 +1942,8 @@
     "alias": "R12",
     "enforced": "[yt packaging check]",
     "stageText": "Judge the thumbnail at phone size, about 320x180, next to the top outlier thumbnails. Few elements, big words.",
-    "stageGrade": "B"
+    "stageGrade": "B",
+    "image": "picture"
   },
   {
     "id": "TH34",
@@ -2010,7 +2024,8 @@
     "verdict": "ADOPT",
     "alias": "R88",
     "stageText": "Judge the thumbnail next to its competitors: build a strip of ours among the scout's thumbnails for the owner.",
-    "stageGrade": "B"
+    "stageGrade": "B",
+    "image": "picture"
   },
   {
     "id": "TH35",
@@ -2054,7 +2069,8 @@
     "related": [],
     "checkable": "script",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "image": "picture"
   },
   {
     "id": "TH36",
@@ -2098,7 +2114,8 @@
     "related": [],
     "checkable": "none",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "image": "picture"
   },
   {
     "id": "TH37",
@@ -2142,7 +2159,8 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "image": "picture"
   },
   {
     "id": "TH38",
@@ -2190,7 +2208,8 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "image": "picture"
   },
   {
     "id": "TH39",
@@ -2256,7 +2275,8 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "image": "picture"
   },
   {
     "id": "TH40",
@@ -2298,7 +2318,8 @@
     "related": [],
     "checkable": "script",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "image": "picture"
   },
   {
     "id": "TH41",
@@ -2352,7 +2373,8 @@
     "related": [],
     "checkable": "script",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "image": "picture"
   },
   {
     "id": "TH42",
@@ -2394,7 +2416,8 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "image": "final"
   },
   {
     "id": "TH43",
@@ -2438,7 +2461,8 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "image": "picture"
   },
   {
     "id": "TH44",
@@ -2888,7 +2912,8 @@
     "related": [],
     "checkable": "judge",
     "stage": "none",
-    "verdict": "ADOPT"
+    "verdict": "ADOPT",
+    "image": "final"
   },
   {
     "id": "TH49",
@@ -3538,7 +3563,8 @@
     "verdict": "ADAPT",
     "alias": "R77",
     "stageText": "A cropped real frame with a simple treatment can win. The owner makes the art call.",
-    "stageGrade": "B"
+    "stageGrade": "B",
+    "image": "picture"
   },
   {
     "id": "TH62",
@@ -4763,7 +4789,8 @@
       "note": "pooled 1.7x, p 0.015, commentary 4.0x. Not corrected for many tests, a hint.",
       "source": "2026-12-08-success-formula.md",
       "date": "2026-12-09"
-    }
+    },
+    "image": "picture"
   },
   {
     "id": "TH84",
@@ -4985,6 +5012,106 @@
       "note": "1.4x, p 0.03, exploratory. Not corrected for many tests, a hint.",
       "source": "2026-12-08-success-formula.md",
       "date": "2026-12-09"
-    }
+    },
+    "image": "picture"
+  },
+  {
+    "id": "TH90",
+    "concept": "thumbnails",
+    "rule": "Pass the first-glance test: at phone size, in one second, a stranger sees one thing and feels one thing. A thumbnail that shows nothing readable, or no single focus, fails.",
+    "short": "At phone size, one second: one thing seen, one feeling. Else it fails.",
+    "detail": "The strict form of TH4, TH16, TH29 and TH33. Look at the thumbnail at 320x180 and at 168x94, next to the real thumbnails from the same search (yt packaging glance writes that strip), for about one second. Then write down the one thing you saw and the feeling it gave. When the answer is \"nothing\", \"specks\", \"a busy map\", or two or three things fighting for the eye, the thumbnail fails, however good the idea behind it is. Paddy Galloway (UHhTKwclHCs 15:29) calls this the glance test, and (dAR3d6xnG0o 2:49) the average viewer sees a thumbnail in a split second. Jake Trinder (Dx-c19qXdxM 8:28): the first job is to get picked out of the feed. Galloway (WYXEJ7rDSM0 9:30) holds a good thumbnail to three elements at most, and Aprilynne Alter (0TolBiTrUg4 11:42) says a viewer who needs more than 2 seconds to understand it moves on. Judge the real picture: the sketch cropped from the real frame, or the frame itself. An idea in words does not pass this test.",
+    "why": {
+      "text": "A thumbnail is seen small and for a moment. If nothing lands in that moment, no idea behind it gets a chance.",
+      "basis": "creator",
+      "sources": [
+        {
+          "video": "UHhTKwclHCs",
+          "speaker": "Paddy Galloway",
+          "at": "15:29",
+          "quote": "I call it the glance test"
+        },
+        {
+          "video": "dAR3d6xnG0o",
+          "speaker": "Paddy Galloway",
+          "at": "2:49",
+          "quote": "But the average user on YouTube is going to see it in like a split second."
+        },
+        {
+          "video": "Dx-c19qXdxM",
+          "speaker": "Jake Trinder",
+          "at": "8:28",
+          "quote": "The first job of the thumbnail is to get picked out on the feed over all of the other videos."
+        },
+        {
+          "video": "WYXEJ7rDSM0",
+          "speaker": "Paddy Galloway",
+          "at": "9:30",
+          "quote": "it also follows what i like to call the three element rule a good thumbnail is a simple thumbnail"
+        },
+        {
+          "video": "0TolBiTrUg4",
+          "speaker": "Aprilynne Alter",
+          "at": "11:42",
+          "quote": "if it takes more than 2 seconds for a viewer to fully understand what's happening in your thumbnail"
+        }
+      ]
+    },
+    "sources": [
+      {
+        "video": "UHhTKwclHCs",
+        "speaker": "Paddy Galloway",
+        "at": "15:29",
+        "quote": "I call it the glance test"
+      },
+      {
+        "video": "dAR3d6xnG0o",
+        "speaker": "Paddy Galloway",
+        "at": "2:49",
+        "quote": "But the average user on YouTube is going to see it in like a split second."
+      },
+      {
+        "video": "Dx-c19qXdxM",
+        "speaker": "Jake Trinder",
+        "at": "8:28",
+        "quote": "The first job of the thumbnail is to get picked out on the feed over all of the other videos."
+      },
+      {
+        "video": "WYXEJ7rDSM0",
+        "speaker": "Paddy Galloway",
+        "at": "9:30",
+        "quote": "it also follows what i like to call the three element rule a good thumbnail is a simple thumbnail"
+      },
+      {
+        "video": "0TolBiTrUg4",
+        "speaker": "Aprilynne Alter",
+        "at": "11:42",
+        "quote": "if it takes more than 2 seconds for a viewer to fully understand what's happening in your thumbnail"
+      }
+    ],
+    "evidence": "B",
+    "formats": {
+      "build": {
+        "fit": "yes"
+      },
+      "commentary": {
+        "fit": "yes"
+      },
+      "character": {
+        "fit": "yes"
+      }
+    },
+    "status": "active",
+    "related": [
+      "TH4",
+      "TH16",
+      "TH29",
+      "TH32",
+      "TH33"
+    ],
+    "checkable": "judge",
+    "stage": "none",
+    "verdict": "ADOPT",
+    "image": "picture"
   }
 ]

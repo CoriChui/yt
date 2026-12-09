@@ -79,7 +79,7 @@ export function renderConcept(bank, concept) {
     out.push(`## ${p.id}: ${p.short}`, '', `- Rule: ${p.rule}`, `- Why (${p.why?.basis}): ${p.why?.text}`, `- Detail: ${p.detail}`)
     out.push(`- From: ${originOf(p) === 'study' ? `our data, ${p.stat}` : 'YouTuber rules'}`)
     out.push(`- Status: ${p.status}, grade ${p.evidence}, ${p.verdict}, stage ${p.stage}, checkable ${p.checkable}`)
-    for (const k of ['alias', 'mergedInto', 'measure', 'whyNot', 'enforced', 'owner']) if (p[k]) out.push(`- ${k}: ${p[k]}`)
+    for (const k of ['alias', 'mergedInto', 'measure', 'whyNot', 'enforced', 'owner', 'image']) if (p[k]) out.push(`- ${k}: ${p[k]}`)
     for (const [f, v] of Object.entries(p.formats ?? {})) out.push(`- Format ${f}: ${v.fit}${v.how ? `, ${v.how}` : ''}`)
     if (p.ourData) out.push(`- Our data: ${p.ourData.verdict}, ${p.ourData.note} (${p.ourData.source}, ${p.ourData.date})`)
     if (p.related?.length) out.push(`- Related: ${p.related.join(', ')}`)
