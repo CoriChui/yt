@@ -1,4 +1,4 @@
-// The candidates check: 10 titles and 3 thumbnail ideas, written and checked before recording. Pure: refs are built by hand.
+// The candidates check: 3 thumbnail ideas first, then 10 titles, written and checked before recording. Pure: refs are built by hand.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
@@ -40,6 +40,14 @@ test('fewer than 10 titles or 3 thumbnails fails with the count', () => {
   assert.ok(run(few).problems.some(p => /10 titles, has 9/.test(p)), run(few).problems.join('\n'))
   const two = good(); two.thumbnails.pop()
   assert.ok(run(two).problems.some(p => /3 thumbnail ideas, has 2/.test(p)))
+})
+
+test('the thumbnail comes first: no titles yet and a thumbnail pick alone pass; a title pick with no titles fails', () => {
+  const d = { ...good(), titles: [], pick: { thumbnail: 2, words: 'the robots', date: '2026-12-09' } }
+  assert.deepEqual(run(d).problems, [])
+  assert.deepEqual(run({ ...d, pick: null }).problems, [])
+  assert.ok(run({ ...d, pick: { ...d.pick, title: 1 } }).problems.some(p => /a title is picked but there are no titles/.test(p)))
+  assert.ok(run({ ...d, pick: { words: 'x', date: '2026-12-09' } }).problems.length > 0, 'a pick names a thumbnail or a title')
 })
 
 test('11 titles pass: a title may be added later', () => {
@@ -180,7 +188,12 @@ test('candidatesPreflight: required and missing, problem, no pick fail; old fold
   assert.match(bad.detail, /title 2: empty/)
   const nopick = candidatesPreflight(run({}))
   assert.equal(nopick.ok, false)
-  assert.match(nopick.detail, /no pick: the owner picks a title and a thumbnail \(\/yt:candidates\)/)
+  assert.match(nopick.detail, /no pick: the owner picks a thumbnail, then a title \(\/yt:candidates\)/)
+  // the thumbnail is picked first; a recording still wants the title too
+  const thumbOnly = candidatesPreflight(run({ doc: { ...good(), titles: [], pick: { thumbnail: 1, words: 'that one', date: '2026-12-09' } } }))
+  assert.deepEqual([thumbOnly.ok, thumbOnly.detail], [false, 'no titles yet: /yt:candidates writes them after the thumbnail pick'])
+  const noTitle = candidatesPreflight(run({ doc: { ...good(), pick: { thumbnail: 1, words: 'that one', date: '2026-12-09' } } }))
+  assert.match(noTitle.detail, /no title pick/)
   for (const o of [{ missing: true, doc: null }, { doc: picked, problems: ['title 2: empty'] }, {}]) {
     const old = candidatesPreflight(run({ required: false, ...o }))
     assert.deepEqual([old.ok, old.warn], [true, true])

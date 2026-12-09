@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "packaging/candidates.json",
-  "description": "Title and thumbnail candidates written and checked before recording. Counts come from config/defaults.json (packaging.candidates), not from this schema. Indexes in pick are 1-based, the numbers yt packaging candidates prints.",
+  "description": "Thumbnail and title candidates written and checked before recording: the thumbnail ideas first, right after the idea, then the titles (titles may be empty until the thumbnail is picked). Counts come from config/defaults.json (packaging.candidates), not from this schema. Indexes in pick are 1-based, the numbers yt packaging candidates prints.",
   "type": "object",
   "required": ["titles", "thumbnails", "pick"],
   "additionalProperties": false,
@@ -45,7 +45,9 @@
         { "type": "null" },
         {
           "type": "object",
-          "required": ["title", "thumbnail", "words", "date"],
+          "description": "The owner's pick. The thumbnail is picked first and the title after it, so one of them may be missing for a while; words holds the owner's words for both.",
+          "required": ["words", "date"],
+          "anyOf": [{ "required": ["thumbnail"] }, { "required": ["title"] }],
           "additionalProperties": false,
           "properties": {
             "title": { "type": "integer", "minimum": 1 },

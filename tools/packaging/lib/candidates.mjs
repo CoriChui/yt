@@ -1,5 +1,7 @@
-// The candidates check: packaging/candidates.json holds 10 title candidates and 3 thumbnail ideas, written and
-// checked before recording, and the owner's pick. Pure: the caller reads the files (candidates-run.mjs).
+// The candidates check: packaging/candidates.json holds 3 thumbnail ideas and 10 title candidates, written and checked
+// before recording, and the owner's pick. The thumbnail comes first, right after the idea, and the titles after its pick
+// (owner, 2026-12-09), so an empty title list is not written yet, not a problem. Pure: the caller reads the files
+// (candidates-run.mjs).
 // Fact refs are checked by the hook's own code (tools/hook/lib/score.mjs), so a ref means the same thing in both.
 import { factProblems } from '../../hook/lib/score.mjs'
 import { validate } from '../../core/lib/validate.mjs'
@@ -40,7 +42,9 @@ export function checkCandidates(doc, { config, privacy = [], refs, mode = 'befor
   const warnings = []
   const add = (where, message) => problems.push(`${where}: ${message}`)
 
-  if (doc.titles.length < cfg.titles) problems.push(`needs ${cfg.titles} titles, has ${doc.titles.length}`)
+  // no titles yet: the title stage comes after the thumbnail pick (the rec preflight still wants both)
+  if (doc.titles.length && doc.titles.length < cfg.titles) problems.push(`needs ${cfg.titles} titles, has ${doc.titles.length}`)
+  if (!doc.titles.length && doc.pick?.title) problems.push('pick: a title is picked but there are no titles')
   if (doc.thumbnails.length !== cfg.thumbnails) problems.push(`needs ${cfg.thumbnails} thumbnail ideas, has ${doc.thumbnails.length}`)
 
   doc.titles.forEach((t, k) => {
@@ -84,15 +88,17 @@ export function checkCandidates(doc, { config, privacy = [], refs, mode = 'befor
 
   const pick = doc.pick
   if (pick) {
-    if (pick.title > doc.titles.length) add('pick', `title ${pick.title} is not a title (1 to ${doc.titles.length})`)
+    if (pick.title === undefined) { /* the title is picked after the thumbnail */ }
+    else if (pick.title > doc.titles.length) add('pick', `title ${pick.title} is not a title (1 to ${doc.titles.length})`)
     else if (stale.titles.has(pick.title)) add('pick', `title ${pick.title} is stale (its planned fact never became a moment); ask the owner again`)
-    if (pick.thumbnail > doc.thumbnails.length) add('pick', `thumbnail ${pick.thumbnail} is not a thumbnail idea (1 to ${doc.thumbnails.length})`)
+    if (pick.thumbnail === undefined) { /* an older pick may name the title first */ }
+    else if (pick.thumbnail > doc.thumbnails.length) add('pick', `thumbnail ${pick.thumbnail} is not a thumbnail idea (1 to ${doc.thumbnails.length})`)
     else if (stale.thumbnails.has(pick.thumbnail)) add('pick', `thumbnail ${pick.thumbnail} is stale (its planned moment never became a moment); ask the owner again`)
     if (!pick.words.trim()) add('pick', "words must hold the owner's words")
     if (!isRealDate(pick.date)) add('pick', `date ${pick.date} is not a real day (YYYY-MM-DD)`)
   }
   // R10: a warning on the picked pair, never a problem
-  if (pick && pick.title <= doc.titles.length && pick.thumbnail <= doc.thumbnails.length) {
+  if (pick && pick.title !== undefined && pick.thumbnail !== undefined && pick.title <= doc.titles.length && pick.thumbnail <= doc.thumbnails.length) {
     const words = doc.thumbnails[pick.thumbnail - 1].words
     const title = doc.titles[pick.title - 1].text
     const share = thumbnailRepeat(words, title, cfg.genericWords)

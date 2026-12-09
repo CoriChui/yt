@@ -4,12 +4,20 @@
 //   title, 1 or 2 plain intro lines, a link, 3 to 6 hashtags and the synthetic answer, with the same private-word,
 //   em-dash, stock-phrase and disclosure rules. No thumbnail, chapters or export record. See docs/how-to/package-a-short.md.
 // yt packaging chapters [cut.json] [--write]  chapter lines from the cut's scenes; --write puts them in upload.json
-// yt packaging candidates [--after] [--fixture pitch.json]  print and check packaging/candidates.json (10 titles, 3 thumbnail ideas, the owner's pick); never writes it.
+// yt packaging candidates [--after] [--fixture pitch.json]  print and check packaging/candidates.json (3 thumbnail ideas first, then 10 titles, the owner's pick); never writes it.
 //   The file must list the Packaging rule ids it applied (rulesApplied); without them the command prints the Packaging section and says to run /yt:candidates.
 // yt packaging glance [candidates.json] [--check]  the first-glance strip: every thumbnail candidate's image (its sketch, else its
 //   frame) at 320x180 and 168x94 among real thumbnails from the same search (yt outliers' thumbs), in packaging/glance.png, each
 //   candidate alone in packaging/glance/, and the image hashes in packaging/glance.json so a changed image makes it stale.
 //   --check renders nothing: exit 1 when the glance is missing or stale. See docs/how-to/write-packaging-candidates.md.
+// yt packaging thumbgen <brief.md> [--ref img]... [--out dir] [--prompt "more"] [--model m] [--effort e] [--timeout min] [--dry-run]
+//   runs the image tool's CLI (codex exec) on a thumbnail brief: references shrunk to 1280 px into <out>/refs/, the images
+//   of the round before copied into <out>/rounds/round-<n>/, the prompt on stdin, its output in <out>/run.log. Uses the
+//   owner's ChatGPT weekly limit. --dry-run prints the command and the prompt and runs nothing.
+// yt packaging compose <spec.json> [--out file]  the real logo and the real mark badges on an image (tools/packaging/py/thumb_compose.py)
+// yt packaging feed [--queries "a,b"] [--versions a.png,b.png] [--out dir] [--from feed.json] [--title t]  the feed scroll test page:
+//   the current top search results with our versions at a random spot, as a phone feed, a desktop search page and the
+//   168x94 suggested column. See docs/how-to/make-the-thumbnail.md.
 //
 // The final check also wants the upload title to be one of the candidate titles (a new one is added to the list first and
 // passes the same checks). A video folder made before candidates (no candidatesRequired in video.json) gets a warning, not a failure.
@@ -37,11 +45,15 @@ import { runCandidates } from './lib/candidates-run.mjs';
 import { GLANCE_PNG, glanceStatus } from './lib/glance.mjs';
 import { renderGlance } from './lib/glance-render.mjs';
 import { judgmentLines, scoreText } from '../rules/lib/judgment.mjs';
+import { DEFAULTS as GEN, changedSince, codexArgs, defaultPrompt, keepRound, prepareRefs, runCodex, snapshot } from './lib/thumbgen.mjs';
+import { feedPage, itemsOf, mergeFeeds, saveThumbs, search, slugOf } from './lib/feed.mjs';
+import { thumbnailImages } from './lib/glance.mjs';
+import { FOUNDATION_ROOT } from '../core/lib/foundation.mjs';
 import { citeProblem, ruleSection } from '../core/lib/creator-rules.mjs';
 import { defaultList, listConfig, shortOf } from '../core/lib/short.mjs';
 import { checkShortPackaging, shortDescription, shortPackagingWarnings, SHORT_PACKAGING } from './lib/short.mjs';
 
-const USAGE = 'usage: yt packaging check [cut.json] | chapters [cut.json] [--write] | candidates [--after] [--fixture pitch.json] | glance [candidates.json] [--check]';
+const USAGE = 'usage: yt packaging check [cut.json] | chapters [cut.json] [--write] | candidates [--after] [--fixture pitch.json] | glance [candidates.json] [--check] | thumbgen <brief.md> [--ref img]... [--out dir] [--dry-run] | compose <spec.json> [--out file] | feed [--queries "a,b"] [--versions a.png,b.png] [--out dir] [--from feed.json]';
 const TEMPLATE = 'templates/project/packaging/upload.json';
 
 function fail(msg) {
@@ -223,7 +235,7 @@ function candidates({ root, config }, argv) {
   }
   if (args.length) fail(`${args[0].startsWith('--') ? 'unknown option' : 'unexpected argument'} ${args[0]}\n${USAGE}`);
   const r = runCandidates({ root, config, fixture, mode: after ? 'after' : 'before' });
-  if (r.missing) fail('no packaging/candidates.json; /yt:candidates drafts it from the hook pick');
+  if (r.missing) fail('no packaging/candidates.json; /yt:candidates drafts the thumbnail ideas from the idea');
   // the raw command used to skip the Packaging rules; the file must cite the ones applied (a raw run prints the section)
   let rules;
   try {
@@ -237,16 +249,17 @@ function candidates({ root, config }, argv) {
   if (r.doc) {
     const titles = Array.isArray(r.doc.titles) ? r.doc.titles : [];
     const thumbs = Array.isArray(r.doc.thumbnails) ? r.doc.thumbnails : [];
-    console.log('titles:');
     const j = r.judgment;
     const why = (id) => { const e = j?.byId.get(id); return e ? `\n      ${e.why}${e.glance ? `\n      first glance: ${e.glance.seen}; ${e.glance.feeling} (${e.glance.verdict})` : ''}${(e.fails ?? []).map((f) => `\n      fails ${f.id}: ${f.why}`).join('')}${(e.notes ?? []).map((n) => `\n      note ${n.id}: ${n.why}`).join('')}` : ''; };
-    titles.forEach((t, k) => console.log(`  ${k + 1}. ${t.text}  ${scoreText(j, `title-${k + 1}`)}  (angle: ${t.angle}; facts: ${(t.facts ?? []).join(', ') || 'none'})${r.stale.titles.has(k + 1) ? ' (stale)' : ''}${why(`title-${k + 1}`)}`));
     console.log('thumbnails:');
     thumbs.forEach((t, k) => console.log(`  ${k + 1}. ${t.idea}  ${scoreText(j, `thumbnail-${k + 1}`)}  (moment: ${t.moment}; words: "${t.words}")${r.stale.thumbnails.has(k + 1) ? ' (stale)' : ''}${why(`thumbnail-${k + 1}`)}`));
+    console.log(titles.length ? 'titles:' : 'titles: none yet; they are written after the thumbnail pick');
+    titles.forEach((t, k) => console.log(`  ${k + 1}. ${t.text}  ${scoreText(j, `title-${k + 1}`)}  (angle: ${t.angle}; facts: ${(t.facts ?? []).join(', ') || 'none'})${r.stale.titles.has(k + 1) ? ' (stale)' : ''}${why(`title-${k + 1}`)}`));
     for (const l of judgmentLines(j).filter((l) => l.startsWith('  best: '))) console.log(l);
     if (j?.doc) console.log(`judged by ${j.doc.judge.model} at ${j.doc.judge.at}: ${j.state}`);
     const p = r.doc.pick;
-    console.log(p ? `pick: title ${p.title}, thumbnail ${p.thumbnail} ("${p.words}", ${p.date})` : 'pick: none yet; the owner picks');
+    const parts = p ? [p.thumbnail !== undefined ? `thumbnail ${p.thumbnail}` : 'thumbnail not yet', p.title !== undefined ? `title ${p.title}` : 'title not yet'] : [];
+    console.log(p ? `pick: ${parts.join(', ')} ("${p.words}", ${p.date})` : 'pick: none yet; the owner picks the thumbnail first, then the title');
   }
   const problems = [...r.problems, ...(r.judged?.problems ?? [])];
   for (const w of [...r.warnings, ...(r.judged?.warnings ?? [])]) console.log(`  warning: ${w}`);
@@ -267,7 +280,7 @@ function glance({ root }, argv) {
   if (unknown.length) fail(`unknown option ${unknown[0]}\n${USAGE}`);
   const pos = argv.filter((a) => !a.startsWith('--'));
   const file = path.resolve(pos[0] ?? path.join(root, 'packaging', 'candidates.json'));
-  if (!fs.existsSync(file)) fail(`no ${path.relative(root, file)}; /yt:candidates drafts it from the hook pick`);
+  if (!fs.existsSync(file)) fail(`no ${path.relative(root, file)}; /yt:candidates drafts the thumbnail ideas from the idea`);
   const doc = readJson(file, 'the candidates');
   console.log(`yt packaging glance: ${path.relative(root, file)}`);
   if (checkOnly) {
@@ -291,7 +304,142 @@ function glance({ root }, argv) {
   console.log('  next: the judge reads the strip and answers the first-glance test per thumbnail (TH90)');
 }
 
-const COMMANDS = { check, chapters, candidates, glance };
+/** --name value pairs (repeatable ones gather into a list) and the rest. */
+function opts(argv, { repeat = [], flags = [] } = {}) {
+  const o = {};
+  const pos = [];
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (!a.startsWith('--')) { pos.push(a); continue; }
+    const k = a.slice(2);
+    if (flags.includes(k)) { o[k] = true; continue; }
+    const v = argv[i + 1];
+    if (v === undefined || v.startsWith('--')) fail(`${a} needs a value\n${USAGE}`);
+    i++;
+    if (repeat.includes(k)) (o[k] ??= []).push(v); else o[k] = v;
+  }
+  return { o, pos };
+}
+
+async function thumbgen(_ctx, argv) {
+  const { o, pos } = opts(argv, { repeat: ['ref'], flags: ['dry-run'] });
+  const known = ['ref', 'out', 'prompt', 'model', 'effort', 'timeout', 'dry-run'];
+  const bad = Object.keys(o).find((k) => !known.includes(k));
+  if (bad) fail(`unknown option --${bad}\n${USAGE}`);
+  if (pos.length !== 1) fail(`thumbgen needs one brief file\n${USAGE}`);
+  const brief = path.resolve(pos[0]);
+  if (!fs.existsSync(brief)) fail(`no brief ${brief}; start from the foundation's templates/thumbnail-brief.md`);
+  const dir = path.resolve(o.out ?? path.dirname(brief));
+  fs.mkdirSync(dir, { recursive: true });
+  if (path.dirname(brief) !== dir) fs.copyFileSync(brief, path.join(dir, path.basename(brief)));
+  const refs = (o.ref ?? []).map((r) => path.resolve(r));
+  const timeoutMin = o.timeout ? Number(o.timeout) : GEN.timeoutMin;
+  if (!(timeoutMin > 0)) fail('--timeout is minutes, a number over 0');
+  if (o['dry-run']) {
+    const shown = refs.map((r, i) => path.join(dir, 'refs', `ref${i + 1}-${path.basename(r).replace(/\.[^.]+$/, '')}.png`));
+    console.log(`yt packaging thumbgen (dry run): codex ${codexArgs({ dir, refs: shown, model: o.model, effort: o.effort }).join(' ')}`);
+    console.log('prompt (on stdin):');
+    process.stdout.write(defaultPrompt({ brief, refs: shown, dir, extra: o.prompt ?? '' }));
+    return;
+  }
+  let prepared;
+  try {
+    prepared = prepareRefs(dir, refs);
+  } catch (e) {
+    fail(e.message);
+  }
+  const kept = keepRound(dir);
+  const before = snapshot(dir);
+  const files = prepared.map((r) => r.file);
+  const args = codexArgs({ dir, refs: files, model: o.model, effort: o.effort });
+  console.log(`yt packaging thumbgen: ${path.relative(process.cwd(), brief) || brief}`);
+  for (const r of prepared) console.log(`  ref: ${path.relative(dir, r.file)} ${r.width}x${r.height}${r.shrunk ? ` (shrunk from ${path.basename(r.from)})` : ''}`);
+  if (kept) console.log(`  kept the round before in ${path.relative(dir, kept)}`);
+  console.log(`  running codex ${args.slice(0, 7).join(' ')} ... (this uses the owner's ChatGPT weekly limit; output in run.log)`);
+  const r = await runCodex({ args, prompt: defaultPrompt({ brief, refs: files, dir, extra: o.prompt ?? '' }), dir, timeoutMin });
+  const made = changedSince(dir, before);
+  for (const f of made) console.log(`  image: ${path.join(dir, f)}`);
+  if (r.timedOut) fail(`codex ran past ${timeoutMin} min and was stopped; see ${r.log}`);
+  if (r.code !== 0) fail(`codex exited ${r.code ?? r.signal}; see ${r.log}`);
+  if (!made.length) fail(`codex wrote no new image in ${dir}; see ${r.log}`);
+  console.log(`  done: ${made.length} image${made.length > 1 ? 's' : ''}, notes in notes.md, log in run.log`);
+}
+
+function compose(_ctx, argv) {
+  const { o, pos } = opts(argv);
+  if (pos.length !== 1) fail(`compose needs one spec file\n${USAGE}`);
+  const specFile = path.resolve(pos[0]);
+  const spec = readJson(specFile, 'the compose spec');
+  const at = (p) => (typeof p === 'string' ? path.resolve(path.dirname(specFile), p) : p);
+  if (typeof spec.base !== 'string') fail('the spec needs "base": the picture to put the logo and marks on');
+  const out = o.out ? path.resolve(o.out) : at(spec.out ?? `${spec.base.replace(/\.[^.]+$/, '')}-composed.png`);
+  const abs = { ...spec, base: at(spec.base), out, ...(spec.logo ? { logo: { ...spec.logo, file: at(spec.logo.file) } } : {}), ...(Array.isArray(spec.marks) ? { marks: spec.marks.map((m) => ({ ...m, file: at(m.file) })) } : {}) };
+  for (const f of [abs.base, abs.logo?.file, ...(abs.marks ?? []).map((m) => m.file)].filter(Boolean)) if (!fs.existsSync(f)) fail(`not there: ${f}`);
+  if (!abs.logo && !abs.marks?.length) fail('the spec places nothing: give it a "logo", "marks" or both');
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  const tmp = path.join(path.dirname(out), `.compose-${process.pid}.json`);
+  fs.writeFileSync(tmp, JSON.stringify(abs));
+  const r = spawnSync('python3', ['-I', '-B', path.join(FOUNDATION_ROOT, 'tools', 'packaging', 'py', 'thumb_compose.py'), tmp], { encoding: 'utf8' });
+  fs.rmSync(tmp, { force: true });
+  if (r.error) fail(`could not start python3: ${r.error.message}`);
+  if (r.status !== 0) fail(`compose failed: ${(r.stderr || r.stdout).trim().split('\n').at(-1)}`);
+  const done = JSON.parse(r.stdout.trim().split('\n').at(-1));
+  console.log(`yt packaging compose: ${path.relative(process.cwd(), specFile) || specFile}`);
+  for (const [k, m] of (done.marks ?? []).entries()) console.log(`  mark ${k + 1}: centre ${m.x},${m.y}, ${m.diameter} px`);
+  if (done.logo) console.log(`  logo: ${done.logo.width}x${done.logo.height} at ${done.logo.x},${done.logo.y}`);
+  console.log(`  wrote ${out} (${done.size.join('x')})`);
+}
+
+async function feed(ctx, argv) {
+  const { o, pos } = opts(argv);
+  if (pos.length) fail(`unexpected argument ${pos[0]}\n${USAGE}`);
+  const bad = Object.keys(o).find((k) => !['queries', 'versions', 'out', 'from', 'title', 'n'].includes(k));
+  if (bad) fail(`unknown option --${bad}\n${USAGE}`);
+  const { root, config } = ctx;
+  const dir = path.resolve(o.out ?? path.join(root, 'packaging', 'feed'));
+  fs.mkdirSync(dir, { recursive: true });
+  let items;
+  if (o.from) {
+    items = readJson(path.resolve(o.from), 'the feed');
+    if (!Array.isArray(items)) fail(`${o.from} is not a list of feed items`);
+  } else {
+    const queries = String(o.queries ?? '').split(',').map((q) => q.trim()).filter(Boolean);
+    if (!queries.length) fail('--queries "a,b" names the searches the video competes in (or --from feed.json to reuse a fetched feed)');
+    const lists = [];
+    for (const q of queries) {
+      let found;
+      try {
+        found = search(q, { n: o.n ? Number(o.n) : undefined });
+      } catch (e) {
+        fail(e.message);
+      }
+      fs.writeFileSync(path.join(dir, `q-${slugOf(q)}.json`), JSON.stringify(found));
+      lists.push(itemsOf(found, q));
+      console.log(`  "${q}": ${lists.at(-1).length} videos`);
+    }
+    items = mergeFeeds(lists);
+  }
+  const failed = await saveThumbs(dir, items);
+  const shown = items.filter((v) => !failed.includes(v.id));
+  fs.writeFileSync(path.join(dir, 'feed.json'), JSON.stringify(shown, null, 1) + '\n');
+  // ours: the files named, else every thumbnail candidate's image (sketch, else frame)
+  let doc = null;
+  try { doc = JSON.parse(fs.readFileSync(path.join(root, 'packaging', 'candidates.json'), 'utf8')); } catch { /* no candidates yet */ }
+  const named = o.versions ? String(o.versions).split(',').map((v) => v.trim()).filter(Boolean).map((v) => ({ name: path.basename(v), file: path.resolve(v) })) : thumbnailImages(root, doc).filter((i) => i.file).map((i) => ({ name: `${i.id}: ${path.basename(i.rel)}`, file: i.file }));
+  if (!named.length) fail('no versions: name them with --versions a.png,b.png, or give the thumbnail candidates a sketch or frame');
+  for (const v of named) if (!fs.existsSync(v.file)) fail(`not there: ${v.file}`);
+  const real = fs.realpathSync(dir);
+  const versions = named.map((v) => ({ name: v.name, src: path.relative(real, fs.realpathSync(v.file)).split(path.sep).join('/') }));
+  const pick = doc?.pick?.title !== undefined ? doc?.titles?.[doc.pick.title - 1]?.text : null;
+  const ours = { title: o.title ?? pick ?? config.title ?? config.slug, channel: 'Your channel', duration: 900 };
+  const page = path.join(dir, 'feed.html');
+  fs.writeFileSync(page, feedPage({ feed: shown, versions, ours }));
+  console.log(`yt packaging feed: ${shown.length} videos${failed.length ? ` (${failed.length} with no thumbnail left out)` : ''}, ${versions.length} of ours`);
+  console.log(`  wrote ${page}`);
+  console.log('  open it in a browser, scroll at normal speed and tap the first video that stops you; try each layout and each version');
+}
+
+const COMMANDS = { check, chapters, candidates, glance, thumbgen, compose, feed };
 
 const [cmd, ...rest] = process.argv.slice(2);
 if (!Object.hasOwn(COMMANDS, cmd ?? '')) {

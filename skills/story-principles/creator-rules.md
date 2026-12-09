@@ -163,6 +163,8 @@ Hints from our own view studies, not from the YouTubers. None passed correction,
 - TH87 (character; character 2.7x, p 0.06): In a character story, check the thumbnail at phone size: the face and the hero read at a glance.
 - TH88 (build, commentary, character; 1.8x, p 0.002, exploratory): Try a number in the thumbnail.
 - TH89 (build, commentary, character; 1.4x, p 0.03, exploratory): Keep the thumbnail bright and high in contrast at phone size.
+- TH91 (build, commentary, character; one video, the owner's verdict, 2026-12-09): When an image tool makes the thumbnail, give it the real frame as a reference and the concept to draw, not a screenshot to retouch.
+- TH92 (build, commentary, character; one video, the owner's verdict, 2026-12-09): Composite the real logo and brand marks with a script, never drawn by the image tool, each mark on a high-contrast badge with a dark ring.
 - TI51 (build; build 2.4x, p 0.06): In a build video, put the real time span in the title, like "in 7 days". It must be true.
 - TI52 (build, commentary, character; 1.8x, p 0.007, exploratory): Try a question in the title.
 - VS55 (commentary, character; commentary 0.35x, character 0.25x when more "you"): In commentary and character videos, lean away from talking to the viewer as "you".

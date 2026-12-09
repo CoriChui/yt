@@ -23,7 +23,8 @@
   "flowStages": {
     "start": "idea",
     "hook": "hook",
-    "candidates": "packaging",
+    "thumbnail": "packaging",
+    "title": "packaging",
     "scenario": "scenario",
     "style": "style",
     "draft": "script",

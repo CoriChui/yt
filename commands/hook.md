@@ -40,7 +40,7 @@ Run `yt rules checklist hook` in the video folder. It prints every rule, in batc
    ```
 
    It prints the undo command; pass that on. Every pick and clear also stays in `hook/picks.jsonl`.
-8. The next step is `/yt:candidates`: 10 titles and 3 thumbnail ideas, checked before recording.
+8. The thumbnail and the title come before the hook in the order of work (owner, 2026-12-09). If `packaging/candidates.json` has no picked thumbnail and title yet, the next step is `/yt:candidates`; otherwise it is the story brief.
 
 ## Check mode (after recording)
 

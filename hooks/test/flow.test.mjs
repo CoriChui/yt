@@ -123,10 +123,10 @@ test('started in a plain folder: nothing', (t) => {
   assert.deepEqual([r.status, r.stdout], [0, ''])
 })
 
-// a video that has a hook to pick up: the next step is an agent's (start is done, the hook is missing)
+// a video with work to pick up: the next step is an agent's (start is done, the thumbnail ideas are missing; the thumbnail comes before the hook since 2026-12-09)
 function driven(t, { flow = {}, drive = true } = {}) {
   const f = video(t, { flow: { ...flow, drive } })
-  // the start's rules check stands, so the next step is the hook and not the start reopened for its rules
+  // the start's rules check stands, so the next step is the thumbnail and not the start reopened for its rules
   const bank = loadBank(RULES_DIR)
   f.put('rules/idea.json', checklist(bank, 'idea', videoContext(bank, [], { root: f.root })).lines.map((l) => ({ id: l.split(' ')[0], verdict: 'pass', why: 'x' })))
   f.start()
@@ -145,7 +145,7 @@ test('the stop hook sends a session on once for a stage with the same inputs', (
   const f = driven(t)
   const out = f.stop()
   assert.equal(out.decision, 'block')
-  assert.match(out.reason, /^yt flow: the next step is the hook stage/)
+  assert.match(out.reason, /^yt flow: the next step is the thumbnail stage/)
   assert.ok(out.reason.length <= 600)
   assert.equal(f.read('flow/lease.json').session, 's1')
   assert.equal(f.stop(), null)
@@ -248,7 +248,7 @@ test('a sent-on turn is a run, closed at the session\'s next stop', (t) => {
   const f = driven(t)
   f.stop()
   const open = readState(f.root).runs.at(-1)
-  assert.deepEqual([open.stage, open.by, open.session, open.end], ['hook', 'drive', 's1', null])
+  assert.deepEqual([open.stage, open.by, open.session, open.end], ['thumbnail', 'drive', 's1', null])
   f.stop()
   const closed = readState(f.root).runs
   assert.equal(closed.length, 1)

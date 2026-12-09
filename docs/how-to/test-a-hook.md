@@ -20,4 +20,4 @@ When the search was tagged, each candidate also shows how its family did in this
 
 Once `/yt:moments` has written `moments/moments.json`, run `/yt:hook check`. The agent points each planned fact (a promise about what would be filmed) at the moment that shows it, where one does. `yt hook check` drops every candidate with a planned fact that never became a moment, or a ref that points at nothing, and writes `hook/check.md`. Facts that point at the pitch's evidence or an outlier row are records that already exist, so they stay. If your pick was dropped it exits 1 and lists the facts that did not hold. `hook/check.md` shows moment ids, never moment text, because `moments/` quotes transcripts and is not committed.
 
-The next step after the pick is the packaging candidates: see [write-packaging-candidates.md](write-packaging-candidates.md).
+The thumbnail and the title come before the hook (owner, 2026-12-09), so they are usually picked by now: see [write-packaging-candidates.md](write-packaging-candidates.md). If they are not, they are the next step.

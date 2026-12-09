@@ -537,7 +537,7 @@
     "concept": "thumbnails",
     "rule": "Aim for a thumbnail so surprising that the viewer thinks 'no way', a little exaggerated but on the verge of believable, and then deliver it in the video.",
     "short": "Exaggerate slightly what the video really shows, and show it early.",
-    "detail": "Galloway (L9CO1FcRHCM 18:51): he clicked the Sahara video sceptical, wondering if the thumbnail was AI. The first frame of the video was the lush green desert from the thumbnail, which confirmed it was the video he thought it was. He wants something that feels a bit exaggerated and looks almost impossible, but then the video delivers in some fashion so the viewer feels they made the right decision by clicking. Galloway (HEiAiPGatwc 28:31): simplicity plus a slight exaggeration of the real thing, on the verge of believable or unbelievable, is his formula for good thumbnails. It is not misleading, it is an exaggeration. Example: for the world's most expensive saw, adding gold to the saw, some shine or a diamond-encrusted detail is not clickbait because the video really shows the world's most expensive saw; you only enhance the details to make it shinier and more clickable. Do not go too far into clickbait. Galloway (WyiGFFTnIS4 49:23): in the tiny office pod under the stairs case, Colin asks how exaggerated the thumbnail is versus the real build; Galloway says the unbelievable look may draw the click.",
+    "detail": "Galloway (L9CO1FcRHCM 18:51): he clicked the Sahara video sceptical, wondering if the thumbnail was AI. The first frame of the video was the lush green desert from the thumbnail, which confirmed it was the video he thought it was. He wants something that feels a bit exaggerated and looks almost impossible, but then the video delivers in some fashion so the viewer feels they made the right decision by clicking. Galloway (HEiAiPGatwc 28:31): simplicity plus a slight exaggeration of the real thing, on the verge of believable or unbelievable, is his formula for good thumbnails. It is not misleading, it is an exaggeration. Example: for the world's most expensive saw, adding gold to the saw, some shine or a diamond-encrusted detail is not clickbait because the video really shows the world's most expensive saw; you only enhance the details to make it shinier and more clickable. Do not go too far into clickbait. Galloway (WyiGFFTnIS4 49:23): in the tiny office pod under the stairs case, Colin asks how exaggerated the thumbnail is versus the real build; Galloway says the unbelievable look may draw the click. Our Red Alert 2 thumbnail (2026-12-09): a building being sold folds up in the real game, but at phone size that reads as an ordinary building. The owner asked the image tool to exaggerate the deconstruction (owner: \"now it's not clear it's being deconstructed\"): roof panels lifting off, the frame open. The act is real; only the drawing is pushed until it reads at 168x94.",
     "why": {
       "text": "The surprise makes people click and the delivery makes them feel the click was right. The enhanced version stays honest to the video but is more clickable.",
       "basis": "creator",
@@ -593,7 +593,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "TH92"
+    ],
     "checkable": "judge",
     "stage": "none",
     "verdict": "ADOPT"
@@ -687,7 +689,7 @@
     "concept": "thumbnails",
     "rule": "Show the action: a person or thing mid-action looks like a frame from the video and makes the viewer click for that exact moment.",
     "short": "Show the thing happening, mid-action, like a frame from the video.",
-    "detail": "Galloway (WYXEJ7rDSM0 9:14): in Mark Rober's thumbnail Mark running away makes it look like a screenshot from the video, which emphasises the danger and urgency, and you click for that exact moment. Galloway (6Wuse0RBRiE 7:41): the most important part of Mark's thumbnail is always the demonstration of what is actually happening. Sometimes it is completely staged, like the shark one, but he balances clickbait with delivering on the promise. Galloway (UHhTKwclHCs 15:29, 18:04): for entertainment channels show things happening: a shark creeping up on Mark Rober, MrBeast hanging out of a helicopter with a massive island beside him. For action thumbnails, adding text or an arrow makes them busier and less natural and raw: the action is everything. For talking head, commentary and review videos, think how to open a curiosity loop: holding a laptop with the text waste of money beside it makes you ask why. Another example, a creator covering AI tools: instead of his face and a logo, he was on a keyboard with a motion blur effect around him like the movie Limitless and the software logos twirling, so it looked action-packed even though it was a talking head listicle. For five habits to be healthier, show yourself doing a habit (in a cold shower, eating an apple) instead of your face with five habits beside it. The aim is to portray the feeling the video delivers.",
+    "detail": "Galloway (WYXEJ7rDSM0 9:14): in Mark Rober's thumbnail Mark running away makes it look like a screenshot from the video, which emphasises the danger and urgency, and you click for that exact moment. Galloway (6Wuse0RBRiE 7:41): the most important part of Mark's thumbnail is always the demonstration of what is actually happening. Sometimes it is completely staged, like the shark one, but he balances clickbait with delivering on the promise. Galloway (UHhTKwclHCs 15:29, 18:04): for entertainment channels show things happening: a shark creeping up on Mark Rober, MrBeast hanging out of a helicopter with a massive island beside him. For action thumbnails, adding text or an arrow makes them busier and less natural and raw: the action is everything. For talking head, commentary and review videos, think how to open a curiosity loop: holding a laptop with the text waste of money beside it makes you ask why. Another example, a creator covering AI tools: instead of his face and a logo, he was on a keyboard with a motion blur effect around him like the movie Limitless and the software logos twirling, so it looked action-packed even though it was a talking head listicle. For five habits to be healthier, show yourself doing a habit (in a cold shower, eating an apple) instead of your face with five habits beside it. The aim is to portray the feeling the video delivers. Our Red Alert 2 thumbnail (2026-12-09): the first round showed the threat alone, enemy tanks next to the last building. That is ordinary for the game; the strange act (the side selling its own base) was only in the title. Put the strange act itself in the picture, not only the threat around it.",
     "why": {
       "text": "The thumbnail should portray the feeling and promise of the video, and action grabs attention.",
       "basis": "creator",
@@ -735,7 +737,8 @@
     },
     "status": "active",
     "related": [
-      "SS65"
+      "SS65",
+      "TH91"
     ],
     "checkable": "judge",
     "stage": "none",
@@ -2216,7 +2219,7 @@
     "concept": "thumbnails",
     "rule": "Compose with a centred symmetrical layout or the rule of thirds, lead the eye with lines or arrows, and keep a clear hierarchy of scale, blur and depth.",
     "short": "Centre or rule of thirds, leading lines, main subject biggest and closest.",
-    "detail": "Alter (0TolBiTrUg4 14:18): most high-performing thumbnails are symmetrical (main character in the centre, left side mirroring right) or asymmetrical (main character on the left or right third). Natural lines in the background can act as leading lines; the red arrow or circle literally points. Sometimes top YouTubers emphasise a supporting character as a reference point for a defining trait of the main character, such as size, and then protect the hierarchy so the main character is not overshadowed. Hierarchy is built with scale (main character significantly larger), blur (main character in focus, others blurred) and depth (main character closest to the camera). YouTube Creators (ubFTkoJkNX4 1:55): rule of thirds, divide the image into thirds horizontally and vertically and place the main subject where the lines intersect to create interest. Alter (ZWKxukGWF5U 16:43): subject in the centre or along the left or right third. Galloway (Z2uoA3bhJT0 1:10:53): in the Red Bull thumbnail, leading lines into the horizon direct focus toward the race itself.",
+    "detail": "Alter (0TolBiTrUg4 14:18): most high-performing thumbnails are symmetrical (main character in the centre, left side mirroring right) or asymmetrical (main character on the left or right third). Natural lines in the background can act as leading lines; the red arrow or circle literally points. Sometimes top YouTubers emphasise a supporting character as a reference point for a defining trait of the main character, such as size, and then protect the hierarchy so the main character is not overshadowed. Hierarchy is built with scale (main character significantly larger), blur (main character in focus, others blurred) and depth (main character closest to the camera). YouTube Creators (ubFTkoJkNX4 1:55): rule of thirds, divide the image into thirds horizontally and vertically and place the main subject where the lines intersect to create interest. Alter (ZWKxukGWF5U 16:43): subject in the centre or along the left or right third. Galloway (Z2uoA3bhJT0 1:10:53): in the Red Bull thumbnail, leading lines into the horizon direct focus toward the race itself. Our Red Alert 2 thumbnail (2026-12-09): one big foreground tank in a low, close angle was nearer the camera than the hero building, so it outranked it. The fix round pushed it back with darkness, focus blur and the frame edge cutting it off, and kept the building the sharpest and brightest thing.",
     "why": {
       "text": "Placement and hierarchy decide where the eye goes first.",
       "basis": "creator",
@@ -2326,7 +2329,7 @@
     "concept": "thumbnails",
     "rule": "Create saturation contrast: wash out the surroundings and keep the main subject in a rich bright colour.",
     "short": "Wash out the background. Keep the main subject saturated.",
-    "detail": "Alter (0TolBiTrUg4 19:32): Ryan Trahan's iconic world's quietest room thumbnail, which started a trend: the rest is dropped to grayscale and Ryan stays in full saturation with a rich bright colour, so the eye finds him at once. Saturation contrast can combine with luminosity contrast: in an Elizabeth Phillips thumbnail her turtleneck and the text are opposite luminosity to the background, and a pop of bright red adds saturation contrast that draws the eye to her face and the key word. Galloway (WYXEJ7rDSM0 8:55): in Mark's thumbnail the colours of the devil's toothpaste immediately grab the eye, emphasised by washing out the background with neutral colours; the contrast makes it jump through the screen. His white clothing stands out too; in a black t-shirt he would be much harder to recognise.",
+    "detail": "Alter (0TolBiTrUg4 19:32): Ryan Trahan's iconic world's quietest room thumbnail, which started a trend: the rest is dropped to grayscale and Ryan stays in full saturation with a rich bright colour, so the eye finds him at once. Saturation contrast can combine with luminosity contrast: in an Elizabeth Phillips thumbnail her turtleneck and the text are opposite luminosity to the background, and a pop of bright red adds saturation contrast that draws the eye to her face and the key word. Galloway (WYXEJ7rDSM0 8:55): in Mark's thumbnail the colours of the devil's toothpaste immediately grab the eye, emphasised by washing out the background with neutral colours; the contrast makes it jump through the screen. His white clothing stands out too; in a black t-shirt he would be much harder to recognise. For a known game or place the real colours are part of the familiar look (TH13): our Red Alert 2 thumbnail greyed the terrain out for saturation contrast and lost the game's look (owner, 2026-12-09: \"it seems we lost red alert aesthetics from terrain\"). There, keep the real terrain colours and texture, and make the hero dominant with light: a little darker ground, a soft vignette, the hero lit brightest, the ground only slightly less saturated.",
     "why": {
       "text": "The saturated element stands out from everything else, and contrast makes the key elements pop out of a busy feed.",
       "basis": "creator",
@@ -2360,7 +2363,8 @@
     "evidence": "B",
     "formats": {
       "build": {
-        "fit": "yes"
+        "fit": "adapt",
+        "how": "For game or app footage keep its real colours; contrast by light and vignette, not grey."
       },
       "commentary": {
         "fit": "yes"
@@ -2370,7 +2374,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "TH13"
+    ],
     "checkable": "script",
     "stage": "none",
     "verdict": "ADOPT",
@@ -4162,7 +4168,7 @@
     "concept": "thumbnails",
     "rule": "Make three truly different thumbnail concepts per video, not colour swaps, and A/B test them.",
     "short": "Three truly different thumbnail concepts, not colour swaps. Log the variants ourselves.",
-    "detail": "Galloway (Z2uoA3bhJT0 1:20:06): after the shoot, go back to the brief, look at the source and fully design at least three separate thumbnails. They have made 45 to 50 on some videos, but it is expensive. Everyone should have time for three, even a beginner with 10 to 20 hours a week. Outsourcing to a good designer is a couple hundred dollars. His contract rule at one point: three thumbnails per video is non-negotiable, even if a client offered 100,000 a month. Minimum per video: 10 titles and 3 thumbnails. If the only change is the shirt colour (white, yellow, blue) it is not three thumbnails. Galloway (dAR3d6xnG0o 19:47): at least three thumbnails on launch is non-negotiable; he will not sign a deal with a brand or creator client if they will not do this for every video. Sometimes 20 or 30 for one video, and he has done 50; not the same thing with 50 pieces of text, but unique ideas and angles. He uses YouTube's A/B testing to test the three. When you invest 50 to 100k in a video it has to work. Galloway (UHhTKwclHCs 24:29): three concepts: the most obvious one, another, and a more out-there, experimental, less obvious version, each adequately different. He has made videos with 30 variations, which happens at the top level. If the first concept is not working, a minor tweak will not rescue it. You will not save a video by changing a red shirt to blue. Alter (0TolBiTrUg4 24:44): publish one plus two backup variants from different concepts. Top YouTubers know they are sometimes wrong, so they have two variations ready to swap in as soon as a video flops. A variation means different curiosity gaps, scroll stoppers, elements, compositions and contrast types. Johnny Harris (zq4b96m1AvM 48:45): he puts image ideas next to the title in the script doc. For the Mormon video (50 times the channel's normal views, which he thinks was because of the packaging) they had two directions, an Illuminati energy and a map. Since A/B testing exists they want pretty different directions so they learn which one people wanted; before, the team kept refining one direction. Staff note: the native test ranks by watch time, not click-through (Todd, HP-rqigfw2s 26:35), and a small channel often sees performed the same, so make big differences.",
+    "detail": "Galloway (Z2uoA3bhJT0 1:20:06): after the shoot, go back to the brief, look at the source and fully design at least three separate thumbnails. They have made 45 to 50 on some videos, but it is expensive. Everyone should have time for three, even a beginner with 10 to 20 hours a week. Outsourcing to a good designer is a couple hundred dollars. His contract rule at one point: three thumbnails per video is non-negotiable, even if a client offered 100,000 a month. Minimum per video: 10 titles and 3 thumbnails. If the only change is the shirt colour (white, yellow, blue) it is not three thumbnails. Galloway (dAR3d6xnG0o 19:47): at least three thumbnails on launch is non-negotiable; he will not sign a deal with a brand or creator client if they will not do this for every video. Sometimes 20 or 30 for one video, and he has done 50; not the same thing with 50 pieces of text, but unique ideas and angles. He uses YouTube's A/B testing to test the three. When you invest 50 to 100k in a video it has to work. Galloway (UHhTKwclHCs 24:29): three concepts: the most obvious one, another, and a more out-there, experimental, less obvious version, each adequately different. He has made videos with 30 variations, which happens at the top level. If the first concept is not working, a minor tweak will not rescue it. You will not save a video by changing a red shirt to blue. Alter (0TolBiTrUg4 24:44): publish one plus two backup variants from different concepts. Top YouTubers know they are sometimes wrong, so they have two variations ready to swap in as soon as a video flops. A variation means different curiosity gaps, scroll stoppers, elements, compositions and contrast types. Johnny Harris (zq4b96m1AvM 48:45): he puts image ideas next to the title in the script doc. For the Mormon video (50 times the channel's normal views, which he thinks was because of the packaging) they had two directions, an Illuminati energy and a map. Since A/B testing exists they want pretty different directions so they learn which one people wanted; before, the team kept refining one direction. Staff note: the native test ranks by watch time, not click-through (Todd, HP-rqigfw2s 26:35), and a small channel often sees performed the same, so make big differences. Alter (0TolBiTrUg4 26:01): the variations go back to the start, with other curiosity gaps, scroll stoppers, elements, compositions and kinds of contrast. Our Red Alert 2 thumbnail (2026-12-09): the three versions differed in the camera angle, how far the building was taken apart, the reaction on the marks and centred against rule of thirds, not only in words. Three such versions are what YouTube's own thumbnail test needs (AU24 has the swap plan).",
     "why": {
       "text": "Different thumbnails give the A/B test real options. A recolour will not rescue an underperforming thumbnail; a different concept might. With A/B testing, very different directions tell you what people wanted.",
       "basis": "creator",
@@ -4242,7 +4248,9 @@
       }
     },
     "status": "active",
-    "related": [],
+    "related": [
+      "AU24"
+    ],
     "checkable": "judge",
     "stage": "Packaging",
     "verdict": "ADAPT",
@@ -5113,5 +5121,89 @@
     "stage": "none",
     "verdict": "ADOPT",
     "image": "picture"
+  },
+  {
+    "id": "TH91",
+    "concept": "thumbnails",
+    "origin": "study",
+    "stat": "one video, the owner's verdict, 2026-12-09",
+    "rule": "When an image tool makes the thumbnail, give it the real frame as a reference and the concept to draw, not a screenshot to retouch.",
+    "short": "Brief the image tool with the real frame as reference, not a screenshot to retouch.",
+    "detail": "Our Red Alert 2 thumbnail (2026-12-09, packaging/codex in its folder). Round 1 boxed the image tool into an edited screenshot: crop the real frame, keep its pixels, add labels. It came out as an ordinary picture that looked like every other gameplay thumbnail. Round 2 gave it the real frame as a reference for the look and the moment, and the owner's concept to draw (the hero, the act, the camera, the hierarchy), with the truth limits: the event is real, only the drawing is exaggerated, no added units or results. That round had a hero, a gap and a scroll stopper. docs/how-to/make-the-thumbnail.md has the brief template. TH67 still holds: every element comes from what is really in the video.",
+    "why": {
+      "text": "A retouched screenshot keeps the clutter and the flat angle of the footage. Drawing from the real frame keeps the truth and lets the picture be designed.",
+      "basis": "ourData"
+    },
+    "sources": [],
+    "evidence": "D",
+    "formats": {
+      "build": {
+        "fit": "yes"
+      },
+      "commentary": {
+        "fit": "yes"
+      },
+      "character": {
+        "fit": "yes"
+      }
+    },
+    "status": "active",
+    "related": [
+      "TH12",
+      "TH37",
+      "TH61",
+      "TH67"
+    ],
+    "checkable": "judge",
+    "stage": "Packaging",
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "untested",
+      "note": "One video: round 1 (edited screenshot) against round 2 (concept from the real frame), judged by the owner. No click data yet.",
+      "source": "ai-vs-ai-rts packaging/codex (brief.md, notes.md, v2/fix-round.md, v2/icon-round.md, v2/icon-round-2.md) and scratchpad D36; docs/how-to/make-the-thumbnail.md",
+      "date": "2026-12-09"
+    }
+  },
+  {
+    "id": "TH92",
+    "concept": "thumbnails",
+    "origin": "study",
+    "stat": "one video, the owner's verdict, 2026-12-09",
+    "rule": "Composite the real logo and brand marks with a script, never drawn by the image tool, each mark on a high-contrast badge with a dark ring.",
+    "short": "Real logo and marks composited by script, marks on high-contrast badges with a dark ring.",
+    "detail": "Our Red Alert 2 thumbnail (2026-12-09). The image tool drew the two AI marks itself, orange on a yellow building and a thin dark line on a dark tank, and at phone size both melted into what they sat on (owner: \"the model icons blend in\"). Two icon rounds made them bigger with discs and rings, then the owner asked for the real marks (owner: \"real models icons\"). The final versions leave empty areas in the picture and put the real game logo (cut out of its white background, one line cropped away) and the real marks on afterwards with yt packaging compose: each mark on an app-icon disc inside a ring in its side's colour and a black edge, with a glow, mirrored left and right. A known logo and known marks are familiarity scroll stoppers (Alter, 0TolBiTrUg4 9:04), so they must be the real ones and readable at 168x94.",
+    "why": {
+      "text": "A drawn mark is a little wrong and blends into a busy picture. The real mark on its own contrast badge reads at phone size and is the familiar thing that stops the scroll.",
+      "basis": "ourData"
+    },
+    "sources": [],
+    "evidence": "D",
+    "formats": {
+      "build": {
+        "fit": "yes"
+      },
+      "commentary": {
+        "fit": "yes"
+      },
+      "character": {
+        "fit": "yes"
+      }
+    },
+    "status": "active",
+    "related": [
+      "TH16",
+      "TH40",
+      "SB15"
+    ],
+    "checkable": "judge",
+    "stage": "Packaging",
+    "verdict": "ADOPT",
+    "image": "picture",
+    "ourData": {
+      "verdict": "untested",
+      "note": "One video: drawn marks, then two badge rounds, then the real marks composited, judged by the owner at phone size. No click data yet.",
+      "source": "ai-vs-ai-rts packaging/codex (brief.md, notes.md, v2/fix-round.md, v2/icon-round.md, v2/icon-round-2.md) and scratchpad D36; docs/how-to/make-the-thumbnail.md",
+      "date": "2026-12-09"
+    }
   }
 ]

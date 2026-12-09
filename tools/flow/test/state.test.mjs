@@ -34,11 +34,11 @@ test('mdc: a storyboard whose approval is stale is never taken as it is', (t) =>
   assert.equal(nextStep(f.stages({ baseline: b })).id, 'storyboard')
 })
 
-test('ep2: the stale candidates are taken as they are, the brief and the data check are not skipped', (t) => {
+test('ep2: the picked thumbnail and title are done, the brief and the data check are not skipped', (t) => {
   const f = fixture(t, 'ep2')
   const b = base(f)
   assert.deepEqual(b.skipped, [])
-  assert.deepEqual(Object.keys(b.accepted), ['candidates'])
+  assert.deepEqual(Object.keys(b.accepted), [])
   assert.equal(nextStep(f.stages({ baseline: b })).id, 'brief')
 })
 

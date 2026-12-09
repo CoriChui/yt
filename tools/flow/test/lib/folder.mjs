@@ -20,6 +20,7 @@ export function folder(t, fx = {}) {
     base, root, output, config,
     /** Writes a file of the video folder; at is its time. */
     put(path, text, at) { return write(join(root, path), text, at) },
+    rm(path) { rmSync(join(root, path), { recursive: true, force: true }) },
     out(path, text, at) { return write(join(output, path), text, at) },
     read: (path) => JSON.parse(readFileSync(join(root, path), 'utf8')),
     approve(cut, at = '2026-11-30T12:00:00.000Z') {

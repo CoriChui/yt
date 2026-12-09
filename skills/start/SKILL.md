@@ -13,6 +13,6 @@ The owner has made an empty folder for one video and opened a session in it. Set
 4. Run `yt init --pitch <id> --slug <slug> --channel <channel>` (add `--fixture <file>` when one was given). The channel is the one the pitch belongs to: the one `/yt:idea` or the owner named. If neither did and `yt channel list` shows more than one, ask. If it lists existing files, stop and show the list. It never overwrites anything, so do not delete files to make it pass.
 5. Propose a `format`: a short slug for the video's repeatable shape (for example `ai-builds-breaks`; lowercase, dashes, 2 to 40 characters), in one line with the reason. Write it into `video.json` as `format` only on the owner's yes. It is what `yt measure` uses to say which shape to repeat after a breakout. Never set it without their yes.
 6. Run `yt doctor` and read every line. If `yt init` printed an `idea report:` line, keep that path for the report.
-7. Report in under 10 lines: the folder, the slug, the pitch, the idea report path when there is one, where outputs go, and each doctor line that is not ok with its fix. Then say the next steps are `/yt:hook`, then `/yt:candidates` (the title and thumbnail candidates, before recording).
+7. Report in under 10 lines: the folder, the slug, the pitch, the idea report path when there is one, where outputs go, and each doctor line that is not ok with its fix. Then say the next steps are `/yt:candidates` (the thumbnail first, then the title, before recording), then `/yt:hook`.
 
 Do not start the hook stage or any other stage on your own.
