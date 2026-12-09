@@ -694,22 +694,22 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Rule: In commentary and character videos, lean away from talking to the viewer as "you".
 - Why (ourData): Unclear. Creators advise "you"; here it went the wrong way.
 - Detail: Round 2, W1 (pre-registered): more "you" than the channel's median did 0.60x pooled; commentary 0.35x (29), character 0.25x (27), build flat (1.04x). Counted roughly from auto captions of the first 60 s; in character videos it may be dialogue between characters. Check that before leaning on it.
-- From: our data, commentary 0.35x, character 0.25x when more "you"
+- From: our data, no effect on a fresh sample (1.01x, 1.11x)
 - Status: active, grade D, ADOPT, stage Script, checkable judge
 - Format build: no
 - Format commentary: yes
 - Format character: yes
-- Our data: untested, commentary 0.35x, character 0.25x when more "you". Not corrected for many tests, a hint. (2026-12-08-success-formula.md, 2026-12-09)
+- Our data: contradicted, Round 3 (fresh sample, 789 videos, pre-registered): less viewer "you" than the channel median, commentary 1.01x (p 0.47), character 1.11x (p 0.33). In character videos 71% of "you" in the first minute is one character talking to another, which explains round 2. In build videos more viewer "you" did 1.47x (p 0.01, uncorrected). (2026-12-08-success-formula.md, 2026-12-10)
 
 ## VS56: Plain short words in the voice.
 
 - Rule: Use plain, short words in the voice.
 - Why (ourData): Plain words are heard at once; long ones slow the listener down.
 - Detail: Round 2, W2 (pre-registered): fewer long words than the channel's median leaned positive in all three formats (build 1.31x, commentary 1.23x, character 1.31x), none significant.
-- From: our data, 1.2 to 1.3x in all three, not significant
+- From: our data, went the wrong way on a fresh sample (0.81x)
 - Status: active, grade D, ADOPT, stage Script, checkable judge
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
-- Our data: untested, 1.2 to 1.3x in all three, not significant. Not corrected for many tests, a hint. (2026-12-08-success-formula.md, 2026-12-09)
+- Our data: contradicted, Round 3 (fresh sample, 789 videos, pre-registered): fewer long words than the channel median 0.81x (324 of 615 videos, p 0.97), below 1 in all three groups. Round 2 lean of 1.2 to 1.3x did not hold. (2026-12-08-success-formula.md, 2026-12-10)
 

@@ -1156,25 +1156,25 @@ Galloway: think about title and thumbnail together. If the title is 'how anyone 
 - Rule: Use a before/after or comparison thumbnail: two sides that look clearly different at a glance.
 - Why (ourData): A comparison gives the viewer a question before the click: which side wins, what changed.
 - Detail: Round 1, H5 (pre-registered): 78 of 384 videos, 1.70x pooled (raw p 0.015, Holm 0.09). By format: build 1.45x (49), commentary 3.95x (15, p 0.006), character 1.23x (14). Round 2 exploratory split thumbnail 1.35x (p 0.10). It leans positive in four rounds and none proved it.
-- From: our data, pooled 1.7x, p 0.015, commentary 4.0x
+- From: our data, no effect on a fresh sample (1.03x)
 - Status: active, grade C, ADOPT, stage Packaging, checkable judge
 - image: picture
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
-- Our data: untested, pooled 1.7x, p 0.015, commentary 4.0x. Not corrected for many tests, a hint. (2026-12-08-success-formula.md, 2026-12-09)
+- Our data: contradicted, Round 3 (fresh sample, 789 videos, pre-registered): comparison thumbnail 1.03x pooled (144 videos, p 0.38), commentary 0.80x. Round 1 pooled 1.7x and round 2 1.35x did not hold. (2026-12-08-success-formula.md, 2026-12-10)
 
 ## TH84: Build: thumbnail text adds to the title, never repeats it.
 
 - Rule: In a build video, make the thumbnail text add something the title does not say.
 - Why (ourData): Title and thumbnail are read together; repeated words waste half the space.
 - Detail: Round 2, T5 (pre-registered): build 1.90x (132 of 188, raw p 0.013, 90% interval clear of zero). Commentary flat (1.02x). Character went the other way (0.42x), see TH85.
-- From: our data, build 1.9x, p 0.013
+- From: our data, no effect on a fresh sample (build 0.99x)
 - Status: active, grade C, ADOPT, stage Packaging, checkable judge
 - Format build: yes
 - Format commentary: no
 - Format character: no
-- Our data: untested, build 1.9x, p 0.013. Not corrected for many tests, a hint. (2026-12-08-success-formula.md, 2026-12-09)
+- Our data: contradicted, Round 3 (fresh sample, 789 videos, pre-registered): build thumbnail text that does not repeat the title 0.99x (203 of 282 videos, p 0.52). Round 2 build 1.9x did not hold. (2026-12-08-success-formula.md, 2026-12-10)
 
 ## TH85: Character: no thumbnail text, or the title's own words.
 
@@ -1193,49 +1193,49 @@ Galloway: think about title and thumbnail together. If the title is 'how anyone 
 - Rule: In commentary and character videos, put a face or character with one strong, clear emotion on the thumbnail.
 - Why (ourData): An emotion is read in a split second at phone size and makes the viewer ask what caused it.
 - Detail: Round 2, T4 (pre-registered): character 2.20x (51 of 107, p 0.02, interval clear of zero), commentary 1.57x (32 of 89, p 0.06, interval clear of zero). Build went the other way: 0.50x on 24 videos.
-- From: our data, commentary 1.6x, character 2.2x, p 0.02
+- From: our data, no effect on a fresh sample (0.97x, 1.04x)
 - Status: active, grade C, ADOPT, stage Packaging, checkable judge
 - Format build: no
 - Format commentary: yes
 - Format character: yes
-- Our data: untested, commentary 1.6x, character 2.2x, p 0.02. Not corrected for many tests, a hint. (2026-12-08-success-formula.md, 2026-12-09)
+- Our data: contradicted, Round 3 (fresh sample, 789 videos, pre-registered): strong-emotion face, commentary 0.97x (83 of 230, p 0.58), character 1.04x (112 of 273, p 0.38). Round 2 1.6x and 2.2x did not hold. (2026-12-08-success-formula.md, 2026-12-10)
 
 ## TH87: Character: thumbnail reads at phone size.
 
 - Rule: In a character story, check the thumbnail at phone size: the face and the hero read at a glance.
 - Why (ourData): Most views come on a phone, where a busy picture turns into noise.
 - Detail: Round 2, T3 (pre-registered): character 2.65x (91 of 107, p 0.06). Build 0.96x and commentary 0.64x, so no effect seen there.
-- From: our data, character 2.7x, p 0.06
+- From: our data, no effect on a fresh sample (0.87x)
 - Status: active, grade C, ADOPT, stage Packaging, checkable judge
 - Format build: no
 - Format commentary: no
 - Format character: yes
-- Our data: untested, character 2.7x, p 0.06. Not corrected for many tests, a hint. (2026-12-08-success-formula.md, 2026-12-09)
+- Our data: contradicted, Round 3 (fresh sample, 789 videos, pre-registered): character thumbnail readable at phone size 0.87x (224 of 273 videos, p 0.78). Round 2 2.7x did not hold. (2026-12-08-success-formula.md, 2026-12-10)
 
 ## TH88: A number in the thumbnail.
 
 - Rule: Try a number in the thumbnail.
 - Why (ourData): A number is concrete and fast to read, and sets a scale the viewer wants to check.
 - Detail: Round 2 exploratory (uncorrected): 111 of 384 videos with a number in the thumbnail did 1.78x (p 0.002). Not pre-registered, needs a fresh sample.
-- From: our data, 1.8x, p 0.002, exploratory
+- From: our data, no effect on a fresh sample (1.02x)
 - Status: active, grade D, ADOPT, stage Packaging, checkable judge
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
-- Our data: untested, 1.8x, p 0.002, exploratory. Not corrected for many tests, a hint. (2026-12-08-success-formula.md, 2026-12-09)
+- Our data: contradicted, Round 3 (fresh sample, 789 videos, pre-registered): a number in the thumbnail 1.02x (208 videos, p 0.42). Round 2 exploratory 1.8x did not hold. (2026-12-08-success-formula.md, 2026-12-10)
 
 ## TH89: Bright, high-contrast thumbnail at phone size.
 
 - Rule: Keep the thumbnail bright and high in contrast at phone size.
 - Why (ourData): A bright thumbnail stands out in a feed of others.
 - Detail: Round 2 exploratory (uncorrected): a standout, high-contrast thumbnail did 1.44x (p 0.03).
-- From: our data, 1.4x, p 0.03, exploratory
+- From: our data, 1.1x, p 0.11, fresh sample
 - Status: active, grade D, ADOPT, stage Packaging, checkable judge
 - image: picture
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
-- Our data: untested, 1.4x, p 0.03, exploratory. Not corrected for many tests, a hint. (2026-12-08-success-formula.md, 2026-12-09)
+- Our data: untested, Round 3 (fresh sample, 789 videos, pre-registered): bright, high-contrast thumbnail 1.11x (549 videos, p 0.11, Holm 0.56), build 1.24x (p 0.07). Same direction as round 2 (1.4x), not significant. (2026-12-08-success-formula.md, 2026-12-10)
 
 ## TH90: At phone size, one second: one thing seen, one feeling. Else it fails.
 

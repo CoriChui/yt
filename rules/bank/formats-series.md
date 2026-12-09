@@ -337,7 +337,7 @@ Galloway (6:31): Trahan's penny series gained 2 million subscribers in a month. 
 - Format build: yes, Real goal, time frame and stakes from the build log only.
 - Format commentary: adapt, Stakes sit inside the what-if premise.
 - Format character: adapt, Stakes sit inside the story.
-- Our data: supported, Time span stated in the title ("in 7 days", "I spent 2 years"): hit 35, weak 11 of 129 same-channel pairs, held after Holm correction. Round 1 leaned the same way, 6 vs 1 of 40. It was measured as a time frame in the title, and it has to be a true one. (2026-12-06-hits-vs-weak-r2/report.md; 2026-12-06-hits-vs-weak.md, 2026-12-06)
+- Our data: supported, Time span stated in the title ("in 7 days", "I spent 2 years"): hit 35, weak 11 of 129 same-channel pairs, held after Holm correction. Round 1 leaned the same way, 6 vs 1 of 40. It was measured as a time frame in the title, and it has to be a true one. Round 3 fresh sample: build 1.15x (36 of 285, p 0.24), same direction, not significant. (2026-12-06-hits-vs-weak-r2/report.md; 2026-12-06-hits-vs-weak.md, 2026-12-10)
 - Source: Pat Flynn, P9Pgtkj5ND8 at 12:50: "you do need to give something an amount of time."
 - Source: Paddy Galloway, EYah62QBLCQ at 6:31: "ryan has fused the daily vlog with the current optimized meta"
 - Source: Pat Flynn, P9Pgtkj5ND8 at 2:46: "I had a format that was repeatable."
@@ -1093,10 +1093,10 @@ Colin and Samir (22:28): A Try Guys guest says the through line in their best vi
 - Rule: Plan the bigger projects as longer videos, 15 minutes or more.
 - Why (ourData): A longer video on a big project gives more watch time per click.
 - Detail: Round 1 exploratory (uncorrected): 103 of 384 videos at 15 minutes or more did 2.03x (p 0.001). Length is mixed with topic: longer videos may be the channel's bigger projects, so this shows what goes with views, not what causes them.
-- From: our data, 2.0x, p 0.001, exploratory
+- From: our data, 1.3x, Holm 0.001, fresh sample
 - Status: active, grade D, ADOPT, stage Idea, checkable judge
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
-- Our data: untested, 2.0x, p 0.001, exploratory. Not corrected for many tests, a hint. (2026-12-08-success-formula.md, 2026-12-09)
+- Our data: supported, Round 3 (fresh sample, 789 videos, pre-registered): 210 videos at 15 minutes or more did 1.31x (p 0.0001, Holm 0.0007), commentary 1.47x and character 1.36x with intervals clear of zero, build 1.11x. Round 1: 2.0x. Length is mixed with topic, so it shows what goes with views, not what causes them. (2026-12-08-success-formula.md, 2026-12-10)
 

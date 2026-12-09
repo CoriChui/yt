@@ -156,9 +156,9 @@
     "verdict": "ADOPT",
     "ourData": {
       "verdict": "supported",
-      "note": "Time span stated in the title (\"in 7 days\", \"I spent 2 years\"): hit 35, weak 11 of 129 same-channel pairs, held after Holm correction. Round 1 leaned the same way, 6 vs 1 of 40. It was measured as a time frame in the title, and it has to be a true one.",
+      "note": "Time span stated in the title (\"in 7 days\", \"I spent 2 years\"): hit 35, weak 11 of 129 same-channel pairs, held after Holm correction. Round 1 leaned the same way, 6 vs 1 of 40. It was measured as a time frame in the title, and it has to be a true one. Round 3 fresh sample: build 1.15x (36 of 285, p 0.24), same direction, not significant.",
       "source": "2026-12-06-hits-vs-weak-r2/report.md; 2026-12-06-hits-vs-weak.md",
-      "date": "2026-12-06"
+      "date": "2026-12-10"
     }
   },
   {

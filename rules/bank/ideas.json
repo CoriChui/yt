@@ -2253,9 +2253,9 @@
     "verdict": "ADOPT",
     "ourData": {
       "verdict": "untested",
-      "note": "Before/after or comparison thumbnail: hit 23, weak 11 of 129 pairs (p 0.029), not significant after Holm correction (0.17). Round 1 had 11 vs 4 of 40. A lean measured on thumbnails, not on the idea.",
+      "note": "Before/after or comparison thumbnail: hit 23, weak 11 of 129 pairs (p 0.029), not significant after Holm correction (0.17). Round 1 had 11 vs 4 of 40. A lean measured on thumbnails, not on the idea. Round 3 fresh sample: comparison thumbnail 1.03x (p 0.38), so it did not hold.",
       "source": "2026-12-06-hits-vs-weak-r2/report.md",
-      "date": "2026-12-06"
+      "date": "2026-12-10"
     }
   },
   {

@@ -1080,9 +1080,9 @@
     "alias": "R128",
     "ourData": {
       "verdict": "supported",
-      "note": "Time span stated in the title (\"in 7 days\", \"I spent 2 years\"): hit 35, weak 11 of 129 same-channel pairs, held after Holm correction. Round 1 leaned the same way, 6 vs 1 of 40. It was measured as a time frame in the title, and it has to be a true one.",
+      "note": "Time span stated in the title (\"in 7 days\", \"I spent 2 years\"): hit 35, weak 11 of 129 same-channel pairs, held after Holm correction. Round 1 leaned the same way, 6 vs 1 of 40. It was measured as a time frame in the title, and it has to be a true one. Round 3 fresh sample: build 1.15x (36 of 285, p 0.24), same direction, not significant.",
       "source": "2026-12-06-hits-vs-weak-r2/report.md; 2026-12-06-hits-vs-weak.md",
-      "date": "2026-12-06"
+      "date": "2026-12-10"
     },
     "stageText": "Give each build a real goal, a time frame and stakes, taken only from the record.",
     "stageGrade": "B"
@@ -3479,7 +3479,7 @@
     "id": "FS61",
     "concept": "formats-series",
     "origin": "study",
-    "stat": "2.0x, p 0.001, exploratory",
+    "stat": "1.3x, Holm 0.001, fresh sample",
     "rule": "Plan the bigger projects as longer videos, 15 minutes or more.",
     "short": "Bigger projects as 15+ minute videos.",
     "detail": "Round 1 exploratory (uncorrected): 103 of 384 videos at 15 minutes or more did 2.03x (p 0.001). Length is mixed with topic: longer videos may be the channel's bigger projects, so this shows what goes with views, not what causes them.",
@@ -3506,10 +3506,10 @@
     "stage": "Idea",
     "verdict": "ADOPT",
     "ourData": {
-      "verdict": "untested",
-      "note": "2.0x, p 0.001, exploratory. Not corrected for many tests, a hint.",
+      "verdict": "supported",
+      "note": "Round 3 (fresh sample, 789 videos, pre-registered): 210 videos at 15 minutes or more did 1.31x (p 0.0001, Holm 0.0007), commentary 1.47x and character 1.36x with intervals clear of zero, build 1.11x. Round 1: 2.0x. Length is mixed with topic, so it shows what goes with views, not what causes them.",
       "source": "2026-12-08-success-formula.md",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     }
   }
 ]

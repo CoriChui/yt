@@ -885,9 +885,9 @@
     "alias": "R75",
     "ourData": {
       "verdict": "untested",
-      "note": "Open loop in the first 60 s: hit 33, weak 21 of 129 pairs (p 0.067, Holm 0.33), so a lean that did not survive correction. Round 1 had 15 vs 5 of 40, but coder agreement was 73% and skeptics refuted it.",
+      "note": "Open loop in the first 60 s: hit 33, weak 21 of 129 pairs (p 0.067, Holm 0.33), so a lean that did not survive correction. Round 1 had 15 vs 5 of 40, but coder agreement was 73% and skeptics refuted it. Round 3 fresh sample, exploratory: open loop in the first 60 s 1.17x (282 of 688, p 0.03, uncorrected).",
       "source": "2026-12-06-hits-vs-weak-r2/report.md; 2026-12-06-hits-vs-weak.md",
-      "date": "2026-12-06"
+      "date": "2026-12-10"
     }
   },
   {
@@ -1018,9 +1018,9 @@
     "verdict": "ADOPT",
     "ourData": {
       "verdict": "untested",
-      "note": "Specific payoff promised in the first 30 s: hit 24, weak 15 of 129 pairs (p 0.10, secondary, not corrected). Round 1: 11 vs 4 of 40.",
+      "note": "Specific payoff promised in the first 30 s: hit 24, weak 15 of 129 pairs (p 0.10, secondary, not corrected). Round 1: 11 vs 4 of 40. Round 3 fresh sample, exploratory: specific payoff in the first 30 s 1.13x (313 of 682, p 0.04, uncorrected).",
       "source": "2026-12-06-hits-vs-weak-r2/report.md; 2026-12-06-hits-vs-weak.md",
-      "date": "2026-12-06"
+      "date": "2026-12-10"
     }
   },
   {
@@ -2815,7 +2815,7 @@
     "id": "HK54",
     "concept": "hooks",
     "origin": "study",
-    "stat": "commentary 2.8x, p 0.04",
+    "stat": "no effect on a fresh sample (1.01x)",
     "rule": "In commentary, get to the content inside the first 10 seconds.",
     "short": "Commentary: content starts inside 10 s.",
     "detail": "Round 1, H6 (pre-registered): commentary 2.76x (81 of 89, p 0.04). Build 1.25x. Character went the other way (0.38x), so character is left out.",
@@ -2842,17 +2842,17 @@
     "stage": "Hook",
     "verdict": "ADOPT",
     "ourData": {
-      "verdict": "untested",
-      "note": "commentary 2.8x, p 0.04. Not corrected for many tests, a hint.",
+      "verdict": "contradicted",
+      "note": "Round 3 (fresh sample, 789 videos, pre-registered): commentary content inside 10 s 1.01x (172 of 229 videos, p 0.48). Round 1 commentary 2.8x did not hold.",
       "source": "2026-12-08-success-formula.md",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     }
   },
   {
     "id": "HK55",
     "concept": "hooks",
     "origin": "study",
-    "stat": "1.4x, p 0.03, exploratory",
+    "stat": "no effect on a fresh sample (0.90x)",
     "rule": "Try a joke or a surprise in the first 30 seconds.",
     "short": "A joke or surprise in the first 30 s.",
     "detail": "Round 1 exploratory (uncorrected): 116 of 354 videos, 1.44x (p 0.03).",
@@ -2879,10 +2879,10 @@
     "stage": "Hook",
     "verdict": "ADOPT",
     "ourData": {
-      "verdict": "untested",
-      "note": "1.4x, p 0.03, exploratory. Not corrected for many tests, a hint.",
+      "verdict": "contradicted",
+      "note": "Round 3 (fresh sample, 789 videos, pre-registered): a joke or surprise in the first 30 s 0.90x (184 videos, p 0.89), below 1 in all three groups. Round 1 exploratory 1.4x did not hold.",
       "source": "2026-12-08-success-formula.md",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     }
   }
 ]

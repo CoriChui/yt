@@ -958,7 +958,7 @@ Aprilynne Alter (16:30): The comparison angle juxtaposes two or more items, idea
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
-- Our data: untested, Before/after or comparison thumbnail: hit 23, weak 11 of 129 pairs (p 0.029), not significant after Holm correction (0.17). Round 1 had 11 vs 4 of 40. A lean measured on thumbnails, not on the idea. (2026-12-06-hits-vs-weak-r2/report.md, 2026-12-06)
+- Our data: untested, Before/after or comparison thumbnail: hit 23, weak 11 of 129 pairs (p 0.029), not significant after Holm correction (0.17). Round 1 had 11 vs 4 of 40. A lean measured on thumbnails, not on the idea. Round 3 fresh sample: comparison thumbnail 1.03x (p 0.38), so it did not hold. (2026-12-06-hits-vs-weak-r2/report.md, 2026-12-10)
 - Source: Paddy Galloway, L9CO1FcRHCM at 9:32: "I think viewers are just fascinated by comparisons and seeing how different things take different amounts of time or investment."
 - Source: Aprilynne Alter, BSx1r5kj_OE at 16:30: "Contrast is also a defining feature of the comparison angle, which juxtaposes two or more items, ideas, or experiences."
 

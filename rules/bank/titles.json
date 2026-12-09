@@ -2899,7 +2899,7 @@
     "id": "TI51",
     "concept": "titles",
     "origin": "study",
-    "stat": "build 2.4x, p 0.06",
+    "stat": "build 1.15x, p 0.24, fresh sample",
     "rule": "In a build video, put the real time span in the title, like \"in 7 days\". It must be true.",
     "short": "Build: a true time span in the title.",
     "detail": "Round 1, H1 (pre-registered): build 2.44x (16 of 188, p 0.06, bootstrap interval clear of zero). It repeats the earlier build-only study. Commentary went the other way (0.31x on 7), character had none.",
@@ -2927,16 +2927,16 @@
     "verdict": "ADOPT",
     "ourData": {
       "verdict": "untested",
-      "note": "build 2.4x, p 0.06. Not corrected for many tests, a hint.",
+      "note": "Round 3 (fresh sample, 789 videos, pre-registered): time span in a build title 1.15x (36 of 285 videos, p 0.24, Holm 1.0). Same direction as rounds 1 and 2, not significant.",
       "source": "2026-12-08-success-formula.md",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     }
   },
   {
     "id": "TI52",
     "concept": "titles",
     "origin": "study",
-    "stat": "1.8x, p 0.007, exploratory",
+    "stat": "1.2x, p 0.05, fresh sample",
     "rule": "Try a question in the title.",
     "short": "A question in the title.",
     "detail": "Round 1 exploratory (uncorrected): a question mark in the title, 53 of 384 videos, 1.80x (p 0.007).",
@@ -2964,9 +2964,9 @@
     "verdict": "ADOPT",
     "ourData": {
       "verdict": "untested",
-      "note": "1.8x, p 0.007, exploratory. Not corrected for many tests, a hint.",
+      "note": "Round 3 (fresh sample, 789 videos, pre-registered): question title 1.18x (138 videos, p 0.054, Holm 0.32), character 1.49x with its interval clear of zero. Same direction as round 1 (1.8x), not significant after correction.",
       "source": "2026-12-08-success-formula.md",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     }
   }
 ]

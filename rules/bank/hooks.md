@@ -228,7 +228,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
-- Our data: untested, Open loop in the first 60 s: hit 33, weak 21 of 129 pairs (p 0.067, Holm 0.33), so a lean that did not survive correction. Round 1 had 15 vs 5 of 40, but coder agreement was 73% and skeptics refuted it. (2026-12-06-hits-vs-weak-r2/report.md; 2026-12-06-hits-vs-weak.md, 2026-12-06)
+- Our data: untested, Open loop in the first 60 s: hit 33, weak 21 of 129 pairs (p 0.067, Holm 0.33), so a lean that did not survive correction. Round 1 had 15 vs 5 of 40, but coder agreement was 73% and skeptics refuted it. Round 3 fresh sample, exploratory: open loop in the first 60 s 1.17x (282 of 688, p 0.03, uncorrected). (2026-12-06-hits-vs-weak-r2/report.md; 2026-12-06-hits-vs-weak.md, 2026-12-10)
 - Source: Paddy Galloway, Z2uoA3bhJT0 at 39:00: "they always pose a question that you have to click to answer."
 - Source: vidIQ, EyHJupH4Dr0 at 4:07: "Open a loop the viewer has to close."
 - Source: Aprilynne Alter, TOHQXdCAo5k at 4:29
@@ -271,7 +271,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
-- Our data: untested, Specific payoff promised in the first 30 s: hit 24, weak 15 of 129 pairs (p 0.10, secondary, not corrected). Round 1: 11 vs 4 of 40. (2026-12-06-hits-vs-weak-r2/report.md; 2026-12-06-hits-vs-weak.md, 2026-12-06)
+- Our data: untested, Specific payoff promised in the first 30 s: hit 24, weak 15 of 129 pairs (p 0.10, secondary, not corrected). Round 1: 11 vs 4 of 40. Round 3 fresh sample, exploratory: specific payoff in the first 30 s 1.13x (313 of 682, p 0.04, uncorrected). (2026-12-06-hits-vs-weak-r2/report.md; 2026-12-06-hits-vs-weak.md, 2026-12-10)
 - Source: Jenny Hoyos, 5Dy1UDCvmkw at 2:33: "I think the most underrated thing in hooks is foreshadowing"
 - Source: Jenny Hoyos, iQtpY1_SKuU at 21:52: "Cuz if you have a hook that is like a crazy question that people need to know the answer to."
 
@@ -795,22 +795,22 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Rule: In commentary, get to the content inside the first 10 seconds.
 - Why (ourData): A commentary viewer came for the take; a slow start loses them before it begins.
 - Detail: Round 1, H6 (pre-registered): commentary 2.76x (81 of 89, p 0.04). Build 1.25x. Character went the other way (0.38x), so character is left out.
-- From: our data, commentary 2.8x, p 0.04
+- From: our data, no effect on a fresh sample (1.01x)
 - Status: active, grade C, ADOPT, stage Hook, checkable judge
 - Format build: no
 - Format commentary: yes
 - Format character: no
-- Our data: untested, commentary 2.8x, p 0.04. Not corrected for many tests, a hint. (2026-12-08-success-formula.md, 2026-12-09)
+- Our data: contradicted, Round 3 (fresh sample, 789 videos, pre-registered): commentary content inside 10 s 1.01x (172 of 229 videos, p 0.48). Round 1 commentary 2.8x did not hold. (2026-12-08-success-formula.md, 2026-12-10)
 
 ## HK55: A joke or surprise in the first 30 s.
 
 - Rule: Try a joke or a surprise in the first 30 seconds.
 - Why (ourData): A laugh early tells the viewer the video will be fun to watch, not only useful.
 - Detail: Round 1 exploratory (uncorrected): 116 of 354 videos, 1.44x (p 0.03).
-- From: our data, 1.4x, p 0.03, exploratory
+- From: our data, no effect on a fresh sample (0.90x)
 - Status: active, grade D, ADOPT, stage Hook, checkable judge
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
-- Our data: untested, 1.4x, p 0.03, exploratory. Not corrected for many tests, a hint. (2026-12-08-success-formula.md, 2026-12-09)
+- Our data: contradicted, Round 3 (fresh sample, 789 videos, pre-registered): a joke or surprise in the first 30 s 0.90x (184 videos, p 0.89), below 1 in all three groups. Round 1 exploratory 1.4x did not hold. (2026-12-08-success-formula.md, 2026-12-10)
 

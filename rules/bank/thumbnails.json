@@ -4766,7 +4766,7 @@
     "id": "TH83",
     "concept": "thumbnails",
     "origin": "study",
-    "stat": "pooled 1.7x, p 0.015, commentary 4.0x",
+    "stat": "no effect on a fresh sample (1.03x)",
     "rule": "Use a before/after or comparison thumbnail: two sides that look clearly different at a glance.",
     "short": "Thumbnail shows a before/after or a clear comparison.",
     "detail": "Round 1, H5 (pre-registered): 78 of 384 videos, 1.70x pooled (raw p 0.015, Holm 0.09). By format: build 1.45x (49), commentary 3.95x (15, p 0.006), character 1.23x (14). Round 2 exploratory split thumbnail 1.35x (p 0.10). It leans positive in four rounds and none proved it.",
@@ -4793,10 +4793,10 @@
     "stage": "Packaging",
     "verdict": "ADOPT",
     "ourData": {
-      "verdict": "untested",
-      "note": "pooled 1.7x, p 0.015, commentary 4.0x. Not corrected for many tests, a hint.",
+      "verdict": "contradicted",
+      "note": "Round 3 (fresh sample, 789 videos, pre-registered): comparison thumbnail 1.03x pooled (144 videos, p 0.38), commentary 0.80x. Round 1 pooled 1.7x and round 2 1.35x did not hold.",
       "source": "2026-12-08-success-formula.md",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     },
     "image": "picture"
   },
@@ -4804,7 +4804,7 @@
     "id": "TH84",
     "concept": "thumbnails",
     "origin": "study",
-    "stat": "build 1.9x, p 0.013",
+    "stat": "no effect on a fresh sample (build 0.99x)",
     "rule": "In a build video, make the thumbnail text add something the title does not say.",
     "short": "Build: thumbnail text adds to the title, never repeats it.",
     "detail": "Round 2, T5 (pre-registered): build 1.90x (132 of 188, raw p 0.013, 90% interval clear of zero). Commentary flat (1.02x). Character went the other way (0.42x), see TH85.",
@@ -4831,10 +4831,10 @@
     "stage": "Packaging",
     "verdict": "ADOPT",
     "ourData": {
-      "verdict": "untested",
-      "note": "build 1.9x, p 0.013. Not corrected for many tests, a hint.",
+      "verdict": "contradicted",
+      "note": "Round 3 (fresh sample, 789 videos, pre-registered): build thumbnail text that does not repeat the title 0.99x (203 of 282 videos, p 0.52). Round 2 build 1.9x did not hold.",
       "source": "2026-12-08-success-formula.md",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     }
   },
   {
@@ -4878,7 +4878,7 @@
     "id": "TH86",
     "concept": "thumbnails",
     "origin": "study",
-    "stat": "commentary 1.6x, character 2.2x, p 0.02",
+    "stat": "no effect on a fresh sample (0.97x, 1.04x)",
     "rule": "In commentary and character videos, put a face or character with one strong, clear emotion on the thumbnail.",
     "short": "Commentary, character: a face or character with one strong emotion.",
     "detail": "Round 2, T4 (pre-registered): character 2.20x (51 of 107, p 0.02, interval clear of zero), commentary 1.57x (32 of 89, p 0.06, interval clear of zero). Build went the other way: 0.50x on 24 videos.",
@@ -4905,17 +4905,17 @@
     "stage": "Packaging",
     "verdict": "ADOPT",
     "ourData": {
-      "verdict": "untested",
-      "note": "commentary 1.6x, character 2.2x, p 0.02. Not corrected for many tests, a hint.",
+      "verdict": "contradicted",
+      "note": "Round 3 (fresh sample, 789 videos, pre-registered): strong-emotion face, commentary 0.97x (83 of 230, p 0.58), character 1.04x (112 of 273, p 0.38). Round 2 1.6x and 2.2x did not hold.",
       "source": "2026-12-08-success-formula.md",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     }
   },
   {
     "id": "TH87",
     "concept": "thumbnails",
     "origin": "study",
-    "stat": "character 2.7x, p 0.06",
+    "stat": "no effect on a fresh sample (0.87x)",
     "rule": "In a character story, check the thumbnail at phone size: the face and the hero read at a glance.",
     "short": "Character: thumbnail reads at phone size.",
     "detail": "Round 2, T3 (pre-registered): character 2.65x (91 of 107, p 0.06). Build 0.96x and commentary 0.64x, so no effect seen there.",
@@ -4942,17 +4942,17 @@
     "stage": "Packaging",
     "verdict": "ADOPT",
     "ourData": {
-      "verdict": "untested",
-      "note": "character 2.7x, p 0.06. Not corrected for many tests, a hint.",
+      "verdict": "contradicted",
+      "note": "Round 3 (fresh sample, 789 videos, pre-registered): character thumbnail readable at phone size 0.87x (224 of 273 videos, p 0.78). Round 2 2.7x did not hold.",
       "source": "2026-12-08-success-formula.md",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     }
   },
   {
     "id": "TH88",
     "concept": "thumbnails",
     "origin": "study",
-    "stat": "1.8x, p 0.002, exploratory",
+    "stat": "no effect on a fresh sample (1.02x)",
     "rule": "Try a number in the thumbnail.",
     "short": "A number in the thumbnail.",
     "detail": "Round 2 exploratory (uncorrected): 111 of 384 videos with a number in the thumbnail did 1.78x (p 0.002). Not pre-registered, needs a fresh sample.",
@@ -4979,17 +4979,17 @@
     "stage": "Packaging",
     "verdict": "ADOPT",
     "ourData": {
-      "verdict": "untested",
-      "note": "1.8x, p 0.002, exploratory. Not corrected for many tests, a hint.",
+      "verdict": "contradicted",
+      "note": "Round 3 (fresh sample, 789 videos, pre-registered): a number in the thumbnail 1.02x (208 videos, p 0.42). Round 2 exploratory 1.8x did not hold.",
       "source": "2026-12-08-success-formula.md",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     }
   },
   {
     "id": "TH89",
     "concept": "thumbnails",
     "origin": "study",
-    "stat": "1.4x, p 0.03, exploratory",
+    "stat": "1.1x, p 0.11, fresh sample",
     "rule": "Keep the thumbnail bright and high in contrast at phone size.",
     "short": "Bright, high-contrast thumbnail at phone size.",
     "detail": "Round 2 exploratory (uncorrected): a standout, high-contrast thumbnail did 1.44x (p 0.03).",
@@ -5017,9 +5017,9 @@
     "verdict": "ADOPT",
     "ourData": {
       "verdict": "untested",
-      "note": "1.4x, p 0.03, exploratory. Not corrected for many tests, a hint.",
+      "note": "Round 3 (fresh sample, 789 videos, pre-registered): bright, high-contrast thumbnail 1.11x (549 videos, p 0.11, Holm 0.56), build 1.24x (p 0.07). Same direction as round 2 (1.4x), not significant.",
       "source": "2026-12-08-success-formula.md",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     },
     "image": "picture"
   },

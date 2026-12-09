@@ -711,22 +711,22 @@ Alter (0TolBiTrUg4 1:19): after 36 days and 73 pages of notes from interviews, t
 - Rule: In a build video, put the real time span in the title, like "in 7 days". It must be true.
 - Why (ourData): A time span turns a project into a challenge with a clock, which sets the stakes before the click.
 - Detail: Round 1, H1 (pre-registered): build 2.44x (16 of 188, p 0.06, bootstrap interval clear of zero). It repeats the earlier build-only study. Commentary went the other way (0.31x on 7), character had none.
-- From: our data, build 2.4x, p 0.06
+- From: our data, build 1.15x, p 0.24, fresh sample
 - Status: active, grade C, ADOPT, stage Packaging, checkable judge
 - Format build: yes
 - Format commentary: no
 - Format character: no
-- Our data: untested, build 2.4x, p 0.06. Not corrected for many tests, a hint. (2026-12-08-success-formula.md, 2026-12-09)
+- Our data: untested, Round 3 (fresh sample, 789 videos, pre-registered): time span in a build title 1.15x (36 of 285 videos, p 0.24, Holm 1.0). Same direction as rounds 1 and 2, not significant. (2026-12-08-success-formula.md, 2026-12-10)
 
 ## TI52: A question in the title.
 
 - Rule: Try a question in the title.
 - Why (ourData): A question opens a gap the viewer wants closed.
 - Detail: Round 1 exploratory (uncorrected): a question mark in the title, 53 of 384 videos, 1.80x (p 0.007).
-- From: our data, 1.8x, p 0.007, exploratory
+- From: our data, 1.2x, p 0.05, fresh sample
 - Status: active, grade D, ADOPT, stage Packaging, checkable judge
 - Format build: yes
 - Format commentary: yes
 - Format character: yes
-- Our data: untested, 1.8x, p 0.007, exploratory. Not corrected for many tests, a hint. (2026-12-08-success-formula.md, 2026-12-09)
+- Our data: untested, Round 3 (fresh sample, 789 videos, pre-registered): question title 1.18x (138 videos, p 0.054, Holm 0.32), character 1.49x with its interval clear of zero. Same direction as round 1 (1.8x), not significant after correction. (2026-12-08-success-formula.md, 2026-12-10)
 

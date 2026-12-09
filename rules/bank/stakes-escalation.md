@@ -38,7 +38,7 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Format build: adapt, Use real stakes from the run: a token budget, a deadline, a failed build. Never invent money or loss.
 - Format commentary: adapt, Stakes belong to the question being asked; keep them real and checkable.
 - Format character: yes
-- Our data: supported, Time span stated in the title ("in 7 days", "I spent 2 years"): hit 35, weak 11 of 129 same-channel pairs, held after Holm correction. Round 1 leaned the same way, 6 vs 1 of 40. It was measured as a time frame in the title, and it has to be a true one. (2026-12-06-hits-vs-weak-r2/report.md; 2026-12-06-hits-vs-weak.md, 2026-12-06)
+- Our data: supported, Time span stated in the title ("in 7 days", "I spent 2 years"): hit 35, weak 11 of 129 same-channel pairs, held after Holm correction. Round 1 leaned the same way, 6 vs 1 of 40. It was measured as a time frame in the title, and it has to be a true one. Round 3 fresh sample: build 1.15x (36 of 285, p 0.24), same direction, not significant. (2026-12-06-hits-vs-weak-r2/report.md; 2026-12-06-hits-vs-weak.md, 2026-12-10)
 - Source: Aprilynne Alter, BSx1r5kj_OE at 14:53: "A different type of extreme can be found in stakes, which introduce an element of risk or reward, heightening our emotional investment."
 - Source: Philipp Humm, epKEXCHjp4M at 36:30: "Stakes are what makes a story matter."
 
