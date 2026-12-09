@@ -37,9 +37,9 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Detail: Hayden Hillier-Smith (CwQi9k-0yNY, 7:07): He once edited a documentary about a community that grew things and used a song he always hated, cheesy and cheap, so he tried licensing a 1960s rock band (The Kinks) to better capture the tone and feel. He then re-scores other creators' videos and a Hollywood scene with licensable music to test the idea. He says the right needle drop gives a little bit of excitement and makes the production quality feel better, and can help maximise the audience's experience and retention. Aprilynne Alter (1S0mNJ9Mskc, 12:59): Copyright free music is not the only option, because some moments need a specific song to create the perfect emotional impact. Her example is Preston concluding his three-part mini truck railroad series with Yellow by Coldplay to capture the emotion, struggle and triumph of finishing the journey. She notes a licensing service lets creators use mainstream music while still monetizing.
 - From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable judge
-- Format build: adapt, Music comes from the licensed library; a famous song needs a licence the owner buys. Owner decides.
-- Format commentary: adapt, Same: only with a licence the owner buys.
-- Format character: adapt, Same: only with a licence the owner buys.
+- Format build: no, Owner, 2026-12-09 ("go" on the suggestion): music is Epidemic Sound only, no licensed famous songs.
+- Format commentary: no, Owner, 2026-12-09 ("go" on the suggestion): music is Epidemic Sound only, no licensed famous songs.
+- Format character: no, Owner, 2026-12-09 ("go" on the suggestion): music is Epidemic Sound only, no licensed famous songs.
 - Source: Hayden Hillier-Smith, CwQi9k-0yNY at 7:07: "needle drops can really help maximize the audience's experience and retention"
 - Source: Aprilynne Alter, 1S0mNJ9Mskc at 12:59: "Because sometimes a moment needs a specific song to create the perfect emotional impact"
 
@@ -540,9 +540,9 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Detail: Having captured what John Wick would directly hear, he says that gives permission to open up the environment, the bikes. A generic motorbike sound under every bike drowns everything out, which wastes all the previous work. He tries giving each layer of bikes a different sound, with a sound on moments when a bike enters or exits frame, hiss on shooting a bike and sounds for the nitrous ending, a tricked-out mechanical library sound for a bike flipping, tire screeches. Later: only one bike at a time, because the viewer projects that one layer onto all of them; acceleration when a bike enters frame, generic while in frame, deceleration when it leaves, and turned down so it does not drown out everything else.
 - From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
-- Format build: yes
-- Format commentary: yes
-- Format character: yes
+- Format build: yes, Owner, 2026-12-09 ("go" on the suggestion): a steady ambient bed is supporting sound, not a counted effect cue. It stays at least 12 dB under the voice.
+- Format commentary: yes, Owner, 2026-12-09 ("go" on the suggestion): a steady ambient bed is supporting sound, not a counted effect cue. It stays at least 12 dB under the voice.
+- Format character: yes, Owner, 2026-12-09 ("go" on the suggestion): a steady ambient bed is supporting sound, not a counted effect cue. It stays at least 12 dB under the voice.
 - Source: Hayden Hillier-Smith, 1SmdeL-WN40 at 8:12: "I don't know I don't like it's drowning everything out"
 
 ## SM45: A riser or hit at a story moment, inside the cue budget.

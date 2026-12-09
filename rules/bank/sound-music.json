@@ -162,16 +162,16 @@
     "evidence": "B",
     "formats": {
       "build": {
-        "fit": "adapt",
-        "how": "Music comes from the licensed library; a famous song needs a licence the owner buys. Owner decides."
+        "fit": "no",
+        "how": "Owner, 2026-12-09 (\"go\" on the suggestion): music is Epidemic Sound only, no licensed famous songs."
       },
       "commentary": {
-        "fit": "adapt",
-        "how": "Same: only with a licence the owner buys."
+        "fit": "no",
+        "how": "Owner, 2026-12-09 (\"go\" on the suggestion): music is Epidemic Sound only, no licensed famous songs."
       },
       "character": {
-        "fit": "adapt",
-        "how": "Same: only with a licence the owner buys."
+        "fit": "no",
+        "how": "Owner, 2026-12-09 (\"go\" on the suggestion): music is Epidemic Sound only, no licensed famous songs."
       }
     },
     "status": "active",
@@ -2018,13 +2018,16 @@
     "evidence": "C",
     "formats": {
       "build": {
-        "fit": "yes"
+        "fit": "yes",
+        "how": "Owner, 2026-12-09 (\"go\" on the suggestion): a steady ambient bed is supporting sound, not a counted effect cue. It stays at least 12 dB under the voice."
       },
       "commentary": {
-        "fit": "yes"
+        "fit": "yes",
+        "how": "Owner, 2026-12-09 (\"go\" on the suggestion): a steady ambient bed is supporting sound, not a counted effect cue. It stays at least 12 dB under the voice."
       },
       "character": {
-        "fit": "yes"
+        "fit": "yes",
+        "how": "Owner, 2026-12-09 (\"go\" on the suggestion): a steady ambient bed is supporting sound, not a counted effect cue. It stays at least 12 dB under the voice."
       }
     },
     "status": "active",
