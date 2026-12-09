@@ -200,6 +200,26 @@ const TRAFFIC = {
   SOUND_PAGE: 'Sound pages', SUBSCRIBER: 'Browse features', YT_CHANNEL: 'Channel pages', YT_OTHER_PAGE: 'Other YouTube features', YT_SEARCH: 'YouTube search', VIDEO_REMIXES: 'Video remixes',
 }
 
+/**
+ * Every row of the channel's reach report files: { date (YYYY-MM-DD), video, impressions, ctr (0 to 1) }. Downloads files not yet
+ * in cacheDir. status says why there are no rows: 'no-job' (no reach job yet), 'no-reports' (the job is under 48 h old) or 'ok'.
+ */
+export async function reachRows(c, cacheDir) {
+  const job = (await allJobs(c)).find((j) => j.reportTypeId === REACH_TYPE)
+  if (!job) return { status: 'no-job', rows: [], files: 0 }
+  const { current: files } = await syncReports(c, job, cacheDir)
+  if (!files.length) return { status: 'no-reports', rows: [], files: 0, jobSince: day(job.createTime) }
+  const rows = []
+  for (const f of files) {
+    for (const row of parseCsv(fs.readFileSync(f, 'utf8'))) {
+      const ctr = n(row.video_thumbnail_impressions_ctr)
+      const d = String(row.date ?? '')
+      rows.push({ date: /^\d{8}$/.test(d) ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}` : d, video: row.video_id, impressions: n(row.video_thumbnail_impressions), ctr: ctr > 1 ? ctr / 100 : ctr })
+    }
+  }
+  return { status: 'ok', rows, files: files.length }
+}
+
 /** Where the video's views came from (Analytics), and its impressions and click rate (the reach report files). */
 export async function reach(c, id, { today = todayUtc(), cacheDir }) {
   const { title, from } = await window(c, id, today)
