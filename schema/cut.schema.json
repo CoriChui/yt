@@ -573,7 +573,12 @@
           "standin": {
             "type": "string",
             "minLength": 1,
-            "description": "This beat's shot is not the real one yet, and why, in a few words (\"bot play, the owner's run is not recorded\", \"no sound\"). The storyboard marks it and a final refuses it (standin-in-final)."
+            "description": "This beat's shot is not the real one yet, and why, in a few words (\"bot play, the owner's run is not recorded\", \"no sound\"). The storyboard marks it and a final refuses it (standin-in-final). A reason that starts with \"new\" (\"new shot not built yet\") makes the storyboard draw a stand-in tile instead of the clip's frame."
+          },
+          "reuse": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The shot id of a built shot this beat plays on purpose (\"S02-01\"), when its own label names another shot. yt cut lint then takes the clip as a planned reuse, not a shot id clash."
           },
           "synthetic": {
             "type": "string",

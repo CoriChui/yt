@@ -61,6 +61,20 @@ yt outliers early <out dir> <channel url>... [--first 20]
 
 Writes `early-uploads.md`: each channel's oldest long-form uploads, scored against that channel's median, to see how it packaged its early work.
 
+## Hook, wedge and moat of the top picks
+
+To learn from similar outliers before a hook or a scenario, read how each one opens. Three steps, the last one an agent's:
+
+1. Search: `yt outliers search <config.json>` with the searches your video competes in (a `"window": "month"` run and one with no window). It writes `outliers.json` in the config's `out` folder.
+2. The opening words:
+
+   ```
+   yt outliers hooks <outliers.json | out dir> [--top 8] [--ids a,b] [--sec 60] [--out hooks.md]
+   ```
+
+   It takes the top picks by rank (or the ids you name, in that order), asks yt-dlp for each one's English subtitles only (written ones, else the auto captions; no video), and writes one Markdown file, `hooks.md` next to the list: per video its title, link, channel and subscribers, views, score, length, date, the start of its description, and its first 60 s as plain lines with the time each starts. YouTube's rolling auto captions are folded so each line is there once. Subtitles are kept in `subs/` next to the list, so a second run asks yt-dlp only for the ones it is still missing. A video with no words says why: yt-dlp refused (a 429: try later), or no English subtitles (a wordless chat skit, whose hook is the picture). The code is `tools/outliers/lib/hooks.mjs`.
+3. The read: hand `hooks.md` to an agent and ask it, per video, for the hook (what the first lines promise and the picture they paint), the wedge (the one twist that makes it different) and the moat (what a copy could not easily take), then what the set says for your video. Read views and subscribers beside the score: a tiny channel's multiple is huge. The analysis is the agent's job; the tool only gathers the words. A background read writes its report to the owner's reports folder.
+
 ## From the scout
 
 `yt scout --channel <id> find-outliers "<search>"` (the id comes from `yt channel`) runs this tool once per search and imports the results, so pitches can cite them as `o:<video id>`. The scout finds the tool through `OUTLIER_FINDER` in `scout/.env`, which holds the full path to `bin/yt` followed by `outliers`.

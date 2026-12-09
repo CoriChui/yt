@@ -6,7 +6,7 @@ Run them in a video folder. Reports name a beat as `beat 3 "label" at 0:07.5 (so
 
 ## Before any render
 
-`yt cut lint` checks the cut list against `schema/cut.schema.json` and the reader's own rules. It needs no footage. Fix everything it names first.
+`yt cut lint` checks the cut list against `schema/cut.schema.json` and the reader's own rules. It needs no footage. Fix everything it names first. Among its warnings: a media key shared by beats in different states, and a beat playing another shot's clip with no reuse mark (`docs/how-to/repoint-one-beat.md`).
 
 `yt cut story` checks the shape of the story from the cut list alone: no footage, no ffmpeg. It exits 1 when a rule is an error. A cut list with no `shows` tags still runs, with every beat reported as `untagged`. The rules, with the setting that moves each one in `story.thresholds` (defaults in `config/defaults.json`, a `video.json` or the cut's own `story.thresholds` override them):
 
@@ -35,6 +35,8 @@ Run them in a video folder. Reports name a beat as `beat 3 "label" at 0:07.5 (so
 These numbers are provisional. They change when the channel's own retention data replaces them.
 
 `yt cut coverage` checks that every decision in the Decisions list of `scratchpad.md` maps to a beat (`decisions` on the beat) or to an explicit entry in `cuts` with a reason. Each decision is one line, `- D1 (YYYY-MM-DD HH:MM): what was decided`. A list line in that section that starts like a decision (`- D2: no date`, `* D3 ...`, `- **D5** ...`) but is written another way is not read, so coverage names it by line number and fails, and `yt storyboard` notes it. Any other list line there, such as a dated glitch note, is not a decision and is skipped.
+
+A decision that maps to no beat fails with a hint of where it may belong, read from its words: the scenes whose name or id it shares a word with ("Monday", "S02"), with their beat range, and the beats whose label it names by shot id or by a rare framing (`suggestBeats` in `tools/roughcut/lib/coverage.mjs`). A word that sits in more than half the scene names says nothing and is dropped. The hint only suggests: add the decision to the beats it really covers yourself, or to `cuts` with the reason.
 
 ## Numbers and names in the voice
 

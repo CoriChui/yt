@@ -16,10 +16,13 @@ import { DEFAULT_GUIDE_VOICE, guideInstalled, guidePythonOf } from '../../voice/
 import { withSlates } from '../../roughcut/build-timeline.mjs'
 import { readCut } from '../../roughcut/lib/cut.mjs'
 import { PREVIEW_CLOCK, checkStamp, cutStampOf } from '../../roughcut/lib/stamp.mjs'
-import { timelineStarts } from '../../roughcut/lib/timeline.mjs'
+import { fmtTimeline, timelineStarts } from '../../roughcut/lib/timeline.mjs'
+import { guideSlots, placeLines, placementProblems } from '../../voice/lib/guide-place.mjs'
 import { motionListFor } from '../../roughcut/lib/shot-beats.mjs'
 import { preview } from '../../roughcut/preview.mjs'
 import { planFrames } from './frames.mjs'
+import { pickFont } from './sheet.mjs'
+import { withStandinTiles } from './standin-tile.mjs'
 
 export const RECORDING_MESSAGE = 'OBS is recording; taking frames would make the recording stutter. Run it after yt rec stop.'
 const OUT_OF_DATE = 'the draft is out of date, run yt storyboard --draft'
@@ -40,6 +43,7 @@ export function draftPaths(config, file) {
 export function draftPictures(plan) {
   return (i) => {
     const e = plan[i]
+    if (e?.kind === 'standin-tile' && e.file) return { file: e.file }
     if (!e || e.kind !== 'motion' || (e.status !== 'final' && e.status !== 'standin')) return null
     const file = e.file ?? e.source
     return file ? { file } : null
@@ -106,7 +110,8 @@ export async function makeDraft(ctx, { say, ff, run, guide = {}, recording = () 
   fs.rmSync(paths.sidecar, { force: true })
 
   const notes = []
-  const plan = planner(raw, { config, motion })
+  // a new shot not drawn yet plays its drawn stand-in tile, the one the storyboard page shows
+  const plan = withStandinTiles(planner(raw, { config, motion }), { cut: raw, root, config, dir: path.join(out, 'storyboard', 'standins'), font: pickFont(config) })
   // a picture that vanished after the plan was made never aborts a draft: the beat falls back to its slate or its
   // source frame, and the note names the beat and the file
   const pick = draftPictures(plan)
@@ -151,10 +156,9 @@ export async function makeDraft(ctx, { say, ff, run, guide = {}, recording = () 
       const files = new Map() // say: by line text; guide: by beat number (the slot is part of a reading)
       if (guideOn) {
         // the guide speeds a line up to fit what is left of its beat after the lead
-        const slots = lines.map(({ n, line }) => {
-          const b = read.beats[n - 1]
-          return { n, line, slot: b.durSec / (b.speed ?? 1) - (raw.beats[n - 1].voiceAt ?? lead) }
-        })
+        // a line with voiceSpan has the beats it runs over too
+        const slotOf = new Map(guideSlots(raw, read, { lead }).map((s) => [s.n, s]))
+        const slots = lines.map(({ n, line }) => ({ n, line, slot: slotOf.get(n).slotEnd - slotOf.get(n).slotStart }))
         const got = await guideTts(slots, { cache, python: guidePython, voice: guideVoice, pronFile: path.resolve(root, expandHome(config.voice?.pronounce ?? 'pronounce.json')), ...(guide.run ? { run: guide.run } : {}), ...(ff ? { ff } : {}) })
         for (const [n, f] of got) files.set(n, f)
       } else {
@@ -165,11 +169,16 @@ export async function makeDraft(ctx, { say, ff, run, guide = {}, recording = () 
       }
       const fileOf = (n, line) => files.get(guideOn ? n : line)
       let at = 0
-      const pieces = lines.map(({ n, line }) => {
+      // placed as yt voice guide places them: at the slot, never over the line before (lib/guide-place.mjs)
+      const slotOf = new Map(guideSlots(raw, read, { lead }).map((s) => [s.n, s]))
+      const frameSec = (sec) => Math.max(1, Math.ceil(sec * fps - 1e-6)) / fps
+      const placed = placeLines(lines.map(({ n, line }) => ({ ...slotOf.get(n), sec: frameSec(wavSec(fileOf(n, line))) })))
+      for (const p of placementProblems(placed, fmtTimeline)) notes.push(`draft voice: ${p}`)
+      const pieces = lines.map(({ n, line }, k) => {
         const sec = wavSec(fileOf(n, line))
         const durFrames = Math.max(1, Math.ceil(sec * fps - 1e-6))
         const voiceAt = raw.beats[n - 1].voiceAt ?? lead
-        const piece = { beat: n, srcFrame: at, durFrames, startFrame: starts[n - 1].startFrame + Math.round(voiceAt * fps), src: fileOf(n, line), sec }
+        const piece = { beat: n, srcFrame: at, durFrames, startFrame: starts[n - 1].startFrame + Math.round(voiceAt * fps) + Math.round(placed[k].late * fps), src: fileOf(n, line), sec }
         at += durFrames
         voiceLines.push({ n, sec: Math.round(sec * 1000) / 1000 })
         return piece

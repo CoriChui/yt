@@ -52,3 +52,5 @@ The numbers above only show the shape. Set them by ear for each video.
 ```
 
 Where a phrase starts is an estimate from its place in the line, not a measured time. Check it again after retime. A recording that is too short holds its last frame, and the output says by how many frames.
+
+To hear the whole cut's guide lines placed on the timeline as one wav, with each line that runs past its slot named, run `yt voice guide` (`docs/how-to/mix-the-guide-voice.md`).

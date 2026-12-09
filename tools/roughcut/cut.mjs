@@ -17,9 +17,10 @@
 // yt cut install-resolve                                       installs the Resolve menu script
 // yt cut probe-music [--measure [wav]]                         the one-time check that Resolve reads music volume keyframes (the owner runs it)
 // yt cut paper [cut.json]                                       the paper edit: the story in words, written to paper-edit.md
+// yt cut src <beat> <file> [cut.json] [--in <seconds>]            point one beat at a new clip; a media key other beats share is left alone and the beat gets its own
 // yt cut calibrate-still [--labels file]                         the still-picture limit against labelled clips
 // The cut list defaults to cut.json in the video folder. yt build runs these in order.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -27,7 +28,7 @@ import { expandHome, loadConfigOrExit, resolveProjectRoot } from '../core/lib/pr
 import { readCut } from './lib/cut.mjs'
 import { lint, rawPlacer } from './lib/lint.mjs'
 import { draftSpeechLine, musicSpeech } from '../audio/lib/speech.mjs'
-import { changesFrom, coverage, decisionsFrom, unknownChangeCards, unreadDecisionLines } from './lib/coverage.mjs'
+import { changesFrom, coverage, decisionsFrom, suggestBeats, suggestionText, unknownChangeCards, unreadDecisionLines } from './lib/coverage.mjs'
 import { capturePaths, readCards } from '../capture/lib/store.mjs'
 import { honesty } from './lib/honesty.mjs'
 import { linePicture } from './lib/picture.mjs'
@@ -49,8 +50,9 @@ import { renderTextByBeat } from './lib/render-text.mjs'
 import { motionFileFor, motionListFor } from './lib/shot-beats.mjs'
 import { shortRender } from './lib/short-render.mjs'
 import { defaultList, listConfig, shortOf } from '../core/lib/short.mjs'
+import { pointBeat } from './lib/cut-src.mjs'
 
-const USAGE = 'usage: yt cut lint|story|coverage|honesty|verify|focus|beat|timeline|preview|review|strip|qa|qa-batch [cut.json] [options] | yt cut paper [cut.json] | yt cut install-resolve | yt cut probe-music [--measure [wav]] | yt cut prune-resolve [--keep N] [--apply] | yt cut calibrate-still [--labels file]'
+const USAGE = 'usage: yt cut lint|story|coverage|honesty|verify|focus|beat|timeline|preview|review|strip|qa|qa-batch [cut.json] [options] | yt cut paper [cut.json] | yt cut src <beat> <file> [cut.json] [--in <seconds>] | yt cut install-resolve | yt cut probe-music [--measure [wav]] | yt cut prune-resolve [--keep N] [--apply] | yt cut calibrate-still [--labels file]'
 
 function fail(msg, code = 1) {
   console.error(`yt cut: ${msg}`)
@@ -147,7 +149,7 @@ function runCoverage(args) {
   const { uncovered, unknown } = coverage(decisionsFrom(padText), raw)
   report('coverage', [
     ...unreadDecisionLines(padText).map(u => `scratchpad.md line ${u.line} is not read as a decision: "${u.text}"; write it as - D1 (YYYY-MM-DD HH:MM): what was decided`),
-    ...uncovered.map(d => `${d.id} (${d.at}) "${d.text}" maps to no beat and no explicit cut; add it to a beat's decisions or to cuts with the reason`),
+    ...uncovered.map(d => `${d.id} (${d.at}) "${d.text}" maps to no beat and no explicit cut; add it to a beat's decisions or to cuts with the reason${suggestionText(suggestBeats(d, raw.beats))}`),
     ...unknown.map(u => `${u.beat ? where(u.beat - 1) : 'an explicit cut'} names ${u.id}, which is not in the Decisions list of scratchpad.md`),
     ...unknownChangeCards(changesFrom(padText), readCards(capturePaths(config, root)).map(c => c.id)).map(u => `scratchpad.md line ${u.line}: ${u.id} names card ${u.card}, which is not a capture card (yt card list)`),
   ], file)
@@ -348,6 +350,29 @@ async function runShortLook(kind, args) {
   }
 }
 
+// yt cut src: one beat onto a new clip, never the other beats that share its media key (lib/cut-src.mjs)
+function runSrc(args) {
+  const ii = args.indexOf('--in')
+  const inSec = ii >= 0 ? Number(args[ii + 1]) : null
+  if (ii >= 0 && !Number.isFinite(inSec)) fail('--in needs seconds, like --in 1.5')
+  const pos = args.filter((a, i) => !a.startsWith('--') && !(ii >= 0 && i === ii + 1))
+  if (pos.length < 2 || pos.length > 3 || args.some((a) => a.startsWith('--') && a !== '--in')) fail('usage: yt cut src <beat> <file> [cut.json] [--in <seconds>]', 2)
+  const [word, clip, list] = pos
+  const ctx = context(list ? [list] : [])
+  const abs = resolve(expandHome(clip))
+  if (!existsSync(abs)) fail(`${abs} does not exist`)
+  let r
+  try { r = pointBeat(ctx.raw, word, abs, { inSec }) } catch (e) { fail(e.message) }
+  const indent = /^\{\n(\s+)"/.exec(readFileSync(ctx.file, 'utf8'))?.[1]?.length ?? 2
+  writeFileSync(`${ctx.file}.part`, `${JSON.stringify(r.raw, null, indent)}\n`)
+  renameSync(`${ctx.file}.part`, ctx.file)
+  const where = rawPlacer(r.raw, ctx.config)(r.beat - 1)
+  if (r.created) console.log(`yt cut src: ${where} now plays ${abs} under its own key "${r.key}"${r.oldKey ? `; key "${r.oldKey}" is unchanged for beat${r.others.length === 1 ? '' : 's'} ${r.others.join(', ')}` : ''}`)
+  else console.log(`yt cut src: ${where} now plays ${abs} (key "${r.key}", used by this beat only)`)
+  if (inSec !== null) console.log(`  in set to ${inSec} s`)
+  console.log('  next: yt cut lint')
+}
+
 const [sub, ...rest] = process.argv.slice(2)
 if (sub === 'lint') runLint(rest)
 else if (sub === 'story') runStory(rest)
@@ -373,6 +398,7 @@ else if (sub === 'paper') {
     console.log(`yt cut: paper edit in ${out}`)
   } catch (e) { fail(e.message) }
 }
+else if (sub === 'src') runSrc(rest)
 else if (sub === 'install-resolve') installResolve()
 else if (sub === 'prune-resolve') await runPruneCmd(rest)
 else if (sub === 'probe-music') await runProbeMusicCmd(rest)
