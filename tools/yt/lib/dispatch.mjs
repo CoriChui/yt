@@ -75,7 +75,7 @@ export function resolveTool(name) {
 const SCOUT_RECIPES = {
   scout: 0, pack: 0, 'add-pitches': 1, verdict: '+', 'verdict-undo': 1, 'import-outliers': '+', 'find-outliers': '+',
   shipped: 2, 'video-detail': 1, suggest: '+', made: '+', 'seed-channels': '*', 'auth-youtube': 0, install: 0, test: 0, types: 0,
-  'idea-gather': '+', 'idea-brief': 1, 'idea-score': '+', 'idea-compare': '+', sweep: '*',
+  'idea-gather': '+', 'idea-brief': 1, 'idea-score': '+', 'idea-compare': '+', sweep: '*', wins: '*',
 }
 const NEVER_FROM_YT = ['digest', 'weekly', 'dev', 'once']
 

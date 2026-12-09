@@ -26,7 +26,7 @@ test('yt scout --summary lists the session recipes from any folder', () => {
   const r = runYt(['scout', '--summary'])
   assert.equal(r.status, 0, r.stderr)
   const recipes = r.stdout.trim().split(/\s+/)
-  for (const name of ['find-outliers', 'add-pitches', 'verdict', 'suggest', 'made', 'shipped']) {
+  for (const name of ['find-outliers', 'add-pitches', 'verdict', 'suggest', 'made', 'shipped', 'wins']) {
     assert.ok(recipes.includes(name), `missing ${name} in: ${r.stdout}`)
   }
 })
@@ -49,6 +49,8 @@ test('scout recipes that send messages or run unattended are refused', () => {
   assert.match(scoutArgsError(['--justfile', 'x', 'digest']), /not a scout recipe/)
   assert.equal(scoutArgsError(['sweep']), null)
   assert.equal(scoutArgsError(['sweep', '--fresh']), null)
+  assert.equal(scoutArgsError(['wins']), null)
+  assert.equal(scoutArgsError(['wins', '--json', '--days', '30']), null)
   assert.equal(scoutArgsError(['--channel', 'agent-devlog', 'sweep', '--fresh']), null)
   assert.equal(scoutArgsError(['find-outliers', 'a', 'digest']), null)
   assert.equal(scoutArgsError(['verdict', 'abc', 'taken', 'because']), null)

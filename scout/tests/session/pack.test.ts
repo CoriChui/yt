@@ -26,7 +26,7 @@ import { localDateTime } from '../../src/time.js';
 import type { Pitch } from '../../src/pitch/types.js';
 
 const NOW = new Date('2026-11-06T12:00:00Z');
-const HEADINGS = ['Themes this week', 'Breakouts on channels under 50k', 'Breakout videos', "On YouTube's charts", 'Channel network', 'Searches added from signals', 'Packaging outliers', 'Rising signals', 'New search suggestions', 'Viewer requests', 'Your videos', 'Recent pitches', 'Channels worth adding'];
+const HEADINGS = ['Themes this week', 'Breakouts on channels under 50k', 'Breakout videos', "On YouTube's charts", 'Channel network', 'Searches added from signals', 'Packaging outliers', 'Packaging changes', 'Rising signals', 'New search suggestions', 'Viewer requests', 'Your videos', 'Recent pitches', 'Channels worth adding'];
 let db: Db;
 
 const outlier = (i: number) => ({
