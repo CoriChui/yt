@@ -201,3 +201,77 @@ test('a line that opens on the same joining word as the line before', () => {
   const o = many(3, (i) => ['So it broke.', 'So did this.', 'The rest is fine.'][i])
   assert.deepEqual(lintDraft(o).filter((w) => w.id === 'repeat-opener').map((w) => [w.beat, w.version]), [['l1', '2a']])
 })
+
+// The shape of the whole talk (tools/voice/lib/talk-shape.mjs). Numbers: the ep2 draft the owner approved passes, the
+// one-short-sentence-a-beat draft for the RA2 video warns. A version's span is the list of labels it covers, its own first.
+const LONG = 'The first ones are just boxes and lines, then Blue draws the sheets, and here is the same weapon cut out of one sheet.'
+const SENTENCES = ['The flap is gone now.', 'Red fixes the arena size.', 'Kin carries three weapons.', 'The enemies come from below.', 'Blue draws the sheets.', 'The aim works at last.', 'The bars drop all the time.', 'Glints fill the second bar.']
+const wordsOf = (n) => Array(n).fill('word').join(' ') + '.'
+// span[i]: how many beats after beat i its line covers
+function talk(texts, o = {}) {
+  const sec = o.sec ?? 10
+  const beats = texts.map((_, i) => beat(`t${i}`, i, sec))
+  const bank = [{ key: 'b001', situation: 'x', quote: QUOTE }]
+  const versions = (t, i) => (t === null ? [] : [version(`${i + 1}a`, t, o.span?.[i] ? { span: beats.slice(i, i + 1 + o.span[i]).map((b) => b.label) } : {}), version(`${i + 1}b`, 'The flap is gone.')])
+  return { beats, bank, opening: OPENING, draft: { version: 1, bankRead: bankParts(bank).map((p) => p.code), beats: beats.map((b, i) => ({ label: b.label, versions: versions(texts[i], i) })) } }
+}
+const ids = (d) => lintDraft(d).map((w) => w.id)
+
+test('caption-like: a row of one short sentence a beat warns, a few of them do not, a line that runs on over beats is not one', () => {
+  assert.ok(ids(talk(SENTENCES)).includes('caption-like'))
+  const mixed = [LONG, LONG + ' ' + LONG, SENTENCES[0], LONG, LONG + ' And it fell.', SENTENCES[1], LONG, LONG + ' Then it worked.']
+  assert.ok(!ids(talk(mixed)).includes('caption-like'))
+  const spanned = talk(SENTENCES.map((s, i) => (i % 2 ? null : s)), { sec: 4, span: SENTENCES.map(() => 1) })
+  assert.ok(!ids(spanned).includes('caption-like'))
+  assert.ok(!ids(talk(SENTENCES.slice(0, 5))).includes('caption-like'), 'under 6 lines nothing to judge')
+})
+
+test('caption-like: exactly half of the lines is fine, more than half warns', () => {
+  const half = [SENTENCES[0], SENTENCES[1], SENTENCES[2], LONG, LONG, LONG]
+  assert.ok(!ids(talk(half)).includes('caption-like'))
+  assert.ok(ids(talk([...half.slice(0, 4), SENTENCES[3], LONG])).includes('caption-like'))
+})
+
+test('caption-like: a threshold in the config is honoured', () => {
+  const d = talk(SENTENCES)
+  assert.ok(!lintDraft({ ...d, ear: { captionPctMax: 100 } }).some((w) => w.id === 'caption-like'))
+})
+
+test('thin-talk: words a minute over the beats the draft speaks for', () => {
+  assert.ok(!ids(talk(Array(6).fill(wordsOf(15)))).includes('thin-talk'))
+  const thin = lintDraft(talk(Array(6).fill(wordsOf(14)))).filter((w) => w.id === 'thin-talk')
+  assert.equal(thin.length, 1)
+  assert.match(thin[0].detail, /84 words a minute, under 90/)
+})
+
+test('thin-talk: a silent run over 30 s names where it starts, 30 s is fine', () => {
+  const fill = (n) => [wordsOf(40), ...Array(n).fill(null), wordsOf(40)]
+  const run = (n) => lintDraft(talk(fill(n))).filter((w) => w.id === 'thin-talk' && w.beat)
+  assert.equal(run(4).length, 1)
+  assert.equal(run(4)[0].beat, 't1')
+  assert.equal(run(3).length, 0)
+})
+
+test('thin-talk: beats the draft never mentions and own-sound beats do not count against it', () => {
+  const d = talk([LONG, LONG, LONG])
+  d.beats.push(...[3, 4, 5, 6].map((i) => ({ ...beat(`t${i}`, i, 10), ownSound: i === 3 })))
+  assert.ok(!ids(d).includes('thin-talk'))
+})
+
+test('thin-talk: the beats under a line\'s span are voiced, not a silent run', () => {
+  // six lines of 40 words, each over 3 beats of 10 s: 80 wpm over the 18 beats would be thin, 6 beats of 10 s with 40 words is 240 wpm
+  const d = talk([wordsOf(60), null, null, wordsOf(60), null, null, wordsOf(60), null, null, wordsOf(60), null, null, wordsOf(60), null, null, wordsOf(60), null, null], { span: Array(18).fill(2).map((n, i) => (i % 3 ? 0 : n)) })
+  assert.deepEqual(lintDraft(d).filter((w) => w.id === 'thin-talk'), [])
+})
+
+test('repeat-line: the same readout with other numbers is a repeat, a new thing to say is not', () => {
+  const d = talk(['Red has 12 refineries and Blue has 9 refineries.', 'The tanks roll out of the war factory.', 'Red has 14 refineries and Blue has 11 refineries.', 'Blue builds a wall around the base.'])
+  const found = lintDraft(d).filter((w) => w.id === 'repeat-line')
+  assert.deepEqual(found.map((w) => w.beat), ['t2'])
+  assert.match(found[0].detail, /"t0"/)
+})
+
+test('repeat-line: short lines and lines with different content are left alone', () => {
+  assert.ok(!ids(talk(['Red has the lead.', 'Red has the lead.', 'The tanks roll out.'])).includes('repeat-line'))
+  assert.ok(!ids(talk(SENTENCES)).includes('repeat-line'))
+})
