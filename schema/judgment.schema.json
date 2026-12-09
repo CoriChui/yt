@@ -1,0 +1,88 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "judge/<step>.json",
+  "description": "The cold judge's scores for one step's options (agents/judge.md), read by yt rules judgment <step>, the step's own command and yt flow. stamp and each option's of are written by yt rules judgment <step> --stamp from the option file as it is then: when the options change after judging, the stamp no longer matches and the judgment is stale. Picks and the owner's words are not part of an option, so recording a pick never makes it stale.",
+  "type": "object",
+  "required": ["step", "judge", "options"],
+  "additionalProperties": false,
+  "properties": {
+    "step": { "type": "string", "pattern": "^[a-z][a-z-]*$", "description": "The rules step, as in rules/steps.json (packaging, hook, script, ...)." },
+    "stamp": { "type": "string", "pattern": "^[0-9a-f]{16}$", "description": "The hash of the whole option set it judged. Written by --stamp." },
+    "sources": {
+      "description": "The idea step only: the idea.json files the judge read, one per idea (they live outside the video folder). Each is one option.",
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "judge": {
+      "type": "object",
+      "required": ["model", "at"],
+      "additionalProperties": false,
+      "properties": {
+        "model": { "type": "string", "minLength": 1, "description": "The model the judge ran on." },
+        "at": { "type": "string", "minLength": 1, "description": "When it judged, ISO time. --stamp writes it when it is empty." }
+      }
+    },
+    "options": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "score", "verdict", "fails", "notes", "why"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "minLength": 1, "description": "The option's id as yt rules judgment <step> prints it (title-1, thumbnail-2, a hook id, beat#1a)." },
+          "of": { "type": "string", "pattern": "^[0-9a-f]{16}$", "description": "The hash of this option as judged. Written by --stamp." },
+          "score": { "type": "number", "minimum": 0, "maximum": 10 },
+          "verdict": { "enum": ["keep", "rewritten", "dropped"], "description": "keep: no YouTuber rule fails. rewritten: the judge put a true version in the option file in place of a failing one, and scored the new one. dropped: it fails a YouTuber rule and no true version exists; it stays in the file and can never be picked." },
+          "fails": {
+            "description": "Strict YouTuber rules (the first group of yt rules checklist <step>) this option fails, as judged now. A kept option has none. A YouTuber note or an Our-data rule goes in notes.",
+            "type": "array",
+            "items": { "$ref": "#/definitions/hit" }
+          },
+          "notes": {
+            "description": "YouTuber notes (the weaker tier and grade) and Our-data rules this option misses. Notes, never a drop.",
+            "type": "array",
+            "items": { "$ref": "#/definitions/hit" }
+          },
+          "why": { "type": "string", "minLength": 1, "description": "One line on the score." },
+          "rewrite": {
+            "type": "object",
+            "required": ["from", "why"],
+            "additionalProperties": false,
+            "properties": {
+              "from": { "type": "string", "minLength": 1, "description": "The words before the rewrite." },
+              "why": { "type": "string", "minLength": 1, "description": "The rule it failed and what makes the new version true." }
+            }
+          }
+        },
+        "if": { "properties": { "verdict": { "const": "rewritten" } } },
+        "then": { "required": ["rewrite"] }
+      }
+    },
+    "best": {
+      "description": "Up to 3 combinations the owner may take together (packaging: a title and a thumbnail), scored as a pair.",
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "required": ["options", "score", "why"],
+        "additionalProperties": false,
+        "properties": {
+          "options": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+          "score": { "type": "number", "minimum": 0, "maximum": 10 },
+          "why": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "hit": {
+      "type": "object",
+      "required": ["id", "why"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "why": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

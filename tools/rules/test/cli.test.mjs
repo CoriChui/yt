@@ -44,7 +44,7 @@ test('yt rules checklist prints notes for an unknown format and --json is parsea
   assert.equal(r.status, 0, r.stderr)
   assert.match(r.stdout, /^note: unknown format "docu"/m)
   const j = run(['checklist', 'hook', '--format', 'build', '--json'])
-  assert.equal(JSON.parse(j.stdout).cut, 0)
+  assert.equal(JSON.parse(j.stdout).batches, 1)
 })
 
 test('checklist with an unknown channel prints a note and uses no format filter', () => {
@@ -133,12 +133,35 @@ test('yt rules check names a missing id, an extra id, a repeat and a bad verdict
   const f = writeVerdicts([...ids.slice(1).map((id) => ({ id, verdict: 'pass', why: 'fine' })), { id: 'ZZ9', verdict: 'fail', why: 'x' }, { id: ids[1], verdict: 'na', why: 'x' }])
   const r = run(['check', 'hook', f], inVideo)
   assert.equal(r.status, 1)
-  assert.match(r.stdout, new RegExp(`${ids[0]} is on the hook checklist and has no entry`))
+  assert.match(r.stdout, new RegExp(`${ids[0]} \\(YouTuber (rule|note)\\) is on the hook checklist and has no entry`))
   assert.match(r.stdout, /ZZ9 is not on the hook checklist/)
   assert.match(r.stdout, new RegExp(`${ids[1]} appears more than once`))
   const bad = run(['check', 'hook', writeVerdicts([{ id: ids[0], verdict: 'maybe', why: 'x' }])], inVideo)
   assert.equal(bad.status, 1)
   assert.match(bad.stdout, /verdict/)
+})
+
+test('yt rules check needs an entry for a YouTuber note too, and says which group a missing id is in', () => {
+  const j = JSON.parse(run(['checklist', 'hook', '--json'], inVideo).stdout)
+  const note = j.noteLines[0]?.split(' ')[0]
+  assert.ok(note, 'the fixture has a weak YouTuber rule on hook')
+  const ids = j.lines.map((l) => l.split(' ')[0])
+  const r = run(['check', 'hook', writeVerdicts(ids.filter((id) => id !== note).map((id) => ({ id, verdict: 'pass', why: 'fine' })))], inVideo)
+  assert.equal(r.status, 1)
+  assert.match(r.stdout, new RegExp(`^${note} \\(YouTuber note\\) is on the hook checklist and has no entry$`, 'm'))
+  const ok = run(['check', 'hook', writeVerdicts(ids.map((id) => ({ id, verdict: id === note ? 'fail' : 'pass', why: 'fine' })))], inVideo)
+  assert.equal(ok.status, 0, ok.stdout)
+  assert.match(ok.stdout, new RegExp(`covers the hook checklist \\(${j.strictLines.length} YouTuber rules, 1 YouTuber notes, 0 our data\\)`))
+  assert.match(ok.stdout, /^YouTuber rules failed \(strict[^\n]*\n- none$/m, 'a failed note is not a strict fail')
+  assert.match(ok.stdout, new RegExp(`^- ${note}: fine`, 'm'))
+})
+
+test('yt rules checklist --batch and --all: a missing batch and a bad number exit 1', () => {
+  assert.equal(run(['checklist', 'hook', '--batch', '1'], inVideo).status, 0)
+  assert.match(run(['checklist', 'hook', '--batch', '2'], inVideo).stderr, /no batch 2: the hook checklist has 1 batch$/m)
+  assert.equal(run(['checklist', 'hook', '--batch', 'x'], inVideo).status, 1)
+  assert.equal(run(['checklist', 'hook', '--batch', '1', '--all'], inVideo).status, 1)
+  assert.equal(run(['checklist', 'hook', '--all'], inVideo).status, 0)
 })
 
 test('yt rules check exits 1 on an unknown step or missing arguments', () => {

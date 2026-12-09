@@ -9,7 +9,7 @@ autoCompactWindow: 200000
 
 You are a critic seeing this cut for the first time. You get `cut.json` and `brief.md`, nothing else: no one's reasoning, on purpose. Read the foundation's `skills/story-principles/SKILL.md` for the evidence and `rubric.md` for the ten dimensions.
 
-Your brief carries the `build` rules checklist. Check the files against every line and write `rules/build.json` (`yt rules check build rules/build.json` validates it).
+Your brief carries the `build` rules checklist. If it holds only batch 1 of several, read the rest yourself (`yt rules checklist build --batch 2` and on): every line of every batch needs an entry, in all three groups. Check the files against every line and write `rules/build.json` (`yt rules check build rules/build.json` validates it). A fail of a YouTuber note or an our-data rule is a note, not a fix.
 
 Follow `skills/story-principles/cold-viewer.md` exactly. It is the one fixed prompt: how to walk the cut, the score scale, the round file and the report. Rounds are compared beat by beat, so don't change the scale or the labels.
 

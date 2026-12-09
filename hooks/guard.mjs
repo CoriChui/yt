@@ -94,14 +94,26 @@ async function renew(input, ctx) {
   try { (await import('../tools/flow/lib/lease.mjs')).renewLease(ctx.root, String(input.session_id ?? '')) } catch {}
 }
 
+// An agent that ends a rules step without its verdict file gets one line, with or without the flow.
+async function rulesLine(input, ctx) {
+  if (ctx?.kind !== 'video') return null
+  try {
+    const [{ stoppedAgent }, { rulesStopLine }] = await Promise.all([import('../tools/flow/lib/agent-files.mjs'), import('../tools/rules/lib/agent-rules.mjs')])
+    return rulesStopLine(ctx.root, stoppedAgent(input))
+  } catch {
+    return null
+  }
+}
+
 async function flowOnly(input, ctx) {
+  if (event === 'agent-stop') {
+    const lines = [ctx?.config?.flow ? await flow((m) => m.flowAgentStop(ctx, input), null) : null, await rulesLine(input, ctx)].filter(Boolean)
+    if (lines.length) process.stdout.write(JSON.stringify({ systemMessage: lines.join('\n') }))
+    return
+  }
   if (!ctx?.config?.flow) return
   if (event === 'stop') return stop(input, ctx)
   if (event === 'pre-agent') note('PreToolUse', await flow((m) => m.flowAgentStart(ctx, input), null))
-  else if (event === 'agent-stop') {
-    const systemMessage = await flow((m) => m.flowAgentStop(ctx, input), null)
-    if (systemMessage) process.stdout.write(JSON.stringify({ systemMessage }))
-  }
 }
 
 let input = null

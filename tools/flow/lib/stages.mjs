@@ -15,7 +15,9 @@ import { approvalStatus, readSheetRecord, sheetRecordFile } from '../../storyboa
 import { beatHashes } from '../../roughcut/lib/cut-hash.mjs'
 import { motionListFor } from '../../roughcut/lib/shot-beats.mjs'
 import { pickHow, videoStyle } from '../../voice/lib/styles.mjs'
+import { JUDGE_HOW, judgmentStatus } from '../../rules/lib/judgment.mjs'
 import { flowOf } from './config.mjs'
+import { JUDGED } from './rules-check.mjs'
 import { beatsSource, lastBuild, mtime, outliersText, outputOf, readJson, readPick, readText, recordedAt, recordedPlan, sha, stampOf } from './inputs.mjs'
 
 export const TITLES = {
@@ -367,6 +369,25 @@ function applyState(stage, { state, baseline }) {
   return stage
 }
 
+/**
+ * The judge comes before the owner: a stage waiting for the owner's pick waits for the judge's scores first, and a stage
+ * whose options changed after judging (a rewrite, a re-pointed ref after recording) is stale. A stage picked before the
+ * judge existed, with no judgment at all, stays as it is; yt flow end and accept still ask for one.
+ */
+function judgedGate(id, s, c) {
+  if (!JUDGED[id] || s.broken || !['owner', 'done'].includes(s.state)) return s
+  for (const step of JUDGED[id]) {
+    const j = judgmentStatus({ root: c.root, config: c.config, step, foundationRoot: c.foundationRoot })
+    if (j.state === 'none' || (j.state === 'fresh' && !j.problems.length)) continue
+    if (s.state === 'done' && j.state !== 'stale') continue
+    const how = j.state === 'fresh' ? `the yt:judge agent for the ${step} step drops or rewrites it` : JUDGE_HOW(step)
+    return { ...s, state: j.state === 'missing' ? 'missing' : 'stale', by: 'agent', why: j.problems[0].replace(`: ${JUDGE_HOW(step)}`, ''), how, evidence: j.state === 'missing' ? s.evidence : true }
+  }
+  return s.state === 'owner' && JUDGED[id].some((step) => judgmentStatus({ root: c.root, config: c.config, step, foundationRoot: c.foundationRoot }).state === 'fresh')
+    ? { ...s, how: `${s.how ? `${s.how}; ` : ''}show every option in full with its score (yt rules judgment ${JUDGED[id].join(', ')})` }
+    : s
+}
+
 /** Every stage in order. Never throws: a file that cannot be read makes its stage the owner's, with the file named. */
 export function readStages({ root, config, state = null, baseline = null, now = Date.now(), foundationRoot = FOUNDATION_ROOT }) {
   const c = { root, config, state, now, foundationRoot, output: outputOf(root, config), stop: recordedAt(root, config), recorded: recordedPlan(root, config) }
@@ -391,7 +412,7 @@ export function readStages({ root, config, state = null, baseline = null, now = 
   return order.map((id) => {
     let s
     try {
-      s = bad[id] ? owner(bad[id], 'fix the file', { broken: true }) : READ[id]({ ...c, hash: all[id] })
+      s = bad[id] ? owner(bad[id], 'fix the file', { broken: true }) : judgedGate(id, READ[id]({ ...c, hash: all[id] }), c)
     } catch (e) {
       s = owner(e.message, 'fix the file', { broken: true })
     }

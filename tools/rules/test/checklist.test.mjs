@@ -1,4 +1,4 @@
-// Checklists: dedupe, the cap, what is cut first, missing concepts and format notes.
+// Checklists: dedupe, the three groups, batches under the cap, missing concepts and format notes.
 import assert from 'node:assert/strict'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
@@ -37,27 +37,50 @@ test('checklist line is id, short, grade and tier', () => {
   assert.ok(r.text.includes('HK7 '), 'voice-style stays on a step that is not script')
 })
 
-test('checklist stays under the cap and says how many were cut', () => {
+test('checklist keeps every line and splits the text into batches under the cap', () => {
   const list = Array.from({ length: 80 }, (_, i) => make(`AA${i + 1}`, 'a', 'Toppy', 'B'))
-  const r = checklist(fake(list, { cap: 6000, steps: { s: ['a'] } }), 's')
-  assert.ok(r.text.length <= 6000, String(r.text.length))
-  assert.ok(r.cut > 0)
-  const last = r.text.split('\n').at(-1)
-  assert.match(last, /^\d+ more in the bank \(weaker tier or grade\): yt rules list a$/)
-  assert.equal(r.lines.length + r.cut, 80)
+  const b = fake(list, { cap: 6000, steps: { s: ['a'] } })
+  const r = checklist(b, 's')
+  assert.equal(r.lines.length, 80, 'no line is lost to the cap')
+  assert.ok(r.batches > 1, String(r.batches))
+  const seen = []
+  for (let k = 1; k <= r.batches; k++) {
+    const part = checklist(b, 's', { batch: k })
+    assert.ok(part.text.length <= 6000, `batch ${k}: ${part.text.length}`)
+    assert.equal(part.text.split('\n')[1], 'YouTuber rules (strict: fix a fail, or the owner waives it):', 'each batch names its group')
+    const last = part.text.split('\n').at(-1)
+    assert.match(last, new RegExp(`^batch ${k} of ${r.batches}: every line in every batch needs an entry in rules/s.json; ${k < r.batches ? `next: yt rules checklist s --batch ${k + 1}` : 'this is the last batch'}$`))
+    seen.push(...part.text.split('\n').filter((l) => l.startsWith('AA')).map((l) => l.split(' ')[0]))
+  }
+  assert.deepEqual(seen, r.lines.map((l) => l.split(' ')[0]), 'the batches together hold every line once, in order')
+  assert.throws(() => checklist(b, 's', { batch: r.batches + 1 }), /no batch/)
+  const all = checklist(b, 's', { cap: Infinity })
+  assert.equal(all.batches, 1)
+  assert.equal(all.text.split('\n').filter((l) => l.startsWith('AA')).length, 80)
 })
 
-test('checklist keeps the strongest when it cuts', () => {
+test('checklist puts the strongest first and the weak YouTuber rules in the notes group', () => {
   const list = [
     make('AA1', 'a', 'Randy', 'C', { ourData: { verdict: 'supported', note: 'n', source: 's', date: '2026-12-01' } }),
     make('AA2', 'a', 'Staffer', 'A'),
     make('AA3', 'a', 'Toppy', 'B'),
+    make('AA4', 'a', 'Randy', 'C'),
+    make('AA5', 'a', 'Nobody', 'D'),
   ]
-  const r = checklist(fake(list, { steps: { s: ['a'] } }), 's', { cap: 257 })
-  assert.deepEqual(r.lines.map((l) => l.split(' ')[0]), ['AA2'])
-  assert.equal(r.cut, 2)
-  const wider = checklist(fake(list, { steps: { s: ['a'] } }), 's', { cap: 312 })
-  assert.deepEqual(wider.lines.map((l) => l.split(' ')[0]), ['AA2', 'AA3'])
+  const r = checklist(fake(list, { steps: { s: ['a'] } }), 's')
+  assert.deepEqual(r.strictLines.map((l) => l.split(' ')[0]), ['AA2', 'AA3', 'AA1'])
+  assert.deepEqual(r.noteLines.map((l) => l.split(' ')[0]), ['AA4', 'AA5'])
+  assert.deepEqual(r.lines.map((l) => l.split(' ')[0]), ['AA2', 'AA3', 'AA1', 'AA4', 'AA5'])
+  const text = r.text.split('\n')
+  const at = text.indexOf('YouTuber notes (weaker tier or grade: judged, a fail is a note):')
+  assert.ok(at > 0, r.text)
+  assert.deepEqual(text.slice(at + 1).map((l) => l.split(' ')[0]), ['AA4', 'AA5'])
+})
+
+test('inactive rules stay off every group', () => {
+  const list = ['rejected', 'testing', 'merged'].map((status, i) => make(`AA${i + 1}`, 'a', 'Randy', 'C', { status }))
+  const r = checklist(fake([...list, make('AA9', 'a', 'Randy', 'C')], { steps: { s: ['a'] } }), 's')
+  assert.deepEqual(r.lines.map((l) => l.split(' ')[0]), ['AA9'])
 })
 
 test('checklist names a missing concept and still prints the rest', () => {
@@ -88,12 +111,12 @@ test('checklist on an unknown step throws with the known steps', () => {
   assert.throws(() => checklist(bank, 'nope'), /unknown step "nope".*hook/)
 })
 
-test('the first line says how many of the lines are shown and for which format', () => {
+test('the first line says how many lines, for which format, and the count per group', () => {
   const list = Array.from({ length: 80 }, (_, i) => make(`AA${i + 1}`, 'a', 'Toppy', 'B'))
   const r = checklist(fake(list, { steps: { s: ['a'] } }), 's')
-  assert.equal(r.text.split('\n')[0], `s: ${r.lines.length} of 80 lines for all formats`)
+  assert.equal(r.text.split('\n')[0], `s: 80 lines for all formats (80 strict, 0 notes, 0 our data), batch 1 of ${r.batches}`)
   const f = checklist(fake([make('AA1', 'a', 'Toppy', 'B')], { steps: { s: ['a'] } }), 's', { format: 'build' })
-  assert.equal(f.text.split('\n')[0], 's: 1 of 1 lines for build')
+  assert.equal(f.text.split('\n')[0], 's: 1 lines for build (1 strict, 0 notes, 0 our data)')
 })
 
 const adapt = (how) => ({ build: { fit: 'adapt', how }, commentary: { fit: 'yes' }, character: { fit: 'no' } })
@@ -107,17 +130,18 @@ test('a known format adds the how of an adapt fit, cut to 14 words', () => {
   assert.ok(!checklist(b, 's').lines[0].includes('build:'))
 })
 
-test('the added how counts against the cap', () => {
+test('the added how counts against the cap of a batch', () => {
   const how = 'word '.repeat(14).trim()
   const list = Array.from({ length: 80 }, (_, i) => make(`AA${i + 1}`, 'a', 'Toppy', 'B', { formats: adapt(how) }))
   const b = fake(list, { steps: { s: ['a'] } })
   const plain = checklist(b, 's')
   const withHow = checklist(b, 's', { format: 'build' })
   assert.ok(withHow.text.length <= 6000, String(withHow.text.length))
-  assert.ok(withHow.lines.length < plain.lines.length)
+  assert.ok(withHow.batches > plain.batches, `${withHow.batches} vs ${plain.batches}`)
+  assert.equal(withHow.lines.length, 80)
 })
 
-test('checklist splits YouTuber rules from our data and never cuts our data', () => {
+test('checklist splits YouTuber rules from our data and never cuts a line', () => {
   const list = [
     make('AA1', 'a', 'Staffer', 'A'),
     make('AA2', 'a', 'Toppy', 'B'),
@@ -131,9 +155,9 @@ test('checklist splits YouTuber rules from our data and never cuts our data', ()
   assert.equal(text[at + 1], 'AA3 Short AA3 word word word word word word word word word word (our data: build 1.9x, p 0.013)')
   assert.deepEqual(r.studyLines.map((l) => l.split(' ')[0]), ['AA3'])
   assert.deepEqual(r.lines.map((l) => l.split(' ')[0]), ['AA1', 'AA2', 'AA3'])
-  const tight = checklist(fake(list, { steps: { s: ['a'] } }), 's', { cap: 260 })
-  assert.deepEqual(tight.studyLines.map((l) => l.split(' ')[0]), ['AA3'], 'our data stays when the cap cuts')
-  assert.ok(tight.cut >= 1, tight.text)
+  const tight = checklist(fake(list, { steps: { s: ['a'] } }), 's', { cap: 400 })
+  assert.ok(tight.batches > 1, tight.text)
+  assert.deepEqual(tight.lines.map((l) => l.split(' ')[0]), ['AA1', 'AA2', 'AA3'], 'a small cap makes more batches, never fewer lines')
 })
 
 test('a study rule reaches the checklist with no creator source, but not for a format it does not fit', () => {

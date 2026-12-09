@@ -20,8 +20,10 @@ for (const [step, paths] of Object.entries(steps.docs)) {
       const text = read(p)
       assert.ok(text.includes(`Run \`yt rules checklist ${step}\` in the video folder.`), `${p} lacks the ${step} step`)
       assert.ok(text.includes(`Write \`rules/${step}.json\``), `${p} lacks the verdict file`)
-      assert.ok(text.includes(`End the report with \`yt rules summary ${step}\`: what failed, in two groups.`), `${p} lacks the summary line`)
+      assert.ok(text.includes(`End the report with \`yt rules summary ${step}\`: what failed, in three groups.`), `${p} lacks the summary line`)
       assert.ok(text.includes('A failed YouTuber rule gets fixed, or the owner waives it'), `${p} lacks the strict group`)
+      assert.ok(text.includes('A failed YouTuber note or our-data rule is a note.'), `${p} lacks the notes group`)
+      assert.ok(text.includes('`--batch 2`'), `${p} lacks the batches`)
       assert.deepEqual(findEmDashes(text.slice(text.indexOf('yt rules checklist') - 50, text.indexOf('yt rules checklist') + 600)), [])
     })
   }
@@ -45,6 +47,7 @@ for (const [p, step] of Object.entries(AGENT_DOCS)) {
   test(`${p} says its brief carries the ${step} checklist`, () => {
     const text = read(p)
     assert.match(text, new RegExp(`checklist.*rules/${step}\\.json`))
+    assert.match(text, /every line of every batch needs an entry, in all three groups/)
   })
 }
 
@@ -57,5 +60,5 @@ test('the how-to exists and is plain', () => {
   const text = read('docs/how-to/check-a-video-against-the-rules.md')
   assert.deepEqual(findEmDashes(text), [])
   assert.deepEqual(findBannedWord(text), [])
-  for (const w of ['yt rules checklist', 'yt rules show', 'yt rules check', 'yt rules summary', 'YouTuber rules', 'Our data', 'waived', 'more in the bank']) assert.ok(text.includes(w), w)
+  for (const w of ['yt rules checklist', 'yt rules show', 'yt rules check', 'yt rules summary', 'YouTuber rules', 'YouTuber notes', 'Our data', 'waived', '--batch 2', '--all']) assert.ok(text.includes(w), w)
 })

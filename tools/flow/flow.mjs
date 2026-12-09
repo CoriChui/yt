@@ -16,13 +16,14 @@ import { leaseHolder } from './lib/lease.mjs'
 import { overCap, runSpent, totalsOf, transcriptsOf, units } from './lib/spend.mjs'
 import { boundaryAt, endRun, ensureBaseline, isStage, newestHandoff, noteSpent, readState, startRun, writeState } from './lib/state.mjs'
 import { nextStep, ORDER, readStages, RETRY_ONLY } from './lib/stages.mjs'
-import { rulesWarnings } from './lib/rules-check.mjs'
+import { rulesWarnings, stageBlockers } from './lib/rules-check.mjs'
 import { flowText } from './lib/text.mjs'
+import { RULES_DIR } from '../rules/lib/bank.mjs'
 
 const USAGE = 'usage: yt flow [--json] | start <stage> | end <stage> [--failed "<why>"] | pause "<the owner\'s words>" | resume ["<the owner\'s words>"] | accept <stage> "<the owner\'s words>"'
 const NO_ACCEPT = new Set(['storyboard', 'build'])
 
-export function main(argv, { cwd = process.cwd(), env = process.env, log = console.log, now = Date.now() } = {}) {
+export function main(argv, { cwd = process.cwd(), env = process.env, log = console.log, now = Date.now(), rulesDir = RULES_DIR } = {}) {
   const fail = (msg, code = 1) => Object.assign(new Error(msg), { exit: code })
   const root = resolveProjectRoot({ cwd, env })
   if (!root) throw fail('run it in a video folder (no video.json found)')
@@ -62,7 +63,7 @@ export function main(argv, { cwd = process.cwd(), env = process.env, log = conso
     if (sub) log(JSON.stringify({ on: true, root, paused: state.paused, spent: totals, over, boundary: boundary?.id ?? null, next: nextStep(stages), beats, stages }, null, 2))
     else {
       log(flowText(stages, { baseline, paused: state.paused, over, boundary, max: 6000 }))
-      for (const w of rulesWarnings({ root, stages })) log(w)
+      for (const w of rulesWarnings({ root, stages, rulesDir })) log(w)
       log(`spent by the flow: ${units(totals.between)} of ${units(flow.cap.between)} since the owner's last message, ${units(totals.video)} of ${units(flow.cap.video)} on this video`)
     }
     return 0
@@ -85,6 +86,9 @@ export function main(argv, { cwd = process.cwd(), env = process.env, log = conso
     stageOf(rest[0])
     // judged by its files, not by an older mismatch or failure
     const stage = readStages({ root, config, state: { ...state, mismatch: {}, runs: state.runs.filter((r) => r.stage !== rest[0] || r.ok) }, baseline, now }).find((s) => s.id === rest[0])
+    // a stage that reads as done is accepted by this end: its rules check and the judge's scores must stand first
+    const blockers = rest[1] === '--failed' || stage.state !== 'done' ? [] : stageBlockers({ root, config, stageId: stage.id, rulesDir })
+    if (blockers.length) throw fail(`${stage.title} is not ended: ${blockers.join('; ')}`)
     let r
     const ended = writeState(root, (s) => { r = endRun(s, stage, { failed: rest[2]?.trim() ?? null, session, now }) })
     if (r.error) throw fail(r.error)
@@ -116,6 +120,8 @@ export function main(argv, { cwd = process.cwd(), env = process.env, log = conso
     if (NO_ACCEPT.has(stage.id)) throw fail(`${stage.title} has its own yes; it is not accepted here`)
     if (!['failed', 'stale'].includes(stage.state)) throw fail(`${stage.title} is ${stage.state}; only a failed or stale stage is accepted`)
     if (RETRY_ONLY.has(stage.id) && stage.state === 'stale') throw fail(`${stage.title} is stale: run it again`)
+    const blockers = stageBlockers({ root, config, stageId: stage.id, rulesDir })
+    if (blockers.length) throw fail(`${stage.title} is not accepted: ${blockers.join('; ')}`)
     writeState(root, (s) => {
       s.accepted[stage.id] = { hash: stage.hash, words: rest[1].trim(), at: new Date(now).toISOString() }
       delete s.mismatch[stage.id]
