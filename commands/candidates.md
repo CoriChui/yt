@@ -1,6 +1,6 @@
 ---
 name: candidates
-description: Draft 10 title candidates and 3 thumbnail ideas for this video from the owner's hook pick, check them, show all 13 in full and record the owner's pick. Run it right after the hook pick, before recording. After recording, run it again to mark candidates whose planned moments never happened.
+description: Draft 10 title candidates and 3 thumbnail ideas for this video from the owner's hook pick, check them, have the judge score them cold, show all 13 in full with their scores and record the owner's pick. Run it right after the hook pick, before recording. After recording, run it again to mark candidates whose planned moments never happened.
 argument-hint: "[after]"
 disable-model-invocation: true
 ---
@@ -11,7 +11,9 @@ Mode: $ARGUMENTS
 
 Run this in a video folder (one with `video.json`). Use after mode when the owner says "after" or when `moments/moments.json` exists and recording is done. Otherwise use the default mode. Say which mode in one line before starting.
 
-The packaging is decided before the build. The tools never write a title; you write the candidates, `yt packaging candidates` checks them, and the owner picks. The details are in `$(yt root)/docs/how-to/write-packaging-candidates.md`. Read the Packaging section of `$(yt root)/skills/story-principles/creator-rules.md` too.
+The packaging is decided before the build. The tools never write a title; you write the candidates, `yt packaging candidates` checks them, the judge agent scores them cold, and the owner picks from the scored set. The details are in `$(yt root)/docs/how-to/write-packaging-candidates.md`. Read the Packaging section of `$(yt root)/skills/story-principles/creator-rules.md` too.
+
+Run `yt rules checklist packaging` in the video folder. It prints every rule, in batches when the list is long: read each batch (`--batch 2` and on, or `--all`) and check the video's own files against every line; read a line's detail with `yt rules show <id>` only when you need it. Write `rules/packaging.json` (one entry per id: pass, fail, na or waived, the reason, a timeline time where it applies). End the report with `yt rules summary packaging`: what failed, in three groups. A failed YouTuber rule gets fixed, or the owner waives it in their words (verdict waived). A failed YouTuber note or our-data rule is a note. The judge (step 5) reads the same checklist cold and writes `rules/packaging.json` again from its own reading; its file is the one that counts.
 
 ## Before recording
 
@@ -23,15 +25,18 @@ The packaging is decided before the build. The tools never write a title; you wr
    - `rulesApplied`: the Packaging rule ids from the section you just read that the candidates were written against (for example R10, R43 and R123). `yt packaging candidates` refuses a file without them and prints the section.
    - `pick`: `null`.
    Never invent an event, a number or a quote. Every candidate points at something that will really be on screen.
-4. Run `yt packaging candidates` (add `--fixture <pitch.json>` when the pitch came from a file). Fix every problem it prints without inventing a ref. It never writes the file.
-5. Show the owner all 13 in the chat, in full: the 10 titles with their angle, and the 3 thumbnail ideas with their moment and words. Never ask for an id the owner has not seen. Put your one pick first with its one reason, then the rest. Wait for the owner's choice.
-6. Write the owner's choice into `pick` as `{ "title": <number>, "thumbnail": <number>, "words": "<the owner's words>", "date": "YYYY-MM-DD" }`. The numbers are the ones the check prints (they start at 1). Only the owner's words go in `words`; never pick for them. Run `yt packaging candidates` again and show that it passes.
+4. Run `yt packaging candidates` (add `--fixture <pitch.json>` when the pitch came from a file). Fix every problem it prints without inventing a ref, except "the packaging options are not judged": step 5 settles that one. It never writes the file.
+5. Start the `yt:judge` agent with the video folder and the step `packaging`, and nothing of your reasoning. It scores every title and thumbnail 0 to 10 against every line of the checklist (all batches, all three groups) and `skills/story-principles`, lists strict YouTuber-rule fails and notes on the YouTuber notes and Our data, rewrites a failing candidate in `packaging/candidates.json` when a true version exists or drops it, scores the best 3 title and thumbnail pairs, and writes `judge/packaging.json` and `rules/packaging.json`, stamped with `yt rules judgment packaging --stamp`. This is not an owner gate: do it without asking.
+6. Run `yt packaging candidates` again. It prints each candidate with its score, its fails and notes, and the best pairs, and fails while the set is not judged or was changed after judging. Fix what it prints; a change to any candidate (yours, or one the owner asks for) means the judge again before the owner sees it.
+7. Show the owner all 13 in the chat, in full, each with its score: the 10 titles with their angle, and the 3 thumbnail ideas with their moment and words, a dropped one with the rule it broke, a rewritten one with what it was. Then the judge's best pairs. Never ask for an id the owner has not seen. Wait for the owner's choice.
+8. Write the owner's choice into `pick` as `{ "title": <number>, "thumbnail": <number>, "words": "<the owner's words>", "date": "YYYY-MM-DD" }`. The numbers are the ones the check prints (they start at 1). Only the owner's words go in `words`; never pick for them. A dropped candidate can't be picked. Run `yt packaging candidates` again and show that it passes.
 
 ## After recording
 
 1. `moments/moments.json` must exist and be current. If it is missing or older than the last recording stop, start the moments-miner agent (see `skills/moments/SKILL.md`), then go on. Running the miner is not an owner gate.
 2. Re-point each `planned:` ref at the `moment:<id>` that really shows it, where one does. Leave it as it is when no moment shows it. Never stretch a moment to fit.
-3. Run `yt packaging candidates --after`. A candidate with a `planned:` ref left is marked stale: it stays in the file, shows as stale and can never be picked. Tell the owner plainly if their pick went stale, and ask again; do not choose for them.
-4. The final title in `packaging/upload.json` must be one of the candidate titles (`/yt:packaging` checks it). A new title is added to the list first and passes the same checks.
+3. The re-pointed refs changed the set, so the judgment is stale. Start the `yt:judge` agent again (step `packaging`), as in step 5 above: the scores must hold for what was really filmed.
+4. Run `yt packaging candidates --after`. A candidate with a `planned:` ref left is marked stale: it stays in the file, shows as stale and can never be picked. Tell the owner plainly if their pick went stale or was dropped, and ask again with every candidate and its score; do not choose for them.
+5. The final title in `packaging/upload.json` must be one of the candidate titles (`/yt:packaging` checks it). A new title is added to the list first, passes the same checks and is judged before the owner sees it.
 
 `moments/` quotes transcripts and is never committed. Do not copy moment text into `packaging/candidates.json`.

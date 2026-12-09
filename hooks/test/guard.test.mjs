@@ -50,10 +50,10 @@ test('guard answers in under 150 ms outside video folders', () => {
   assert.ok(guardMs < 150 || guardMs - nodeMs < 110, `guard ${Math.round(guardMs)} ms, bare node ${Math.round(nodeMs)} ms`)
 })
 
-test('in a video folder an upload is denied with the runtime decision format', () => {
+test('in a video folder a denied publish command uses the runtime decision format', () => {
   const dir = mkdtempSync(join(tmpdir(), 'yt-video-'))
   writeFileSync(join(dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, paths: { output: join(dir, 'out') } }))
-  const r = run('pre-bash', { cwd: dir, tool_input: { command: 'curl -T a.mp4 https://www.googleapis.com/upload/youtube/v3/videos' } })
+  const r = run('pre-bash', { cwd: dir, tool_input: { command: 'butler push build user/game:mac' } })
   assert.equal(r.status, 0)
   const out = JSON.parse(r.stdout)
   assert.equal(out.hookSpecificOutput.hookEventName, 'PreToolUse')
@@ -286,7 +286,7 @@ test('a wrong-typed key is dropped alone, the rest of video.json stays', () => {
 
 test('bad JSON still falls back to the defaults and says so', () => {
   const dir = videoWith('{ not json')
-  const upload = 'curl -T a.mp4 https://www.googleapis.com/upload/youtube/v3/videos'
+  const upload = 'butler push build user/game:mac'
   assert.equal(decision(run('pre-bash', { cwd: dir, tool_input: { command: upload } })), 'deny')
   assert.match(run('session-start', { cwd: dir }).stdout, /not valid JSON.*defaults used/)
 })

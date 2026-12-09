@@ -1,0 +1,37 @@
+[
+  {
+    "id": "TH1",
+    "concept": "thumbnails",
+    "rule": "Rule TH1.",
+    "short": "Short TH1.",
+    "detail": "Detail.",
+    "sources": [
+      {
+        "video": "v2",
+        "speaker": "Staffer",
+        "at": "2:00"
+      }
+    ],
+    "evidence": "C",
+    "formats": {
+      "build": {
+        "fit": "yes"
+      },
+      "commentary": {
+        "fit": "yes"
+      },
+      "character": {
+        "fit": "yes"
+      }
+    },
+    "status": "active",
+    "related": [],
+    "checkable": "judge",
+    "stage": "Packaging",
+    "verdict": "ADOPT",
+    "why": {
+      "text": "Why TH1 holds.",
+      "basis": "creator"
+    }
+  }
+]

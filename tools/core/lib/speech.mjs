@@ -62,7 +62,7 @@ export function repeatedOpeners(texts) {
 export const spokenSeconds = (words, opening) => Math.round((words * 60) / opening.hookWpmMax)
 
 /**
- * The warnings for one opening text: [{ id, detail }]. ids: greeting, subscribe, in-this-video, sponsor, long-opening.
+ * The warnings for one opening text: [{ id, detail }]. ids: greeting, subscribe, in-this-video, recap, negative, sponsor, long-opening.
  * Every one is a warning. None refuses anything; the caller shows them and goes on. The owner's own words are the model,
  * so nothing here judges how the text sounds: no question, reaction-word or word-count checks.
  */
@@ -77,6 +77,10 @@ export function openingProblems(text, opening) {
   if (s.length) out.push({ id: 'subscribe', detail: `subscribe ask "${s[0]}" in the first ${opening.windowSec} s; it can wait until later` })
   const i = hits(t, opening.introPhrases)
   if (i.length) out.push({ id: 'in-this-video', detail: `"${i[0]}" in the first ${opening.windowSec} s; say what is on screen instead` })
+  const r = hits(t, opening.recapPhrases)
+  if (r.length) out.push({ id: 'recap', detail: `recap "${r[0]}" in the first ${opening.windowSec} s; a stranger has not seen it, open on this episode's result` })
+  const n = hits(t, opening.negativeWords)
+  if (n.length) out.push({ id: 'negative', detail: `"${n[0]}" in the first ${opening.windowSec} s runs down what the viewer is about to watch; show the new thing first` })
   const sp = hits(t, opening.sponsorPhrases)
   if (sp.length) out.push({ id: 'sponsor', detail: `sponsor mention "${sp[0]}" in the first ${opening.windowSec} s; it can wait until later` })
   if (opening.longSec) {

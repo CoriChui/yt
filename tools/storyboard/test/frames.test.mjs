@@ -112,6 +112,16 @@ test('a beat whose middle runs past the end of its source takes the last frame a
   assert.match(tile.note, /the beat runs past the end of its source/)
 })
 
+test('a still image source gives its one frame, whatever the beat time', { skip }, () => {
+  const w = world()
+  const png = join(w.dir, 'still.png')
+  spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=320x180', '-frames:v', '1', png])
+  const cut = { name: 'c', fps: 30, media: { S: png }, beats: [{ label: 'Still', src: 'S', in: 0, dur: 3, evidence: 'illustration' }] }
+  const [tile] = extractFrames(planFrames(cut, { config: w.config }), { dir: join(w.out, 'f') })
+  assert.ok(tile.image && existsSync(tile.image), tile.note)
+  assert.equal(tile.note, undefined)
+})
+
 test('a push-in beat with no current focus render shows its source frame, marked', { skip }, () => {
   const w = world()
   const cut = { ...w.cut, beats: [{ label: 'Zoom', src: 'A', in: 4, dur: 2, fx: { zoom: true, target: 'x' }, evidence: 'footage' }] }

@@ -6,10 +6,22 @@ import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 
 import { runtimeName } from '../../core/lib/foundation.mjs'
+import { RULES_DIR, loadBank } from '../../rules/lib/bank.mjs'
+import { checklist } from '../../rules/lib/checklist.mjs'
+import { videoContext } from '../../rules/lib/context.mjs'
 import { readState, writeState } from '../lib/state.mjs'
 import { folder } from './lib/folder.mjs'
 
 const CLI = fileURLToPath(new URL('../flow.mjs', import.meta.url))
+const RULES = fileURLToPath(new URL('../../rules/rules.mjs', import.meta.url))
+
+/** A rules/<step>.json with every checklist id passing, from the real bank; returns the ids. */
+function passRules(f, step) {
+  const bank = loadBank(RULES_DIR)
+  const ids = checklist(bank, step, videoContext(bank, [], { root: f.root })).lines.map((l) => l.split(' ')[0])
+  f.put(`rules/${step}.json`, ids.map((id) => ({ id, verdict: 'pass', why: 'x' })))
+  return ids
+}
 const video = (t, flow = {}, files = {}) => {
   const f = folder(t, { files })
   f.put('video.json', { slug: 'x', title: 'X', pitch: { id: '5a3c9e21' }, paths: { output: f.output }, ...(flow === null ? {} : { flow }) })
@@ -38,7 +50,7 @@ test('the list names the next step, and --json carries every stage', (t) => {
   assert.equal(r.status, 0, r.stderr)
   assert.match(r.stdout, /^Flow: next is /)
   const j = JSON.parse(f.yt('--json').stdout)
-  assert.equal(j.stages.length, 15)
+  assert.equal(j.stages.length, 16)
   assert.equal(j.next.id, 'hook')
 })
 
@@ -73,8 +85,35 @@ test('the owner can take another failed stage as it is', (t) => {
   const f = video(t)
   for (let i = 0; i < 2; i++) { f.yt('start', 'hook'); f.yt('end', 'hook', '--failed', 'no data') }
   assert.equal(f.state('hook').state, 'failed')
+  // accepting a stage needs its rules check first
+  const refused = f.yt('accept', 'hook', 'leave it')
+  assert.equal(refused.status, 1)
+  assert.match(refused.stderr, /hook is not accepted: rules check missing for hook/)
+  passRules(f, 'hook')
   assert.equal(f.yt('accept', 'hook', 'leave it').status, 0)
   assert.equal(f.state('hook').state, 'done')
+})
+
+test('end of a done stage needs its rules check current, every YouTuber fail waived in the owner\'s words, and the options judged', (t) => {
+  const f = video(t, {}, { 'hook/candidates.json': { candidates: [{ id: 'a', sentence: 's', facts: [] }] }, 'hook/candidates.md': 'x' })
+  f.yt('resume', 'go')
+  f.put('hook/pick.json', { id: 'a', family: 'f', sentence: 's', words: 'that one', at: '2026-12-09T10:00:00Z' })
+  f.yt('start', 'hook')
+  let r = f.yt('end', 'hook')
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /hook is not ended: rules check missing for hook.*the hook options are not judged/)
+  const ids = passRules(f, 'hook')
+  f.put('rules/hook.json', ids.map((id, k) => ({ id, verdict: k ? 'pass' : 'waived', why: 'owner said fine' })))
+  assert.match(f.yt('end', 'hook').stderr, /waived for hook without the owner's words in quotes/)
+  f.put('rules/hook.json', ids.map((id, k) => ({ id, verdict: k ? 'pass' : 'waived', why: 'owner, 2026-12-09: "fine for this one"' })))
+  f.put('judge/hook.json', { step: 'hook', judge: { model: 'm', at: '2026-12-09T10:00:00Z' }, options: [{ id: 'a', score: 7, verdict: 'keep', fails: [], notes: [], why: 'clear' }] })
+  assert.match(f.yt('end', 'hook').stderr, /not stamped/)
+  assert.equal(spawnSync(process.execPath, [RULES, 'judgment', 'hook', '--stamp'], { cwd: f.root, encoding: 'utf8', env: { ...process.env, HOME: f.base } }).status, 0)
+  r = f.yt('end', 'hook')
+  assert.equal(r.status, 0, r.stderr)
+  // --failed is never held back: a failed run is on the record either way
+  assert.equal(f.yt('end', 'brief', '--failed', 'no record').status, 1)
+  assert.doesNotMatch(f.yt('end', 'brief', '--failed', 'no record').stderr, /rules check/)
 })
 
 test('a run of another session: not started again while it is about, and never ended here', (t) => {
@@ -132,4 +171,15 @@ test('an unknown stage and a broken state file are named', (t) => {
   const r = f.yt()
   assert.equal(r.status, 1)
   assert.match(r.stderr, /state\.json/)
+})
+
+test('the voice draft can\'t start before a voice style is picked', (t) => {
+  const f = video(t, {}, { 'cut.json': { beats: [{ scene: 'A', label: 'one', placeholder: 4 }] } })
+  f.yt('resume', 'go')
+  const r = f.yt('start', 'draft')
+  assert.equal(r.status, 1)
+  // the judge scores the styles before the owner sees them
+  assert.match(r.stderr, /pick a voice style first: the style options are not judged\. the yt:judge agent for the style step/)
+  f.put('video.json', { ...f.read('video.json'), voice: { style: 'building-games' } })
+  assert.equal(f.yt('start', 'draft').status, 0)
 })

@@ -124,6 +124,8 @@ const stamp = (source) => {
 }
 const keyOf = (source, t, width) => crypto.createHash('sha1').update(JSON.stringify([...stamp(source), t, width])).digest('hex').slice(0, 16)
 
+const STILL = /\.(png|jpe?g|webp|tiff?|bmp)$/i
+
 // source durations, by path, size and mtime: one ffprobe per file per run
 const durations = new Map()
 function durationOf(source, run) {
@@ -156,14 +158,17 @@ export function extractFrames(plan, { dir, width = 640, run = (cmd, args) => spa
       return { ...p, image: out }
     }
     let { t, note } = p
-    const len = durationOf(p.source, run)
+    // a still image is one frame: a seek past it gives nothing, so take it whole
+    const still = STILL.test(p.source)
+    if (still) t = 0
+    const len = still ? null : durationOf(p.source, run)
     if (len !== null && t > len - 0.1) {
       t = Math.max(0, len - 0.1)
       note = `${note ? `${note}; ` : ''}the beat runs past the end of its source`
     }
     const out = join(dir, `${keyOf(p.source, t, width)}.jpg`)
     if (!existsSync(out)) {
-      const r = run('ffmpeg', ['-v', 'error', '-y', '-ss', String(t), '-i', p.source, '-frames:v', '1', '-vf', `scale=${width}:-2`, '-q:v', '4', '-update', '1', out])
+      const r = run('ffmpeg', ['-v', 'error', '-y', ...(still ? [] : ['-ss', String(t)]), '-i', p.source, '-frames:v', '1', '-vf', `scale=${width}:-2`, '-q:v', '4', '-update', '1', out])
       if (r.status !== 0 || !existsSync(out)) return { ...p, t, image: null, note: `${note ? `${note}; ` : ''}could not take a frame at ${t.toFixed(1)} s` }
     }
     return { ...p, t, image: out, ...(note ? { note } : {}) }

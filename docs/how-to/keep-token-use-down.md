@@ -20,12 +20,13 @@ The editor's memory between rounds is the cut list (its contract), `editor-notes
 
 ## The cap on helper agents
 
-A week of every project (2026-11-30 to 12-07, about $2,780 at API prices) put three quarters of the cost in transcripts that ran at 150k context or more per message. Agents were two thirds of it, and they grew from about 45k at the start to 200k to 330k, mostly from pictures: 19,100 of them, at about 1,200 to 4,900 tokens each, each one re-read with every later message. So two hooks hold in every folder, video or not, for helper agents only. A main session is never touched.
+A week of every project (2026-11-30 to 12-07, about $2,780 at API prices) put three quarters of the cost in transcripts that ran at 150k context or more per message. Agents were two thirds of it, and they grew from about 45k at the start to 200k to 330k, mostly from pictures: 19,100 of them, at about 1,200 to 4,900 tokens each, each one re-read with every later message. So two hooks hold in every folder, video or not, for helper agents. A main session is never capped or refused anything; it only gets a nudge (below).
 
 - The context cap (`hooks/lib/agent-context.mjs`, the PostToolUse hook). After each tool call it reads the agent's own transcript. At 150k it tells the agent to finish its step, write its handoff and end; at 180k it says so again. The handoff goes to `handoffs/<working folder>/agents/<agent type>-<id>.md` in the agent runtime's user folder. Every yt agent has `autoCompactWindow: 200000`, so one that works on past the warning is compacted at 200k, and the hook then tells it to re-read the handoff first. When an agent reports a handoff, the lead starts a fresh agent of the same type with the task and that path.
+- The main-session nudge (the same hook, owner 2026-12-08). On 2026-12-08 the biggest single items were main sessions at about 190k to 200k context per message (a quarter to a third of their project's day). At 150k, and once per 50k after that, the main session is told: don't stop the task; at the next stop tell the owner in one line, write a handoff to `handoffs/<working folder>/` and suggest a clear. A clear or a compaction under 150k starts the marks again.
 - Big pictures (`hooks/lib/image-gate.mjs`, a PreToolUse hook on Read). A PNG, JPEG or WebP with more pixels than a 1280x720 frame is refused, with the `sips -Z` line that makes a smaller copy. A wide strip of small frames is cheap and goes through. For a detail, crop it; for several frames, read one contact sheet.
 
-The numbers (150k, 180k, 200k, 1280x720) are at the top of those two files. `yt install` writes the hooks; run it again after a change to `tools/install/lib/render.mjs`.
+The numbers (150k, 180k, 200k, the main session's 150k and 50k steps, 1280x720) are at the top of those two files. `yt install` writes the hooks; run it again after a change to `tools/install/lib/render.mjs`.
 
 ## Measure
 

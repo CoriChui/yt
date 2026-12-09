@@ -19,6 +19,15 @@ CREATE TABLE IF NOT EXISTS snapshots (
   video_id TEXT, at TEXT, views INTEGER, likes INTEGER, comments INTEGER,
   PRIMARY KEY(video_id, at)
 );
+-- One row each time a tracked video's title or thumbnail changed. prev_at is the last snapshot before the change was seen, so the
+-- change happened between prev_at and at. Written only on a change (src/yt/packaging.ts).
+CREATE TABLE IF NOT EXISTS packaging_changes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, video_id TEXT, at TEXT, prev_at TEXT,
+  kind TEXT CHECK(kind IN ('title','thumbnail','both')),
+  old_title TEXT, new_title TEXT, old_thumb_url TEXT, new_thumb_url TEXT,
+  old_thumb_hash TEXT, new_thumb_hash TEXT, thumb_distance INTEGER
+);
+CREATE INDEX IF NOT EXISTS packaging_changes_video ON packaging_changes(video_id, at);
 CREATE TABLE IF NOT EXISTS signals (
   id TEXT PRIMARY KEY, source TEXT, url TEXT, title TEXT, score REAL, tier TEXT,
   first_seen TEXT, last_seen TEXT
@@ -94,6 +103,10 @@ const ADDED_COLUMNS: Array<[table: string, column: string, type: string]> = [
   ['quota_log', 'source', 'TEXT'],
   // the channel behind a sweep breakout, so it can join the channel network
   ['sweep_breakouts', 'channel_id', 'TEXT'],
+  // the thumbnail as last seen: its url, a perceptual hash (16 hex) and when it was last downloaded and hashed
+  ['videos', 'thumb_url', 'TEXT'],
+  ['videos', 'thumb_hash', 'TEXT'],
+  ['videos', 'thumb_checked_at', 'TEXT'],
 ];
 
 /** The channels table on a database made before the network origin: its CHECK refuses 'network'. */

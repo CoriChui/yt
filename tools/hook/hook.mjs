@@ -9,6 +9,7 @@ import { join, resolve } from 'node:path'
 import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
 import { citeProblem, ruleSection } from '../core/lib/creator-rules.mjs'
 import { validate } from '../core/lib/validate.mjs'
+import { judgmentStatus, pickProblem } from '../rules/lib/judgment.mjs'
 import { freeOpening, isFree, readFreeMap } from '../core/lib/free-voice.mjs'
 import { openingProblems } from '../core/lib/speech.mjs'
 import { factProblems, pitchRefs, scoreCandidates } from './lib/score.mjs'
@@ -112,6 +113,12 @@ function pick(args) {
   const c = doc.candidates.find(x => x.id === id)
   if (!c) fail(`no candidate ${id} in hook/candidates.json`)
   if (c.skipped) fail(`${id} is a skipped family (${c.family}), not a candidate`)
+  // the judge scores the candidates before the owner sees them: a dropped one is refused, an unjudged set is said
+  const { config } = project()
+  const judged = judgmentStatus({ root, config, step: 'hook' })
+  if (judged.dropped.has(id)) fail(`${id} was dropped by the judge (${(judged.byId.get(id)?.fails ?? []).map((f) => f.id).join(', ')}); ask the owner again`)
+  const unjudged = pickProblem(judged, id)
+  if (unjudged) console.log(`yt hook: warning: ${unjudged}`)
   const entry = { id, family: c.family, sentence: c.sentence, words, at: new Date().toISOString() }
   mkdirSync(join(root, 'hook'), { recursive: true })
   writeFileSync(file, JSON.stringify(entry, null, 2) + '\n')

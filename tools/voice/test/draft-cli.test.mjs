@@ -9,16 +9,16 @@ import { fileURLToPath } from 'node:url'
 
 const VOICE = fileURLToPath(new URL('../voice.mjs', import.meta.url))
 
-function folder({ mode = 'lines', bank = true } = {}) {
+function folder({ mode = 'lines', bank = true, style = 'agent-devlog' } = {}) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-draft-')))
   const root = path.join(dir, 'video')
   fs.mkdirSync(root)
   const put = (f, x) => fs.writeFileSync(path.join(root, f), JSON.stringify(x))
-  put('video.json', { slug: 'v', title: 'V', pitch: { id: 'p1' }, paths: { outputBase: path.join(dir, 'Movies') }, voice: { mode } })
+  put('video.json', { slug: 'v', title: 'V', pitch: { id: 'p1' }, paths: { outputBase: path.join(dir, 'Movies') }, voice: { mode, ...(style ? { style } : {}) } })
   put('cut.json', { name: 'T', fps: 60, width: 1920, height: 1080, beats: [{ scene: 'S01', label: 'a', placeholder: 10 }, { scene: 'S01', label: 'b', placeholder: 10 }] })
   put('voice-facts.json', { a: [{ id: 'f1', text: 'it broke', source: 'log' }] })
   if (bank) {
-    const f = path.join(dir, 'Movies', 'channels', 'agent-devlog', 'voice')
+    const f = style === 'building-games' ? path.join(dir, 'Movies', 'voice-styles', 'building-games') : path.join(dir, 'Movies', 'channels', 'agent-devlog', 'voice')
     fs.mkdirSync(f, { recursive: true })
     fs.writeFileSync(path.join(f, 'bank.json'), JSON.stringify([{ quote: 'Oh boy. Very strategic.', situation: 'verdict' }]))
   }
@@ -122,4 +122,58 @@ test('a Short is refused by sheet', () => {
   const r = f.run('sheet', 'shorts/s1/cut.json')
   assert.equal(r.code, 1)
   assert.match(r.err, /Short/)
+})
+
+test('a new video with no voice style: bank and sheet refuse and list the styles', () => {
+  const f = folder({ style: null })
+  for (const cmd of ['bank', 'sheet']) {
+    const r = f.run(cmd)
+    assert.equal(r.code, 1, cmd)
+    assert.match(r.err, /pick a voice style first: the styles are .*agent-devlog.*building-games.*yt voice style pick <id> --words/)
+  }
+})
+
+test('a video drafted before styles reads as the channel\'s style and says so', () => {
+  const f = folder({ style: null })
+  f.put('voice-draft.json', { version: 1, bankRead: [], beats: [] })
+  const r = f.run('bank')
+  assert.equal(r.code, 0, r.err)
+  assert.match(r.out, /1 entries? in 1 part/)
+  assert.match(r.err, /no voice style picked: using agent-devlog/)
+  assert.equal(f.run('sheet').code, 0)
+  assert.match(fs.readFileSync(path.join(f.dir, 'Movies', 'v', 'audio', 'voice-sheet.md'), 'utf8'), /up to 23 words/)
+})
+
+test('an unknown style is refused by name', () => {
+  const r = folder({ style: 'gone' }).run('sheet')
+  assert.equal(r.code, 1)
+  assert.match(r.err, /voice\.style "gone" is not a style here/)
+})
+
+test('the room per beat comes from the style: 150 to 170 wpm gives 28 words in 10 s', () => {
+  const f = folder({ style: 'building-games' })
+  assert.equal(f.run('sheet').code, 0)
+  assert.match(fs.readFileSync(path.join(f.dir, 'Movies', 'v', 'audio', 'voice-sheet.md'), 'utf8'), /up to 28 words/)
+  assert.match(f.run('bank').out, /1 entries? in 1 part/)
+  const words = (n) => Array.from({ length: n }, (_, i) => `word${i}`).join(' ') + ' is here.'
+  const v = (id, text) => ({ id, text, template: 't', bank: 'b001', facts: ['f1'] })
+  f.put('voice-draft.json', { version: 1, bankRead: [code(f)], beats: [{ label: 'a', versions: [v('1a', words(24)), v('1b', 'It broke.')] }, { label: 'b', versions: [] }] })
+  const lint = f.run('lint')
+  assert.equal(lint.code, 0, lint.err)
+  assert.doesNotMatch(lint.out, /too-fast/)
+  const old = folder()
+  old.put('voice-draft.json', { version: 1, bankRead: [code(old)], beats: [{ label: 'a', versions: [v('1a', words(24)), v('1b', 'It broke.')] }, { label: 'b', versions: [] }] })
+  const r = old.run('lint')
+  assert.match(r.out, /1a too-fast: 26 words in 10\.0 s, room for 23/, r.err)
+})
+
+test('a guide lines file is held to a picked style\'s top speed', () => {
+  const f = folder({ style: 'building-games' })
+  const text = Array.from({ length: 30 }, (_, i) => `w${i}`).join(' ')
+  f.put('lines.json', { lines: [{ n: 1, slug: 'one', text, slotStart: 0, slotEnd: 10 }] })
+  assert.match(f.run('lint', 'lines.json').out, /squeeze: 30 words in 10\.0 s is 180 words a minute, over 170/)
+  const old = folder({ style: null })
+  old.put('voice-draft.json', { version: 1, bankRead: [], beats: [] })
+  old.put('lines.json', { lines: [{ n: 1, slug: 'one', text, slotStart: 0, slotEnd: 10 }] })
+  assert.doesNotMatch(old.run('lint', 'lines.json').out, /squeeze/)
 })

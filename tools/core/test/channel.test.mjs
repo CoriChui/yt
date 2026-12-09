@@ -20,7 +20,7 @@ test('the default channel is agent-devlog', () => {
 })
 
 test('listChannels lists the real channels, sorted', () => {
-  assert.deepEqual(listChannels(), ['agent-devlog', 'ai-stories', 'story'])
+  assert.deepEqual(listChannels(), ['agent-devlog', 'ai-commentary', 'ai-stories', 'story'])
 })
 
 test('listChannels skips folders without a config.json', () => {
@@ -32,7 +32,7 @@ test('channelId falls back to the default and names the known ids for an unknown
   assert.equal(channelId(null), 'agent-devlog')
   assert.equal(channelId({}), 'agent-devlog')
   assert.equal(channelId({ channel: 'story' }), 'story')
-  assert.throws(() => channelId({ channel: 'nope' }), e => e instanceof ChannelError && /agent-devlog, ai-stories, story/.test(e.message) && /nope/.test(e.message))
+  assert.throws(() => channelId({ channel: 'nope' }), e => e instanceof ChannelError && /agent-devlog, ai-commentary, ai-stories, story/.test(e.message) && /nope/.test(e.message))
 })
 
 test('loadChannelLayer returns the parsed layer', () => {

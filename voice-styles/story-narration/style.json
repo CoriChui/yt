@@ -1,0 +1,117 @@
+{
+  "id": "story-narration",
+  "title": "Story narration",
+  "about": "An animated story told to \"you\" about tech and AI: present tense in the scene, short sentences, calm and flat, a study dropped in as one line, quiet dread, a turn on a reasonable step, and an ending that leaves a question.",
+  "wpm": {
+    "min": 130,
+    "max": 150,
+    "why": "owner, 2026-12-09: \"speech speed your pick\"; picked 130-150. The field's median channel is 157 wpm (131 to 214); Species (131) and What If (144) sit inside, and the scenario's timed slots run near 137"
+  },
+  "source": {
+    "made": "2026-12-09",
+    "category": "animated second-person story narration about tech and AI",
+    "videos": 20,
+    "channels": 9,
+    "words": 66634,
+    "notes": "Second-person story channels (Hypothetically, The Good Takeoff, Species, one What If), dated-scenario and explainer channels (Kurzgesagt, Pursuit of Wonder, Digital Engine, Maxinomics) and one deadpan essay channel. YouTube auto-captions (en-orig), 1 to 4 videos a channel, measured with yt voice measure pace and lexicon; yt study on one video. Only 5 of 20 videos are second-person stories, and none has seven study-backed parts. Auto-captions drop and invent words: treat wpm as plus or minus 10 percent, and several channels are jump-cut so it is the speed of the edit. The report with quotes is research/report.md in the style's data folder.",
+    "measured": [
+      {
+        "channel": "Digital Engine",
+        "videos": 3,
+        "wpm": 172,
+        "wordsPerSentence": 13.7,
+        "firstPerson": 9.2,
+        "energy": "calm"
+      },
+      {
+        "channel": "Hypothetically",
+        "videos": 2,
+        "wpm": 152,
+        "wordsPerSentence": 8.4,
+        "firstPerson": 0.6,
+        "energy": "calm"
+      },
+      {
+        "channel": "Kurzgesagt – In a Nutshell",
+        "videos": 3,
+        "wpm": 157,
+        "wordsPerSentence": 13.7,
+        "firstPerson": 0.5,
+        "energy": "calm"
+      },
+      {
+        "channel": "Maxinomics",
+        "videos": 2,
+        "wpm": 214,
+        "wordsPerSentence": 13.6,
+        "firstPerson": 12.3,
+        "energy": "deadpan"
+      },
+      {
+        "channel": "Pursuit of Wonder",
+        "videos": 2,
+        "wpm": 163,
+        "wordsPerSentence": 15.2,
+        "firstPerson": 1.2,
+        "energy": "calm"
+      },
+      {
+        "channel": "Species ｜ Documenting AGI",
+        "videos": 4,
+        "wpm": 131,
+        "wordsPerSentence": 10.9,
+        "firstPerson": 3.3,
+        "energy": "calm"
+      },
+      {
+        "channel": "Steve Adams",
+        "videos": 1,
+        "wpm": 189,
+        "wordsPerSentence": 13.9,
+        "firstPerson": 3.1,
+        "energy": "deadpan"
+      },
+      {
+        "channel": "The Good Takeoff",
+        "videos": 1,
+        "wpm": 156,
+        "wordsPerSentence": 9.1,
+        "firstPerson": 0.6,
+        "energy": "calm"
+      },
+      {
+        "channel": "What If",
+        "videos": 2,
+        "wpm": 144,
+        "wordsPerSentence": 13.8,
+        "firstPerson": 1.7,
+        "energy": "calm"
+      }
+    ]
+  },
+  "situations": [
+    "cold_open",
+    "scene_setup",
+    "time_stamp",
+    "bring_in_study",
+    "number_fact",
+    "the_turn",
+    "quiet_dread",
+    "reframe",
+    "escalate",
+    "the_easy_path",
+    "compare_then_now",
+    "explain_simply",
+    "consequence",
+    "hedge",
+    "deadpan_aside",
+    "rhetorical_question",
+    "question_to_viewer",
+    "transition",
+    "ending",
+    "each_step_made_sense",
+    "close_the_loop",
+    "small_object",
+    "open_question"
+  ]
+}

@@ -12,6 +12,19 @@ const here = dirname(fileURLToPath(import.meta.url))
 const yt = join(here, '..', '..', 'yt', 'yt.mjs')
 const run = (dir, ...args) => spawnSync(process.execPath, [yt, 'packaging', 'candidates', ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '' } })
 const FIXTURE = ['--fixture', 'fixtures/pitch.json']
+const rules = (dir, ...args) => spawnSync(process.execPath, [yt, 'rules', 'judgment', 'packaging', ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '' } })
+
+/** The judge's scores for every option in the folder's candidates, then stamped by the tool. over(id) changes one entry. */
+function judge(dir, over = () => ({})) {
+  const d = JSON.parse(readFileSync(join(dir, 'packaging', 'candidates.json'), 'utf8'))
+  const ids = [...d.titles.map((_, k) => `title-${k + 1}`), ...d.thumbnails.map((_, k) => `thumbnail-${k + 1}`)]
+  const options = ids.map((id, k) => ({ id, score: 9 - (k % 5), verdict: 'keep', fails: [], notes: [], why: `reason for ${id}`, ...over(id) }))
+  mkdirSync(join(dir, 'judge'), { recursive: true })
+  writeFileSync(join(dir, 'judge', 'packaging.json'), JSON.stringify({ step: 'packaging', judge: { model: 'test-model', at: '2026-12-09T10:00:00.000Z' }, options, best: [{ options: ['title-2', 'thumbnail-1'], score: 8, why: 'the ring answers the question' }] }))
+  const r = rules(dir, '--stamp')
+  assert.match(r.stdout + r.stderr, /stamped judge\/packaging\.json/, r.stdout + r.stderr)
+  return dir
+}
 
 const TITLES = [
   'I gave an agent one page and walked away', 'The timer rang and nobody pressed anything', 'Two robots race to build a clock',
@@ -42,7 +55,7 @@ const addMoments = dir => {
 }
 
 test('prints all 10 titles and 3 thumbnail ideas in full, numbered, and exits 0', () => {
-  const dir = withDoc(doc({ thumbnails: doc().thumbnails.map((t, i) => (i === 1 ? { ...t, moment: 'planned:both robots' } : t)) }))
+  const dir = judge(withDoc(doc({ thumbnails: doc().thumbnails.map((t, i) => (i === 1 ? { ...t, moment: 'planned:both robots' } : t)) })))
   const r = run(dir, ...FIXTURE)
   assert.equal(r.status, 0, r.stdout + r.stderr)
   for (const t of TITLES) assert.ok(r.stdout.includes(t), t)
@@ -56,7 +69,7 @@ test('prints all 10 titles and 3 thumbnail ideas in full, numbered, and exits 0'
 test('a pick prints with the owner\'s words', () => {
   const d = doc({ pick: { title: 2, thumbnail: 1, words: 'the second, with the ring', date: '2026-11-16' } })
   d.thumbnails[1].moment = 'planned:both robots'
-  const r = run(withDoc(d), ...FIXTURE)
+  const r = run(judge(withDoc(d)), ...FIXTURE)
   assert.equal(r.status, 0, r.stdout + r.stderr)
   assert.match(r.stdout, /pick: title 2, thumbnail 1 \("the second, with the ring", 2026-11-16\)/)
 })
@@ -75,14 +88,14 @@ test('no candidates file exits 1 and names /yt:candidates', () => {
 })
 
 test('--after without moments exits 1 and names /yt:moments', () => {
-  const r = run(withDoc(doc()), '--after', ...FIXTURE)
+  const r = run(judge(withDoc(doc())), '--after', ...FIXTURE)
   assert.equal(r.status, 1)
   assert.match(r.stdout + r.stderr, /\/yt:moments/)
 })
 
 test('--after marks a planned title stale and keeps it in the file', () => {
   const d = doc(); d.titles[2].facts = ['planned:the race']
-  const dir = withDoc(d)
+  const dir = judge(withDoc(d))
   addMoments(dir)
   const before = readFileSync(join(dir, 'packaging', 'candidates.json'), 'utf8')
   const r = run(dir, '--after', ...FIXTURE)
@@ -109,4 +122,92 @@ test('without rulesApplied the command exits 1, names /yt:candidates and prints 
 
 test('a rule id from another stage is refused, and cited rules are printed on a pass', () => {
   assert.match(run(withDoc(doc({ rulesApplied: ['R6'] })), ...FIXTURE).stderr, /"R6", which is not a rule in the Packaging section/)
+})
+
+const PASSING = () => doc({ thumbnails: doc().thumbnails.map((t, i) => (i === 1 ? { ...t, moment: 'planned:both robots' } : t)) })
+
+test('an unjudged set is a problem that names the judge, and prints [not judged] next to each option', () => {
+  const r = run(withDoc(PASSING()), ...FIXTURE)
+  assert.equal(r.status, 1, r.stdout)
+  assert.match(r.stdout, /the packaging options are not judged: the yt:judge agent/)
+  assert.match(r.stdout, /1\. I gave an agent one page and walked away {2}\[not judged\]/)
+})
+
+test('scores, reasons, notes and the best pairs are printed next to the candidates', () => {
+  const dir = judge(withDoc(PASSING()), (id) => (id === 'title-4' ? { score: 6.5, notes: [{ id: 'TI51', why: 'no time span' }] } : {}))
+  const r = run(dir, ...FIXTURE)
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.match(r.stdout, /1\. I gave an agent one page and walked away {2}\[9\/10\]/)
+  assert.match(r.stdout, /4\. Why does the kettle sing at noon {2}\[6\.5\/10, notes: TI51\]/)
+  assert.match(r.stdout, /note TI51: no time span/)
+  assert.match(r.stdout, /reason for thumbnail-3/)
+  assert.match(r.stdout, /best: title-2 \+ thumbnail-1 {2}\[8\/10\]/)
+  assert.match(r.stdout, /judged by test-model at 2026-12-09T10:00:00.000Z: fresh/)
+})
+
+test('a candidate changed after judging makes the judgment stale and names it', () => {
+  const dir = judge(withDoc(PASSING()))
+  const d = PASSING(); d.titles[6].text = 'The cheat nobody saw coming at all'
+  writeFileSync(join(dir, 'packaging', 'candidates.json'), JSON.stringify(d))
+  const r = run(dir, ...FIXTURE)
+  assert.equal(r.status, 1)
+  assert.match(r.stdout, /the packaging options changed after judging \(changed: title-7\)/)
+  assert.match(r.stdout, /7\. The cheat nobody saw coming at all {2}\[8\/10, changed since judged\]/)
+})
+
+test('re-pointing a planned ref after recording makes the judgment stale too', () => {
+  const dir = judge(withDoc(PASSING()))
+  const d = PASSING(); d.thumbnails[0].moment = 'moment:m-ring'
+  writeFileSync(join(dir, 'packaging', 'candidates.json'), JSON.stringify(d))
+  assert.match(run(dir, ...FIXTURE).stdout, /changed: thumbnail-1/)
+})
+
+test('writing the pick does not make the judgment stale', () => {
+  const dir = judge(withDoc(PASSING()))
+  writeFileSync(join(dir, 'packaging', 'candidates.json'), JSON.stringify({ ...PASSING(), pick: { title: 2, thumbnail: 1, words: 'that one', date: '2026-12-09' } }))
+  const r = run(dir, ...FIXTURE)
+  assert.equal(r.status, 0, r.stdout)
+})
+
+test('a pick on an unjudged set is refused', () => {
+  const r = run(withDoc({ ...PASSING(), pick: { title: 2, thumbnail: 1, words: 'that one', date: '2026-12-09' } }), ...FIXTURE)
+  assert.equal(r.status, 1)
+  assert.match(r.stdout, /pick: the pick stands on options that are not judged/)
+})
+
+test('a pick of a dropped option is refused; a kept option that fails a YouTuber rule is a problem', () => {
+  const failing = (id) => (id === 'title-2' ? { score: 2, verdict: 'dropped', fails: [{ id: 'TI2', why: 'nothing rings on camera' }] } : {})
+  const dir = judge(withDoc({ ...PASSING(), pick: { title: 2, thumbnail: 1, words: 'that one', date: '2026-12-09' } }), failing)
+  const r = run(dir, ...FIXTURE)
+  assert.equal(r.status, 1)
+  assert.match(r.stdout, /pick: title-2 was dropped by the judge \(TI2\)/)
+  assert.match(r.stdout, /2\. The timer rang and nobody pressed anything {2}\[2\/10, dropped: TI2\]/)
+  const kept = judge(withDoc(PASSING()), (id) => (id === 'title-3' ? { fails: [{ id: 'TI2', why: 'x' }] } : {}))
+  assert.match(run(kept, ...FIXTURE).stdout, /title-3 fails a YouTuber rule \(TI2\) and is not dropped/)
+})
+
+test('a pick made before the judgment is a warning that says to show the scores', () => {
+  const dir = judge(withDoc({ ...PASSING(), pick: { title: 2, thumbnail: 1, words: 'that one', date: '2026-12-01' } }))
+  const r = run(dir, ...FIXTURE)
+  assert.equal(r.status, 0, r.stdout)
+  assert.match(r.stdout, /warning: the pick \(2026-12-01\) was made before the judge scored the set/)
+})
+
+test('--stamp refuses a judgment that misses an option or scores one that is not there', () => {
+  const dir = withDoc(PASSING())
+  mkdirSync(join(dir, 'judge'), { recursive: true })
+  writeFileSync(join(dir, 'judge', 'packaging.json'), JSON.stringify({ step: 'packaging', judge: { model: 'm', at: '2026-12-09T10:00:00Z' }, options: [{ id: 'title-99', score: 5, verdict: 'keep', fails: [], notes: [], why: 'x' }] }))
+  const r = rules(dir, '--stamp')
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /title-1 has no score/)
+  assert.match(r.stderr, /scores title-99, which is not an option/)
+})
+
+test('an unstamped judgment is stale and says to stamp it', () => {
+  const dir = withDoc(PASSING())
+  judge(dir)
+  const j = JSON.parse(readFileSync(join(dir, 'judge', 'packaging.json'), 'utf8'))
+  delete j.stamp
+  writeFileSync(join(dir, 'judge', 'packaging.json'), JSON.stringify(j))
+  assert.match(run(dir, ...FIXTURE).stdout, /not stamped: yt rules judgment packaging --stamp/)
 })
