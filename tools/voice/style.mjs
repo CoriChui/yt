@@ -14,6 +14,7 @@ import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { findBannedWord, findEmDashes } from '../core/lib/text-rules.mjs'
 import { validate } from '../core/lib/validate.mjs'
 import { loadBank } from './lib/bank.mjs'
+import { loadPassages, passageCounts } from './lib/passages.mjs'
 import { ID, listStyles, PARTS, readStyle, STYLES_DIR, styleFiles, videoStyle } from './lib/styles.mjs'
 
 export const USAGE = 'usage: yt voice style list [--json] | show [<id>] [--json] | pick <id> --words "<the owner\'s words>" | new <id> --title "<title>" [--category "<words>"] [--about "<words>"] [--wpm 150-170] | check [<id>]'
@@ -100,7 +101,7 @@ function show(args, ctx, fr) {
     ...(src.notes ? [`  ${src.notes}`] : []),
     ...(src.measured ?? []).map((m) => `  ${m.channel}: ${[m.videos != null ? `${m.videos} videos` : null, m.wpm != null ? `${m.wpm} wpm` : null, m.wordsPerSentence != null ? `${m.wordsPerSentence} words a sentence` : null, m.firstPerson != null ? `I ${m.firstPerson} per 1,000` : null, m.energy].filter(Boolean).join(', ')}`),
     'files:',
-    ...[...PARTS, 'bank', 'research'].map((k) => {
+    ...[...PARTS, 'bank', 'passages', 'calibration', 'research'].map((k) => {
       const f = files[k]
       const note = !existsSync(f) ? ' (missing)' : k === 'bank' ? (bank.problem ? ` (broken: ${bank.problem})` : ` (${bank.n} entries)`) : ''
       return `  ${k.padEnd(9)} ${f}${note}`
@@ -174,13 +175,13 @@ export function checkStyle(id, { foundationRoot = FOUNDATION_ROOT, outputBase })
   try {
     style = readStyle(id, { foundationRoot })
   } catch (e) {
-    return { errors: e.message.split('\n'), warnings, bank: null }
+    return { errors: e.message.split('\n'), warnings, bank: null, passages: null }
   }
   let files
   try {
     files = styleFiles(style, { foundationRoot, outputBase })
   } catch (e) {
-    return { errors: [e.message], warnings, bank: null }
+    return { errors: [e.message], warnings, bank: null, passages: null }
   }
   if (style.wpm.why === PENDING) errors.push('wpm is not confirmed by the owner yet: ask them, then write their range and words in wpm.why')
   if (style.wpm.min && style.wpm.min > style.wpm.max) errors.push(`wpm.min ${style.wpm.min} is over wpm.max ${style.wpm.max}`)
@@ -209,7 +210,46 @@ export function checkStyle(id, { foundationRoot = FOUNDATION_ROOT, outputBase })
     const empty = style.situations.filter((s) => !have.has(s))
     if (empty.length) warnings.push(`situations with no bank entries yet: ${empty.join(', ')}`)
   }
-  return { errors, warnings, bank: bank.n }
+  const passages = passagesCheck(files.passages, errors, warnings)
+  calibrationCheck(files.calibration, errors, warnings)
+  return { errors, warnings, bank: bank.n, passages }
+}
+
+/** The passage bank: an error when it is broken, a warning when it is missing or thin. Returns its size or null. */
+function passagesCheck(file, errors, warnings) {
+  if (!existsSync(file)) {
+    warnings.push(`no passage bank yet at ${file}: yt voice measure passages <caps> --out ${file}`)
+    return null
+  }
+  let list
+  try {
+    list = loadPassages(file)
+  } catch (e) {
+    errors.push(e.message)
+    return null
+  }
+  const held = list.filter((p) => p.holdout).length
+  if (list.length - held < 20) warnings.push(`only ${list.length - held} passages for the writer; 20 or more is better`)
+  if (held < 6) warnings.push(`only ${held} passages held out for the judge; 6 or more is needed for a pack`)
+  const miss = ['setup', 'failure', 'turn', 'comeback', 'verdict', 'ending'].filter((s) => !passageCounts(list)[s])
+  if (miss.length) warnings.push(`no passages for: ${miss.join(', ')}`)
+  return list.length
+}
+
+/** The calibration set (scripted voice-overs read aloud, for the fair test's calibration group): a warning when missing or thin. */
+function calibrationCheck(file, errors, warnings) {
+  if (!existsSync(file)) {
+    warnings.push(`no calibration set yet at ${file}: 3 to 5 videos whose voice-over is a script read aloud, then yt voice measure passages <their caps> --out ${file}`)
+    return
+  }
+  let list
+  try {
+    list = loadPassages(file)
+  } catch (e) {
+    errors.push(e.message)
+    return
+  }
+  if (new Set(list.map((p) => p.video)).size < 3) warnings.push(`the calibration set has ${new Set(list.map((p) => p.video)).size} videos; 3 to 5 is better`)
 }
 
 /** What is wrong with a lexicon.json: { field: { channels, videos, words }, markers: { group: { marker: per 1,000 } }, ngrams? }. */
@@ -237,7 +277,7 @@ function check(args, ctx, fr) {
     const r = checkStyle(one, { foundationRoot: fr, outputBase: outputBaseOf(config) })
     if (r.errors.length) bad++
     const w = r.warnings.length ? `, ${r.warnings.length} warning${r.warnings.length > 1 ? 's' : ''}` : ''
-    ctx.out(`${one}: ${r.errors.length ? `${r.errors.length} problem${r.errors.length > 1 ? 's' : ''}` : 'ok'}${r.bank !== null ? `, bank ${r.bank}` : ''}${w}`)
+    ctx.out(`${one}: ${r.errors.length ? `${r.errors.length} problem${r.errors.length > 1 ? 's' : ''}` : 'ok'}${r.bank !== null ? `, bank ${r.bank}` : ''}${r.passages !== null ? `, passages ${r.passages}` : ''}${w}`)
     for (const e of r.errors) ctx.out(`  ${e}`)
     for (const e of r.warnings) ctx.out(`  warning: ${e}`)
   }

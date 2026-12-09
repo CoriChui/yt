@@ -169,6 +169,16 @@ test('after the recording: moments, the hook check and the cut', (t) => {
   assert.equal(f.stage('record').state, 'done')
 })
 
+test('lines: the beats a picked live line covers are not asked for', (t) => {
+  const f = folder(t, { files: { 'cut.json': JSON.stringify(CUT) } })
+  f.put('voice-facts.json', { one: [{ id: 'f1', text: 't' }], two: [{ id: 'f2', text: 't' }] }, '2026-11-20T00:00:00Z')
+  const live = { id: '1a', text: 'It did both.', template: 'live', bank: 'live', facts: ['f1', 'f2'], span: ['one', 'two'] }
+  f.put('voice-draft.json', { beats: [{ label: 'one', versions: [live] }, { label: 'two', versions: [] }] }, '2026-11-20T01:00:00Z')
+  assert.match(f.stage('lines').why, /2 of 2 lines not picked/)
+  f.put('voice-draft.json', { beats: [{ label: 'one', versions: [live], picked: '1a', words: 'ok' }, { label: 'two', versions: [] }] }, '2026-11-20T02:00:00Z')
+  assert.equal(f.stage('lines').state, 'done')
+})
+
 test('draft in lines mode: facts, then a draft, with every mismatch named', (t) => {
   const f = folder(t, { files: { 'cut.json': JSON.stringify(CUT) } })
   assert.match(f.stage('draft').why, /no voice-facts\.json/)
@@ -177,7 +187,8 @@ test('draft in lines mode: facts, then a draft, with every mismatch named', (t) 
   assert.equal(s.state, 'missing')
   assert.match(s.why, /facts with no beat: "gone"/)
   assert.match(s.why, /beats with no facts: "two"/)
-  f.put('voice-facts.json', { one: [{ id: 'f1', text: 't' }], two: [{ id: 'f2', text: 't' }] }, '2026-11-20T00:00:00Z')
+  f.put('voice-facts.json', { one: [{ id: 'f1', text: 't' }], two: [{ id: 'f2', text: 't' }], mustSay: [{ beat: 'one', say: 'x', source: 'D1' }] }, '2026-11-20T00:00:00Z')
+  assert.doesNotMatch(f.stage('draft').why, /facts with no beat/, 'the must-say list is not a beat')
   f.put('voice-draft.json', { beats: [{ label: 'one', versions: [] }, { label: 'old', versions: [] }] }, '2026-11-20T01:00:00Z')
   assert.match(f.stage('draft').why, /a beat that is gone: "old"; no draft: "two"/)
   f.put('voice-draft.json', { beats: [{ label: 'one', versions: [] }, { label: 'two', versions: [] }] }, '2026-11-20T01:00:00Z')

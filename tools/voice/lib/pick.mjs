@@ -1,6 +1,6 @@
 // The owner's picks in voice-draft.json, as plain data: what the pick page shows per beat, and one answer put into a draft.
 import { scriptedIn } from '../../core/lib/speech.mjs'
-import { NOW, lineWarnings } from './draft.mjs'
+import { NOW, coveredBy, lineWarnings, saidIn } from './draft.mjs'
 import { ownWords } from './sheet.mjs'
 
 /** What goes in `words` when the owner picked on the page and typed nothing. It is not a quote. */
@@ -8,16 +8,21 @@ export const PICKED_ON_PAGE = '(picked on the page)'
 
 const clean = (s) => String(s ?? '').replace(/\s+/g, ' ').trim()
 
+/** "covers 3 beats: a, b, c" for a live line over several beats, or '' for any other. */
+export const spanSentence = (span) => (span?.length > 1 ? `covers ${span.length} beats: ${span.join(', ')}` : '')
+
 /** What the page shows, in the order of the cut. beats: sheetBeats. found: lintDraft. A drafted beat the cut lost comes last. */
 export function pickView(draft, beats, found = [], { speech, terms } = {}) {
   const drafted = new Map(draft.beats.map((d) => [d.label, d]))
+  const covered = coveredBy(draft)
+  const offered = new Map(draft.beats.flatMap((d) => d.versions.flatMap((v) => (v.span ?? []).slice(1).map((l) => [l, d.label]))))
   const tile = (d, b) => ({
     label: d.label, n: b?.beat ?? null, start: b?.start ?? null, sec: b?.sec ?? null, maxWords: b?.maxWords ?? null,
-    note: b?.note ?? '', now: b?.voice ?? '', gone: !b, silent: d.versions.length === 0,
+    note: b?.note ?? '', now: b?.voice ?? '', gone: !b, silent: d.versions.length === 0, coveredBy: covered.get(d.label) ?? null, offeredBy: offered.get(d.label) ?? null,
     facts: (b?.facts ?? []).map((f) => ({ id: f.id, text: f.text, owner: ownWords(f) })),
     nowMarks: scriptedIn(b?.voice, speech), nowWarnings: b?.voice ? lineWarnings(b.voice, { speech, terms, picture: b.picture }).map((w) => `${w.id}: ${w.detail}`) : [],
     suggest: d.suggest ?? null, none: d.none ?? null,
-    versions: d.versions.map((v) => ({ id: v.id, text: v.text, note: v.note ?? '', marks: scriptedIn(v.text, speech), facts: v.facts, warnings: found.filter((w) => w.beat === d.label && w.version === v.id).map((w) => `${w.id}: ${w.detail}`) })),
+    versions: d.versions.map((v) => ({ id: v.id, text: v.text, note: v.note ?? '', span: v.span?.length > 1 ? v.span : null, covers: spanSentence(v.span), marks: scriptedIn(v.text, speech), facts: v.facts, warnings: found.filter((w) => w.beat === d.label && w.version === v.id).map((w) => `${w.id}: ${w.detail}`) })),
     picked: d.picked ?? null, edited: d.edited ?? null, words: d.words && d.words !== PICKED_ON_PAGE ? d.words : '',
   })
   const seen = new Set(beats.map((b) => b.label))
@@ -42,6 +47,14 @@ export function withPick(draft, pick, beats = []) {
     if (pick.none === true) d.none = { comment: clean(pick.comment), exact: pick.exact === true }
     return out
   }
+  // a live line over several beats takes its beats' place: they stay silent, so none of them may have a pick of its own, and none may lie under another line
+  const chosen = d.versions.find((x) => x.id === pick.picked)
+  for (const l of chosen?.span?.slice(1) ?? []) {
+    const o = out.beats.find((b) => b.label === l)
+    if (o?.picked !== undefined) throw new Error(`"${l}" has a pick of its own, and this line covers it: take that pick back first`)
+  }
+  const under = coveredBy(draft).get(pick.label)
+  if (under && pick.picked !== null) throw new Error(`"${pick.label}" is covered by the picked line on "${under}": take that pick back first`)
   const cut = pick.picked === NOW ? beats.find((b) => b.label === pick.label)?.voice : null
   const text = pick.picked === NOW ? clean(cut) || undefined : d.versions.find((x) => x.id === pick.picked)?.text
   if (text === undefined || clean(text) !== clean(pick.seen)) throw new Error('the draft changed since this page was loaded; reload it')
@@ -63,4 +76,37 @@ export function pickCount(draft) {
   const picked = draft.beats.filter((b) => b.picked !== undefined).length
   const none = draft.beats.filter((b) => b.versions.length && b.picked === undefined && b.none && !b.none.answered).length
   return { picked, silent, open: draft.beats.length - silent - picked - none, none }
+}
+
+/**
+ * The picked lines as the cut needs them: { lines: [{ label, voice, voiceSpan? }], problems }. A picked live line over several
+ * beats is a voiceSpan over the beats after its own (the editor puts both in the cut): they must follow each other in the cut, at most
+ * 8 of them, and none may have a voice line or its own sound. beats: sheetBeats.
+ */
+export function pickedCutLines(draft, beats) {
+  const at = new Map(beats.map((b, i) => [b.label, i]))
+  const lines = []
+  const problems = []
+  for (const d of draft.beats) {
+    const text = saidIn(d)
+    if (text === undefined) continue
+    const v = d.versions.find((x) => x.id === d.picked)
+    const line = { label: d.label, voice: clean(text) }
+    if (v?.span?.length > 1) {
+      const n = v.span.length - 1
+      const i = at.get(d.label)
+      const run = v.span.map((l, k) => at.get(l) === i + k)
+      if (i === undefined || run.includes(false)) problems.push(`"${d.label}": its span ${v.span.join(', ')} is not the beats that follow it in the cut`)
+      else if (n > 8) problems.push(`"${d.label}": a span of ${n} beats after the first is more than a voiceSpan can run over (8)`)
+      else {
+        for (const l of v.span.slice(1)) {
+          const o = beats[at.get(l)]
+          if (o.ownSound) problems.push(`"${d.label}": its span runs over "${l}", which plays its own sound`)
+        }
+        line.voiceSpan = n
+      }
+    }
+    lines.push(line)
+  }
+  return { lines, problems }
 }

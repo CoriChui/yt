@@ -52,6 +52,10 @@
       "so now": 0.2,
       "let's": 1.8
     },
+    "talk": {
+      "i mean": 0.3,
+      "you know": 0.6
+    },
     "pointing": {
       "this is": 1.6,
       "that's": 2.1,
@@ -117,6 +121,10 @@
       "turns out": 9,
       "so now": 11,
       "let's": 12
+    },
+    "talk": {
+      "i mean": 10,
+      "you know": 12
     },
     "pointing": {
       "this is": 14,

@@ -4,6 +4,9 @@
 // yt voice measure lexicon <caps dir|files...> [--talk file] [--min-channels N] [--top N] [--json] [--out file]
 // yt voice measure lexicon --style <id> --talk file                     the talk against a saved style's lexicon.json
 //     markers per 1,000 words by group and the n-grams most channels share, the field against a talk
+// yt voice measure passages <caps dir|files...> [--n 50] [--owner <voice.md>] --out file
+//     the passage bank: n stretches of real continuous talk (20 to 60 s) spread over channels and situations, a third held out for
+//     the blind judge; --owner adds the owner's own spoken sample from a channel's voice.md ("The model"). Written as JSON.
 // yt voice measure phrases <caps dir|files...> --list <file> [--around N] [--json] [--out file]
 //     how many channels say each candidate phrase (one a line, # for a comment), with up to 3 places and quotes: bank mining
 // Captions are named <channel>.<video id>.<lang>.vtt (yt-dlp -o "%(channel)s.%(id)s.%(ext)s"); en-orig wins over en.
@@ -15,10 +18,12 @@ import { FOUNDATION_ROOT } from '../core/lib/foundation.mjs'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { captionFiles, captionText } from './lib/captions.mjs'
 import { lexicon, lexiconText, pace, paceText, phrases, phrasesText } from './lib/measure.mjs'
+import { buildPassages, passageCounts } from './lib/passages.mjs'
+import { sampleFrom } from './lib/sheet.mjs'
 import { readStyle, styleFiles } from './lib/styles.mjs'
 
-export const USAGE = 'usage: yt voice measure text <file.vtt> | pace <caps dir|files...> [--range 150-170] [--json] [--out file] | lexicon <caps dir|files...> [--talk file] [--min-channels N] [--top N] [--json] [--out file] | lexicon --style <id> --talk file | phrases <caps dir|files...> --list <file> [--around N] [--json] [--out file]'
-const VALUED = new Set(['--range', '--out', '--talk', '--min-channels', '--top', '--style', '--list', '--around'])
+export const USAGE = 'usage: yt voice measure text <file.vtt> | pace <caps dir|files...> [--range 150-170] [--json] [--out file] | lexicon <caps dir|files...> [--talk file] [--min-channels N] [--top N] [--json] [--out file] | lexicon --style <id> --talk file | passages <caps dir|files...> [--n 50] [--owner <voice.md>] --out file | phrases <caps dir|files...> --list <file> [--around N] [--json] [--out file]'
+const VALUED = new Set(['--range', '--out', '--talk', '--min-channels', '--top', '--style', '--list', '--around', '--n', '--owner'])
 const fail = (msg, exit = 1) => Object.assign(new Error(msg), { exit })
 
 function parse(args) {
@@ -90,6 +95,23 @@ export function main(argv, { cwd = process.cwd(), env = process.env, foundationR
       r = lexicon(files(), { minChannels: n('min-channels'), top: n('top'), talk })
     }
     emit(r, lexiconText(r))
+    return 0
+  }
+  if (sub === 'passages') {
+    if (!o.out) throw fail('passages needs --out <file>: the passage bank, as JSON', 2)
+    const n = o.n === undefined ? undefined : Number(o.n)
+    if (n !== undefined && !(Number.isInteger(n) && n > 0)) throw fail('--n is a whole number over 0', 2)
+    let owner = null
+    if (o.owner) {
+      if (!existsSync(at(o.owner))) throw fail(`no such file: ${at(o.owner)}`)
+      owner = sampleFrom(readFileSync(at(o.owner), 'utf8'))
+      if (!owner) throw fail(`${at(o.owner)} has no "## The model" sample`)
+    }
+    const r = buildPassages(files(), { n, owner })
+    mkdirSync(dirname(at(o.out)), { recursive: true })
+    writeFileSync(at(o.out), `${JSON.stringify(r, null, 2)}\n`)
+    out(`wrote ${at(o.out)}: ${r.passages.length} passages, ${r.passages.filter((p) => p.holdout).length} held out, ${new Set(r.passages.map((p) => p.channel)).size} channels`)
+    for (const [s, c] of Object.entries(passageCounts(r.passages))) out(`  ${s.padEnd(9)} ${c.all} (${c.held} held out)`)
     return 0
   }
   if (sub === 'phrases') {

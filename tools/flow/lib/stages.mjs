@@ -14,6 +14,7 @@ import { LABELS, WINDOW_HOURS } from '../../measure/lib/retention.mjs'
 import { approvalStatus, readSheetRecord, sheetRecordFile } from '../../storyboard/lib/approval.mjs'
 import { beatHashes } from '../../roughcut/lib/cut-hash.mjs'
 import { motionListFor } from '../../roughcut/lib/shot-beats.mjs'
+import { coveredBy } from '../../voice/lib/draft.mjs'
 import { pickHow, videoStyle } from '../../voice/lib/styles.mjs'
 import { flowOf } from './config.mjs'
 import { beatsSource, lastBuild, mtime, outliersText, outputOf, readJson, readPick, readText, recordedAt, recordedPlan, sha, stampOf } from './inputs.mjs'
@@ -204,7 +205,7 @@ const READ = {
     const how = 'the yt:script-writer agent (docs/how-to/draft-the-voice.md)'
     const labels = beats.map((b) => b.label)
     if (!facts || typeof facts !== 'object' || !Object.keys(facts).length) return missing('no voice-facts.json, so nothing a line may say', 'write voice-facts.json from the record (docs/how-to/draft-the-voice.md), then the yt:script-writer agent')
-    const orphan = Object.keys(facts).filter((l) => !labels.includes(l))
+    const orphan = Object.keys(facts).filter((l) => l !== 'mustSay' && !labels.includes(l))
     const bare = beats.filter((b) => !b.quiet && !arr(facts[b.label]).length).map((b) => b.label)
     const about = [orphan.length ? `facts with no beat: ${list(orphan)}` : '', bare.length ? `beats with no facts: ${list(bare)}` : ''].filter(Boolean).join('; ')
     const say = (t) => (about ? `${t}; ${about}` : t)
@@ -226,7 +227,8 @@ const READ = {
     if (isFree(c.config)) return done('a talked-over video has no lines to pick')
     const draft = readJson(join(c.root, 'voice-draft.json'))
     if (!arr(draft?.beats).length) return owner('no lines to pick yet', '')
-    const open = arr(draft.beats).filter((b) => b.picked === undefined && b.edited === undefined).map((b) => b.label)
+    const covered = coveredBy(draft)
+    const open = arr(draft.beats).filter((b) => b.picked === undefined && b.edited === undefined && !covered.has(b.label)).map((b) => b.label)
     const noneOf = arr(draft.beats).filter((b) => open.includes(b.label) && b.none && !b.none.answered).map((b) => b.label)
     if (open.length && noneOf.length === open.length) return missing(`the owner took no version for ${list(noneOf, 3)}`, 'the yt:script-writer agent writes new versions from their comments (docs/how-to/draft-the-voice.md)', { evidence: true })
     if (open.length) return owner(`${open.length} of ${draft.beats.length} lines not picked: ${list(open, 3)}`, 'yt voice pick, and give the owner the page link', { evidence: true })

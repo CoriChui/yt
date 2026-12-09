@@ -104,7 +104,7 @@ function tile(b) {
   if (b.gone) body.append(el('p', { className: 'msg over', textContent: 'The cut has no beat with this label any more.' }));
   art.append(side, body);
   if (b.silent) {
-    body.append(el('p', { className: 'msg', textContent: 'Left silent on purpose.' }));
+    body.append(el('p', { className: 'msg', textContent: b.coveredBy ? `The line on "${b.coveredBy}" runs on over this beat.` : b.offeredBy ? `Silent: a line on "${b.offeredBy}" can run on over this beat.` : 'Left silent on purpose.' }));
     art.dataset.done = '1';
     return art;
   }
@@ -119,6 +119,7 @@ function tile(b) {
   const choices = [...(b.now ? [{ id: 'now', name: 'Now', text: b.now, marks: b.nowMarks, warnings: b.nowWarnings }] : []), ...b.versions];
   const buttons = choices.map((v) => {
     const t = el('span', {}, ...(v.id === b.suggest ? [el('u', { textContent: 'my pick' })] : []), ...marked(v.text, v.marks));
+    if (v.covers) t.append(el('small', { textContent: v.covers }));
     if (v.note) t.append(el('small', { textContent: v.note }));
     for (const w of v.warnings) t.append(el('small', { className: 'w', textContent: w }));
     const btn = el('button', { className: 'v', type: 'button' }, el('b', { textContent: v.name || v.id }), t);

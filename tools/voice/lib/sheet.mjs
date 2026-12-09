@@ -1,6 +1,6 @@
 // The sheet before the voice: per beat, what is on screen, the facts and the owner's messages. In lines mode it is the script
 // writer's input, with the room each beat has; in free mode it is a talking sheet, with prompts and no lines to read.
-// The facts come from voice-facts.json in the video folder: { "<beat label>": [{ id, text, source, kind? }] }.
+// The facts come from voice-facts.json in the video folder: { "<beat label>": [{ id, text, source, kind? }], "mustSay": [...] }.
 import { readCut } from '../../roughcut/lib/cut.mjs'
 import { fmtTimeline, timelineStarts } from '../../roughcut/lib/timeline.mjs'
 import { voiceRuns } from '../../roughcut/lib/voice-runs.mjs'
@@ -12,9 +12,9 @@ export const WORDS_PER_SEC = 2.3
 const PROMPTS = 3
 
 /**
- * [{ beat, label, start, sec, maxWords, scene, note, picture, voice, ownSound, covered, facts }]; throws on a beat with no label or a label
+ * [{ beat, label, start, sec, len, wps, maxWords, scene, note, picture, voice, ownSound, covered, facts }]; throws on a beat with no label or a label
  * used twice. A run-on line (voiceSpan) has the time of every beat it runs over; those beats are covered and take no line.
- * picture is everything the cut says is on screen while the line runs.
+ * len is the beat's own length (sec is the whole run-on group's), wps the words a second the room is made from. picture is everything the cut says is on screen while the line runs.
  */
 export function sheetBeats(raw, config, facts, { wordsPerSec = WORDS_PER_SEC } = {}) {
   const seen = new Set()
@@ -30,21 +30,33 @@ export function sheetBeats(raw, config, facts, { wordsPerSec = WORDS_PER_SEC } =
     const end = runs.groupEnd[i] >= 0 ? runs.groupEnd[i] : i
     const sec = starts[end].end - starts[i].start
     return {
-      beat: i + 1, label: b.label, start: starts[i].start, sec, maxWords: Math.floor(sec * wordsPerSec + 1e-6),
+      beat: i + 1, label: b.label, start: starts[i].start, sec, len: starts[i].end - starts[i].start, wps: wordsPerSec, maxWords: Math.floor(sec * wordsPerSec + 1e-6),
       scene: b.scene ?? '', note: b.note ?? '', picture: raw.beats.slice(i, end + 1).map(shownText).join(' '), voice: b.voice ?? '', ownSound: b.ownSound === true, covered, facts: facts[b.label] ?? [],
     }
   })
 }
 
-/** Problems the schema can't see: an id used twice, facts for a beat the cut does not have. */
+/** The key in voice-facts.json that holds the lines the voice must say, not a beat's facts. */
+export const MUST_SAY = 'mustSay'
+
+/** The facts per beat label, without the must-say list. */
+export const beatFacts = (facts) => Object.fromEntries(Object.entries(facts ?? {}).filter(([k]) => k !== MUST_SAY))
+
+/** The lines the voice must say: [{ beat, say, exact, source }], exact false when not given. */
+export const mustSayOf = (facts) => (Array.isArray(facts?.[MUST_SAY]) ? facts[MUST_SAY] : []).map((m) => ({ ...m, exact: m.exact === true }))
+
+/** Problems the schema can't see: an id used twice, facts or a must-say line for a beat the cut does not have. */
 export function factProblems(facts, labels) {
   const out = []
   const ids = new Set()
-  for (const list of Object.values(facts)) for (const f of list) {
+  const per = beatFacts(facts)
+  for (const list of Object.values(per)) for (const f of list) {
     if (ids.has(f.id)) out.push(`fact id "${f.id}" is used twice`)
     ids.add(f.id)
   }
-  for (const l of Object.keys(facts)) if (!labels.includes(l)) out.push(`facts for "${l}", which is not a beat`)
+  for (const l of Object.keys(per)) if (!labels.includes(l)) out.push(`facts for "${l}", which is not a beat`)
+  for (const m of mustSayOf(facts)) if (!labels.includes(m.beat)) out.push(`a must-say line for "${m.beat}", which is not a beat`)
+  if (labels.includes(MUST_SAY)) out.push(`a beat is labelled "${MUST_SAY}", the key of the must-say list in voice-facts.json: rename it`)
   return out
 }
 
