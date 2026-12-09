@@ -2157,5 +2157,79 @@
     "checkable": "none",
     "stage": "none",
     "verdict": "ADOPT"
+  },
+  {
+    "id": "VS55",
+    "concept": "voice-script",
+    "origin": "study",
+    "stat": "commentary 0.35x, character 0.25x when more \"you\"",
+    "rule": "In commentary and character videos, lean away from talking to the viewer as \"you\".",
+    "short": "Commentary, character: less \"you\" than the channel's usual.",
+    "detail": "Round 2, W1 (pre-registered): more \"you\" than the channel's median did 0.60x pooled; commentary 0.35x (29), character 0.25x (27), build flat (1.04x). Counted roughly from auto captions of the first 60 s; in character videos it may be dialogue between characters. Check that before leaning on it.",
+    "why": {
+      "text": "Unclear. Creators advise \"you\"; here it went the wrong way.",
+      "basis": "ourData"
+    },
+    "sources": [],
+    "evidence": "D",
+    "formats": {
+      "build": {
+        "fit": "no"
+      },
+      "commentary": {
+        "fit": "yes"
+      },
+      "character": {
+        "fit": "yes"
+      }
+    },
+    "status": "active",
+    "related": [],
+    "checkable": "judge",
+    "stage": "Script",
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "untested",
+      "note": "commentary 0.35x, character 0.25x when more \"you\". Not corrected for many tests, a hint.",
+      "source": "2026-12-08-success-formula.md",
+      "date": "2026-12-09"
+    }
+  },
+  {
+    "id": "VS56",
+    "concept": "voice-script",
+    "origin": "study",
+    "stat": "1.2 to 1.3x in all three, not significant",
+    "rule": "Use plain, short words in the voice.",
+    "short": "Plain short words in the voice.",
+    "detail": "Round 2, W2 (pre-registered): fewer long words than the channel's median leaned positive in all three formats (build 1.31x, commentary 1.23x, character 1.31x), none significant.",
+    "why": {
+      "text": "Plain words are heard at once; long ones slow the listener down.",
+      "basis": "ourData"
+    },
+    "sources": [],
+    "evidence": "D",
+    "formats": {
+      "build": {
+        "fit": "yes"
+      },
+      "commentary": {
+        "fit": "yes"
+      },
+      "character": {
+        "fit": "yes"
+      }
+    },
+    "status": "active",
+    "related": [],
+    "checkable": "judge",
+    "stage": "Script",
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "untested",
+      "note": "1.2 to 1.3x in all three, not significant. Not corrected for many tests, a hint.",
+      "source": "2026-12-08-success-formula.md",
+      "date": "2026-12-09"
+    }
   }
 ]

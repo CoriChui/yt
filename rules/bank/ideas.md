@@ -17,6 +17,7 @@ Film Booth (0:00): First and most important link: understand your avatars for gr
 Jake Trinder (1:48:40): Decide what audience you want to build and, if you plan to monetise, what audience you need for that. Understand their demographics and psychographics, how they think and what they resonate with. Then your title, thumbnail, structure and the value you deliver can be accurate. Trinder says this is the first step because it affects the quality of every later decision.
 
 Sean Cannell (1:06): The first R, reverse engineer: start with the end in mind. Who is your channel for (if you try to reach everybody you reach nobody) and what problem does it solve; fishing example: for people who love or want to start fishing, solving how to catch bigger fish or which lure is best. Also how it will make money: many students make money before being approved for monetization because they work backwards, for example a video reviewing the top five lures for bass fishing with affiliate links in the description. Do this for every video: who is it for, what problem does it solve, how does it make money.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage Idea, checkable judge
 - alias: R41
 - Format build: yes
@@ -46,6 +47,7 @@ Jenny Hoyos (26:04): For her, the avatar is everything. She thinks of her younge
 vidIQ host (10:54): He says the most successful videos he found had little to do with the camera, the amount of editing, or how often they posted. The first couple of seconds operate on a short list of rules that barely change from niche to niche, and the examples came from very different topics and channel sizes. What moved every one of them was how the videos connected with the viewer's brain more than what the topic was about. You are not really competing on the topic of the video but on how well you know the viewer who is browsing through the topic. He says the four strategies are recognisable format, open loop, identity and credibility first.
 
 Colin and Samir (11:36): Sometimes a video targets brand new creators who have never done anything, and sometimes it goes deep for people for whom it is not applicable unless they have a million subscribers. Pick the audience and do not worry about the others. They also say make it personal and give context, because it is not always obvious how good a screen is or how impressive a subscriber count is.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: yes
 - Format commentary: yes
@@ -74,6 +76,7 @@ Rene (44:08): Spend time in the audience tab of your analytics, which lists othe
 Renee Ritchie (27:50): Similar audience data shows the channels and videos your audience also watches, which is a way to see blind spots: a topic you haven't done, to which you can add your own spin, or a packaging that looks attractive. Rene says we always think we know, but the way to know is to keep testing and holding yourself honest: maybe your thumbnails have gone stale. It is free in analytics, needs a certain amount of data, so new channels may not see it. Set aside time and study what they are doing: topics, storytelling, editing, thumbnails.
 
 Colin and Samir (3:05): In traditional media you have a focus group and then the intended audience. On YouTube that distinction goes away: the fans are the focus group, and if you do not listen to them you will not be successful long term.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: yes
 - Format commentary: yes
@@ -92,6 +95,7 @@ Colin and Samir (3:05): In traditional media you have a focus group and then the
 - Detail: Galloway gives only the warning (the faster horse line). The "read them for what viewers doubted" half is the November audit change for a channel with no audience yet.
 
 Source detail: If you ask people what they want, they say more of the old thing that no longer works, because they miss it (he uses the faster horse line often attributed to Henry Ford). He pays attention to comments but does not listen to them much; looking at the core makes you focus on small narrow topics. Example: if a business-owner viewer told a creator like Hormozi what video they wanted, he could make it but it would get 10,000 views because few people at that level want it.
+- From: YouTuber rules
 - Status: active, grade C, ADAPT, stage Idea, checkable none
 - alias: R146
 - Format build: yes
@@ -112,6 +116,7 @@ Think Media host (9:46): Three P framework: passion (love the topic since you ma
 Aprilynne Alter (5:10): Three inputs. Likes: hobbies and things you could talk about forever; if you could not happily spend 10 years on it, it is not the right fit. Strengths: skills, experience or knowledge that give an edge, since early on you are learning editing, filming and scripts, so lean on an existing strength for the topic. Inspiration: look at established creators you look up to and ask why people watch them; hers was Ali Abdaal, who conveys real useful information in a down-to-earth, friendly yet professional way.
 
 Paddy Galloway (15:25): Two circles: your passions, skills and competitive advantages, and what is in demand on YouTube now or likely to be. Live at the intersection. He sees people chasing a niche only because it goes viral (Minecraft, Roblox, the latest business trend).
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage Idea, checkable none
 - alias: R9
 - Format build: yes
@@ -139,6 +144,7 @@ Ryan Trahan (6:30): He says that if he kept prioritizing money and views, not th
 Philipp Humm (1:05:40): Start from a curiosity, a struggle or a goal: run a marathon, face social anxiety by talking to a stranger every day, wake at 4 a.m. Questions: what have I always wanted to try, what fear do I want to face, what challenge excites me even if no one cares, what have I avoided for years. Do not choose a challenge just because you think it will go viral; you will lose motivation halfway and the video falls flat.
 
 Jenny Hoyos (14:23): She has a Google doc with about 1,000 ideas and makes about 10. Sources: watching YouTube and twisting what she wants to recreate, AI, and best of all, living it. Her garden video (about 30 million views) came from eating ratatouille that costs $20 to make and thinking she could grow a garden for unlimited ratatouille for five dollars. Another came from her grandma getting free laundry detergent by complaining to the company. Narrowing: 100 down to 25 to 50 by asking first 'do I want to make it?' (she does not ask whether it will go viral, she can figure out how to make it viral), then is it logistically possible, is the hook good, is the mechanism good, will people rewatch. Then her video editor, who is also a strategist, cuts 25 to 10 by telling her if it seems viral, shareable, and simple yet complex.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -163,6 +169,7 @@ Kevin Allocca (49:31): Kevin says the single most important thread between what 
 Kevin Allocca (39:57): The report's theme is the loss of monoculture. A stat Kevin cites: more than half of Gen Z watch content that no one they know personally is interested in. Rewind could not happen today since everyone's YouTube is so different; by 2017 no one at YouTube could name everyone in the Rewind video. Creators say they struggle to feel they are keeping up with what everyone is talking about. You are not sacrificing size, but you are no longer in step with everyone else. Given the choice between a thing everybody likes and a thing we know you like, personalised feeds give you the second.
 
 Colin Rosenblum (5:10): Colin says the way he views the internet is through niche communities. Their first business was a lacrosse sports network, a niche community he is part of, and the creator community is another. They create for that community and want to be more narrow, not the most broad audience.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -191,6 +198,7 @@ Kevin Allocca (16:43): Asked what breaks through when AI lets everybody make any
 Colin and Samir (1:07:53): These are the first three questions they ask about any YouTube or product advice. The second, why would they watch, gets overlooked, as people assume it is because it looks pretty, or that celebrities assume fans will watch because they are a celebrity. Paddy says celebrity vlogs like 24 hours with me in Miami only suit the core fan base, and prefers concept vlogs, with a concept behind it, such as a day in the life of an NFL player, because people want to know what it is like to be that person. Paddy also says celebrity channels are at heavy risk of overproduction, as the excitement is the intimacy, and the Ronaldo channel looked like an SNL skit of YouTube.
 
 Renee Ritchie (20:35): Renee says you could say movies or television are saturated, but there is always a new medical drama or a new law drama, a new way to reinvent them. Ask what makes you different and interesting. If you only copy what somebody else does, unless you do it so much better that people rush to you, it is hard. Discovery systems are better now and you can learn from the experience of people like you, which she could not when she started in 2008. Start iterating and see what makes you you.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage Idea, checkable judge
 - alias: R26
 - Format build: adapt, For us it is real agent runs shown live; say that in the lane sentence.
@@ -219,6 +227,7 @@ Mark Rober (0:00): The egg drop idea began as a drop from the world's tallest bu
 Paddy Galloway (23:19): The second trait of viral videos in any niche is unique novelty value: something that makes the video feel like its own thing and not another idea screaming into the void. Example: the Sahara video felt like it had information he had not heard before. Always ask what is unique and novel in what you can talk about. This is why he says to spend so much time brainstorming to find new fresh things for your niche.
 
 MrBeast (1:49): He says any video idea can go viral if it is interesting to the audience, original and good. Example: 'first to win a race wins 100 grand' is generic, people have done that. 'First to climb a mountain wins 100 grand' has a thumbnail of someone climbing the side of a mountain, which is extreme, adrenaline, more interesting than running a marathon. His criteria in other interviews: original (no one has done it), interesting to his audience, extreme.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable judge
 - Format build: yes
 - Format commentary: yes
@@ -234,6 +243,7 @@ MrBeast (1:49): He says any video idea can go viral if it is interesting to the 
 - Rule: Before you start a channel, write a big goal that excites you enough to keep posting.
 - Why (creator): Motivation is what gets you to post the first video and keep posting.
 - Detail: Starting a channel is like surviving in the desert: the order is survive, find water, find food, and you need a lot of motivation because it is scary and people do not like to face their fears. You need a goal you are so excited about that not hitting it would feel as bad as not finding water in the desert. He wrote down his goal (to change the narrative on YouTube from chasing views to building a personal brand of business and lifestyle) and felt excited to post. He says three things are needed before you start and that without them you will never post. He had left his channel empty for two months because of fear just before publishing the first video.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -249,6 +259,7 @@ MrBeast (1:49): He says any video idea can go viral if it is interesting to the 
 Ed (2:36): The common mistakes are goals like 1,000 subscribers or getting monetised, which he compares to sitting in the desert and saying I will build a sand castle. Anyone can hit those with time and patience. What not everyone can do is get started and keep going past that, because when the first ad revenue check of twenty dollars comes after three years of work you lose the motivation. So work out measures of success that are not just views and keep you hungry to post, so that when you hit them you get meaningful satisfaction and progress.
 
 Ed (Film Booth) (1:09): Ed started a new channel to see how fast he could get monetized, but says monetization is a bad goal because it forces you to chase viewers and subscribers who are the wrong kind. His first goal was to build a community of YouTube viewers really interested in the content, as many mega fans of the topic as possible, since they naturally click on the content when they see it and watch it for longer. His plan was to get YouTube to suggest the videos to these people.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage Idea, checkable none
 - alias: R29
 - Format build: yes
@@ -269,6 +280,7 @@ Sean Cannell (1:06): The first R, reverse engineer: start with the end in mind. 
 Think Media host (9:46): Three P framework: passion (love the topic since you may make 100 to 200 videos on it), proficiency (skills or knowledge you have a competitive advantage in, like a game you have played for years), and profit (the monetisation plan). He calls ad revenue by far the weakest way to make money; ideally use affiliate marketing, your own products or courses or merch, and brand deals, and diversify from the start even at 1,000 subscribers or less.
 
 Paddy Galloway (19:27): He calls himself a views maximizer and takes channels from 1 million to 10 million to 100 million views a month. If the goal is viewership, do not be afraid to expand, as long as it is not random trend-jumping that leaves the core behind. If the main revenue is AdSense, sponsorships and affiliates, be a views maximizer within reason. If you sell a product or course (his example: a course for managers on Slack), a very broad viral video will not bring the right viewers; instead model a trend that went viral across niches (if I started over with Slack, here is what I would do), aimed at people who use Slack. If you normally get 1,000 views and that gets 30,000, you maximised views and brought the right viewers. Exceptions: a friend, Dave Wiscus, says very broad viral videos can fail to convert for sponsors. Also ask whether revenue is even your goal. Creators often say they want more views, then dislike making the broader videos that bring them; a creator should be clear about the main objective.
+- From: YouTuber rules
 - Status: active, grade C, ADAPT, stage none, checkable none
 - Format build: adapt, We sell nothing and keep money out of public material; use it only to ask who the viewer is.
 - Format commentary: adapt, Use it only to ask who the viewer is.
@@ -290,6 +302,7 @@ Learn By Leo (0:00): He quotes the largest creator on the platform (MrBeast): if
 Paddy Galloway (14:02): Most views come from browse and suggested, the home screen and the right bar next to other videos, not the channel page. So you work backward: what video are they watching right now that would get them to click on mine.
 
 MrBeast (1:43:47): He says almost every video in the last two years has been a one or two out of ten for him because views went up so much, and the videos are better than three years ago because of ideas, concepts, transitions and him being more natural. Many small improvements stack on each other every video. Examples: seven drones instead of one, a farther drone punching into a closer one so it looks like it flew in, higher quality shots on the 25 million dollar boat, average spend going from a million to millions. He says great content is subjective, but essentially it is what viewers want to watch, and the algorithm rewards it very well right now. As content gets better, they get rewarded proportionately with views, and there is always a way to be better.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -314,6 +327,7 @@ Sean Cannell (2:46): There is always some unpredictability in content creation, 
 Paddy Galloway (1:20): For most YouTubers viral videos are gold dust: they get one viral hit and spend weeks or months trying to replicate it with little success (he has been there). MrBeast has cracked the viral formula, which lets him make video after video that gets on the trending page. Every video he uploaded in 2019 had over 10 million views, something no other creator had done, not even PewDiePie (at the time of the recording, as he says).
 
 Paddy Galloway (2:33): Mark's video ideas are usually previously proven. As much as it is good to innovate, most viral ideas on YouTube are adaptations of things that have worked in the past. The elephant toothpaste video he covers is just a progression of a video from 2019. This removes guesswork: if it has worked for you or another channel, you can already predict a good chance it will work again.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -336,6 +350,7 @@ Aprilynne Alter (28:10): She quotes Paddy Galloway that the idea is more importa
 Colin and Samir (10:19): The narrators say the x factor in his growth, and the reason it can continue, is the ideas. MrBeast says he is obsessed and focused and wants to be the best YouTuber he can.
 
 Chucky (18:59): Ideation comes first. Start with an idea that is the reason someone will click and watch to the end. You can make a beautiful title and thumbnail, but if the idea is not strong people might not click, or it appeals to a small audience. If you want more views, make sure it appeals to a larger audience. Then optimize title and thumbnail. His example: 100 Days Trapped Together, where the reason to click is the 100 days and you must watch to the end to see them get out, so the ending comes straight from the idea. They spend most of the time in ideation coming up with the title and thumbnail: idea first, then title and thumbnail.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable judge
 - Format build: yes
 - Format commentary: yes
@@ -362,6 +377,7 @@ Ed Lawrence (23:16): His split is about 70 percent planning, 20 percent editing 
 Paddy Galloway (31:06): He says the biggest difference between top creators and beginners is that top creators spend far more time planning before making the content, with real details of how it could go. On YouTube it becomes a game of decision-making: like Amazon choosing from 100 opportunities which to focus on. Newcomers and brands are sometimes frustrated by how much detail he puts into little things like pushing for one title over another. Example: for Red Bull, the title World's fastest camera drone versus F1 car got 20 million plus views; titles that were 10 or 20% worse might have got two or three million.
 
 Jon Dorman (0:00): Nothing feels worse than making the highest quality video (funny, beautiful, perfect) that no one wants to click, which likely means the idea was uninteresting. His examples of idea size: a channel that could post dog park rules in Yosemite (appeals to maybe a thousand people) or moving full time into an airstream (much bigger audience); a yoga channel with ankle mobility exercises versus yoga for men; a filmmaker channel. Do not be afraid to spend days or weeks coming up with killer ideas, because anyone with a killer idea and the skills to execute it will blow up for years. We usually skip the idea and go straight to filming and editing.
+- From: YouTuber rules
 - Status: active, grade A, ADAPT, stage Idea, checkable none
 - alias: R113
 - Format build: adapt, Our cost is tokens, not hours: do a fixed packaging pass, rough at the idea gate and finalists at cut lock.
@@ -385,6 +401,7 @@ Paddy Galloway (2:11:57): Start at the far left of the pendulum: videos just nee
 MrBeast (23:34): When he picks a channel to mentor, he would rather take one that knows how to make great content but does not package it well, or know how to grab the view in the first minute and hold viewers throughout, because the videos are naturally good. It is much easier to teach that than to teach someone with great titles and thumbnails but horrible videos. For people who already make great videos it is just teaching some retention strategies, helping them clean up, and showing them how to make an interesting title and thumbnail, which can be learned in a few months. The other way round, some people need years to learn to make a good video and be good on camera.
 
 Jay Clouse (44:06): Jay says YouTube has the most variables that can sink a video: the idea, the packaging (title and thumbnail, composition and visual design), a strong start for retention, and holding attention through the whole video. Each is almost its own art form. The investment of time is large, so in the beginning you need to get reps of doing the whole video, to build the muscle memory of all the moving parts. Paddy agrees and adds that experts forget how many little skills go into a channel.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -407,6 +424,7 @@ Paddy Galloway (41:30): Before moving to the improvement phase, ask whether you 
 Ali Abdaal (0:00): Level one of his framework: three videos, maybe shorts, maybe unedited, filmed on a phone and uploaded to a new channel, with simple channel art from Canva. He compares it to the first three dates. The thing holding most people back is overthinking the niche, why anyone would watch, and what colleagues will say. After those three you choose between a casual and a serious relationship with YouTube; serious means at least one video a week.
 
 Ali Abdaal (2:56): Level two, get good enough: seven videos about whatever you love (his examples: pastel highlighters, a phone case, the book Show Your Work). The aim is to improve at titles, thumbnails, filming, talking to camera, structure, storytelling, research, editing and analytics. Ten videos in total across levels one and two, then decide hobby or business on a 0 to 10 scale, with no picking 5.
+- From: YouTuber rules
 - Status: rejected, grade C, ADOPT, stage none, checkable none
 - alias: R37
 - whyNot: Reject the weekly and 100 targets. Keep "improve one thing per video" (R63).
@@ -433,6 +451,7 @@ Ed (8:15): His closing push is to launch a brand new channel, say it probably wi
 Colin and Samir (3:57): Mark Rober taught them the Super Mario effect: nobody falls into a pit on the first try, feels embarrassed and never plays again; you learn from it and try again, jumping earlier. Gamify your challenges. For a channel this means you fail but do not die, you start again. They say to get your finances in order first (a job) so you can experiment without the pressure of making it your job. Three questions they ask anyone who wants to start: how much time and financial runway do you have (can you commit three years, or five, before it takes off), your relationship with failure and learning from it, and your relationship with making videos.
 
 Channel Makers hosts (26:10): They note a lot of people want their first video to go viral and put everything into it. Sometimes it happens, but it is really uncommon. They also say that a small channel can be very successful with a narrow audience: you do not have to be at the broad outside to make money, pick your channel lens wherever it is, as long as you help YouTube understand it and grow an audience profile that fits it.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage Idea, checkable none
 - alias: R104
 - Format build: yes
@@ -455,6 +474,7 @@ Colin and Samir (48:10): One host sat with MrBeast in Montana and saw thumbnail 
 MrBeast (29:13): If you grind for ten years, are obsessed, study every day, surround yourself with smart people and work hard, there is a good chance you will make it; over six months or a year he does not know. He says a lot of people are short-term sighted. As long as you are innovating, adapting and reinvesting intelligently, you have good odds of killing it. He adds that for YouTube you take metrics from one place and study them year after year.
 
 Colin and Samir (8:15): From Matt Pat and Stephany's process, the most uptight launch process they heard of: watch everything in the vertical, understand how hosts talk to the audience, the colors, how long the episodes are, how often they post, opening lines, theme song or not, whether titles include punctuation, whether thumbnails have a white stroke around heads. Then decide: can we play here, where are people not saying what we want to say, are there enough collaborators to be part of a community. Then come up with a year's worth of content titles and log lines, about 100; with fewer than 100 you do not have enough content to launch. Also a couple of thumbnail mocks. It is like a market or niche analysis for any business.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage Idea, checkable none
 - alias: R132
 - Format build: yes
@@ -477,6 +497,7 @@ MrBeast (12:52): Posting a video a day that is average means none stands out eno
 Hillia Smith (8:49): The narrative is to post every week and dedicate your whole life, and he partly agrees. He and Logan did a vlog every day for a year and a half with 12 hour days, then chose to slow down and saw the benefit of work-life balance. He now posts when he can but makes sure it is the best video at the time, and it still creates engagement because the quality creates more conversation. If a video is not ready he gives it another week and another draft. If he does not feel like filming that afternoon, he does not, and makes sure he is comfy and mentally stable. His wave and beach image: small consistent waves over time with the tide can cover the beach, but if you settle the tide pulls back and the memory fades; or one huge tidal wave covers the land and leaves a lasting memory, but that fades too and making another is very tough, so you have to choose which you want.
 
 MrBeast (1:17:29): On the title and thumbnail side, he says that when they have a really good video they know it. If you upload a video and you are not sure this is going to bang, with no doubt in your mind (even though you will be wrong some of the time), then it is not good enough. Let the audience tell you you are wrong, but do not put it out when you already know it. He says it is hard because with big productions over months things get distorted: he visualises a tractor scooping up a giant pile of money and then it is not as epic. He has spent ungodly amounts of money on videos that were never uploaded. Example: a bank-vault video with 10 replica bank sets, where the sets were a little bland and the bits not as funny, now on its 12th edit.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage Idea, checkable none
 - alias: R56
 - Format build: yes
@@ -504,6 +525,7 @@ MrBeast (1:43:47): He says almost every video in the last two years has been a o
 MrBeast (22:47): He once lost half a million dollars on a video and shows the hosts his finances. When asked if it worries him he says he could spend less per video, but he is focused on making the best videos possible; he does not care about making money or time, he wants the best videos on the planet. If he had to stop losing money, he would spend 100 grand instead of a million on the next video. He compares the spend (about 200,000 dollars) with the distribution as far less than TV spends.
 
 MrBeast (1:07:13): He would give up the other businesses (such as the burger brand) for the main channel. If you lose focus and get scattered, that is how you fall off: he sees creators start doing too many things and their content fades, the thing that got them where they were is not there, and when the channel dies so do the businesses. He wants the best video possible; he says that if you make the best videos possible, 99% of what a creator wants will happen.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -526,6 +548,7 @@ Jake Trinder (23:17): A video is a series of decisions and one wrong decision at
 Jake Trinder (1:01): Borrowed from reliability engineering: in a series system every part has to work or the whole fails, and any part that can break it alone is a single point of failure. He says a video is a series of decisions and one wrong decision at a critical stage can ruin it. It is not always one big mistake: five decisions that are each 90% right give only about a 59% chance of getting all five right. He says this is an illustration and not how YouTube mechanically works. So YouTube is a quality game, but quality of decisions, not of camera or editing. The video then goes through finding ideas, packaging, delivering what was promised, and reading results.
 
 Jake Trinder (3:27): Called bounded rationality: decisions can only be as good as the information they are made with. People decide what to make from what they know about their audience, package it by feel or by what they have seen work or what AI gives them. When it fails they think they made a bad decision, but they made the best one with the information they had. His team runs over 100 channels in different niches, every video feeds data nobody else has, they have full-time researchers and tools no public tool offers, and the solo creator or small team sees only a fraction. He tells viewers to prioritise YouTube research and spending time on YouTube first.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: yes
 - Format commentary: yes
@@ -551,6 +574,7 @@ Paddy Galloway (45:01): Fresh ideas that have never been done are hard to system
 Ryan Trahan (16:49): He frames the channel as cycles: they poured everything into one cycle of content (six videos) and then asked what his heart felt passionate about. Next was surviving on a penny for 30 days and crossing America, posting in real time every day, with a goal of raising a million meals with Feeding America (a thousand dollars was donated by the show's hosts, and ten thousand meals for each like). He says creators have the responsibility to innovate or at least try something new, because otherwise we are squeezing the same old and the audience and the platform suffer. He also says there is more fear in taking a risk once you have an established platform, since early on you take risks because you are naive and have nothing to lose. They felt stale uploading two videos a month and it would have felt ingenuine and exploitative to keep going.
 
 Aprilynne Alter (8:23): In machine learning a local maximum is a peak where any step makes things worse, so the algorithm stays even though a much higher hill exists elsewhere, reachable only by going downhill first. If you only do what has been proven you are that algorithm: every unproven idea looks like going downhill. Unvalidated ideas can perform much worse but also much better. Your follow-up version, however well executed, brings only a fraction of the original's views because it is no longer novel. What brings the most views in the long run is your own winning concept that you are first to.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage Idea, checkable script
 - alias: R81
 - Format build: yes
@@ -568,6 +592,7 @@ Aprilynne Alter (8:23): In machine learning a local maximum is a peak where any 
 - Rule: Leave room for videos made just for fun or to connect with your audience, even if they fail the formula.
 - Why (creator): Not every idea needs viral potential: some of the best-performing ideas were risky ones nobody had seen, and people also make videos for freedom and self-expression.
 - Detail: Not all ideas need viral potential to be worth making. The formula is a game of risk mitigation, putting as much work as possible into pre-production so the video has the highest likelihood to blow up, but some of the best performing ideas on YouTube came from risky ideas no one had seen before. So if you are excited about a video, make it anyway even if it does not follow all the steps. Leave space for videos meant to connect with your existing audience on a deeper level and videos made just for the heck of it.
+- From: YouTuber rules
 - Status: active, grade D, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -589,6 +614,7 @@ Aprilynne Alter (29:01): Not every video needs to go viral and she leaves room f
 Sean Cannell (8:45): Make a simple list in a Google Doc, spreadsheet or notes app. Search the topics, find the videos that outperform, click through to the channel and add it. He calls it competitor analysis and a small database of top channels in your niche and in the wider universe.
 
 Sean Cannell (11:10): A winning video may not inspire you or be something you would make, but if the title, thumbnail and packaging are a template or format, they are perfect inspiration. Put the link and the title in a document or spreadsheet and write your remixed title next to it, such as for a small business channel specifically helping tradespeople or independent contractors. It is a reminder of the video you want to make next.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage Idea, checkable none
 - alias: R16
 - Format build: yes
@@ -611,6 +637,7 @@ Colin and Samir (17:41): Learned from Ryan Trahan, who writes 10 new ideas (vide
 Jenny Hoyos (14:23): She has a Google doc with about 1,000 ideas and makes about 10. Sources: watching YouTube and twisting what she wants to recreate, AI, and best of all, living it. Her garden video (about 30 million views) came from eating ratatouille that costs $20 to make and thinking she could grow a garden for unlimited ratatouille for five dollars. Another came from her grandma getting free laundry detergent by complaining to the company. Narrowing: 100 down to 25 to 50 by asking first 'do I want to make it?' (she does not ask whether it will go viral, she can figure out how to make it viral), then is it logistically possible, is the hook good, is the mechanism good, will people rewatch. Then her video editor, who is also a strategist, cuts 25 to 10 by telling her if it seems viral, shareable, and simple yet complex.
 
 Aprilynne Alter (29:01): Not every video needs to go viral and she leaves room for experimentation and artistic expression, but if growth is the goal at least 80% should attract a wider audience. Some of the biggest YouTubers are the best ideators, not the best filmmakers: Ryan Trahan brainstorms 10 video ideas every day. She screenshots videos in any niche whose packaging or premise sparks something and drops them in a running Notion doc to use when brainstorming.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -632,6 +659,7 @@ Renee Ritchie (29:20): Renee treats watching YouTube as a job: an hour a day, no
 vidIQ presenter (6:45): After becoming a creator he retired from being a viewer and stopped watching YouTube to unwind. He had to stop treating other channels like competition and go back to watching because he wanted to. Research is important and vidIQ has tools (keyword data, outliers, daily ideas, AI coach), but his best ideas came from watching channels at 1 am, falling down rabbit holes, seeing techniques and thinking he should try his own version. Use tools and also your eyeballs and common sense. When you stop seeing everything through the lens of being a creator you are less likely to burn out, and you find techniques specifically because you were not looking for them.
 
 Sean Cannell (1:24): Reviewing your own performance is smart, but if you do not study competitors you miss real-time clues of what is working. Sean's comparison is sports: the smartest players do not just invest in their own skills, they watch and analyse game tape of their opponent. He calls it a mistake to focus only on your own craft and not analyse what other creators on YouTube can teach you.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -670,6 +698,7 @@ Jake Trinder (1:49:57): Look for videos that performed five, ten, twenty or a hu
 Jenny Hoyos (13:06): Her burrito example: she saw other, small channels making the Chipotle $3 burrito video. They averaged about 100 views per Short and then that one got about 10K, so there was something there. Her definition of outlier is a video well above that channel's usual views. In the early years she says finding outlier ideas is the most important thing. At the garage sale era she did the research by scrolling Shorts all day and only stopping on videos with over 1 million likes, which suggests at least 10 million views, saved them to a playlist, and brainstormed ideas around them at the end. At that time there were no tools for it. She also says coming up with ideas took half of her week when she posted 1 to 2 Shorts a week, and she pre-produces at the same time because some viral ideas have no good hook or story, which means it is not a good idea.
 
 Kallaway (12:18): Build a group of competitor channels that are crushing it and filter by outlier score to see the best performing videos (he names sandcastles.ai). Saving a video shows its transcript, topic, exact hook and storytelling mechanics, so you can remix it. He is shocked how few people use data to make their topic decision.
+- From: YouTuber rules
 - Status: active, grade A, ADOPT, stage none, checkable script
 - alias: R3
 - Format build: yes
@@ -705,6 +734,7 @@ Sean Cannell (8:45): Make a simple list in a Google Doc, spreadsheet or notes ap
 Jake Trinder (9:11): Start with a root node, the niche, and ask an AI assistant or ChatGPT for a core seed list of keywords. Take the first search term, find outlier videos with outstanding views, open the channel of each and note its standout videos in a research database, then go back and follow the recommendations. When a branch stops giving useful information, go back and take the next. Repeat until the whole niche is understood, not just one competitor. A VA can run it and AI can expand and organize the evidence. It is long and tiresome, so delegate it.
 
 Sean Cannell (1:08): The first mistake that causes low views is guessing. Creators brainstorm videos in isolation, hit upload and hope the algorithm smiles on them. Sean says post and pray doesn't really work. What you need is a more proven strategy to come up with a smart video idea that is reverse engineered to get views. He uses his viral remix formula on his podcast channel and says watch time, subscribers and revenue are going up, and that it works for established and brand new creators.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -735,6 +765,7 @@ Chucky (42:21): For a small creator: look at videos that performed better than a
 MrBeast (1:47:23): He says most creators upload 20 videos, one does well, and they do not know why the other 19 did not. He and the hosts say they spent years not paying attention to the videos that did well; they tried to learn from mistakes but should have learned from success. One host says their top videos from three years ago went well and the next video they made bombed because it had nothing in common with the hit. He has spent about ten years obsessing over this, watched thousands of videos and broken them down frame by frame, and he is on a quest of 10,000 days, not hours, on the craft. He says YouTube success is simply knowledge: if you knew what he knew you could get 10 million views a video and 10 million subscribers in six months, and most people do not accept that. You should assume you will never understand what the perfect video is and try to improve every video as much as you can.
 
 Learn By Leo (1:18): Finding ideas is challenging at first, so a trick he uses is to leave the thinking to the pros: study trends and popular videos from the niche and take the ideas a step further or put some sort of twist on them.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage Idea, checkable judge
 - alias: R4
 - Format build: yes
@@ -770,6 +801,7 @@ Ryan Trahan (40:01): Asked about challenge videos being copied (thumbnail design
 Jake Thomas (25:10): Straight copying competitors makes derivative videos that will not do as well as the original. Take inspiration from outside your niche to bring fresh ideas and not stay a step behind. His Creator Hooks Pro is a database of viral videos, and the point is inspiration from outside your niche, not titles in your niche. Disclaimer: some topics just work, and in one of his side channels the best video is copied almost word for word from another channel; every channel in that niche makes the same video. Jay confirms: guests who take the same angle on another channel do pretty well but not as well as his own video because it is derivative.
 
 Logan Smith (6:32): After the snowball fight breakdown, Logan says that even if your niche is completely different, applying the same tactics to your content will get shorts to hundreds of thousands of views. Learning from successful channels is a very important part of improving your shorts.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable judge
 - Format build: yes
 - Format commentary: yes
@@ -806,6 +838,7 @@ Paddy Galloway (2:36): Most viral videos fall into at least one of these themes:
 Aprilynne Alter (11:38): Ryan Trahan's 30-day penny series (2022) combined a proven challenge (trading up from a penny, which he had done with success before) with a daily vlog format. Result: 311.2 million views combined, millions raised for Feeding America, fastest-growing YouTuber at the time. At that time daily vlogging was out of style and hyper-sensationalised challenges were growing stale; he took the best parts of each and made a challenge viewers could relate to, with surprises and suspense. Other mixes: Life of Reesa (tutorial plus cinematic vlog), Hot Ones (interview plus challenge), Mark Rober (challenges with breakdowns and commentary), Cleo Abram (breakdowns, vlogs, interviews). To choose a mix, go back to the value: to educate mix in tutorials or breakdowns, to connect personally mix in vlogs or commentary. Also break down what formats your favourite YouTubers use and why you enjoy them.
 
 Galloway (6:31): Ryan fused the daily vlog with the current optimised meta by making the series itself a high-stakes challenge. Galloway on the Red Bull video: he says it is not really a race, since the drone follows the car, and he was never more confident uploading a video. Alter: break down what formats your favourite YouTubers use and why you enjoy them.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -845,6 +878,7 @@ Galloway: look at adjacent niches and ask which format they use that nobody in y
 Paddy Galloway (15:20): Paddy says a creator is not limited to formats in their own niche. Instead of only looking at other golf channels, look at adjacent niches and ask which format they use that nobody in yours does yet, such as a one dollar versus ten dollar versus hundred dollar golf club. The Milky Way video was built on a format that had worked for others, like a 5 minute haircut versus a 50 minute haircut. Much of his consulting success is just seeing what works across niches and adapting it. Taking a format from your own niche invites 'I did that first', but a format imported from another niche feels fresh. Colin and Samir call this being a magician: a magician told them he does not need new tricks, only to show his tricks to audiences who haven't seen them.
 
 Paddy Galloway (24:36): Example: the 731 Woodworks channel. Woodworking looks like a niche you cannot make viral because it is all about tools, but many of his videos use viral formats: testing woodworking hacks, 99% of woodworkers get this thing wrong, this tool is now illegal in seven and a half states, the most expensive woodworking tool in the world, comparing a famous saw to a 500 dollar saw. The core is hardcore woodworkers, but the topics are made interesting to hobbyists and people who like making things. Instead of reviewing a specific saw model, the video says this tool is so good it should be illegal.
+- From: YouTuber rules
 - Status: active, grade A, ADOPT, stage none, checkable judge
 - Format build: yes
 - Format commentary: yes
@@ -877,6 +911,7 @@ vidIQ presenter (8:50): The presenter asks an AI research tool (vidIQ's coach, p
 vidIQ presenter (10:31): The one rule that matters most: do not bend a format you cannot deliver the expertise in. A dentist can use a gaming tier list to rank toothpaste because they are an expert; do not use a finance format if you do not understand money. Anyone can copy a format, but very few can fill it with high-value knowledge.
 
 Paddy Galloway (11:00): Example from his training program: an astrophotography channel with 1,000 to 2,000 views a video (telescope reviews, how to shoot the Milky Way). During training he uploaded a video shooting the Milky Way with different cameras (an iPhone versus an expensive camera) and at different time horizons (10 minutes versus an hour versus 100 hours), borrowing from a viral 10-second haircut versus 10-minute haircut versus 10-hour haircut video. It got about two to three million views. Second example: 'I built a wildlife pond in my backyard' with 25 to 30 million views, where a full guide on building one or installing the lining would be maybe 10,000. He says he has seen this in knitting, horticulture, golf and others; he has not seen a niche where a broader, bigger idea could not reach more people, so long as there is some level of interest. There is a limit, and small niches such as website builder reviews can still have high-value viewers.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable judge
 - Format build: yes
 - Format commentary: yes
@@ -899,6 +934,7 @@ Paddy Galloway (2:30:56): His pick for the best YouTube video ever, besides Mr. 
 Jenny Hoyos (25:51): Once she was getting at least 10 million views per video it was hard to find YouTube outliers above that. So she looked at traditional media. The Stolen and Returned Christmas video (83 million views) came from an episode of the TV show Extreme Cheapskates, from about 2010, which she recreated. The idea is proven but still fresh on YouTube. She also gets ideas from TV shows now, like How I Met Your Mother for the strawberries video, and spends time watching traditional media for ideas. The video did not have a loop; it used a cold open.
 
 Jake Trinder (1:40:30): For Gary Vee, Trinder saw that videos on his claim 'we are not in social media anymore, we are in interest media' got millions of views on Instagram, versus hundreds of thousands for typical clips. Short form carries the message itself, so it showed the message resonated. Nobody had made one detailed long-form video on that narrative. They built it from Gary's existing clips, with the hook as the claim, then the explanation, then proof, and titled it 'the new era of social media has just begun', a format he invented in the LinkedIn niche because the other shift formats were already used there. It reached over 700,000 views.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage Idea, checkable judge
 - alias: R47
 - Format build: yes
@@ -917,6 +953,7 @@ Jake Trinder (1:40:30): For Gary Vee, Trinder saw that videos on his claim 'we a
 Paddy Galloway (9:32): Why the Milky Way video worked: the question of what the different levels of time investment look like (10 minutes, 1 hour, 24 hours) is interesting by itself. There is a clear comparison, like a body transformation or a one dollar jet versus a hundred billion dollar jet. The same format also makes a good thumbnail because you can show the different levels of effort and how the photo came out. Paddy notes there is not much difference between this video and plain 'photographing the Milky Way', but small differences give outsized returns.
 
 Aprilynne Alter (16:30): The comparison angle juxtaposes two or more items, ideas or experiences. Comparisons generate the most interest when featuring something we are considering for ourselves or something new we have never experienced. Transformations feature a beginning state and an end result, tapping into fascination with radical change, promising a satisfying before and after and provoking the desire to know the story and process behind getting from point A to point B.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable judge
 - Format build: yes
 - Format commentary: yes
@@ -938,6 +975,7 @@ Aprilynne Alter (15:36): By covering every variation of a topic, or promising al
 Aprilynne Alter (16:00): Because brains gravitate to the familiar, we are more likely to click on videos featuring well-known figures, popular brands, current trends or beloved franchises. The topic-but-twist angle also uses familiarity but adds an unexpected element, so it gets the familiarity of a known topic and the novelty, surprise and freshness of the twist, leveraging contrast.
 
 Aprilynne Alter (17:41): Before jamming as many angles as possible into one idea, consider the brand you want to build and the story you want to tell. Not every angle fits every creator, audience and idea. Choose the one or two that enhance rather than dilute or distract from the idea and the brand.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: yes
 - Format commentary: yes
@@ -958,6 +996,7 @@ Aprilynne Alter (2:29): Pick a topic that fits your niche (morning routine). The
 Jay Clouse (4:41): Jay summarises what he heard: ideas are not the same as topics. You can have a topic you want to explore that is not inherently the idea for the video. The idea is like a Russian nesting doll inside the topic: how you frame and carve out how you will address it. George agrees.
 
 Aprilynne Alter (0:05): She says the base idea (the single most important factor for whether a video blows up, more than title, thumbnail or video quality) breaks into three core elements: the topic or subject, the format or type of video, and the angle. She calls this a four-part formula starting with a killer topic. She quotes Paddy Galloway saying he will be blue in the face saying the idea is more important than everything. Her research was 186 pages of notes from strategists, consultants, interviews and also film, creative writing, journalism and game design theory.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: yes
 - Format commentary: yes
@@ -979,6 +1018,7 @@ George Blackman (4:00): George gives a checklist for how to frame a video. It ha
 Aprilynne Alter (11:21): Good curiosity gaps do not appear from anywhere; they are born from conflict, tension and transformation. If the video concept does not set the stage for them there is nothing to wonder about or tease. A story planner can help (she names Spidder Studio, a sponsor, with a Story Beats feature that works through the goal, the character growth and the theme, where each story beat can become a curiosity gap).
 
 Kallaway (7:48): Finding a cool topic is not enough, since unless you are super niched down dozens of others cover it. A story lens is your unique angle or spin, like a prism in front of a beam of light that makes it look different. His example: when Taylor Swift went to the Super Bowl, the most common lenses were what she is wearing, when she arrives, her facial reaction. Less common was a prediction. Even less common was the business impact she drove on the NFL, which he chose to be a category of one. The video got a million views.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: yes
 - Format commentary: yes
@@ -1003,6 +1043,7 @@ Jake Trinder (1:46:32): His client's topic, insulin, is boring to him, but to th
 Johnny Harris (1:14:43): He says everything is interesting and everything has a story, it only needs a breath of life. He does the Mormons, Doritos and the psychology of boredom. He says the approach to thinking about it matters, not the subject, and the channel's mission is to model curiosity. He also says the storyteller must remember what it was like to be curious and not know, and protect that against the curse of knowledge.
 
 Kevin Allocca (6:58): His example is an early YouTube video of a guy riding an elevator up and down, narrating, with tens of thousands of views. He first wrote it off as people liking weird stuff. He went back, found the channel and talked to the maker, a train conductor in Virginia who had always loved elevators. A large share of his audience were people with autism, and the appeal was sight, sound and motion. The channel was really about a community who had thought they were the only ones into this topic. His team's stance is to make no value judgments about what people watch. Dismissing things as outlier content or a weird choice hides the explanation. Asking why unlocks a lot of what happens on YouTube. Other niches he names as meaningful to their viewers: ASMR, lawnmower videos and mowing as an act of kindness, power washing, drain unclogging.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: yes
 - Format commentary: yes
@@ -1024,6 +1065,7 @@ Jake Trinder (4:23): Drawn from the levels of awareness idea in Breakthrough Adv
 Jake Trinder (37:06): The host gives the example of the client Dr. Tessa Dam, an insulin doctor. Nobody cares about insulin, but everyone wants to lose fat, so they took what works in the fat loss niche and brought it into her niche. Trinder says her channel went from 10 to 20 views a day to about a million long-form views and 30k subscribers in under a month, and her business made over 50k net profit, which he says was about 10 to 11 times the 5k a month fee. Numbers come from auto captions and his own claims.
 
 Colin and Samir (28:40): A guest says the core principle for how they tell stories is hiding the vegetables: give someone a plate of broccoli and they will not eat it. In 2016 and 2017 they made very positive, inspirational videos like helping a mom for Mother's Day and nobody clicked. Now they come up with a more outward-facing, flashy experience, and helping the mom is part of it, but it is not the title and thumbnail. The caring part of the storytelling is still essential, and if a video has no vegetables it lacks the connection their audience is used to. If you only distribute vegetables you can build an audience but it will be a lot smaller. Once they figured this out their growth changed.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable judge
 - Format build: adapt, Sell the result a stranger wants; the agent run is the mechanism.
 - Format commentary: yes
@@ -1047,6 +1089,7 @@ Channel Makers host (8:51): He compares to television: there are informational s
 Let's Talk Game Design (14:10): The most important point: deliver what the title promised (he checks off that he fulfilled the title in this video). Devlogs are made for people interested in game development, whose reason for watching is not up to you; he watches because it is cool to see people make things. To build an audience, do more than that: he frames each video around an educational question or topic such as how to approach art when you are bad at art or how to use feedback after play testing, things people making a game might search for or need to know.
 
 Kallaway (10:09): One: the topic is relevant for the ideal viewer and solves a problem they have. Two: the information is both non-obvious and tactically implementable, so new stuff they can use. Three: the viewer has a high absorption of the information, which means they can understand it; if they cannot understand it, they cannot apply it. Four: a short distance to implement your recommendations, so a little action gets a big result based on your promise. In plain words: cover a core pain point, say something useful or interesting, say it in a way they understand, and let them apply it on their own. He calls these the four horsemen of video performance. They are also how you turn viewers into buyers.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: yes
 - Format commentary: yes
@@ -1064,6 +1107,7 @@ Kallaway (10:09): One: the topic is relevant for the ideal viewer and solves a p
 - Detail: Hillier-Smith (his example: a Logan Paul video that gives three or four good belly laughs). Our honesty rule applies: the feeling is the viewer's goal, never a claim written about how something felt.
 
 Source detail: He works the video from: here is what they know now and what will they know at the end, or what emotion they start with and what emotion he wants them to feel at the end, and then the creative challenge is how to take them on that journey. It can be very simple: they had a bad day and know they can watch a Logan Paul video and get three or four good belly laughs, and so are happy at the end. The video needs a purpose and to achieve something on a deeper level. He makes this decision very early, before the title and the concept, and it is always his priority.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: yes
 - Format commentary: yes
@@ -1089,6 +1133,7 @@ Aprilynne Alter (16:00): Because brains gravitate to the familiar, we are more l
 MrBeast (1:29:11): MrBeast says he is going as hard as possible to get everyone people would find interesting into the show, creators and celebrities. He says he could just show a slideshow of the names of the people in the trailer and people would lose their minds. He says he already does this with celebrities in his videos and is multiplying it by ten.
 
 Kevin Allocca (43:54): Colin and Samir say they sometimes think they are too late to talk about a subject because so many people already made the video. The report shows that 45 percent of people in the US would prefer to watch a creator break down a major event than watch the event itself (and the example is a Colin and Samir episode with Destiny, not the Grammys or Super Bowl). Their takeaway: their community has not heard it in their personal way from them, even if the event was weeks ago. People take their news from their own creator (Marques on a tech keynote, Phil DeFranco). If the most important thing is your perspective on the topic, you can never be too late.
+- From: YouTuber rules
 - Status: active, grade B, ADAPT, stage Idea, checkable judge
 - alias: R35
 - Format build: adapt, Ride a known non-AI thing (a famous game or puzzle); our AI headline is already ours.
@@ -1117,6 +1162,7 @@ Philipp Humm (1:05:40): Start from a curiosity, a struggle or a goal: run a mara
 Pat Flynn (9:53): Steps: pick a target audience (do not create randomly, going viral is not enough), think of a goal or urge they have, then reverse-engineer it into a challenge or series. Example: a public speaking coach has students record themselves daily; the hook is 'day one of trying to learn to speak without filler words', day two, day three, and the coach gives a tip at the end. A traditional teacher would open with name, credentials and the tip, and people are gone by then. Other examples: working out for 30 days, shown sweating on the treadmill, not announcing it first; verses from the Bible, asking a random person on the street what each means for 30 days. After 30 days you can show how much they improved. Tell the audience you are documenting a journey for a set period; giving a time frame helps them know what is coming.
 
 Chucky (39:38): Livestreams are different from videos because videos set an expectation. A gaming streamer could set a challenge, for example 'I won't get off until I get 20 wins', and show an overlay like 11 out of 20. A viewer wonders where they are now and clicks. A regular stream like Playing Valorant with my friends is not clickable next to content with better titles and expectations. He has no answer for a 10-hour stream that changes topics.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: yes
 - Format commentary: yes
@@ -1132,6 +1178,7 @@ Chucky (39:38): Livestreams are different from videos because videos set an expe
 - Rule: Break an unwritten rule of your niche and make a story of it.
 - Why (creator): It breaks expectations and makes people think "wait, you did what", and the curiosity pulls them in.
 - Detail: Do the opposite of what is expected: record a webinar while riding a scooter, say hi to every stranger you pass, post the most vulnerable story of your life on LinkedIn. Whenever you hear advice that starts with you should always, ask what if I tried the opposite.
+- From: YouTuber rules
 - Status: active, grade D, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -1143,6 +1190,7 @@ Chucky (39:38): Livestreams are different from videos because videos set an expe
 - Rule: Pick ideas that are easy for viewers to try and have steps, so they rewatch, share and return.
 - Why (creator): Rewatches and return visits tell YouTube the video is worth showing, and a hack people can try is shareable.
 - Detail: The $3 Chipotle burrito Short went past 10 million views on every platform, one of her only videos to do that. It was shareable because it was a hack people can try themselves. Videos with steps or things to do tend to be rewatched, because people need to go back to see how to do it. Someone might want Chipotle next week and come back to her channel, and YouTube sees that viewer coming back and watching all the way through.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: adapt, A build a viewer can follow along with, with the steps visible.
 - Format commentary: yes
@@ -1156,6 +1204,7 @@ Chucky (39:38): Livestreams are different from videos because videos set an expe
 - Detail: Allocca: the "US presidents play Minecraft" genre, "what if Wes Anderson made Star Wars", and the Amelia Dimoldenberg and Louis Theroux chicken shop date where one moment became a dance and a song.
 
 Source detail: Example: the 'US presidents play Minecraft' genre. Everyone shares the same prompt (what if the presidents played video games) and many people make their own take with voice-generated tools. There is no single canonical video; it is a phenomenon spread over many pieces of content, and the best ones get the most views and shares. Similar: 'what if Wes Anderson made Star Wars', made with Midjourney and ElevenLabs with no camera. The Amelia Dimoldenberg chicken shop date with Louis Theroux: one moment ('I like it when you jiggle') became a trending dance, a song and a Jason Derulo song, and only a few viewers watched the original interview.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -1173,6 +1222,7 @@ Channel Makers hosts (19:15): Beyond recommendations, which show new channels co
 Ed (Film Booth) (7:19): His fourth video got picked up in search within a few hours, which he reads as a topic that is not well catered for where people are looking for that information, so he made more around that topic. It led to a video with over 41,000 views in two months. Ten days in he had 1,400 unique viewers and so started to target browse and suggested.
 
 Think Media host (2:59): YouTube is the number two search engine in the world. Instead of trying to make viral, catchy titles, focus on a formula like 'how to do XYZ' (how to make YouTube videos with your smartphone). He has not touched his personal channel in a year and a half and still gets thousands of views a day from this. By answering specific questions audiences want answered and staying consistent, one or two videos will take off with 100,000, 500,000 or a million views. This is how Think Media gains hundreds of thousands of subscribers a year. He mentions VidIQ for searchable ideas and outlier videos in your niche, with titles, descriptions and tags in Studio; this is a sponsor mention.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable judge
 - Format build: yes
 - Format commentary: yes
@@ -1186,6 +1236,7 @@ Think Media host (2:59): YouTube is the number two search engine in the world. I
 - Rule: Pick your content strategy up front, topical or evergreen, and for news-type topics go deeper than others: explain the why, not the what.
 - Why (creator): Topical videos have a short shelf life so you must keep making more, while evergreen videos gather views and ad revenue for months and years. Going deeper than the superficial covers is how you stand out on news.
 - Detail: Renee covered technology and her content was driven by the news. Topical videos have a shorter shelf life, so you must keep making more, which is a grind. She tried to choose the most interesting story of the day or week and the most interesting angle, then do deep analysis, since many people cover it superficially. Her differentiator was going deeper and explaining not the what but the why, which is harder. Others do evergreen videos once every week, two weeks or a month, which gather views and AdSense for months and years.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: yes
 - Format commentary: yes
@@ -1197,6 +1248,7 @@ Think Media host (2:59): YouTube is the number two search engine in the world. I
 - Rule: Use the Research and Inspiration tabs in Studio as a jamming partner to beat the blank page and check an idea's view potential.
 - Why (creator): They spark ideas even if the first is wrong, and let you validate an idea before investing energy.
 - Detail: One of the worst things for a creator is the blank page. Research shows queries people ask that are similar to your channel but nobody serves yet (search gaps), which sparks ideas even if the first one isn't right, like 'is it the right time to upgrade' instead of the 5-year-old iPhone. A travel creator could get three or four ideas, maybe one vibes, or the next country over. Inspiration is newer, a conversation with YouTube's data: it recommends titles, thumbnails and bullet points for a script, probably not great but a starting point. It also has a view predictor (high, medium, low) to validate an idea before investing. Sometimes a smaller audience that converts is the goal.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -1214,6 +1266,7 @@ Paddy Galloway (14:02): Most views come from browse and suggested, the home scre
 Renee Ritchie (16:26): One strategy people use is going after suggested traffic, making videos that would be a great video to watch after a very popular video or a very popular topic that has come up. Renee also explains why tiny channels with a view count of three show up in a feed: it is topical interest plus watch history and co-watching (people who watched what you watched also watched this), and YouTube tests low-view, low-subscriber channels in one or two top recommendation slots to help them find an audience faster, so anybody can start a new channel and get discovered.
 
 Colin and Samir (9:54): Browse is when someone opens YouTube (site, mobile app, TV app) and sees seven or nine videos sitting there. Suggested is when they just watched one of your videos and see similar ones on the right. Most likely your first videos will be viewed through suggested content. So study the audience you want and what they already watch. Your first product is attention, the currency the audience pays you in.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -1243,6 +1296,7 @@ Folded from FS51 (formats-series): Before starting a channel, study the whole ve
 Colin and Samir research every vertical before going in and watch everything in it: how hosts talk to the audience, colours, episode length, how often they post, opening lines, theme song, what titles include, punctuation in titles, white strokes around heads in thumbnails. Then they ask whether they can play in the space, where people are not saying what they want to say, and whether there are enough collaborators for a community. Then they write a year of titles and log lines, about 100.
 
 Colin and Samir (4:15): Their channel launch process is very prepared. They research every vertical and watch everything in it: how hosts talk to the audience, the colors, episode length, how often they post, opening lines, whether there is a theme song, what titles include, whether titles use punctuation, whether thumbnails have a white stroke around heads. Then they ask whether they can play in the space, where people are not saying the things they want to say, and whether there are enough collaborators to be part of a community. Then they write a year's worth of content titles and log lines, about 100.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: yes
 - Format commentary: yes
@@ -1277,6 +1331,7 @@ Learn By Leo (1:18): Messing up at the idea stage undermines the whole video, so
 Paddy Galloway (10:20): Example 1: Noah Kagan, in 2020 or 2021, made very niche business videos (six tools to run a business, how to use Slack, Zoom versus Google Meet). Paddy pushed bigger swings: general business topics like asking millionaires for advice, which a beginner who does not know what Slack is can watch, and a seasoned entrepreneur still finds interesting. He already had the foundation (a team, good editing, decent thumbnails). Example 2: Andrew Millison, a permaculture and horticulture lecturer in Paddy's accelerator. He started with niche topics such as water harvesting and rehydrating the concrete jungle, then realised he could make broad topics. His video How the UN is holding back the Sahara Desert got 12 million views in four months, and he has several videos at a million plus. Paddy likes the title because the UN is known by everyone and the framing of holding back is strong, and he likes the left and right contrast in the thumbnail. With a different title or thumbnail it might have got only 500,000.
 
 Paddy Galloway (15:32): When we know something we assume everyone else knows it. Creators in a niche often go very specific and narrow to show viewers new things, and forget that the simpler way of framing something can be more interesting to a broader group. If you are a hardcore enough fan to start a channel, you will want to go niche and specific, and that is a trap: you end up appealing only to people as hardcore as you, a very small share of viewers.
+- From: YouTuber rules
 - Status: active, grade B, ADAPT, stage Idea, checkable judge
 - alias: R11
 - Format build: adapt, Devlog topics are narrow by nature, so use a narrow lane with a broad framing: the title names a result a stranger wants.
@@ -1309,6 +1364,7 @@ Paddy Galloway (17:42): Paddy calls this a CCN fit. It sounds easy but is hard, 
 Paddy Galloway (5:11): Break your potential viewers into core viewers, casuals who dip in and out, and new viewers. Ask if the core likes it, and if it also appeals to new and casual audiences. People who pander to the core only get as many views as their core and are not in a growth stage. People who only chase new viewers have no longevity or through line and jump on trends, and the core feels neglected. Jesser example: a basketball channel at 300 to 400 thousand views a video and trending down; his audience loves basketball, so they asked how to go bigger with an idea that is interesting beyond people who love Jesser. Those ideas performed 5 to 10 million views plus because they had casual wide appeal. His own channel goal: a video a YouTuber with 500 subscribers finds useful, one with no subscribers and no idea about the platform finds useful, MrBeast could find interesting, and his mother could find interesting. He notes it can put you in a weird position of pandering to everyone.
 
 Paddy Galloway (14:14): CCN stands for core, casual, new. Core are the viewers who really care about the niche. Casual dip in and out and care a little. New are not into the niche and have not seen your channel but will click if something looks interesting. The permaculture Sahara video hits all three: it is packaged so a new viewer can be attracted, and it also attracts the core and the casuals. Look at every idea and ask if all three can click it. People go wrong two ways: too caught up in the core (hardcore technical topics), or too caught up in the new viewer, jumping on any trend and going so broad they lose the audience they built. Seeing the niche as expanding rather than limiting changes how you approach YouTube. He says the first trait of a viral video in any niche is CCN fit. For his own channel he used the test of the world's biggest creator and his mother both being able to watch.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable judge
 - Format build: adapt, The core is the dev-watching viewer; check the title also works for a stranger.
 - Format commentary: yes
@@ -1333,6 +1389,7 @@ Channel Makers hosts (13:48): If a video far outside your lens blows up, YouTube
 Jake Trinder (28:21): Your highest viewed video can be one of your least valuable because an off-topic hit attracts people who ignore everything else you publish. Big channels' views drop when they make random videos with no one viewer interested in all of them.
 
 Jenny Hoyos (26:46): In the beginning the most important thing is finding outlier ideas, but as you grow it is finding outlier ideas that resonate with your audience. Her example: a water-powered car would be impressive but would flop on her channel, because the first 100,000 views come from her audience of middle school kids, who give it bad retention and engagement. The video would not be bad, it just would not work for that audience. The Christmas gift video worked because her audience has no money to buy family gifts, so it is something they want to do and have done, shown in the comments.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable judge
 - Format build: yes
 - Format commentary: yes
@@ -1364,6 +1421,7 @@ Galloway and Craig agree: the biggest topics are the most competitive, so the wa
 Paddy Galloway (32:01): The biggest and most competitive topics are not where to start. Nearly every channel he has grown to massive size started in something small and expanded. Example: Forest Galante, now the most viewed wildlife channel, signed at 20 to 30,000 views a video in 2023. His niche within the niche of wildlife was extinct animals (lizards, dangerous animals, thylacines, the Tasmanian tiger). Now the channel does private tours of big zoos and videos with big cats, at millions of views, but did not start that way. The host agrees: start with deep, narrow e-commerce operators, then CPG operators, then expand to business operators.
 
 Craig (0:30): His mistake was making random videos about one thing one day and another the next, all under his own name, hoping people would like all of it. That did not work and he had to get clear on his channel topic. If you focus at least at first on a specific target audience, it is a lot easier to know who you are making videos for and what your next video should be. If starting today he would look for the intersection of passion (what you love talking about), proficiency (what you actually have experience in and can speak to with authority) and profit (what you could make money on, if you see YouTube as a business model).
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage Idea, checkable judge
 - alias: R85
 - Format build: yes
@@ -1383,6 +1441,7 @@ Craig (0:30): His mistake was making random videos about one thing one day and a
 - Detail: Colin and Samir list this as law number one of writing good videos. It looks like it conflicts with the broad-appeal principle, but it is about one video's scope, not the topic's audience.
 
 Source detail: Law number one of writing good videos, as told in the clip: control the scope and make sure the point is not too broad. Keep it narrow and focused.
+- From: YouTuber rules
 - Status: active, grade D, ADOPT, stage none, checkable judge
 - Format build: yes
 - Format commentary: yes
@@ -1394,6 +1453,7 @@ Source detail: Law number one of writing good videos, as told in the clip: contr
 - Rule: Do not call your niche too small; measure it by what the best channels in it get on YouTube search.
 - Why (creator): Blaming the niche takes the pressure off the creator; the benchmark shows how far below the ceiling most channels still are.
 - Detail: He says he has not found a niche where he cannot get some traction, though traction looks different per niche (he uses the term total addressable market). Golf has 30 million weekly players, and a search for knitting sorted by most viewed shows videos with millions of views. His check is free and uses only YouTube search: type the niche, filter for longer videos (this removes Shorts), sort by most viewed. The top will show huge outliers that are not a fair picture (a golf video at 34 million), so go further down and see what the best tutorial channel and the best entertainment channel in the niche get (one or two million). Use that as the benchmark for what is possible. A golf channel at 100,000 views a video is still only about 10% of what the best get, and most who say their niche is too small are really at 5,000 or 10,000 views. There may be a few hyper-niche topics with only a few thousand people worldwide; then try a different niche. He calls the belief that a niche has a low ceiling disempowering and an excuse not to try harder at content.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable script
 - Format build: yes
 - Format commentary: yes
@@ -1419,6 +1479,7 @@ Jake Trinder (12:00): Most creators pick an idea because they know their target 
 Jake Trinder (4:25): Most people choose topics by what they think the audience needs or what they want to talk about, so they make a video customers need and then scroll past. Everyone says they want to eat healthy and orders a takeaway (revealed preference). Look at what the audience already chooses to watch. His example: for Instantly, a cold email platform, they searched what the customers were trying to solve (lead generation strategy) and then looked at how videos around that topic performed.
 
 Todd Beaupre (15:30): Early in a trend there may be only a few channels or videos, so high demand and low supply gives a lot of views per video. Later many more creators produce content in the area and there is more supply than demand, which affects how many views each video gets.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage Idea, checkable script
 - alias: R116
 - Format build: yes
@@ -1443,6 +1504,7 @@ Aprilynne Alter (1:59): The most successful YouTubers verify their topic can blo
 Paddy Galloway (2:33): Mark's video ideas are usually previously proven. As much as it is good to innovate, most viral ideas on YouTube are adaptations of things that have worked in the past. The elephant toothpaste video he covers is just a progression of a video from 2019. This removes guesswork: if it has worked for you or another channel, you can already predict a good chance it will work again.
 
 Aprilynne Alter (28:10): She quotes Paddy Galloway that the idea is more important than everything. A banger idea shows three signals: some version has already been executed with massive results; the topic has broad appeal (high TAM, total addressable market); and it profoundly triggers one or more of curiosity, desire or fear. From 10K to 100K be discerning; if an idea does not meet the three signals it should probably not get made. The goal at that stage is to raise the view floor (lowest daily views, uploaded or not) through more bangers, fewer flops, and higher quality without losing quantity.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable judge
 - Format build: yes
 - Format commentary: yes
@@ -1473,6 +1535,7 @@ Paddy Galloway (59:38): His example of 100 ideas: CCN fit removes about 40; feas
 Paddy Galloway (14:06): With Noah Kagan's team, Noah and the producer Jeremy brainstorm ideas, Paddy adds some, and they score them to decide what is a big swing. He says sometimes the most valuable thing he can do is set standards. A question they ask: could this video get a million views, and if it cannot, why are we making it. He says he and Jeremy brainstormed nearly the same ideas independently, such as asking supercar owners how to make a million, super yacht owners, and retired millionaires, and each of those videos got over a million views (one 3 million, another 3.5 to 4 million).
 
 Paddy Galloway (1:27:53): You should not do a concept or a guest you do not think can be at least five out of ten. There can be good reasons to post something smaller (for example a promo tweet he knows will do worse, but posted rarely for its upside). He is called the view maximalist; he says there is value in small niche audiences (a high net worth accountant only cares about ultra-high-net-worth viewers) but for many people there is value in testing how big the niche and TAM can be. Playing the one-of-ten game is you versus you: you should be going up and to the right.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable judge
 - Format build: yes
 - Format commentary: yes
@@ -1491,6 +1554,7 @@ Paddy Galloway (1:27:53): You should not do a concept or a guest you do not thin
 - Rule: Choose from the short list by rating excitement, effort and confidence from 1 to 10, then pick by what you need now.
 - Why (creator): A rating makes the pick fit the moment: a spark of inspiration, a break, or a banger.
 - Detail: Rate each shortlisted idea 1 to 10 on three categories: how excited you are, how much effort it takes, and how confident you are in its performance (usually based on how much proof of prior success exists). Then choose by need: for a spark of inspiration pick the one you are most excited about; for a break pick the least effort; for a banger pick the one you are most confident will succeed.
+- From: YouTuber rules
 - Status: active, grade D, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -1522,6 +1586,7 @@ MrBeast (5wvmDSMH9AM 7:57): they sketch thumbnails beforehand to see if they lik
 Folded from TI8 (titles): Use the title and thumbnail to test the idea: if you cannot picture them or find one strong reason to click, drop the idea.
 
 Galloway on Mark Rober: if he cannot visualise the title and thumbnail he does not even start filming. Galloway says all of Mark's recent uploads follow four criteria: an extreme element, new viewers, previously proven, and title and thumbnail visualised. Leo: you still need to make the title and thumbnail so you can judge the idea. For it to be a good idea there must be at least one very compelling reason to click, and if you cannot find one, do not use the idea. His good example is the liquid sand video: you want to see what liquid sand looks like moving around, how it works and what it is like to swim in. For Terraria players the reason is that they love to know about new features, so a video on the new Oasis is interesting. The reason to watch cannot need a bunch of rationalisation, or it is a weak reason. Nobody cares about your video until you give a solid reason to watch it. The title is the best opportunity to give that reason. His usual way is titling as a question, and another good way is to give extra context about the video, but the reason must still be clear.
+- From: YouTuber rules
 - Status: active, grade B, ADAPT, stage Idea, checkable judge
 - alias: R1
 - Format build: yes
@@ -1543,6 +1608,7 @@ Galloway on Mark Rober: if he cannot visualise the title and thumbnail he does n
 - Rule: A viral idea passes the glance test: you can say it in one second, in one line.
 - Why (creator): Viewers decide in about a second, and creators assume people give their work much more consideration than they do.
 - Detail: Viewers give a video about a second: on a TV they scroll and click, and each thumbnail gets a second. When people pitch him an idea it takes 30 or 40 seconds to explain. Every video he worked on with 10 million views, and some with over 100 million, can be said in one second so people get it right away. The big problem new creators and entrepreneurs make is complicated titles, too long, too many things happening. If you cannot put your idea into a one-line sentence, a log line, it is not a good idea, however great the idea feels; it is just a random thought, not a packaging problem. The host adds: simple, not complex words, increase the absorption rate. Simplicity is a hallmark of a 1, 5, 10 million view video alongside CCN fit.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - alias: R144
 - Format build: yes
@@ -1561,6 +1627,7 @@ Paddy Galloway (55:30): He takes it from Apple (the Steve Jobs idea of brainstor
 Paddy Galloway (42:38): Sources: internal (what works for you, on other platforms, what your audience talks about most), external (trends across YouTube, not copying), and innovative new ideas. Someone should brainstorm 30 to 50 internal ideas in a given week or month; he writes 20 titles per video, in 5 minutes. About once a month a big brainstorm, weekly with some clients. External example: the Philadelphia Eagles video where NFL players test 100-year-old equipment, borrowing the trend of testing 100-year-old food, gadgets and cars, with a contrast in the thumbnail (old gray versus new green). Idea for a supplement brand: old doctor recipes versus your product. For innovative ideas, ask what the brand's competitive advantage is (Eagles: access to football players; Red Bull: athletes, planes, F1 cars, Everest). 99% of ideas do not get made for his clients; if most get made you are not brainstorming enough or not harsh enough. He mentions the Steve Jobs style 100 ideas, 10 best, 1 shipped.
 
 Paddy Galloway (58:20): You put ideas into a big funnel, and it gives out ideas to prioritise by what excites you. Internal: what has worked on your own channel, and more ideas like that. External: what has worked for competitors and other channels across YouTube. Innovation: blue ocean, looking across industries for something new. Then pass them through filters to eliminate.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - alias: R24
 - Format build: adapt, Do not copy the 30 to 100 count; one owner will not write 100.
@@ -1581,6 +1648,7 @@ Paddy Galloway (40:00): Internal ideas are ideas that worked for you before. One
 Paddy Galloway (46:12): The host sums up: with nothing, start external, see what works, test some things. After a number of videos, look inward at what works and iterate. With some scale, innovate and take new shots. Paddy adds that even a video at 5,000 views on a channel averaging 1,000 is an overperformer. Starting a completely new channel in any niche (health, beverages, finance, website builders) he would first use the tools to find every outlier in the niche and adjacent niches over the last two years (maybe a thousand), and for each one ask: what is my spin or my twist on that.
 
 Paddy Galloway (18:58): Channels fall into pure repetition of what is working. He likes a quota like 33% inspired by other places, 33% from what works on your channel, and the rest something original: one in three, four or five videos you try something unique that you do not know how it will perform. Example: he told a client getting 200,000 views a video that he wanted more 50s and 500s, some at 50,000 and some at 500,000, instead of 200,000 every time. Often it is 50,000 before the 500,000, and you take an L sometimes.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -1600,6 +1668,7 @@ Paddy Galloway (26:22): Example: 'atheist goes to Christian church for the first
 Paddy Galloway (34:20): Golden Cobra Family (dog channel, 11,000 subscribers at joining, now near a million). First video: golden retriever meets his new puppy sister. A second: first week together. The creator said it was done because you cannot adopt a new dog every week. Paddy said no, the format is 'dog meets a vulnerable other dog': golden retriever meets a completely shut-down rescue. The story inside is a transformation: a dog afraid of other dogs meets the lovable golden retriever. Paddy says many channels are simply a format, where creators used to think in five or six buckets of new ideas. He gives general rule: there is a limited amount of dogs you can adopt, but no limit to the dogs you can make videos around.
 
 Paddy Galloway (2:35): The first principle is understanding who the audience is and what videos they like, since many people put across what they themselves like and are interested in. He says that is fine but you should also look at your channel's videos and find outliers with a simple question: what are the five or six best performing videos, could I make them again in some form, adopt them or make a series. His example: a video with Jesser going to three NBA games in 24 hours, done four times and heading for five or six, each time with a twist such as playoff games or seven games in four days, and it can go on infinitely. Then look at competitors and the broader YouTube scene for specific ideas to adapt to your niche with your own spin. Finally leave room for a blue ocean idea, original thought applied, which he says the best creators are good at.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable judge
 - Format build: yes
 - Format commentary: yes
@@ -1617,6 +1686,7 @@ Paddy Galloway (2:35): The first principle is understanding who the audience is 
 Paddy Galloway (24:36): The fourth trait of viral videos: when you mention the idea to other people in your niche, or friends with similar interests, do they get genuinely excited and say that is interesting. He likes building a small council around yourself that you ask: I am thinking of this, do you find it interesting, does it excite you.
 
 Paddy Galloway (1:02:12): Instead of getting on a call and saying I am thinking about swimming with a great white, send the idea and the log line and ask what they think, across many people including employees, others in your niche or friends, even a random new editor on the team who says they just started: ask what do you think, can you imagine this being interesting. Even he, with a good measure of a great video, would be isolated and led by ego without it. Then you are left with three or four videos to develop.
+- From: YouTuber rules
 - Status: active, grade C, ADAPT, stage Idea, checkable none
 - alias: R38
 - Format build: adapt, One real non-dev for the idea and title, and a peer at our size for the hook.
@@ -1636,6 +1706,7 @@ Colin and Samir (21:00): Find low-lift ways to put the idea out to the community
 MrBeast (1:22:56): For Team Trees he started wanting to plant a million trees, and environmental YouTubers said it was impossible. Over months he and Mark Rober went through ideas: plant 20 million trees to celebrate 20 million subscribers, fan events, paying people, seed drives (research showed invasive species risk), then the Arbor Day Foundation who could plant a tree for a dollar at scale, so all they needed was 20 million dollars. They also developed a trick shot for trees TikTok challenge (miss and donate ten dollars, challenge someone else), made fake videos to test it and roasted it, and dropped it because it would not go viral. He says he and Mark had mental breakdowns every other day, and that 99% of people would have given up when told you can only plant a hundred.
 
 The Missing editors (17:22): They did not know Illustrator or After Effects before starting; the whole movie was built in Premiere, Illustrator and After Effects, out-of-the-box Adobe products with no complex plugins or special scripts, and they taught themselves while making it. In a studio, two years of time, A-list actors and a team help, but they also made an entire version of the film, sitting in their rooms at home, rough around the edges but a full watchable movie, a bunch of friends getting together to try making something. They say there are infinite types of stories to tell with this language, such as a rom-com of people falling in love on the internet, and that anyone making films nowadays has access to tools even with no budget.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -1655,6 +1726,7 @@ Paddy Galloway (2:17:47): AI is very useful in ideation, which fits the 500-idea
 The Studio team (11:48): AI can help you assess your metrics and maybe with ideation, but it should not drive your channel. The speaker says you want to be exceptional, not average, so use your own brain.
 
 Channel Makers host (9:42): YouTube's inspiration tab suggests prepackaged video ideas rated high, medium or low chance of doing well, with thumbnail, title and outline suggestions customised to the channel; it was not released and had no date. She thinks other tools do a better job for now and hopes people use it as inspiration rather than copy the idea, so that creativity is not squashed. About the AI backgrounds in Dream Screen she warns that a few people use it well and the rest lower the quality of their content, and some demo animations did not match the content and took away from its quality.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - alias: R36
 - Format build: yes
@@ -1677,6 +1749,7 @@ Aprilynne Alter (6:31): If you rely on outliers to tell you what will work, you 
 Aprilynne Alter (11:10): If outliers are the starting point you end up with a list of containers (proven structures, framings, angles) and you invent relevant content to fit someone else's idea; her outlier-driven list 'gave her the ick' because she did not have a real channel-killing mistake in mind, she was inventing content to fit a container. The videos feel hollow, a pretty outside with no soul. The better order: start with something you genuinely want to share, then if needed use outliers to package it so it reaches the people you want, preferably A/B tested against your own packaging ideas. If the outlier packaging wins, so be it, but the video inside will feel intentional and purposeful, made to be shared rather than only made to get views.
 
 Aprilynne Alter (8:23): In machine learning a local maximum is a peak where any step makes things worse, so the algorithm stays even though a much higher hill exists elsewhere, reachable only by going downhill first. If you only do what has been proven you are that algorithm: every unproven idea looks like going downhill. Unvalidated ideas can perform much worse but also much better. Your follow-up version, however well executed, brings only a fraction of the original's views because it is no longer novel. What brings the most views in the long run is your own winning concept that you are first to.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: yes
 - Format commentary: yes
@@ -1697,6 +1770,7 @@ MrBeast (50:39): He kept what he called an info diet: he would try to watch diff
 MrBeast (30:56): He says he works very well with inspiration. He used to flip through a dictionary for an hour a day and pick random words. His example: the word flower led to the idea of giving his girlfriend 100,000 flowers on Valentine's Day. He takes random words and sees what pops in his head. Now he pays people to collect tons of different things to get inspired by, gets as much data as possible handed to him, and looks at it to see what it sparks. They have hundreds of video ideas now, so he brainstorms less than he used to (he used to brainstorm all day), and says it is kind of overkill at this point.
 
 MrBeast (0:47): He has tried flipping to a random dictionary page or using a random word generator, then coming up with ideas from the word (the word 'space' gave him four ideas: blow up a nuke in space, go to the moon, go to Mars). He warns that it works for a while, but you still draw from the same base of knowledge and get the same ideas over and over. So he keeps his information diet intentional, and has a team who dump new things into his head. For a solo creator, Aprilynne says: follow trends and interesting accounts, and set aside time to consume content with the intention to learn, not scroll mindlessly.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -1710,6 +1784,7 @@ MrBeast (0:47): He has tried flipping to a random dictionary page or using a ran
 - Rule: Research the audience's myths and excuses and challenge them, using comments, Reddit, Facebook groups and an AI assistant.
 - Why (creator): If you consume the same information as everyone, your product will be the same.
 - Detail: Jay likes breaking myths as a strategy. Jake: the easiest way to get in the audience's shoes is to ask ChatGPT, for example 'I have a YouTube channel for people into productivity, give me their 15 biggest excuses for why they are not productive' and 'give me 15 myths they think are true'. Also look at what is working for competitors on YouTube and ask whether any of it is wrong, read what people comment, and read Reddit, Facebook groups and Twitter to see consensus and what gets attention. Jay: we create the same content as others because we consume the same information, so vary what you consume.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -1731,6 +1806,7 @@ MrBeast (1:10:53): He calls people every week, with a rotation, and says yo teac
 MrBeast (19:56): He and four others, small YouTubers (three college dropouts, one high school dropout, one who quit his job), talked every day for a thousand days in a row on Skype, hyper-studying what makes a good video, thumbnail and pacing. They did things like take a thousand thumbnails and check for correlation between brightness and views, or check how often videos with over 10 million views cut the camera angle. They all had 10,000 to 20,000 subscribers when they met and all hit a million within a month of each other. He says without these friends he would have 80 million fewer subscribers.
 
 MrBeast (1:13:26): For people who want to work for a YouTuber and cannot shadow the team, he says study YouTube and watch a ton of it. He says people trash internships, but if he wanted to learn how to be a YouTuber he would find an internship with a smart YouTuber and say you do not have to pay me, I will work my butt off, let me learn until I feel I have learned enough, and you would learn so much.
+- From: YouTuber rules
 - Status: active, grade C, ADAPT, stage none, checkable none
 - Format build: adapt, Mostly a human habit; for us it means one peer at our size reviewing the hook.
 - Format commentary: adapt, Same: one peer reviewing the hook.
@@ -1748,6 +1824,7 @@ MrBeast (1:13:26): For people who want to work for a YouTuber and cannot shadow 
 - Detail: Colin and Samir quoting Naval. This disagrees with MrBeast's habit of calling creators weekly (see the peers principle); the difference is learning from peers versus seeking contacts.
 
 Source detail: Quoting Naval: networking is overrated, go do something great and your network will instantly emerge. Do something different and unexpected within a community so people gravitate to you. For them creators and brands reached out; they kept their head down for six years making videos and the network value compounded.
+- From: YouTuber rules
 - Status: active, grade D, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -1761,6 +1838,7 @@ Source detail: Quoting Naval: networking is overrated, go do something great and
 - Detail: Harris: a script takes three to four intense days in a 9 am to 2 pm block with no meetings, research takes a researcher three to four weeks and ends in a 60 to 80 page document, high standard, a few rounds, move on. The November cluster R20 (time-box, batch, templates) was audited with the change "cap the edit loops"; it looks like an editing topic, so the editing file may claim it instead.
 
 Source detail: Writing a script takes three to four intense days, in a block of 9 am to 2 pm with no meetings, Slack or email. Research takes a researcher three to four weeks and ends in a 60 to 80 page infodoc. He says limits force total focus and make him productive, and the year with three-day sprints made the team improve fast. They are not perfectionists: a high standard, a few rounds, move on, and he thinks the audience likes the handmade quality. When they built a well-oiled machine (a video a week, 17 in production) it sucked the magic out of him, so he accepted being a bottleneck since the magic comes from his obsession.
+- From: YouTuber rules
 - Status: active, grade C, ADAPT, stage Cut, checkable none
 - alias: R20
 - Format build: yes
@@ -1778,6 +1856,7 @@ Source detail: Writing a script takes three to four intense days, in a block of 
 MrBeast (5:52): He started with an iPhone for recording and editing, saved up for months at a dollar a day for a microphone and then half a year for a computer, and only bought a camera after about two years and 100,000 plus subscribers. After that he bought monitors and kept reinvesting. For the last eight or nine years, every dollar he made he spent the next month on content, and it kept getting bigger. It is a slow snowball: you make money, you spend that money on the videos. He did this from the first paycheck at 15 or 16 and says it was about wanting better equipment to make better videos. He says he is more strategic now.
 
 MrBeast (18:24): He had no employee until about four years before, and says giving up control was brutally hard. His first hire was an editor who edited in his bedroom while he watched and asked why each cut. Every YouTuber says no one can replicate their style, but someone can, and it is not as hard as you think. He had edited over a thousand videos and could not stand editing; he wanted to just make videos. He then hired people for specific jobs (for a plate-smashing video, someone to pick up plates) and has hired about one person a month for four years, which is a slow progression, not a sudden jump. He says if you want to be the biggest YouTuber, look at hiring as a way to free your time for more important things and hyper optimise every minute; if you want a few hundred thousand a year and to coast, that is also a choice. He also notes a hired person who does the job 100% of their time can do it better than you giving it 20 to 40%, even if only 20% better, and the same goes for creative thinking and building sets.
+- From: YouTuber rules
 - Status: active, grade C, ADAPT, stage none, checkable none
 - Format build: adapt, Our reinvestment is tokens and agent time, not cash.
 - Format commentary: adapt, Same.
@@ -1796,6 +1875,7 @@ MrBeast (11:35): One of his most viewed videos was 24 hours in the desert with a
 Ryan Trahan (29:44): The host says Ryan has kept overhead low, a video with a penny or things that do not cost much, which adds to the realism of this is something I could do. Ryan says even the metaverse video did not buy the Oculus, it belonged to a kid he knows and was given back. He respects creators who reinvest in videos like MrBeast and says everyone has their own style, but for him the best videos come from doing things accessible to him, like walking 100 miles and metal detecting the beach, something he wanted to do as a kid (they found broken AirPods, which he calls treasure). People think they could do it with a week off but no one does. He finds mundane things exciting, like selling soda, because it is real and fun.
 
 Jenny Hoyos (17:30): For the garage sale video (40 million views) she says it was in the era where she made videos on things she really wanted to do, because that naturally finds people. People do not want to watch things they themselves want to do but would never do because it is too much work. The video was a lot of work, about 3 hours of going to the sales, and the real work was selling the items on eBay, packing and shipping. She also loved Gary Vee's garage sale videos, which showed it was a proven outlier. The pairing she names is real personal interest plus an already-proven outlier.
+- From: YouTuber rules
 - Status: active, grade B, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -1811,6 +1891,7 @@ Jenny Hoyos (17:30): For the garage sale video (40 million views) she says it wa
 - Detail: Garrett (director): coaches for a 100-day boxing video, some with an amazing resume were not compelling on camera. Through-line characters across episodes.
 
 Source detail: For a video like training with an Olympic boxer for 100 days they interviewed and emailed many coaches; some with an amazing resume were not compelling on camera, and some with less experience were great. Look for expertise, on-camera charm and a story to tell, so the viewer is not guided only by the creator. They praise Eric (a creator who recreates famous reality shows) for through-line characters across episodes, a cinematic universe, in recreations of reality shows. Large creators giving away money could also tell the story of the person's journey.
+- From: YouTuber rules
 - Status: active, grade C, ADAPT, stage none, checkable judge
 - Format build: adapt, The cast is the agents; give each a distinct role and a visible story.
 - Format commentary: adapt, Cast the characters of the explainer for what they add to the story.
@@ -1822,6 +1903,7 @@ Source detail: For a video like training with an Olympic boxer for 100 days they
 - Rule: For a corporate channel, show the real people behind the company, such as a day in the life of an employee.
 - Why (creator): Viewers want to see the people behind a company, especially when they want to get into that industry.
 - Detail: For brands he says you cannot be down with the kids and should not emulate what creators do. For a company that wants to recruit, he suggests a day in the life of a person at that company, such as a software engineer. If it is packaged well, titled well and does not come across as corporate, he thinks it could get a hundred thousand views, and a hundred thousand eyeballs for recruitment. The host adds that faceless Fortune 500 companies are really the people behind them and viewers never see who those people are.
+- From: YouTuber rules
 - Status: active, grade D, ADOPT, stage none, checkable none
 - Format build: no, Needs a person on camera; our channels have no face.
 - Format commentary: no, Needs a person on camera; our channels have no face.
@@ -1833,6 +1915,7 @@ Source detail: For a video like training with an Olympic boxer for 100 days they
 - Rule: Pick guests who are great on camera so you do not have to direct them.
 - Why (creator): It makes the footage better and filming ten times easier.
 - Detail: He gravitates to famous people like Tom Brady and Pete Davidson because they understand his life, and it is fun to see how they deal with the problems he is starting to have. They are infinitely better on camera, so he does not have to tell them what to do: the camera is rolling and they are funny and cool. He does not stress about whispering that is not usable. He says it makes filming the video ten times easier. The hosts compare it to a modern talk show where Pete Davidson shows up on your show.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: no, Needs a person on camera; our channels have no face.
 - Format commentary: no, Needs a person on camera; our channels have no face.
@@ -1844,6 +1927,7 @@ Source detail: For a video like training with an Olympic boxer for 100 days they
 - Rule: Film the real behind-the-scenes of your work; a normal day of the work can be a video people watch.
 - Why (creator): People want to see what making YouTube videos looks like.
 - Detail: After the Beast Burger video the hosts made with him (40 minutes around one day of his life, which 10 million people wanted to watch), he hired a guy to follow him around and film him all day. He now gets about 8 hours of footage a day, sometimes six hours of usable footage, such as a 10 hour design meeting. He plans to cut it as a yearly series dropped on his birthday, maybe like Drive to Survive, and is not sure how many episodes a year needs. He also likes that the footage lets him see where his time went.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: no, Needs a person on camera; our channels have no face.
 - Format commentary: no, Needs a person on camera; our channels have no face.
@@ -1855,6 +1939,7 @@ Source detail: For a video like training with an Olympic boxer for 100 days they
 - Rule: Look for what is unusual about the person in the video, such as a young person explaining something hard.
 - Why (creator): The uniqueness of the subject is more likely the cause of a video's success than small design details.
 - Detail: On why the Jenny Hoyos episode did so well: she is about 17 or 18 and has figured out something really difficult, in a space (content strategy) that is mostly male and older. People do not usually see that in their feed, the way an old man giving advice would stand out. The likely cause is the guest and how it was packaged, not small details like text placement. He suggests brainstorming other very young up-and-coming creators who have figured it out, such as 16 and 17 year olds making 300K a month.
+- From: YouTuber rules
 - Status: active, grade D, ADOPT, stage none, checkable none
 - Format build: no, Needs a person on camera; our channels have no face.
 - Format commentary: no, Needs a person on camera; our channels have no face.
@@ -1868,6 +1953,7 @@ Source detail: For a video like training with an Olympic boxer for 100 days they
 - Detail: Hoyos: writing subscribers' names on her play button got 1.3 million subscribers in one Short; she then wrote names live and gained over 50,000 subscribers in 3 hours.
 
 Source detail: Writing the names of subscribers on her play button got 1.3 million subscribers in one Short (still 150,000 viewers every 48 hours 200 days later). It came from her dad. Others had written subscriber names on cars and play buttons, she integrated that. She combined it with her earlier Mark Rober style: at the end she says she will write the 4 millionth subscriber's name but she only reaches 3,999,999, so she needs one more. So people subscribe to be the one. She then took it to live streams, writing names live. She gained over 50,000 subscribers in 3 hours and at one point 100K in 1 hour, and 80K from a sleep stream. She says live streaming does not grow your audience by itself, discoverability is hard, so Shorts bring new viewers and you bring them to live.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: no, Needs a person on camera; our channels have no face.
 - Format commentary: no, Needs a person on camera; our channels have no face.
@@ -1881,6 +1967,7 @@ Source detail: Writing the names of subscribers on her play button got 1.3 milli
 - Detail: Galloway: people declare storytelling, longer videos or dead thumbnails (pointing at Sam Sulek) as the meta. Even at the peak of MrBeast-style content only about 5 to 10% of trending videos fit it and perhaps 1 or 2% of all viewing.
 
 Source detail: People declare that all content is moving to storytelling, or longer videos, or that thumbnails are dead (pointing at Sam Sulek, whose channel does less editing and thumbnail design). YouTube is too big for that: five to ten years ago people made long storytelling videos that did well, and in five to ten years people will make two or three minute videos without storytelling that do well. Even at the peak of MrBeast-style content, only about 5 to 10% of trending videos could be classified that way, and perhaps 1 or 2% of all YouTube viewing. Videos are getting a bit longer with more storytelling and less fast retention editing, but that is a trend, not the meta.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -1894,6 +1981,7 @@ Source detail: People declare that all content is moving to storytelling, or lon
 - Detail: Galloway predicts you can no longer get away with a great title and thumbnail with no substance; he calls it subjective. Examples: Red Bull Everest and Squid Game get discussed, many 20 to 30 million view videos nobody has seen.
 
 Source detail: Paddy predicts you can no longer get away with a great title and thumbnail with no substance, as you maybe could two or three years ago, while admitting it is subjective. Viewership and cultural relevance are different things: of many 20 to 30 million view videos nobody has seen, a few like the Red Bull Everest video get discussed by friends, like a Netflix show your mother calls about (Squid Game). The aim is 'watch time that makes you feel you spent time on something special', not regrettable watch time. He warns that optimizing purely for views is dangerous because you might get lost in the cultural relevance conversation; Casey Neistat in his heyday was not astronomical in views but culturally relevant.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: yes
 - Format commentary: yes
@@ -1905,6 +1993,7 @@ Source detail: Paddy predicts you can no longer get away with a great title and 
 - Rule: Make work that adds to the viewer's life, not work that only exploits their tendency to stay.
 - Why (creator): The outcome in views can be the same, but the audience is better off and the creator stays motivated.
 - Detail: His motto for the year is redemptive work: creating restoration in people's lives instead of trying to get views to make a profit. He says YouTube is inherently exploitative, because you can exploit retention and people's tendencies to stay if you do this and that. The alternative is a storyline that actively energizes people, makes them think about their perspectives and adds to their lives. He says you can have the same outcome with the two.
+- From: YouTuber rules
 - Status: active, grade D, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -1920,6 +2009,7 @@ Source detail: Paddy predicts you can no longer get away with a great title and 
 Jenny Hoyos (26:04): For her, the avatar is everything. She thinks of her younger self, or her two nieces (7 and 10) who moved to America a year ago and barely understand English. If she can make them interested, and it makes sense to non-English speakers, it is probably really good. It is not about their dreams or desires but how to speak to them.
 
 Jenny Hoyos (43:18): To aim at 100 million views a video needs very broad appeal. She uses relatable in a different way: not that the creator is quirky, but what all humans relate to. That is why much of her content is food: everyone has to eat, almost everyone cooks. When she wanted a broader and younger audience than finance side hustles she pivoted to doing things through the lens of a cheapskate, which could be anything done cheaply. She ranks the food videos as her highest performing and the ones that take the least time. The food outliers happened by accident, and she then did it on purpose. She had once picked mid ideas to put between her favorites so she would not look like a food creator, and those videos flopped, so she stopped.
+- From: YouTuber rules
 - Status: merged, grade A, ADOPT, stage none, checkable none
 - mergedInto: AU17
 - measure: Multi-language audio after the first video with real traffic; a dubbed AI voice may need the synthetic-content box, in hypotheses.md.
@@ -1936,6 +2026,7 @@ Jenny Hoyos (43:18): To aim at 100 million views a video needs very broad appeal
 - Detail: MrBeast: an entire video about 10,000 fans pushing a car is now a one-minute segment; some videos are ten old videos put together.
 
 Source detail: Back in the day he would do an entire video around something like can 10,000 fans push a car. Now that would be a one minute segment in an experiment video, maybe a short. Some of his videos now are literally ten of his old videos put together. The hosts add that short form versions of things are like long form videos from five years ago (someone flies to Paris to buy him a baguette).
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -1947,6 +2038,7 @@ Source detail: Back in the day he would do an entire video around something like
 - Rule: If an idea is fun to watch live and unedited, it will be even more fun as an edit.
 - Why (creator): A fun live experience carries into an edited one.
 - Detail: One of the hosts watched a main channel shoot at night unedited and it was fun to watch live. He says if the idea is good enough to watch live and enjoy as a real-time experience, it is going to be extra fun as an edit. He says the whole filmed session would have popped, and that this is what gives these videos so much energy: they are fun to watch live.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: adapt, Test with the real run: is the unedited agent run already worth watching?
 - Format commentary: yes
@@ -1960,6 +2052,7 @@ Source detail: Back in the day he would do an entire video around something like
 - Detail: Rober: no information online about a liquid sand hot tub, he studied patent drawings of industrial fluid beds, and it still took 25 failed versions (half-inch PVC pipes, two 1 mm holes 90 degrees apart, 25 mm spacing).
 
 Source detail: He says he had wanted to build a hot tub of liquid sand for a long time but could find literally no information online on how to make one. He combed through patent drawings of massive industrial fluid beds and noticed that instead of one big inlet they all had a bunch of small holes to deliver air. With that, it still took 25 failed versions before they arrived at the design: half-inch PVC pipes arranged like a ladder, two 1 mm holes drilled 90 degrees apart and spaced 25 mm apart, holes facing down to keep sand out, sealed with hot glue and filled with fine sand or glass beads, powered by a small air compressor or a rented nitrogen container. He then gives the build steps so viewers can copy it and says a link to all parts is in the description.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: no, Needs a person on camera; our channels have no face.
 - Format commentary: no, Needs a person on camera; our channels have no face.
@@ -1973,6 +2066,7 @@ Source detail: He says he had wanted to build a hot tub of liquid sand for a lon
 - Detail: Beaupre: a big phone review got hundreds of thousands of views, an accessibility video a few thousand to 10,000, like a blockbuster against an arthouse movie; the sushi restaurant that opens a pasta restaurant.
 
 Source detail: When you switch topics the audience and the view potential change. The host's example: a big phone review got hundreds of thousands of views, an accessibility video a few thousand to 10,000, like a blockbuster against an arthouse movie. It is unhealthy to always aim for the high water mark of the channel. A new area takes time for both the audience to warm up and for you to build skill. He uses the sushi restaurant that opens a pasta restaurant: it may not work on day one, just as the sushi did not. Have patience.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable none
 - Format build: yes
 - Format commentary: yes
@@ -1988,6 +2082,7 @@ Source detail: When you switch topics the audience and the view potential change
 Film Booth (0:00): The advice to make the best videos and you will grow is not true, because best means different things to different people: funniest, best story or most informative do not decide it. The best videos are the ones your target audience is interested enough to click on. To know what they find interesting and deliver it, four other links of the chain must be your focus before production: understand your avatars for growth, research patterns, plan, and review the data. A chain with only one or two links working is useless; when one of the five breaks the whole thing falls apart. Production is a byproduct of the other links.
 
 Logan Smith (2:36): An interesting topic is the basis of every viral short. Think of your intended audience, ask what they want to see and which types of videos already perform well in your space, and research the big channels in your niche to see which video types worked. His example is a creator whose top shorts are aimed at younger school kids, and whose views fall when he makes videos that don't appeal to them, then rise when he again targets his core audience. Logan says just this makes your ideas about 10 times better.
+- From: YouTuber rules
 - Status: active, grade C, ADOPT, stage none, checkable judge
 - Format build: yes
 - Format commentary: yes
@@ -2002,6 +2097,7 @@ Logan Smith (2:36): An interesting topic is the basis of every viral short. Thin
 - Detail: Ed Lawrence: finance side-hustle videos chase views, and when the trend goes there are no viewers. His grandparent-friendly video worked, but the next one, tailored to his viewers, got hammered because the new audience came for the earlier video. Creators split on this (the audit marks it opinion).
 
 Source detail: His goal is not more views but a community of viewers who come back. He says everyone is chasing views, especially in finance with side hustle and passive income videos, but when that trend goes you are left with no viewers, so he thinks long term and sometimes does not go after the big views. He admits that he sometimes goes wider: one video was written so a grandparent or kid could understand and barely related to making a YouTube video, and it worked, but the next video, tailored to his viewers, got hammered because it was so unrelated to the new audience he built, who came in as fans of the person in the earlier video.
+- From: YouTuber rules
 - Status: rejected, grade D, ADOPT, stage none, checkable none
 - alias: R108
 - whyNot: Nothing to build or check.
@@ -2009,4 +2105,16 @@ Source detail: His goal is not more views but a community of viewers who come ba
 - Format commentary: yes
 - Format character: yes
 - Source: Film Booth, MRz5QwkAJqw at 3:55: "my goal as a YouTube isn't to get more views is to build a community of viewers who come back"
+
+## ID97: A what-if premise.
+
+- Rule: Try a what-if premise.
+- Why (ourData): A what-if promises something the viewer has not seen before.
+- Detail: Round 1 exploratory (uncorrected): 29 of 384 videos, 1.54x (p 0.03).
+- From: our data, 1.5x, p 0.03, exploratory
+- Status: active, grade D, ADOPT, stage Idea, checkable judge
+- Format build: yes
+- Format commentary: yes
+- Format character: yes
+- Our data: untested, 1.5x, p 0.03, exploratory. Not corrected for many tests, a hint. (2026-12-08-success-formula.md, 2026-12-09)
 

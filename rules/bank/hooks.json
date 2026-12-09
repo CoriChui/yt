@@ -2810,5 +2810,79 @@
     "stage": "none",
     "verdict": "ADOPT",
     "owner": "voice-style"
+  },
+  {
+    "id": "HK54",
+    "concept": "hooks",
+    "origin": "study",
+    "stat": "commentary 2.8x, p 0.04",
+    "rule": "In commentary, get to the content inside the first 10 seconds.",
+    "short": "Commentary: content starts inside 10 s.",
+    "detail": "Round 1, H6 (pre-registered): commentary 2.76x (81 of 89, p 0.04). Build 1.25x. Character went the other way (0.38x), so character is left out.",
+    "why": {
+      "text": "A commentary viewer came for the take; a slow start loses them before it begins.",
+      "basis": "ourData"
+    },
+    "sources": [],
+    "evidence": "C",
+    "formats": {
+      "build": {
+        "fit": "no"
+      },
+      "commentary": {
+        "fit": "yes"
+      },
+      "character": {
+        "fit": "no"
+      }
+    },
+    "status": "active",
+    "related": [],
+    "checkable": "judge",
+    "stage": "Hook",
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "untested",
+      "note": "commentary 2.8x, p 0.04. Not corrected for many tests, a hint.",
+      "source": "2026-12-08-success-formula.md",
+      "date": "2026-12-09"
+    }
+  },
+  {
+    "id": "HK55",
+    "concept": "hooks",
+    "origin": "study",
+    "stat": "1.4x, p 0.03, exploratory",
+    "rule": "Try a joke or a surprise in the first 30 seconds.",
+    "short": "A joke or surprise in the first 30 s.",
+    "detail": "Round 1 exploratory (uncorrected): 116 of 354 videos, 1.44x (p 0.03).",
+    "why": {
+      "text": "A laugh early tells the viewer the video will be fun to watch, not only useful.",
+      "basis": "ourData"
+    },
+    "sources": [],
+    "evidence": "D",
+    "formats": {
+      "build": {
+        "fit": "yes"
+      },
+      "commentary": {
+        "fit": "yes"
+      },
+      "character": {
+        "fit": "yes"
+      }
+    },
+    "status": "active",
+    "related": [],
+    "checkable": "judge",
+    "stage": "Hook",
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "untested",
+      "note": "1.4x, p 0.03, exploratory. Not corrected for many tests, a hint.",
+      "source": "2026-12-08-success-formula.md",
+      "date": "2026-12-09"
+    }
   }
 ]

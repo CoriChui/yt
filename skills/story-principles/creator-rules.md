@@ -147,3 +147,23 @@ Do not propose these again.
 - TH65 (grade C): Make one engineered photo that looks like a real captured moment. Why not: It shows an event that did not happen. AGENTS.md Honesty: never invent events.
 - TH66 (grade D): Tweak the thumbnail for tension, even at the cost of accuracy. Why not: It changes real facts. AGENTS.md Honesty: never invent.
 - VS30 (grade C): Move an interviewee's sentences around so the story they tell is consistent and in the clearest order. Why not: Real order and real words stay as said (AGENTS.md). We have no interviews.
+
+## Our data
+
+Hints from our own view studies, not from the YouTubers. None passed correction, so a fail is a note, never a block. Each line names the formats it fits.
+
+- FS61 (build, commentary, character; 2.0x, p 0.001, exploratory): Plan the bigger projects as longer videos, 15 minutes or more.
+- HK54 (commentary; commentary 2.8x, p 0.04): In commentary, get to the content inside the first 10 seconds.
+- HK55 (build, commentary, character; 1.4x, p 0.03, exploratory): Try a joke or a surprise in the first 30 seconds.
+- ID97 (build, commentary, character; 1.5x, p 0.03, exploratory): Try a what-if premise.
+- TH83 (build, commentary, character; pooled 1.7x, p 0.015, commentary 4.0x): Use a before/after or comparison thumbnail: two sides that look clearly different at a glance.
+- TH84 (build; build 1.9x, p 0.013): In a build video, make the thumbnail text add something the title does not say.
+- TH85 (character; character 0.4x when text adds to the title): In a character story, use no thumbnail text, or words taken from the title.
+- TH86 (commentary, character; commentary 1.6x, character 2.2x, p 0.02): In commentary and character videos, put a face or character with one strong, clear emotion on the thumbnail.
+- TH87 (character; character 2.7x, p 0.06): In a character story, check the thumbnail at phone size: the face and the hero read at a glance.
+- TH88 (build, commentary, character; 1.8x, p 0.002, exploratory): Try a number in the thumbnail.
+- TH89 (build, commentary, character; 1.4x, p 0.03, exploratory): Keep the thumbnail bright and high in contrast at phone size.
+- TI51 (build; build 2.4x, p 0.06): In a build video, put the real time span in the title, like "in 7 days". It must be true.
+- TI52 (build, commentary, character; 1.8x, p 0.007, exploratory): Try a question in the title.
+- VS55 (commentary, character; commentary 0.35x, character 0.25x when more "you"): In commentary and character videos, lean away from talking to the viewer as "you".
+- VS56 (build, commentary, character; 1.2 to 1.3x in all three, not significant): Use plain, short words in the voice.

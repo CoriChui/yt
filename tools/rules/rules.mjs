@@ -5,21 +5,23 @@
 // yt rules lint [--audit <file>]                                             problems in the bank, one per line; exit 1 when there are any
 // yt rules render [--write] [--creator-rules <file>]                         prints creator-rules.md; --write also writes bank/<concept>.md and creator-rules.md
 // yt rules cite-check [<concept>] [--raw <file.jsonl>] [--window <sec>]     checks every cited video, time and quote against the transcripts; exit 1 on any problem
+// yt rules summary <step> [<file>]                                         what failed in the step's check, in two groups: YouTuber rules (strict) and our data (hints)
 // yt rules check <step> <file>                                              checks a rules/<step>.json against the schema and the step's checklist ids; exit 1 on any problem
 // yt rules raw-check <file.jsonl> [more files]                              problems in raw extraction files, one per line, then a per-concept summary; exit 1 on any problem
 // --rules-dir <dir> reads the bank from another folder (tests). The bank lives in rules/.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { FOUNDATION_ROOT } from '../core/lib/foundation.mjs'
-import { RULES_DIR, loadBank, resolveId, tierOf } from './lib/bank.mjs'
+import { RULES_DIR, loadBank, originOf, resolveId, tierOf } from './lib/bank.mjs'
 import { capLines, checklist, lineOf } from './lib/checklist.mjs'
 import { checkCites, checkRawCites, defaultRoots } from './lib/cites.mjs'
 import { videoContext } from './lib/context.mjs'
 import { checkRaw } from './lib/raw.mjs'
 import { validate } from '../core/lib/validate.mjs'
 import { lint, renderConcept, renderCreatorRules } from './lib/render.mjs'
+import { failSummary } from './lib/summary.mjs'
 
-const USAGE = 'usage: yt rules checklist <step> [--format f] [--json] | yt rules show <id> [--short] | yt rules list <concept> [--all] | yt rules lint | yt rules render [--write] | yt rules cite-check [<concept>] [--raw <file.jsonl>] | yt rules check <step> <file> | yt rules raw-check <file.jsonl> [more]'
+const USAGE = 'usage: yt rules checklist <step> [--format f] [--json] | yt rules show <id> [--short] | yt rules list <concept> [--all] | yt rules lint | yt rules render [--write] | yt rules cite-check [<concept>] [--raw <file.jsonl>] | yt rules check <step> <file> | yt rules summary <step> [<file>] | yt rules raw-check <file.jsonl> [more]'
 
 function fail(msg, code = 1) {
   console.error(`yt rules: ${msg}`)
@@ -64,7 +66,7 @@ function sourceText(bank, label, s) {
 function shortText(bank, p, asked) {
   const out = []
   if (asked !== p.id) out.push(`${asked} is now ${p.id}`)
-  out.push(`${p.id} (grade ${p.evidence}, best source ${tierOf(bank, p).best})`, `rule: ${p.rule}`, `why: ${p.why.text}`)
+  out.push(`${p.id} (${originOf(p) === 'study' ? `our data, ${p.stat}` : `grade ${p.evidence}, best source ${tierOf(bank, p).best}`})`, `rule: ${p.rule}`, `why: ${p.why.text}`)
   for (const [f, v] of Object.entries(p.formats ?? {})) out.push(`format ${f}: ${v.fit}${v.how ? `, ${v.how}` : ''}`)
   return out.join('\n')
 }
@@ -73,7 +75,8 @@ function fullText(bank, p, asked) {
   const out = []
   if (asked !== p.id) out.push(`${asked} is now ${p.id}`)
   const tier = tierOf(bank, p)
-  out.push(`${p.id} (${p.concept}, ${p.status}, grade ${p.evidence}, best source ${tier.best})`)
+  const from = originOf(p) === 'study' ? `our data, ${p.stat}` : `YouTuber rules, grade ${p.evidence}, best source ${tier.best}`
+  out.push(`${p.id} (${p.concept}, ${p.status}, ${from})`)
   out.push(`rule: ${p.rule}`, `short: ${p.short}`, `detail: ${p.detail}`)
   out.push(`why (${p.why.basis}): ${p.why.text}`)
   for (const s of p.why.sources ?? []) out.push(sourceText(bank, 'why source', s))
@@ -182,10 +185,25 @@ function cmdCheck(bank, args) {
   for (const p of problems) console.log(p)
   if (problems.length) process.exit(1)
   console.log(`${file} covers the ${step} checklist`)
-  const n = { pass: 0, fail: 0, na: 0 }
+  const n = { pass: 0, fail: 0, na: 0, waived: 0 }
   for (const e of entries) if (e.verdict in n) n[e.verdict]++
-  console.log(`${n.pass} pass, ${n.fail} fail, ${n.na} na`)
+  console.log(`${n.pass} pass, ${n.fail} fail, ${n.na} na${n.waived ? `, ${n.waived} waived` : ''}`)
   if (entries.length && n.na > entries.length / 3) console.log(`warning: ${n.na} of ${entries.length} entries are na, more than a third; check they really do not apply`)
+  console.log(failSummary(bank, step, entries))
+}
+
+function cmdSummary(bank, args) {
+  const [step, file = join('rules', `${step}.json`)] = args
+  if (!step) fail(USAGE)
+  let entries
+  try {
+    entries = JSON.parse(readFileSync(file, 'utf8'))
+  } catch (e) {
+    fail(`${file} cannot be read: ${e.message}. Run yt rules checklist ${step} and write it first`)
+  }
+  const problems = validate('rules-check', entries)
+  if (problems.length) fail(`${file}: ${problems.join('; ')}`)
+  console.log(failSummary(bank, step, entries))
 }
 
 function cmdRawCheck(files) {
@@ -226,7 +244,7 @@ if (sub === 'raw-check') {
   cmdRawCheck(rest)
   process.exit(0)
 }
-if (!['checklist', 'show', 'list', 'lint', 'render', 'cite-check', 'check'].includes(sub)) fail(`unknown subcommand "${sub}". ${USAGE}`, 2)
+if (!['checklist', 'show', 'list', 'lint', 'render', 'cite-check', 'check', 'summary'].includes(sub)) fail(`unknown subcommand "${sub}". ${USAGE}`, 2)
 if (!existsSync(dir)) fail(`no bank folder at ${dir}`)
 const bank = loadBank(dir)
 for (const p of bank.problems) console.error(`yt rules: bank problem: ${p}`)
@@ -236,4 +254,5 @@ else if (sub === 'lint') cmdLint(bank, rest)
 else if (sub === 'render') cmdRender(bank, rest)
 else if (sub === 'cite-check') cmdCiteCheck(bank, rest)
 else if (sub === 'check') cmdCheck(bank, rest)
+else if (sub === 'summary') cmdSummary(bank, rest)
 else cmdList(bank, rest)

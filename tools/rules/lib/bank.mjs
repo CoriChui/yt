@@ -81,12 +81,22 @@ export function formatProblem(format) {
   return !format || FORMATS.includes(format) ? null : `unknown format "${format}" (known: ${FORMATS.join(', ')}), so no format filter`
 }
 
+/** creator (what the YouTubers teach, the strict group) or study (our own view studies, hints). Absent is creator. */
+export const originOf = (p) => (p.origin === 'study' ? 'study' : 'creator')
+
+/** The two groups a checklist and a fail summary are split into, in the order they print. */
+export const GROUPS = {
+  creator: { title: 'YouTuber rules', rule: 'strict: fix a fail, or the owner waives it' },
+  study: { title: 'Our data', rule: 'hints from our view studies: a fail is a note' },
+}
+
 /** Whether a principle may be printed on a checklist for this format (build, commentary, character). */
 export function eligible(bank, p, { format, voiceStyle } = {}) {
   if (p.status !== 'active') return false
   if (p.ourData?.verdict === 'contradicted') return false
   if (format && p.formats?.[format]?.fit === 'no') return false
   if (voiceStyle && p.owner === 'voice-style') return false
+  if (originOf(p) === 'study') return true
   const best = tierOf(bank, p).best
   return best !== 'other' || p.evidence === 'A' || p.evidence === 'B' || p.ourData?.verdict === 'supported'
 }

@@ -61,7 +61,7 @@ test('every testing principle is in Testing with a measure, every rejected one i
 
 test('every list line has a known format and 40 words at most, and no merged principle gets a line', () => {
   const merged = new Set([...bank.principles.values()].filter(p => p.status === 'merged').flatMap(p => [p.id, p.alias].filter(Boolean)))
-  const known = [/^- [A-Z]{1,2}\d+ \(grade [A-D], (ADOPT|ADAPT)\): .+/, /^- Gap 9: .+/, /^- [A-Z]{1,2}\d+ \(grade [A-D]\): .+ Measure: .+/, /^- [A-Z]{1,2}\d+ \(grade [A-D]\): .+ Why not: .+/]
+  const known = [/^- [A-Z]{1,2}\d+ \(grade [A-D], (ADOPT|ADAPT)\): .+/, /^- Gap 9: .+/, /^- [A-Z]{1,2}\d+ \(grade [A-D]\): .+ Measure: .+/, /^- [A-Z]{1,2}\d+ \(grade [A-D]\): .+ Why not: .+/, /^- [A-Z]{2}\d+ \((build|commentary|character)(, (commentary|character))*; .+\): .+/]
   for (const l of rulesText.split('\n').filter(x => x.startsWith('- '))) {
     assert.ok(known.some(re => re.test(l)), `unknown format: ${l}`)
     const m = l.match(/^- ([A-Z]{1,2}\d+) /)
@@ -72,7 +72,7 @@ test('every list line has a known format and 40 words at most, and no merged pri
 
 test('the sections come in order, Shorts holds lines, and R130 resolves to the R81 line', () => {
   const heads = [...rulesText.matchAll(/^## (.+)$/gm)].map(m => m[1])
-  assert.deepEqual(heads, [...STAGES, 'Testing', 'Rejected'])
+  assert.deepEqual(heads, [...STAGES, 'Testing', 'Rejected', 'Our data'])
   assert.ok(section('Shorts').filter(l => l.startsWith('- ')).length >= 7)
   assert.match(section('Script').join('\n'), /^- Gap 9: /m)
   assert.ok(!/^- R130 /m.test(rulesText))

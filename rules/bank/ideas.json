@@ -5129,5 +5129,42 @@
     "whyNot": "Nothing to build or check.",
     "stageText": "Build loyalty, not trend views.",
     "stageGrade": "D"
+  },
+  {
+    "id": "ID97",
+    "concept": "ideas",
+    "origin": "study",
+    "stat": "1.5x, p 0.03, exploratory",
+    "rule": "Try a what-if premise.",
+    "short": "A what-if premise.",
+    "detail": "Round 1 exploratory (uncorrected): 29 of 384 videos, 1.54x (p 0.03).",
+    "why": {
+      "text": "A what-if promises something the viewer has not seen before.",
+      "basis": "ourData"
+    },
+    "sources": [],
+    "evidence": "D",
+    "formats": {
+      "build": {
+        "fit": "yes"
+      },
+      "commentary": {
+        "fit": "yes"
+      },
+      "character": {
+        "fit": "yes"
+      }
+    },
+    "status": "active",
+    "related": [],
+    "checkable": "judge",
+    "stage": "Idea",
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "untested",
+      "note": "1.5x, p 0.03, exploratory. Not corrected for many tests, a hint.",
+      "source": "2026-12-08-success-formula.md",
+      "date": "2026-12-09"
+    }
   }
 ]
