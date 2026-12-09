@@ -5,6 +5,8 @@
 - `/yt:idea` with no argument scouts. It writes 3 to 8 pitches, gives each a quick pass, gives the best 5 the full pass, and shows the top 3 side by side. You pick one.
 - `/yt:idea <your idea>` checks yours. You get the report, a short summary and 3 alternatives: 2 new packagings of the same build and 1 shaped as episode 1 of a series.
 
+To see how much people search a keyword before you commit to it, run `yt demand "<keyword>"` (see [check-search-demand.md](check-search-demand.md)).
+
 Searching takes 1 to 3 minutes per search, 3 or 4 searches per idea, 40 results each. The command says how long before it starts. Searches are kept for 7 days in `.finder-cache` inside the reports folder, so checking an idea again soon is faster.
 
 Every scout call the command makes carries `--channel <id>` (the id from `yt channel` in the video folder). Run directly, a scout recipe takes its channel only from that flag or `YT_CHANNEL`, not from the folder it runs in. `yt scout` adds `--channel <id>` itself in a video folder (the video's channel) when you gave none, and does not pass `YT_CHANNEL` on, so it picks the channel the same way every other yt tool does. Outside a video folder with no flag it is agent-devlog.
