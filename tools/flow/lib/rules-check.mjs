@@ -28,6 +28,34 @@ export function stageBlockers({ root, config, stageId, rulesDir = RULES_DIR, fou
   return stageSteps(stageId, rulesDir).flatMap((step) => stepCheck({ root, config, step, rulesDir, foundationRoot }).problems)
 }
 
+/** Who writes rules/<step>.json for a step: the agent named in a reopened stage's how. */
+const WRITER = {
+  idea: 'the yt:judge agent for the idea step', hook: 'the yt:judge agent for the hook step', packaging: 'the yt:judge agent for the packaging step',
+  style: 'the yt:judge agent for the style step', script: 'the yt:judge agent for the script step', storyboard: 'the yt:judge agent for the storyboard step',
+  music: 'the yt:judge agent for the music step', sfx: 'the yt:judge agent for the sfx step', scenario: 'the yt:scenario-checker agent (task check)',
+  build: 'the yt:critic agent', 'after-publish': 'the yt:analyst agent', shorts: 'the yt:judge agent for the shorts step',
+}
+
+/**
+ * A done stage whose rules work does not stand is reopened: stale, by an agent, with the first blocker as why. Its rules
+ * check is missing, written for other ids (the bank changed), or has a YouTuber fail without the owner's waiver, or its
+ * options are not judged as they are now. So a stage finished before a rule or the judge existed comes back on its own.
+ * A stage settled before the flow was switched on is left alone (an exported video is not reworked).
+ */
+export function reopenUnruled(stage, { root, config, rulesDir = RULES_DIR, foundationRoot, baseline = null }) {
+  if (stage.state !== 'done' || stage.broken || (stage.hash && baseline?.settled?.[stage.id] === stage.hash)) return stage
+  const steps = stageSteps(stage.id, rulesDir)
+  if (!steps.length) return stage
+  for (const step of steps) {
+    const problems = stepCheck({ root, config, step, rulesDir, foundationRoot }).problems
+    if (!problems.length) continue
+    const fails = problems[0].includes('YouTuber rules failed') || problems[0].includes('waived for')
+    const how = fails ? `fix the failed rules or get the owner's waiver in their words (yt rules summary ${step})` : `${WRITER[step] ?? `the agent for the ${step} step`} writes rules/${step}.json (yt rules checklist ${step})${problems[0].includes('not judged') || problems[0].includes('after judging') ? `, scores the options and stamps them (yt rules judgment ${step} --stamp)` : ''}`
+    return { ...stage, state: 'stale', by: fails ? 'owner' : 'agent', why: problems[0].replace(/: (run yt rules checklist|the yt:judge agent) .*$/, ''), how, evidence: true, reopened: step }
+  }
+  return stage
+}
+
 /** One line per done stage that maps to a rules step (rules/steps.json flowStages) and has no current check file. */
 export function rulesWarnings({ root, stages, rulesDir = RULES_DIR }) {
   try {

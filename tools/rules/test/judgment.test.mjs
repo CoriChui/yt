@@ -122,6 +122,10 @@ test('a kept option with a YouTuber fail is a problem; a dropped one can never b
   const f = video(t, { 'packaging/candidates.json': CANDS })
   f.judge('packaging', (id) => (id === 'title-1' ? { fails: [{ id: 'TI2', why: 'w' }] } : {}))
   assert.match(f.status('packaging').problems[0], /title-1 fails a YouTuber rule \(TI2\) and is not dropped/)
+  // the owner's pick keeps its fail, marked picked: the judgment stands and the fail waits in rules/<step>.json
+  f.judge('packaging', (id) => (id === 'title-1' ? { verdict: 'picked', fails: [{ id: 'TI2', why: 'w' }] } : {}))
+  assert.deepEqual(f.status('packaging').problems, [])
+  assert.equal(scoreText(f.status('packaging'), 'title-1'), '[6/10, picked, fails wait for the owner]')
   f.judge('packaging', (id) => (id === 'title-1' ? { score: 1, verdict: 'dropped', fails: [{ id: 'TI2', why: 'w' }] } : {}), { best: [{ options: ['title-1', 'thumbnail-1'], score: 5, why: 'w' }] })
   const s = f.status('packaging')
   assert.match(s.problems[0], /a best combination names title-1, which is not a kept option/)

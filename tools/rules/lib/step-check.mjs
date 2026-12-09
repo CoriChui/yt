@@ -2,7 +2,7 @@
 // for a step that shows the owner options. yt flow end and accept refuse a stage while this has problems; yt flow and
 // yt rules judgment print them. Never throws: a bank that can't be read gives no problems (the bank's own lint says why).
 import { existsSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 import { RULES_DIR, loadBank } from './bank.mjs'
 import { checklist } from './checklist.mjs'
@@ -30,6 +30,18 @@ function wantedIds(step, { root, rulesDir }) {
 }
 
 /**
+ * Where rules/<step>.json lives. The idea step is checked in the idea's own folder before the video folder exists, so a
+ * video whose video.json names that idea (idea.report) reads it there when the video folder has none of its own.
+ */
+export function rulesFile({ root, config, step }) {
+  const own = join(root, 'rules', `${step}.json`)
+  const report = config?.idea?.report
+  if (step !== 'idea' || existsSync(own) || typeof report !== 'string' || !report) return own
+  const there = join(dirname(report), 'rules', 'idea.json')
+  return existsSync(there) ? there : own
+}
+
+/**
  * { problems, judgment } for one step. problems: rules/<step>.json missing, written for other ids, older than the step's
  * files (a step with no options; a step with options goes by its judgment's stamp instead), a YouTuber rule failed, a waiver
  * without the owner's words, and the judgment's own problems. judgment: the judgmentStatus, or null for a step without options.
@@ -39,7 +51,7 @@ export function stepCheck({ root, config, step, rulesDir = RULES_DIR, foundation
   const judgment = judgmentStatus({ root, config, step, foundationRoot, rulesDir })
   const want = wantedIds(step, { root, rulesDir })
   if (want && want.ids.length) {
-    const file = join(root, 'rules', `${step}.json`)
+    const file = rulesFile({ root, config, step })
     if (!existsSync(file)) problems.push(`rules check missing for ${step}: run yt rules checklist ${step} and write rules/${step}.json`)
     else {
       let entries = null

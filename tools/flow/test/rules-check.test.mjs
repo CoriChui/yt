@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url'
 
 import { loadBank } from '../../rules/lib/bank.mjs'
 import { checklist } from '../../rules/lib/checklist.mjs'
-import { rulesWarnings, stageBlockers, stageSteps } from '../lib/rules-check.mjs'
+import { reopenUnruled, rulesWarnings, stageBlockers, stageSteps } from '../lib/rules-check.mjs'
+import { rulesFile } from '../../rules/lib/step-check.mjs'
 
 const FIX = fileURLToPath(new URL('../../rules/test/fixtures/', import.meta.url))
 
@@ -98,4 +99,56 @@ test('the blockers: the rules check and the judge\'s scores, both', (t) => {
   mkdirSync(join(f.root, 'hook'), { recursive: true })
   writeFileSync(join(f.root, 'hook', 'candidates.json'), JSON.stringify({ candidates: [{ id: 'a', sentence: 's', facts: [] }] }))
   assert.deepEqual(block(), ['the hook options are not judged: the yt:judge agent for the hook step, then yt rules judgment hook --stamp'])
+})
+
+test('a done stage with no rules check is reopened for the agent; a current one stays done', (t) => {
+  const f = setup(t)
+  const reopen = (stage, more = {}) => reopenUnruled(stage, { root: f.root, config: {}, rulesDir: f.rulesDir, ...more })
+  const r = reopen(done('hook'))
+  assert.deepEqual([r.state, r.by, r.why, r.reopened], ['stale', 'agent', 'rules check missing for hook', 'hook'])
+  assert.match(r.how, /the yt:judge agent for the hook step writes rules\/hook\.json/)
+  // a stage that is not done, not mapped, or settled before the flow, is left as it is
+  assert.equal(reopen({ id: 'hook', state: 'owner' }).state, 'owner')
+  assert.equal(reopen(done('record')).state, 'done')
+  assert.equal(reopen({ ...done('hook'), hash: 'h' }, { baseline: { settled: { hook: 'h' } } }).state, 'done')
+  f.put(f.ids)
+  assert.equal(reopen(done('hook')).state, 'done')
+})
+
+test('a bank change reopens a done stage; a YouTuber fail reopens it for the owner', (t) => {
+  const f = setup(t)
+  const reopen = () => reopenUnruled(done('hook'), { root: f.root, config: {}, rulesDir: f.rulesDir })
+  f.put([...f.ids.slice(1), 'GONE1'])
+  assert.deepEqual([reopen().state, reopen().why], ['stale', 'rules check is stale for hook (2 ids changed)'])
+  writeFileSync(join(f.root, 'rules', 'hook.json'), JSON.stringify(f.ids.map((id, k) => ({ id, verdict: k ? 'pass' : 'fail', why: 'x' }))))
+  assert.deepEqual([reopen().state, reopen().by], ['stale', 'owner'])
+  assert.match(reopen().how, /waiver in their words/)
+})
+
+test('options never judged reopen a done stage for the judge', (t) => {
+  const f = setup(t)
+  f.put(f.ids)
+  mkdirSync(join(f.root, 'hook'), { recursive: true })
+  writeFileSync(join(f.root, 'hook', 'candidates.json'), JSON.stringify({ candidates: [{ id: 'a', sentence: 's', facts: [] }] }))
+  const r = reopenUnruled(done('hook'), { root: f.root, config: {}, rulesDir: f.rulesDir })
+  assert.deepEqual([r.state, r.why], ['stale', 'the hook options are not judged'])
+  assert.match(r.how, /yt rules judgment hook --stamp/)
+})
+
+test('the idea step reads its rules check from the idea folder video.json names, unless the video folder has one', (t) => {
+  const f = setup(t, { start: 'idea' })
+  writeFileSync(join(f.rulesDir, 'steps.json'), JSON.stringify({ cap: 6000, steps: { idea: ['hooks', 'thumbnails'] }, flowStages: { start: 'idea' } }))
+  const ids = checklist(loadBank(f.rulesDir), 'idea').lines.map((l) => l.split(' ')[0])
+  const ideaDir = join(f.base, 'ideas', 'one')
+  mkdirSync(join(ideaDir, 'rules'), { recursive: true })
+  const config = { idea: { report: join(ideaDir, 'report.html') } }
+  const reopen = () => reopenUnruled(done('start'), { root: f.root, config, rulesDir: f.rulesDir })
+  assert.equal(reopen().why, 'rules check missing for idea')
+  writeFileSync(join(ideaDir, 'rules', 'idea.json'), JSON.stringify(ids.map((id) => ({ id, verdict: 'pass', why: 'x' }))))
+  assert.equal(reopen().state, 'done')
+  assert.equal(rulesFile({ root: f.root, config, step: 'idea' }), join(ideaDir, 'rules', 'idea.json'))
+  // the video folder's own file wins once the judge writes one there
+  writeFileSync(join(f.root, 'rules', 'idea.json'), JSON.stringify([{ id: 'GONE1', verdict: 'pass', why: 'x' }]))
+  assert.equal(reopen().state, 'stale')
+  assert.equal(rulesFile({ root: f.root, config, step: 'hook' }), join(f.root, 'rules', 'hook.json'))
 })

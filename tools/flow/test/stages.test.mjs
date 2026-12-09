@@ -10,6 +10,7 @@ import { blankSections, flowStages, nextStep } from '../lib/stages.mjs'
 import { ensureBaseline } from '../lib/state.mjs'
 import { fixture, folder } from './lib/folder.mjs'
 import { stampJudgment } from '../../rules/lib/judgment.mjs'
+import { RULES_DIR } from '../../rules/lib/bank.mjs'
 import { stepOptions } from '../../rules/lib/options.mjs'
 
 /** The judge's scores for every option of a step in the folder, stamped. over(id) changes one entry. */
@@ -145,10 +146,13 @@ test('candidates: the owner sees them after the judge; a change after judging, o
   assert.deepEqual([after.state, after.why], ['stale', 'the packaging options changed after judging (changed: thumbnail-1)'])
 })
 
-test('a stage picked before the judge existed, with no judgment, stays done', (t) => {
+test('a stage picked before the judge existed reads done by its files, and is reopened against the rules bank', (t) => {
   const f = folder(t, { files: { 'hook/candidates.json': JSON.stringify(CANDS), 'hook/candidates.md': 'x' } })
   f.put('hook/pick.json', PICK)
   assert.equal(f.stage('hook').state, 'done')
+  const s = f.stage('hook', { rulesDir: RULES_DIR })
+  assert.deepEqual([s.state, s.by, s.reopened], ['stale', 'agent', 'hook'])
+  assert.match(s.why, /rules check missing for hook|the hook options are not judged/)
 })
 
 test('brief: the template is blank, a filled one is done, one blank section is named', (t) => {

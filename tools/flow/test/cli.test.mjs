@@ -9,6 +9,7 @@ import { runtimeName } from '../../core/lib/foundation.mjs'
 import { RULES_DIR, loadBank } from '../../rules/lib/bank.mjs'
 import { checklist } from '../../rules/lib/checklist.mjs'
 import { videoContext } from '../../rules/lib/context.mjs'
+import { stepOptions } from '../../rules/lib/options.mjs'
 import { readState, writeState } from '../lib/state.mjs'
 import { folder } from './lib/folder.mjs'
 
@@ -51,7 +52,13 @@ test('the list names the next step, and --json carries every stage', (t) => {
   assert.match(r.stdout, /^Flow: next is /)
   const j = JSON.parse(f.yt('--json').stdout)
   assert.equal(j.stages.length, 16)
-  assert.equal(j.next.id, 'hook')
+  // the start is done by its files, but no idea rules check stands: it is reopened for the judge
+  assert.equal(j.next.id, 'start')
+  assert.equal(j.next.state, 'stale')
+  assert.match(j.next.why, /rules check missing for idea/)
+  assert.match(j.next.how, /the yt:judge agent for the idea step writes rules\/idea\.json/)
+  passRules(f, 'idea')
+  assert.equal(JSON.parse(f.yt('--json').stdout).next.id, 'hook')
 })
 
 test('start and end keep the inputs, the session and what it spent; an end on a missing stage is a failed run', (t) => {
@@ -181,5 +188,12 @@ test('the voice draft can\'t start before a voice style is picked', (t) => {
   // the judge scores the styles before the owner sees them
   assert.match(r.stderr, /pick a voice style first: the style options are not judged\. the yt:judge agent for the style step/)
   f.put('video.json', { ...f.read('video.json'), voice: { style: 'building-games' } })
-  assert.equal(f.yt('start', 'draft').status, 0)
+  // picked, but a style picked with no rules check or scores is reopened, and the draft still waits
+  assert.match(f.yt('start', 'draft').stderr, /pick a voice style first: rules check missing for style/)
+  passRules(f, 'style')
+  const options = stepOptions('style', { root: f.root, config: f.read('video.json') }).map((o) => ({ id: o.id, score: 7, verdict: 'keep', fails: [], notes: [], why: 'fine' }))
+  f.put('judge/style.json', { step: 'style', judge: { model: 'm', at: '2026-12-09T10:00:00Z' }, options })
+  assert.equal(spawnSync(process.execPath, [RULES, 'judgment', 'style', '--stamp'], { cwd: f.root, encoding: 'utf8', env: { ...process.env, HOME: f.base } }).status, 0)
+  const r2 = f.yt('start', 'draft')
+  assert.equal(r2.status, 0, r2.stderr)
 })
