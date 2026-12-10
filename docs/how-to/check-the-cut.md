@@ -40,7 +40,7 @@ A decision that maps to no beat fails with a hint of where it may belong, read f
 
 ## Numbers and names in the voice
 
-`yt cut honesty` checks that every non-placeholder beat has `evidence`, that an illustration says "illustration" in its own heading or in the voice, that a demo recorded later says so in the voice (the words are `honesty.laterWords`), and that every number and name in the voice is on screen. A number is on screen when it is in `numbersShown`, in `verify`, in the graphic's own text, or in the text OCR reads from the beat's frames.
+`yt cut honesty` checks that every non-placeholder beat has `evidence`, that an illustration says "illustration" in its own heading or in the voice, and that every number and name in the voice is on screen. A number is on screen when it is in `numbersShown`, in `verify`, in the graphic's own text, or in the text OCR reads from the beat's frames.
 
 Bare counts of things need no picture. The phrases in `story.numberAllow` are skipped. Each is a case-insensitive regular expression, and `{number}` stands for a numeral or a spoken number. The defaults cover rates ("sixty times a second", "twenty-four frames per second") and a number with a plural noun: "a hundred lines", "three agents", "40 files". Measurements are still checked: percentages, money, time spans and durations, multipliers ("three times faster"), scores, points, versions, and a number with no noun after it. The count pattern is a negative lookahead over those unit words. Add a unit to it to check more, or drop the entry to check every number. Add a phrase only for a rate or a count the viewer needs no picture for. The decision is [0004](../decisions/0004-bare-counts-need-no-picture.md).
 
