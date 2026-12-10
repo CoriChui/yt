@@ -17,6 +17,9 @@ import { bunchedReveals } from './lib/reveals.mjs'
 import { profileFile } from './lib/cache.mjs'
 import { openList } from './render.mjs'
 import { shownTexts } from '../core/lib/reading.mjs'
+import { DEFAULT_QA } from '../roughcut/lib/qa-config.mjs'
+import { checkCameraMoves } from '../roughcut/lib/qa-camera-moves.mjs'
+import { checkLossMarks } from '../roughcut/lib/qa-loss-marks.mjs'
 
 export { shownTexts }
 
@@ -49,6 +52,14 @@ export async function main(args) {
   const profile = args.includes('--final') ? 'final' : 'draft'
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-motion-check-'))
   let bad = 0
+  // camera moves and X loss marks come from the data, so they need no render
+  const picked = list.shots.filter(s => !only || only.includes(s.name))
+  const th = { ...DEFAULT_QA, ...(config.qa ?? {}) }
+  const items = picked.map(shot => ({ beat: shot.beat ?? shot.name, shot }))
+  for (const f of [...checkCameraMoves(items, list.defaults ?? {}, th.cameraMoves), ...checkLossMarks(items, list.defaults ?? {}, th.lossMarks)]) {
+    bad++
+    console.log(`  ${f.rule}: ${f.evidence}`)
+  }
   try {
     for (const shot of list.shots) {
       if (only && !only.includes(shot.name)) continue

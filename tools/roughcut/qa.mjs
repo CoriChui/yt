@@ -84,6 +84,8 @@ import { checkUnderlineRows, hexRgb, phraseLine, underlineBelow } from './lib/qa
 import { heightFlags } from './lib/qa-height.mjs';
 import { checkCodes } from './lib/qa-codes.mjs';
 import { checkScreenIds } from './lib/qa-screen-ids.mjs';
+import { checkCameraMoves } from './lib/qa-camera-moves.mjs';
+import { checkLossMarks } from './lib/qa-loss-marks.mjs';
 import { checkHighlights, readTrackFile, shotHighlights } from './lib/qa-highlight-object.mjs';
 import { coverFlags } from './lib/qa-overlay-cover.mjs';
 import { backdropFlags } from './lib/qa-backdrop.mjs';
@@ -243,7 +245,7 @@ export function bandOnScreen(samples, t, { th, frame } = {}) {
 }
 
 /** Rules whose flags belong to the cut as a whole; a --changed run works them out again instead of carrying them over. */
-const GLOBAL_RULES = new Set(['raw-id-on-screen', 'highlight-off-object', 'stale-preview', 'voice-cut', 'voice-overlap', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'unexplained-code', 'one-stagger', 'illustration-label', 'replayed-footage', 'same-moment-zoom', 'chapter-ahead', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'draft-speech-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
+const GLOBAL_RULES = new Set(['raw-id-on-screen', 'highlight-off-object', 'camera-reversal', 'camera-no-cause', 'camera-budget', 'loss-mark-pile', 'loss-mark-on-building', 'stale-preview', 'voice-cut', 'voice-overlap', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'unexplained-code', 'one-stagger', 'illustration-label', 'replayed-footage', 'same-moment-zoom', 'chapter-ahead', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'draft-speech-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
 
 /**
  * The key of what a beat shows: the render's key, or for raw footage the clip, its cut and the recording
@@ -373,6 +375,8 @@ function wordChecks(I, flag, byN) {
   // raw ids on screen (lib/qa-screen-ids.mjs): the beat's own on-screen fields come from the raw cut list
   const onScreen = I.beats.map((b) => ({ ...(I.raw?.beats?.[b.i] ?? {}), n: b.n, held: b.held }));
   for (const f of checkScreenIds(onScreen, items, I.th.codes, I.config.qa?.glossary ?? [], I.config.qa?.screenIds)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+  // camera moves and red X loss marks, from the motion data (lib/qa-camera-moves.mjs, lib/qa-loss-marks.mjs)
+  for (const f of [...checkCameraMoves(items, I.motion?.defaults ?? {}, I.th.cameraMoves), ...checkLossMarks(items, I.motion?.defaults ?? {}, I.th.lossMarks)]) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   // highlights that miss their tracked object (lib/qa-highlight-object.mjs): the track file is read once per shot
   for (const { beat, shot } of items) {
     const h = shotHighlights(shot);

@@ -34,7 +34,7 @@ export const RULES = [
   // layout
   'card-row', 'real-footage-count',
   // designed beats
-  'camera-move', 'caption-overlap', 'edge-text', 'empty-start', 'empty-end',
+  'camera-move', 'camera-reversal', 'camera-no-cause', 'camera-budget', 'loss-mark-pile', 'loss-mark-on-building', 'caption-overlap', 'edge-text', 'empty-start', 'empty-end',
   // look of designed scenes (provisional)
   'frame-height', 'overlay-covers-footage', 'backdrop-mismatch', 'heading-overlap', 'one-stagger', 'linear-move', 'reference-distance',
   // sound cues (provisional)
