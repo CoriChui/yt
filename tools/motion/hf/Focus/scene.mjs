@@ -7,6 +7,7 @@
 // Footage stays the hero: no grain over it, the ring keeps no glow, and the window and pop shadows show only when the look has a shadow colour.
 import { backdropOf } from '../../lib/backdrop.mjs'
 import { focusDraw, popAt } from '../../lib/focus-move.mjs'
+import { rectAt } from '../../lib/track.mjs'
 import { kitFiles, kitPage } from '../_shared/kit.mjs'
 import { lookOf } from '../_shared/look.mjs'
 import { esc } from '../_shared/stage.mjs'
@@ -59,7 +60,7 @@ export function focusLayers(props, ctx, { prefix = '', box = null, track = 0 } =
   const draws = Array.from({ length: frames }, (_, f) => focusDraw(p, f / fps))
   const pops = pop ? Array.from({ length: frames }, (_, f) => popAt(pop, f / fps, { width: W, height: H, fps })) : []
   const most = key => Math.max(0, ...draws.map(d => d[key].length))
-  const n = { blur: most('blur'), hide: most('hide'), line: most('lines'), ring: most('rings') }
+  const n = { blur: most('blur'), hide: most('hide'), line: most('lines'), ring: most('rings'), follow: (props.follow ?? []).length }
   const tr = tracks()
   draws.forEach((d, f) => {
     tr.put('drift', f, { transformOrigin: '50% 50%', scale: r4(d.dz) })
@@ -76,6 +77,13 @@ export function focusLayers(props, ctx, { prefix = '', box = null, track = 0 } =
     for (let i = 0; i < n.ring; i++) {
       const r = d.rings[i]
       tr.put(`ring${i}`, f, r ? { ...rect(r), borderWidth: r4(r.border), borderRadius: r4(r.radius), opacity: r4(r.opacity) } : OFF)
+    }
+    // a tracked object (yt motion track): the ring sits on its box for this frame and rides the camera layer, so it stays on the object
+    for (let i = 0; i < n.follow; i++) {
+      const fo = props.follow[i]
+      const r = rectAt(fo.track, f / fps * rate - (fo.offset ?? 0), { fit, pad: fo.pad ?? 6 })
+      const t = f / fps
+      tr.put(`follow${i}`, f, r && t >= (fo.at ?? 0) ? { ...rect(r), borderWidth: r4(5 / d.cam.s), borderRadius: r4(12 / d.cam.s), opacity: 1 } : OFF)
     }
     if (pop) {
       const q = pops[f]
@@ -100,6 +108,7 @@ export function focusLayers(props, ctx, { prefix = '', box = null, track = 0 } =
     `<svg id="${prefix}pane" width="${W}" height="${H}" style="${pos};overflow:visible"${tr.attrOf('pane')}><path id="${prefix}panePath" fill-rule="evenodd" style="fill:var(--c-bg)"${tr.attrOf('panePath')}></path></svg>`,
     slots('line', n.line, `background:var(--h-${kind ?? 'point'})`),
     slots('ring', n.ring, `border-style:solid;border-color:var(--c-${spot ?? 'ink'});box-sizing:border-box`),
+    (props.follow ?? []).map((fo, i) => `<div id="${prefix}follow${i}" style="${pos};border-style:solid;border-color:var(--c-${fo.spot ?? spot ?? 'ink'});box-sizing:border-box"${tr.attrOf(`follow${i}`)}></div>`).join(''),
   ].join('')
   const over = [
     fade ? `<div style="${pos};width:${W}px;height:${fade.h}px;background:linear-gradient(${fade.color}, ${fade.color}00)"></div><div style="position:absolute;left:0;bottom:0;width:${W}px;height:${fade.h}px;background:linear-gradient(to top, ${fade.color}, ${fade.color}00)"></div>` : '',

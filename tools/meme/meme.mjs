@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { withMotionLock } from '../core/lib/motion-lock.mjs'
 import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
 import { validate } from '../core/lib/validate.mjs'
 import { readCut } from '../roughcut/lib/cut.mjs'
@@ -109,7 +110,14 @@ const editCmd = guarded(([text, file], ctx) => {
 })
 
 // Writes the files through temp files and renames, so a failed run leaves the old copies whole.
+// A motion.json among them is written under its lock (yt motion lock), so a designer's edit is never overwritten.
 function writeAll(files) {
+  const m = files.find(([file]) => basename(file) === 'motion.json')
+  if (m) return withMotionLock(m[0], () => writeFiles(files))
+  return writeFiles(files)
+}
+
+function writeFiles(files) {
   const tmps = files.map(([file, text]) => {
     mkdirSync(dirname(file), { recursive: true })
     const tmp = `${file}.tmp-${process.pid}`

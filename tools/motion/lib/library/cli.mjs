@@ -4,6 +4,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ChannelError, DEFAULT_CHANNEL, channelId } from '../../../core/lib/channel.mjs'
 import { FOUNDATION_ROOT } from '../../../core/lib/foundation.mjs'
+import { withMotionLock } from '../../../core/lib/motion-lock.mjs'
 import { resolveProjectRoot } from '../../../core/lib/project.mjs'
 import { CAT_LABEL, TARGETS } from './compose.mjs'
 import { isSafeId, libraryDir, loadCatalog, loadRecipes, promptOf, recipeFromRequest, safeId, saveRecipe } from './catalog.mjs'
@@ -144,19 +145,22 @@ export async function libraryMain(sub, args, ctx = {}) {
       const recipe = findRecipe(dir, components, pos[0], root)
       const text = promptOf(recipe, components).text
       const file = join(root, 'motion.json')
-      let list
-      if (existsSync(file)) {
-        try {
-          list = JSON.parse(readFileSync(file, 'utf8'))
-        } catch (e) {
-          refuse(`${file} is not valid JSON (${e.message}); fix it first`)
-        }
-        if (list === null || typeof list !== 'object' || Array.isArray(list)) refuse(`${file} is not a motion list (an object); fix it first`)
-      } else list = emptyList()
-      list.recipe = { id: recipe.id, name: recipe.name, target: recipe.target, lengthSec: recipe.lengthSec, prompt: text }
-      const tmp = `${file}.${process.pid}.tmp`
-      writeFileSync(tmp, `${JSON.stringify(list, null, 2)}\n`)
-      renameSync(tmp, file)
+      // read, change and write under the lock, so a designer's edit made a moment ago is never overwritten
+      withMotionLock(file, () => {
+        let list
+        if (existsSync(file)) {
+          try {
+            list = JSON.parse(readFileSync(file, 'utf8'))
+          } catch (e) {
+            refuse(`${file} is not valid JSON (${e.message}); fix it first`)
+          }
+          if (list === null || typeof list !== 'object' || Array.isArray(list)) refuse(`${file} is not a motion list (an object); fix it first`)
+        } else list = emptyList()
+        list.recipe = { id: recipe.id, name: recipe.name, target: recipe.target, lengthSec: recipe.lengthSec, prompt: text }
+        const tmp = `${file}.${process.pid}.tmp`
+        writeFileSync(tmp, `${JSON.stringify(list, null, 2)}\n`)
+        renameSync(tmp, file)
+      })
       out(`Wrote recipe "${recipe.id}" (${recipe.target}, ${recipe.lengthSec} s) into ${file} under "recipe". The editor and the motion agents build from it.\n\n${text}`)
       return 0
     }

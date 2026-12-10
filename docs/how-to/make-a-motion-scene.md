@@ -105,3 +105,5 @@ Do first: a 20 second loop of <the hardest moment>. Then three versions, self-re
 Report: the idea sentence, timeline times of each move, the stills you looked at, anything you were unsure about.
 Ask me as many questions as you need before you start.
 ```
+
+Two more habits: `motion.json` is edited under its lock when two designers share a folder ([lock-motion-json.md](lock-motion-json.md)), and a highlight on a moving unit follows a track ([track-an-object.md](track-an-object.md)).

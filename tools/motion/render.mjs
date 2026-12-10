@@ -45,6 +45,7 @@ import { shortProps } from './lib/short-props.mjs'
 import { tokensFromConfig } from './lib/kit/tokens.mjs'
 import { shotBeatIndex } from '../roughcut/lib/shot-beats.mjs'
 import { listConfig, shortOf } from '../core/lib/short.mjs'
+import { inlineFollow } from './lib/track.mjs'
 import { focusDir, pickFocus } from '../roughcut/focus.mjs'
 import { readCut } from '../roughcut/lib/cut.mjs'
 
@@ -236,6 +237,8 @@ export async function main(args, { hfVersions = installedHfVersions } = {}) {
     const flag = standinFlagProblem(shot) ?? rulesPropProblem(shot, list)
     if (flag) fail(flag)
     const raw = shotProps(list, shot, { config, cut })
+    // a Focus shot's tracked rings (follow: [{ file }]) read their track files, so the render key holds the track
+    if (raw.follow) { try { Object.assign(raw, inlineFollow(raw, rel)) } catch (e) { fail(`${shot.name}: ${e.message}`) } }
     // a stand-in is checked before the media resolver turns file:, dir: and frame: values into asset paths
     if (comp === 'StandIn' || isStandin(shot)) {
       const early = sceneProblems(comp, raw, { standin: true, engine })

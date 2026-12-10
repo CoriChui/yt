@@ -23,6 +23,7 @@ import { markedWords, paceOf, timesOk } from './quoteMarks.mjs'
 import { sheetRows } from './notesText.mjs'
 import { MAX_PANES, footageRefs } from './standin.mjs'
 import { shortShotProblems } from './short-props.mjs'
+import { followProblems } from './track.mjs'
 
 const isStr = v => typeof v === 'string' && v.trim() !== ''
 const isNum = v => typeof v === 'number' && Number.isFinite(v)
@@ -179,6 +180,7 @@ const HF_CHECKS = {
     if (!Array.isArray(p.samples)) bad('samples is a list')
     if (p.rate !== undefined && !(isNum(p.rate) && p.rate >= 0.1 && p.rate <= 10)) bad('rate is a number from 0.1 to 10')
     if (p.kind !== undefined && !FOCUS_KINDS.includes(p.kind)) bad(`kind is one of ${FOCUS_KINDS.join(', ')}`)
+    for (const m of followProblems(p.follow)) bad(m)
   },
   // two real panels of one moment (hf/Stack/scene.mjs, made by yt cut focus for a Short's stack frame): each panel is Focus props
   Stack(p, bad) {
