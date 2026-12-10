@@ -23,7 +23,7 @@
       "readBaseSec": 2, "readWordsPerSec": 3, "hookPhraseSec": 20, "endingEarlySec": 30, "promiseFirstBy": 10, "sentenceWordsMax": 25, "lixMax": 45, "readingMinWords": 50, "longWordLetters": 7,
       "shotMedianMaxSec": null, "shortShotMinPct": null, "shortShotSec": 2,
       "fragmentPctMax": 20, "fragmentMinSentences": 10, "gagSubjectsMin": 3, "fitRunBeats": 8, "fitWordsMax": 8, "fitSpreadSec": 0.5,
-      "captionPctMax": 50, "captionWordsMax": 12, "talkMinLines": 6, "talkMinWpm": 90, "talkSilentMaxSec": 30, "repeatSimilarity": 0.6, "repeatLookback": 40, "repeatMinWords": 3
+      "captionPctMax": 50, "captionWordsMax": 12, "openingSec": 60, "silenceMaxSec": 1, "staticShotMaxSec": 2, "staticSrcPattern": "(^|[-_.])(still|freeze|frozen)([-_.]|$)", "talkMinLines": 6, "talkMinWpm": 90, "talkSilentMaxSec": 30, "repeatSimilarity": 0.6, "repeatLookback": 40, "repeatMinWords": 3
     },
     "why": {
       "connectivesPer1000": "15 is a warning floor, not a target: comparable scripts run 25 to 35 per 1,000 words, and a higher floor would flag cuts the owner already approved (call of 2026-11-18)",
@@ -48,6 +48,10 @@
       "fitSpreadSec": "shots within 0.5 s of each other count as the same length for the shot-fit run",
       "captionPctMax": "provisional, yt voice lint caption-like: more than this share of a draft's lines being one sentence of captionWordsMax words or fewer on one beat means captions, not a talk. The RA2 draft the owner called flat was 71 of 73 lines (97%); the nes-rebuild ep2 draft the owner approved was 1 of 35 (3%, median line 28 words, 2 sentences)",
       "captionWordsMax": "a one-sentence line of 12 words or fewer counts as a caption (RA2 draft median 8 words; ep2 shortest line 12 words, with 4 sentences)",
+      "openingSec": "provisional: the dead-opening checks (opening-silence, opening-static) look at the first minute. Owner, 2026-12-10, on the RA2 draft: \"the hook part super boring, the shots are static, nothing haapening on the screen, a lot of long silences, no excitement whatsoever\". 0 turns both off",
+      "silenceMaxSec": "provisional: a stretch with no voice and no designed motion longer than this in the opening is a warning. That draft had six silences of 2.2 to 5.3 s in its first 85 s; the owner called them \"a lot of long silences\" (2026-12-10)",
+      "staticShotMaxSec": "provisional: a still picture (an image file, a clip named still, freeze or frozen, or still: true on the beat) held longer than this in the opening is a warning. The same draft held screenshots for long stretches; owner: \"the shots are static\" (2026-12-10)",
+      "staticSrcPattern": "a media file name that marks a frozen frame saved as a video (steam-still.mp4); matched on the file name only, case-blind",
       "talkMinLines": "under 6 drafted beats the shape checks (caption-like, thin-talk) say nothing",
       "talkMinWpm": "provisional, yt voice lint thin-talk: words a minute over the beats the draft speaks for. The ep2 draft ran 112, the flat RA2 draft about 45 (its beats about 4 s each, 133 of 206 silent). A talk is meant to run 150 to 180 over its voiced runtime; this is the floor below which it is far off",
       "talkSilentMaxSec": "thin-talk: a run of beats the draft leaves silent longer than this. ep2's longest was 0 s (16 s counting its owner-only beats); the RA2 draft had runs of 35 to 88 s",
@@ -184,6 +188,8 @@
     "backdrop": { "tolerance": 6, "patch": 0.04, "fullSpread": 24, "roughness": 3, "minBeats": 3, "at": [0.2, 0.5, 0.8], "w": 480, "h": 270 },
     "overlayCover": { "fps": 4, "w": 320, "h": 180, "cell": 10, "dark": 64, "cellDark": 0.55, "minBlock": 12, "coverShare": 0.25, "holdSec": 3, "maxCoveredShare": 0.5, "minBeatSec": 2 },
     "glossary": [],
+    "highlightObject": { "minIou": 0.5, "maxCenterShare": 0.25, "maxBadShare": 0.2, "sampleSec": 0.25, "why": "provisional: a highlight box or ring must sit on its tracked object. Owner, 2026-12-10, with screenshots of a box beside a war factory and a ring offset from a harvester: \"the highlights are not precise\". minIou: the boxes overlap by at least half. maxCenterShare: the centres are within a quarter of the object diagonal. maxBadShare: up to a fifth of the sampled frames may slip (a short lag while the object turns). sampleSec: a sample every quarter second" },
+    "screenIds": { "allow": [], "why": "raw-id-on-screen is an error on designed on-screen text only. allow lists extra real acronyms that may show. Owner, 2026-12-10: a draft showed \"sell GAPOWR\", an internal building code, in a designed overlay" },
     "codes": { "minLen": 4, "allow": ["JSON", "HTML", "HTTP", "HTTPS", "YAML", "TOML", "CSS", "NASA", "OBS", "RAM", "FPS", "GPU", "CPU", "LLM", "LLMS", "API", "APIS", "URL", "OPENAI", "GPT", "RTS", "OKAY", "HUD", "DONE", "TEST", "NONE", "MIDI", "WAV", "MP4", "TCP", "SSH", "CLI", "SDK", "UTC", "GMT", "OCR"], "files": ["json", "mjs", "cjs", "js", "ts", "tsx", "py", "sh", "yml", "yaml", "toml", "md", "txt", "cast", "srt", "wav", "mp3", "mp4", "mov", "png", "csv", "log", "ini", "exe", "dll", "dat", "mix", "mpr"] },
     "overlay": { "fps": 4, "alpha": 16, "typeContrast": 32, "typeBlurShare": 0.01, "typeBandShare": 0.02, "blankSec": 0.5, "edgePx": 1, "edgeShare": 0.2, "safeMargin": 0.05, "safeShare": 0.2, "leadSec": 0.75, "tailSec": 0.75, "pastTolSec": 0.1 },
     "illustration": { "words": ["illustration", "made up", "made-up", "not real", "not the real thing"] },

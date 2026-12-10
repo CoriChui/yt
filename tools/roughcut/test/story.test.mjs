@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { analyzeStory as analyze, formatReport, numbersIn, spokenWords, storyOptions } from '../lib/story.mjs';
+import { analyzeStory as analyze, formatReport, numbersIn, spokenWords, storyOptions, STORY_RULES } from '../lib/story.mjs';
 import { loadConfig } from '../../core/lib/project.mjs';
 
 import { readFileSync } from 'node:fs';
@@ -22,8 +22,9 @@ const find = (r, rule) => r.findings.find((f) => f.rule === rule);
 const lvl = (r, rule) => find(r, rule)?.level;
 
 // a cut that passes everything
+// these fixtures are long beats with short lines, so the dead-opening checks stay off (openingSec 0); they have their own tests below
 const good = () => ({
-  story,
+  story: { ...story, thresholds: { openingSec: 0 } },
   beats: [
     clip({ label: 'a', dur: 10, voice: 'It works because we built it, but the first try failed, so we fixed it, then it ran, which was the goal.', goal: true, built: true, peak: 'reveal', fx: { zoom: 1 } }),
     clip({ label: 'b', dur: 10, voice: 'Then it broke, so we tried again, but it kept failing because of the wall.', peak: 'fail', fx: { chips: [['X', 'a']] } }),
@@ -492,4 +493,60 @@ test('replays: the voice must call a replay one, and replay beats keep card orde
   const bare = analyze({ story, beats: [clip({ replayOf: 'R10', voice: 'replay' }), clip({ replayOf: 'R9', voice: 'replay' })] }, config.story);
   assert.equal(lvl(bare, 'replay-order'), 'warn');
   assert.equal(find(bare, 'replay-card'), undefined);
+});
+
+// ---- dead opening (owner, 2026-12-10: "the hook part super boring, the shots are static, nothing haapening on the
+// screen, a lot of long silences, no excitement whatsoever") ----
+const opening = (beats, media = { A: '/x/run.mp4', S: '/x/shot.png', T: '/x/steam-still.mp4' }) => ({ story: { ...story, thresholds: {} }, media, beats });
+const talk = (n) => Array.from({ length: n }, () => 'word').join(' ');
+
+test('opening-silence: a stretch over 1 s with no voice and no designed motion in the first minute is a warning', () => {
+  // 12 words at 165 wpm is 4.4 s of voice from 0.25 to 4.65; the beat runs to 10 s, so 5.35 s is silent
+  const r = analyzeStory(opening([clip({ src: 'A', dur: 10, voice: talk(12), shows: 'artifact', goal: true })]));
+  const f = r.findings.filter((x) => x.rule === 'opening-silence');
+  assert.equal(f.length, 1);
+  assert.equal(f[0].level, 'warn');
+  assert.match(f[0].detail, /5\.4 s|5\.3 s/);
+  assert.match(f[0].detail, /0:04|0:05/);
+});
+
+test('opening-silence: a designed shot, the artifact own sound, a short pause and anything after the first minute are fine', () => {
+  const v = talk(12);
+  const designed = analyzeStory(opening([clip({ src: 'A', dur: 4.6, voice: v }), gfx({ dur: 6 })]));
+  assert.equal(find(designed, 'opening-silence'), undefined);
+  const own = analyzeStory(opening([clip({ src: 'A', dur: 4.6, voice: v }), clip({ src: 'A', dur: 6, ownSound: true })]));
+  assert.equal(find(own, 'opening-silence'), undefined);
+  const pause = analyzeStory(opening([clip({ src: 'A', dur: 5.4, voice: v })]));
+  assert.equal(find(pause, 'opening-silence'), undefined);
+  const late = analyzeStory(opening([clip({ src: 'A', dur: 65, voice: talk(170) }), clip({ src: 'A', dur: 20 })]));
+  assert.equal(find(late, 'opening-silence'), undefined);
+});
+
+test('opening-static: a still image or a frozen clip over 2 s in the first minute is a warning, with the fix', () => {
+  const r = analyzeStory(opening([clip({ src: 'S', dur: 3, voice: talk(8) }), clip({ src: 'T', dur: 2.5, voice: talk(6) }), clip({ src: 'A', dur: 3, voice: talk(8) })]));
+  const f = r.findings.filter((x) => x.rule === 'opening-static');
+  assert.equal(f.length, 1);
+  assert.deepEqual(f[0].beats.map((b) => b.n), [1, 2]);
+  assert.match(f[0].detail, /still/);
+  assert.match(f[0].detail, /punch in|footage|motion/);
+});
+
+test('opening-static: a push-in, a designed shot, a short still and a still after the first minute are fine', () => {
+  const v = talk(8);
+  const zoom = analyzeStory(opening([clip({ src: 'S', dur: 3, voice: v, fx: { zoom: 1.5, target: 'x' } })]));
+  assert.equal(find(zoom, 'opening-static'), undefined);
+  const short = analyzeStory(opening([clip({ src: 'S', dur: 1.8, voice: v })]));
+  assert.equal(find(short, 'opening-static'), undefined);
+  const flagged = analyzeStory(opening([clip({ src: 'A', dur: 61, voice: talk(165) }), clip({ src: 'S', dur: 5, voice: v })]));
+  assert.equal(find(flagged, 'opening-static'), undefined);
+  const marked = analyzeStory(opening([clip({ src: 'A', dur: 3, voice: v, still: true })]));
+  assert.ok(find(marked, 'opening-static'));
+});
+
+test('the opening checks are in STORY_RULES and their settings have a why in config', () => {
+  assert.ok(STORY_RULES.includes('opening-silence') && STORY_RULES.includes('opening-static'));
+  for (const k of ['openingSec', 'silenceMaxSec', 'staticShotMaxSec']) {
+    assert.equal(typeof config.story.thresholds[k], 'number', k);
+    assert.match(config.story.why[k], /owner|2026-12-10/i, k);
+  }
 });
