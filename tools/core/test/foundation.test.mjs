@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { FOUNDATION_ROOT, runtimeName, rtPaths, userSettingsPath } from '../lib/foundation.mjs'
+import { helperSettingLine } from '../lib/text-rules.mjs'
 
 test('rtPaths derives every runtime name from runtimeName', () => {
   const rt = runtimeName()
@@ -24,7 +25,10 @@ test('the runtime word is not written literally in this repo', () => {
   } catch (e) {
     if (e.status !== 1) throw e // 1 means no match
   }
-  assert.equal(out, '')
+  // the one exception: the helper setting line in an agent's frontmatter (tools/core/lib/text-rules.mjs)
+  const setting = helperSettingLine()
+  const left = out.split('\n').filter((l) => l && !(/^agents\/[a-z-]+\.md:\d+:/.test(l) && setting.test(l.replace(/^[^:]+:\d+:/, ''))))
+  assert.deepEqual(left, [])
 })
 
 test('userSettingsPath is settings.json in the runtime folder of the given home', () => {

@@ -41,7 +41,7 @@ export function planScaffold({ dir, slug, pitch, foundationRoot, instructionsFil
     packagingTitle: pitch.packaging?.title ?? '(none)',
     packagingQuery: pitch.packaging?.query ?? '(none)',
   }
-  const video = { slug, title: pitch.title, pitch: { id: pitch.id }, candidatesRequired: true, flow: {}, ...(channel !== DEFAULT_CHANNEL ? { channel } : {}), ...(ideaReport ? { idea: { report: ideaReport } } : {}) }
+  const video = { slug, title: pitch.title, pitch: { id: pitch.id }, candidatesRequired: true, flow: { drive: true }, ...(channel !== DEFAULT_CHANNEL ? { channel } : {}), ...(ideaReport ? { idea: { report: ideaReport } } : {}) }
   const files = [
     { path: join(dir, 'video.json'), content: JSON.stringify(video, null, 2) + '\n' },
     ...TEMPLATES.map(t => ({ path: join(dir, t), content: fill(template(t), values) })),

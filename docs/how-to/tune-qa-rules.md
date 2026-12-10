@@ -1,6 +1,6 @@
 # Tune the QA rules
 
-`yt cut qa` and `yt build` run the rules named in `skills/video-qa/SKILL.md`. This page is about the settings. Every number lives in `config/defaults.json` under `qa`, and a `video.json` can override any of them (the video's value wins, key by key).
+`yt cut qa` and `yt build` run the rules named in `skills/video-qa/rules.md`. This page is about the settings. Every number lives in `config/defaults.json` under `qa`, and a `video.json` can override any of them (the video's value wins, key by key).
 
 ## New rules are warnings
 

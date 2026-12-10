@@ -16,6 +16,7 @@ import { findProjectRoot } from '../tools/core/lib/project.mjs'
 import { capturePreWrite, capturePrompt } from './lib/capture.mjs'
 import { buildContext, videoRoot } from './lib/context.mjs'
 import { anyFlow } from './lib/flow-scan.mjs'
+import { decideAgentScope } from './lib/agent-scope.mjs'
 import { tiedRoot, tieSession } from './lib/session-video.mjs'
 import { decidePreBash, decidePreWrite, sessionStartSummary, spinLoopDecision, visibleBrowserDecision, visibleBrowserWriteDecision } from './lib/decide.mjs'
 
@@ -125,6 +126,12 @@ try {
   }
   if (event === 'post-tool') {
     try { note('PostToolUse', (await import('./lib/agent-context.mjs')).agentContextNote(input)) } catch {}
+    process.exit(0)
+  }
+  // what a helper agent may touch, everywhere (hooks/lib/agent-scope.mjs)
+  const scoped = decideAgentScope(event, input)
+  if (scoped) {
+    emit(scoped)
     process.exit(0)
   }
   const cwd = input.cwd ?? process.cwd()

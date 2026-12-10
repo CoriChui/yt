@@ -57,7 +57,7 @@ One session drives a folder at a time (`flow/lease.json`, free again after 30 qu
 
 ## Switching it on
 
-Add `"flow": {}` to `video.json` (new videos have it). The first run writes `flow/baseline.json`: the stages that are skipped because the video is past them, the stages taken as they are, and the voice lines that have no source yet. When there is anything in it the flow stays paused until you have seen it. Then say so, and the session runs `yt flow resume` with your words. A video that was already exported or uploaded has everything before its build taken as it is. The file is written once; if it goes missing, the flow asks for it back from git instead of writing a new one.
+Add `"flow": {}` to `video.json`. New videos get `"flow": { "drive": true }`, so the session is sent on from the start (owner, 2026-12-10: "go ahead", on switching driving on in `yt init` and the video folders). The first run writes `flow/baseline.json`: the stages that are skipped because the video is past them, the stages taken as they are, and the voice lines that have no source yet. When there is anything in it the flow stays paused until you have seen it. Then say so, and the session runs `yt flow resume` with your words. A video that was already exported or uploaded has everything before its build taken as it is. The file is written once; if it goes missing, the flow asks for it back from git instead of writing a new one.
 
 Say "stop the flow" at any time. The session records your words with `yt flow pause`.
 

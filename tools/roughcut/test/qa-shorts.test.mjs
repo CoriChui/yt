@@ -73,7 +73,7 @@ test('the Shorts rules are known to the waiver check; an unmarked cloned beat ca
   assert.ok(!RULES.includes('shorts-no-synthetic'))
   assert.deepEqual(checkWaivers([{ n: 1, label: 'Hook', allow: ['shorts-no-synthetic'], why: 'an old waiver' }]), [])
   assert.deepEqual(checkWaivers([{ n: 2, label: 'Fail', allow: ['shorts-synthetic-unmarked'], why: 'x' }]).map(w => w.evidence), ['waives "shorts-synthetic-unmarked": a line in the cloned voice is always marked synthetic; run yt voice clone mark --write'])
-  const skill = fs.readFileSync(new URL('../../../skills/video-qa/SKILL.md', import.meta.url), 'utf8')
+  const skill = fs.readFileSync(new URL('../../../skills/video-qa/rules.md', import.meta.url), 'utf8')
   for (const r of ['shorts-no-watermark', 'shorts-synthetic-unmarked']) assert.ok(skill.includes(`\`${r}\``), r)
   assert.ok(!skill.includes('shorts-no-synthetic'))
 })
@@ -359,7 +359,7 @@ test('shorts-encode: a review copy or export under 8 Mbps', () => {
 })
 
 test('the Task 11 rules are known rule names and in the video-qa skill', () => {
-  const skill = fs.readFileSync(new URL('../../../skills/video-qa/SKILL.md', import.meta.url), 'utf8')
+  const skill = fs.readFileSync(new URL('../../../skills/video-qa/rules.md', import.meta.url), 'utf8')
   for (const r of ['shorts-safe-zone', 'shorts-length', 'shorts-voice-start', 'shorts-first-frame', 'shorts-ends-on-result', 'shorts-crop-scale', 'shorts-text-size', 'shorts-follow-moves', 'shorts-edge-text', 'shorts-white-flash', 'shorts-inset-text', 'shorts-illustration-run', 'shorts-footage-share', 'shorts-panel-fill', 'shorts-hold-motion', 'shorts-encode', 'shorts-render']) {
     assert.ok(RULES.includes(r), `${r} in RULES`)
     assert.ok(skill.includes(`\`${r}\``), `${r} in the skill`)

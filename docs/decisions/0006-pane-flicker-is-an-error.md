@@ -13,4 +13,4 @@ A window frame that comes and goes in a shot covers the rest of the picture flat
 
 ## Consequences
 
-The rule is in `tools/roughcut/lib/qa-plan.mjs` and listed in `skills/video-qa/SKILL.md`. It can be waived with a reason like any rule that is not about privacy ([check-the-cut.md](../how-to/check-the-cut.md)). Commit 2b0fcb3 made the change.
+The rule is in `tools/roughcut/lib/qa-plan.mjs` and listed in `skills/video-qa/rules.md`. It can be waived with a reason like any rule that is not about privacy ([check-the-cut.md](../how-to/check-the-cut.md)). Commit 2b0fcb3 made the change.

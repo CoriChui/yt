@@ -18,3 +18,11 @@ test('findEmDashes finds U+2014 only', () => {
   const text = 'a \u2014 b\nen \u2013 dash - hyphen'
   assert.deepEqual(findEmDashes(text), [{ line: 1, col: 3 }])
 })
+
+test('the helper setting line is the one place the runtime name may stand, and only as that whole line', async () => {
+  const { helperSettingLine } = await import('../lib/text-rules.mjs')
+  const key = helperSettingLine().source.slice(1, helperSettingLine().source.indexOf(':'))
+  assert.deepEqual(findBannedWord(`---\nname: x\n${key}: true\n---`), [])
+  assert.equal(findBannedWord(`see ${key}: true`).length, 1)
+  assert.equal(findBannedWord(`${key}: maybe`).length, 1)
+})

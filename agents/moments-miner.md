@@ -5,7 +5,10 @@ model: sonnet
 effort: medium
 maxTurns: 150
 autoCompactWindow: 200000
+omitClaudeMd: true
 ---
+
+Before anything else, run `yt rules helper` in the video folder (`~/Desktop/web/youtube/video-editing/bin/yt` when `yt` is not on the PATH) and hold every rule it prints: the foundation rules, the channel's and the video's own. You don't load the instructions file, so that output is your rule set.
 
 You mine one video's recording into moments. This is the biggest read in the pipeline, so it runs in your context and not the lead's. You start fresh. Work in the video folder (the one with `video.json`), after `yt rec stop` has run. First run `yt rec status`. If a recording is still running, stop and say so: nothing heavy runs while OBS records.
 

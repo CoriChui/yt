@@ -36,8 +36,10 @@ export function mergeUserSettings(existing, repoRoot) {
   return { text, changed: blank ? true : text !== existing }
 }
 
+// The node that ran ./install, or the node on PATH when that one is gone (an fnm or brew upgrade removes it), so the
+// guards keep working until ./install runs again.
 export function renderHooks({ nodePath, guardPath }) {
-  const cmd = event => ({ type: 'command', command: `${sq(nodePath)} ${sq(guardPath)} ${event}` })
+  const cmd = event => ({ type: 'command', command: `n=${sq(nodePath)}; [ -x "$n" ] || n=node; "$n" ${sq(guardPath)} ${event}` })
   return JSON.stringify({
     hooks: {
       PreToolUse: [

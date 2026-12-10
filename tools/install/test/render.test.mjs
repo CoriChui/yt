@@ -14,7 +14,7 @@ test('hooks file uses absolute paths and every event', () => {
   assert.deepEqual(Object.keys(h).sort(), ['PostToolUse', 'PreToolUse', 'SessionStart', 'Stop', 'SubagentStop', 'UserPromptSubmit'])
   const bash = h.PreToolUse.find(x => x.matcher === 'Bash').hooks[0]
   assert.equal(bash.type, 'command')
-  assert.equal(bash.command, "'/opt/node/bin/node' '/a b/hooks/guard.mjs' pre-bash")
+  assert.equal(bash.command, `n='/opt/node/bin/node'; [ -x "$n" ] || n=node; "$n" '/a b/hooks/guard.mjs' pre-bash`)
   assert.equal(h.PreToolUse.find(x => x.matcher === 'Write|Edit|MultiEdit').hooks[0].command.endsWith(' pre-write'), true)
   assert.match(h.PreToolUse.find(x => x.matcher === 'Agent|Task').hooks[0].command, / pre-agent$/)
   assert.match(h.SubagentStop[0].hooks[0].command, / agent-stop$/)
@@ -25,7 +25,7 @@ test('hooks file uses absolute paths and every event', () => {
   assert.match(h.SessionStart[0].hooks[0].command, / session-start$/)
   // the prompt event takes no matcher; its input carries the owner's words in prompt
   assert.equal(h.UserPromptSubmit[0].matcher, undefined)
-  assert.equal(h.UserPromptSubmit[0].hooks[0].command, "'/opt/node/bin/node' '/a b/hooks/guard.mjs' prompt")
+  assert.equal(h.UserPromptSubmit[0].hooks[0].command, `n='/opt/node/bin/node'; [ -x "$n" ] || n=node; "$n" '/a b/hooks/guard.mjs' prompt`)
 })
 
 const block = profileBlock({ repoRoot: '/r/video-editing' })

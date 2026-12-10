@@ -9,7 +9,7 @@ import { test } from 'node:test';
 
 import { pathToFileURL } from 'node:url';
 
-import { DEFAULT_GLOBS, HERMETIC, defaultJobs, isFullRun, nodeArgs, staleRuns } from '../run-tests.mjs';
+import { DEFAULT_GLOBS, HERMETIC, defaultJobs, fastFiles, isFullRun, nodeArgs, readTiming, slowest, staleRuns, timingArgs } from '../run-tests.mjs';
 
 const runner = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'run-tests.mjs');
 
@@ -96,4 +96,25 @@ test('only a run with no file named is a full run (a heavy job that takes a slot
   assert.equal(isFullRun([]), true);
   assert.equal(isFullRun(['--test-reporter=spec']), true);
   assert.equal(isFullRun(['tools/core/test/a.test.mjs']), false);
+});
+
+test('timing rows: broken lines are skipped', () => {
+  const rows = readTiming('{"file":"a.test.mjs","ms":1200,"tests":3,"failed":0}\nnot json\n{"file":"b.test.mjs"}\n');
+  assert.deepEqual(rows, [{ file: 'a.test.mjs', ms: 1200, tests: 3, failed: 0 }]);
+});
+
+test('a fast run drops the slow files and keeps new ones', () => {
+  const rows = [{ file: 'slow.test.mjs', ms: 85_000 }, { file: 'quick.test.mjs', ms: 300 }];
+  assert.deepEqual(fastFiles(['new.test.mjs', 'quick.test.mjs', 'slow.test.mjs'], rows, 20_000), ['new.test.mjs', 'quick.test.mjs']);
+});
+
+test('the slowest files come first', () => {
+  assert.deepEqual(slowest([{ file: 'a', ms: 1000 }, { file: 'b', ms: 85_000 }], 1), ['  85.0 s  b']);
+});
+
+test('timing keeps the normal output and adds the file reporter', () => {
+  const a = timingArgs('/t/x.jsonl');
+  assert.deepEqual(a.slice(0, 2), ['--test-reporter=spec', '--test-reporter-destination=stdout']);
+  assert.match(a[2], /timing-reporter\.mjs$/);
+  assert.equal(a[3], '--test-reporter-destination=/t/x.jsonl');
 });
