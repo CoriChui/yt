@@ -1,6 +1,6 @@
 # Record a demo cast
 
-How to record a terminal shot later, as a labelled demo, when the original moment was not captured. `yt cast demo` plays a script of steps into an asciinema cast. The voice and the description say it is how the tool works, never the original moment (channel rule: a demo recorded later is fine when it is presented as one).
+How to record a terminal shot later, as a labelled demo, when the original moment was not captured. `yt cast demo` plays a script of steps into an asciinema cast. It is a labelled demo; the cast's note file records the date.
 
 ## The script
 

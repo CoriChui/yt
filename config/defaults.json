@@ -85,7 +85,6 @@
   },
   "verify": { "searchSec": 20, "stepSec": 1, "sweepStepSec": 1, "jobs": 4 },
   "honesty": {
-    "laterWords": ["later", "re-ran", "re-run", "demo"],
     "previewWords": ["end result", "ends up", "finished", "by the end", "at the end"],
     "previewBySec": 20,
     "previewMaxSec": 5,

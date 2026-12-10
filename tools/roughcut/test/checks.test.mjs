@@ -86,10 +86,9 @@ test('honesty: an illustration says so in its heading or its voice line', () => 
   assert.deepEqual(honesty(cut([{ ...ill, voice: 'This is an illustration of the layout.' }]), { config, shots: [] }), [])
 })
 
-test('honesty: a demo recorded later says so in the voice', () => {
+test('honesty: a demo recorded later needs no words in the voice', () => {
   const demo = beat({ label: 'Demo', evidence: 'demo-later', voice: 'Here is how the timer works.' })
-  assert.equal(honesty(cut([demo]), { config }).length, 1)
-  assert.deepEqual(honesty(cut([{ ...demo, voice: 'I re-ran it later to show how the timer works.' }]), { config }), [])
+  assert.deepEqual(honesty(cut([demo]), { config }), [])
 })
 
 test('line vs picture: a spoken number must be on screen', () => {

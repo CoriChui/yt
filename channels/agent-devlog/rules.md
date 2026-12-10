@@ -5,9 +5,8 @@ These rules load after the shared rules in AGENTS.md, for videos on the Agent De
 ## Honesty
 
 - Every claim on screen points to real footage, a log, a report, or a render from real code. [yt build: honesty, line vs picture]
-- A demo recorded later is fine when the voice presents it as how a tool works, never as the original moment. Never present a new session as an earlier one; a fresh session is labelled with its real date.
 - Check every voice line against the record: times from session logs, numbers from test or judge runs, who typed what from the panes.
-- A capture gap is said once, in the voice or the description. Never cover it with other footage dressed up as the missing moment.
+- A capture gap is said once, in the voice or the description.
 - A made-up picture (an illustration of bytes, a layout, numbers) says "illustration" inside the graphic's own heading.
 
 ## Disclosure

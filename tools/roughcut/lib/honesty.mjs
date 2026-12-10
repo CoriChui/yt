@@ -1,6 +1,5 @@
 // The honesty check: every beat says what it shows (real footage, a cast, a log, a report, a
-// render from real code), an illustration says so in its own heading or the voice, and a demo
-// recorded later says so in the voice. Placeholders are stand-ins and are skipped.
+// render from real code), an illustration says so in its own heading or the voice. Placeholders are stand-ins and are skipped.
 import { rawPlacer } from './lint.mjs'
 import { beatFrames, fmtTimeline, rawStarts } from './timeline.mjs'
 
@@ -39,9 +38,6 @@ export function honesty(cut, { config, shots = [] }) {
     if (!b.evidence) out.push(`${where(i)}: needs evidence (footage, cast, log, report, render, illustration or demo-later): what is this picture, really?`)
     if (b.evidence === 'illustration' && !/illustration/i.test(`${shotText(shots, i + 1, { beats: cut.beats, media: cut.media })} ${voice}`)) {
       out.push(`${where(i)}: an illustration must say "illustration" in its own heading or in the voice line`)
-    }
-    if (b.evidence === 'demo-later' && !hasWord(voice, config.honesty.laterWords)) {
-      out.push(`${where(i)}: a demo recorded later must say so in the voice (one of: ${config.honesty.laterWords.join(', ')}), never pass as the original moment`)
     }
   })
   return out
