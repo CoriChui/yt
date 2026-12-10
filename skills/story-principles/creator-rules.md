@@ -1,6 +1,6 @@
 # Creator rules by stage
 
-Advice pulled from 113 how-to-YouTube videos, merged into 120 principles listed here. Each line says where it comes from: its id and its grade. The full bank is in `rules/bank/`, and `yt rules show <id>` prints one principle with its sources.
+Advice pulled from 113 how-to-YouTube videos, merged into 121 principles listed here. Each line says where it comes from: its id and its grade. The full bank is in `rules/bank/`, and `yt rules show <id>` prints one principle with its sources.
 Grade A to D comes from the bank (`rules/bank/`): A is numbers from two creators or from YouTube staff, B is numbers from one creator or named examples, C is experience, D is opinion. The evidence is thin, so none of this blocks a build.
 A line moves from Testing to its stage only when two of our videos agree and the owner says yes.
 
@@ -41,6 +41,7 @@ A line moves from Testing to its stage only when two of our videos agree and the
 - R119 (grade B, ADAPT): A hook holds a promise, proof, a plan and a persona. Proof is the real run, the persona is the lane sentence, the plan is the roadmap (R61).
 - R124 (grade C, ADAPT): The hook may speak to the viewer's own question. "I" stays for the owner's decisions.
 - R140 (grade B, ADOPT): Each episode stands alone. Give a one-line catch-up in the hook, never "as we said last time".
+- HK56 (grade B, ADOPT): The first 5 seconds bring an emotion that fits the video: laughter, awe, tension, curiosity, nostalgia, shock. A picture or line with no human feeling in it fails.
 
 ## Script
 - R21 (grade B, ADAPT): Keep sentences short for a non-native narrator. We measure sentence length and the share of long words, not a grade, because tech terms skew grades. Read the script aloud once. [yt cut story: long-sentence, reading-level]

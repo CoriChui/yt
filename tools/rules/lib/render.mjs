@@ -31,7 +31,7 @@ function byLabel(a, b) {
 }
 
 // Study rules (our own view studies) are kept out of the stage sections and get their own section.
-const inStatus = (bank, status) => [...bank.principles.values()].filter((p) => p.status === status && originOf(p) === 'creator').sort(byLabel)
+const inStatus = (bank, status) => [...bank.principles.values()].filter((p) => p.status === status && originOf(p) !== 'study').sort(byLabel)
 const studies = (bank) => [...bank.principles.values()].filter((p) => p.status === 'active' && originOf(p) === 'study').sort(byLabel)
 const STUDY_INTRO = 'Hints from our own view studies, not from the YouTubers. None passed correction, so a fail is a note, never a block. Each line names the formats it fits.'
 const fits = (p) => ['build', 'commentary', 'character'].filter((f) => p.formats?.[f]?.fit !== 'no').join(', ')
@@ -77,9 +77,9 @@ export function renderConcept(bank, concept) {
   const out = [`# ${concept}`, '', 'Generated from the JSON of the same name. Edit the JSON, then run `yt rules render --write`.', '']
   for (const p of list) {
     out.push(`## ${p.id}: ${p.short}`, '', `- Rule: ${p.rule}`, `- Why (${p.why?.basis}): ${p.why?.text}`, `- Detail: ${p.detail}`)
-    out.push(`- From: ${originOf(p) === 'study' ? `our data, ${p.stat}` : 'YouTuber rules'}`)
+    out.push(`- From: ${originOf(p) === 'study' ? `our data, ${p.stat}` : originOf(p) === 'owner' ? 'the owner (strict)' : 'YouTuber rules'}`)
     out.push(`- Status: ${p.status}, grade ${p.evidence}, ${p.verdict}, stage ${p.stage}, checkable ${p.checkable}`)
-    for (const k of ['alias', 'mergedInto', 'measure', 'whyNot', 'enforced', 'owner', 'image']) if (p[k]) out.push(`- ${k}: ${p[k]}`)
+    for (const k of ['alias', 'mergedInto', 'measure', 'whyNot', 'enforced', 'owner', 'image', 'ownerWords']) if (p[k]) out.push(`- ${k}: ${p[k]}`)
     for (const [f, v] of Object.entries(p.formats ?? {})) out.push(`- Format ${f}: ${v.fit}${v.how ? `, ${v.how}` : ''}`)
     if (p.ourData) out.push(`- Our data: ${p.ourData.verdict}, ${p.ourData.note} (${p.ourData.source}, ${p.ourData.date})`)
     if (p.related?.length) out.push(`- Related: ${p.related.join(', ')}`)
@@ -103,6 +103,7 @@ export function lint(bank, { auditFile = AUDIT_FILE, dir } = {}) {
     if (p.status === 'merged' && !p.mergedInto) problems.push(`${at}: status merged needs mergedInto`)
     if (p.status === 'rejected' && !p.whyNot) problems.push(`${at}: status rejected needs whyNot`)
     if (p.status === 'testing' && !p.measure) problems.push(`${at}: status testing needs measure`)
+    if (originOf(p) === 'owner' && !p.ownerWords) problems.push(`${at}: an owner rule needs ownerWords`)
     if (originOf(p) === 'study' && (!p.stat || !p.ourData)) problems.push(`${at}: a study rule needs stat and ourData`)
     if (typeof p.short === 'string' && words(p.short) > MAX_SHORT_WORDS) problems.push(`${at}: short is over ${MAX_SHORT_WORDS} words`)
     const texts = [...TEXT_FIELDS.map((k) => p[k]), p.why?.text, p.ourData?.note].filter((t) => typeof t === 'string')
