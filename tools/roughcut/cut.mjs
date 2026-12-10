@@ -51,8 +51,10 @@ import { motionFileFor, motionListFor } from './lib/shot-beats.mjs'
 import { shortRender } from './lib/short-render.mjs'
 import { defaultList, listConfig, shortOf } from '../core/lib/short.mjs'
 import { pointBeat } from './lib/cut-src.mjs'
+import { readEvents, syncRows } from './lib/sync.mjs'
+import { timelineStarts } from './lib/timeline.mjs'
 
-const USAGE = 'usage: yt cut lint|story|coverage|honesty|verify|focus|beat|timeline|preview|review|strip|qa|qa-batch [cut.json] [options] | yt cut paper [cut.json] | yt cut src <beat> <file> [cut.json] [--in <seconds>] | yt cut install-resolve | yt cut probe-music [--measure [wav]] | yt cut prune-resolve [--keep N] [--apply] | yt cut calibrate-still [--labels file]'
+const USAGE = 'usage: yt cut lint|sync|story|coverage|honesty|verify|focus|beat|timeline|preview|review|strip|qa|qa-batch [cut.json] [options] | yt cut paper [cut.json] | yt cut src <beat> <file> [cut.json] [--in <seconds>] | yt cut install-resolve | yt cut probe-music [--measure [wav]] | yt cut prune-resolve [--keep N] [--apply] | yt cut calibrate-still [--labels file]'
 
 function fail(msg, code = 1) {
   console.error(`yt cut: ${msg}`)
@@ -65,7 +67,7 @@ function context(args) {
   if (!root) fail(`run yt cut in a video folder (no video.json in ${process.cwd()} or above)`)
   const { config: videoConfig } = loadConfigOrExit(root, 'yt cut')
   // no list named: the Short whose folder this runs in, else the long cut
-  const file = resolve(args.find((a, i) => !a.startsWith('-') && !['--only', '-o', '--height', '--beats', '--preview', '--port'].includes(args[i - 1])) ?? defaultList(root, process.cwd()))
+  const file = resolve(args.find((a, i) => !a.startsWith('-') && !['--only', '-o', '--height', '--beats', '--preview', '--port', '--events', '--words', '--max-lag', '--near'].includes(args[i - 1])) ?? defaultList(root, process.cwd()))
   // a Short (shorts/<name>/cut.json) builds in its own context: its own output folder, size and voice
   let config
   try { config = listConfig(videoConfig, { root, file }) } catch (e) { fail(e.message) }
@@ -134,6 +136,34 @@ function report(step, problems, file) {
   }
   console.log(problems.join('\n'))
   fail(`${problems.length} ${step} problem(s) in ${file}`)
+}
+
+// yt cut sync [cut.json] [--events f.jsonl] [--words words.json] [--max-lag 0.7] [--near 3] [--warn] [--json]
+// The voice names a thing: is it on screen, and at that moment? Events and words files: see lib/sync.mjs.
+function runSync(args) {
+  const { root, config, file, raw } = context(args)
+  const opt = (n, d) => (args.includes(n) ? args[args.indexOf(n) + 1] : d)
+  const eventsFile = resolve(root, expandHome(opt('--events', 'sync/events.jsonl')))
+  const wordsFile = resolve(root, expandHome(opt('--words', 'sync/words.json')))
+  for (const f of [eventsFile, wordsFile]) if (!existsSync(f)) fail(`${f} does not exist (--events, --words)`)
+  const th = { maxLagSec: 0.7, nearSec: 3, kindWords: {}, ...(config.qa?.sync ?? {}) }
+  if (opt('--max-lag')) th.maxLagSec = Number(opt('--max-lag'))
+  if (opt('--near')) th.nearSec = Number(opt('--near'))
+  let rows
+  try {
+    const cut = readCut(raw, { config })
+    rows = syncRows({ beats: cut.beats, starts: timelineStarts(cut) }, readEvents(readFileSync(eventsFile, 'utf8')), JSON.parse(readFileSync(wordsFile, 'utf8')), th)
+  } catch (e) { fail(e.message) }
+  const flagged = rows.filter(r => r.flags.length)
+  if (args.includes('--json')) console.log(JSON.stringify(rows, null, 2))
+  else {
+    for (const r of rows) {
+      const e = r.event
+      console.log(`${fmtTimeline(r.wordAt).padStart(6)}  beat ${String(r.beat).padStart(3)}  "${r.word}"  ${e.src} ${e.kind} ${e.label ?? ''} at source ${e.t} s -> timeline ${fmtTimeline(r.eventAt)} (${r.delta >= 0 ? '+' : ''}${r.delta.toFixed(2)} s)${r.flags.length ? `  FLAG ${r.flags.join(', ')}` : ''}`)
+    }
+    console.log(`yt cut sync: ${rows.length} named events, ${flagged.length} flagged (limit ${th.maxLagSec} s)`)
+  }
+  if (flagged.length && !args.includes('--warn')) process.exit(1)
 }
 
 function runCoverage(args) {
@@ -375,6 +405,7 @@ function runSrc(args) {
 
 const [sub, ...rest] = process.argv.slice(2)
 if (sub === 'lint') runLint(rest)
+else if (sub === 'sync') runSync(rest)
 else if (sub === 'story') runStory(rest)
 else if (sub === 'coverage') runCoverage(rest)
 else if (sub === 'honesty') await runHonesty(rest)

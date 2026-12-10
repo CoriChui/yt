@@ -19,7 +19,10 @@ import { fileSeconds } from './music.mjs'
 import { fmtSource, fmtTimeline, rawStarts, timelineStarts } from './timeline.mjs'
 import { shortLint } from './short-lint.mjs'
 import { ownSoundCueProblems } from './own-sound-cue.mjs'
+import { durScaleChecks } from './dur-scale.mjs'
 import { sharedKeyWarnings, shotClashWarnings } from './media-share.mjs'
+
+const DEFAULT_DUR = { ratio: 1.8, slackSec: 2, wpm: null }
 
 // Messages for schema rules that encode a channel rule, so the reason is said, not just the field.
 const REASONS = {
@@ -201,6 +204,8 @@ export function lint(raw, { config, vault = null, motion = [], speech = null, mu
   } catch (e) {
     problems.push(...e.message.split('\n').slice(1).map(s => s.trim()).filter(Boolean))
   }
+  const dur = durScaleChecks(raw, read, { fileSec: musicFileSec, where: rawPlacer(raw, config), th: { ...DEFAULT_DUR, ...(config.qa?.durScale ?? {}) }, wpm: config.preview?.voice?.wpm })
+  problems.push(...dur.problems)
   problems.push(...memeProblems(raw, { config, vault, where: rawPlacer(raw, config) }))
   problems.push(...memeSpeechProblems(raw, { config, speech, fileSec: musicFileSec }))
   problems.push(...cloneMarkProblems(raw, { lines: cloned ?? clonedLines({ config, root }), vendorNames: config.packaging?.vendorNames ?? [], where: rawPlacer(raw, config) }))
@@ -213,7 +218,7 @@ export function lint(raw, { config, vault = null, motion = [], speech = null, mu
   problems.push(...sound.problems)
   problems.push(...ownSoundCueProblems(raw, rawPlacer(raw, config)))
   problems.push(...overlayFitProblems(read, musicFileSec, rawPlacer(raw, config)))
-  const warnings = [...musicOverlapWarnings(raw, read, speech, config), ...shortTrackWarnings(read, musicFileSec), ...musicFollowWarnings(raw, { config, file }), ...ownSoundWarnings(raw, rawPlacer(raw, config)), ...sound.warnings, ...sharedKeyWarnings(raw, rawPlacer(raw, config)), ...shotClashWarnings(raw, rawPlacer(raw, config))]
+  const warnings = [...dur.warnings, ...musicOverlapWarnings(raw, read, speech, config), ...shortTrackWarnings(read, musicFileSec), ...musicFollowWarnings(raw, { config, file }), ...ownSoundWarnings(raw, rawPlacer(raw, config)), ...sound.warnings, ...sharedKeyWarnings(raw, rawPlacer(raw, config)), ...shotClashWarnings(raw, rawPlacer(raw, config))]
   const notes = []
   if (root) {
     const s = shortLint(raw, { config, root, file, motion })

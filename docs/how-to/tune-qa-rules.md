@@ -55,6 +55,10 @@ When the story drops something that has a name (a chapter, a tool, a test), list
 
 `cut-name-on-screen` is a warning on every designed beat (`type: "graphic"`) that still shows a listed name. It reads the text the gate already read, so it costs nothing. A name matches as whole words in any case, also when it runs over two lines of one text block. With no list the rule is silent. It doesn't guess names from the scratchpad, and it doesn't look at footage or at overlay cards over footage. A name that stays on one shot on purpose gets a waiver on that beat.
 
+## Camera moves and loss marks
+
+`camera-reversal`, `camera-no-cause`, `camera-budget` (settings `qa.cameraMoves`) and `loss-mark-pile`, `loss-mark-on-building` (settings `qa.lossMarks`) read the motion list's data, not pixels, so they run on every `yt cut qa` and `yt build` and in `yt motion check <motion.json>` (which needs no render for them). They are warnings. Moves come from a shot's `props.cam` keys, `props.fly` and `push` events; give every move a `cause` string. A channel with a bigger camera budget sets it in its config: `{ "qa": { "cameraMoves": { "maxFlies": 3, "maxPushIns": 5 } } }`. X marks come from `ping` events with `xAts`, `mping` events with `loss`, and `x` events; list standing buildings as `props.buildings` (`[{ "box": [x, y, w, h], "from": 0, "to": 9 }]`) to switch on the overlap check.
+
 ## After a rule changes
 
 The QA state file keeps a fingerprint of the QA code and the settings it reads. When it differs, `yt cut qa --changed` checks every beat again, so no flag made by older rules is carried over.
