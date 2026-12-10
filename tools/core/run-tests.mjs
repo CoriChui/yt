@@ -3,7 +3,9 @@
 // priority so the screen recorder and the browser stay smooth, with its own temp folder per run, and with HOME in that
 // folder too (test/hermetic.mjs), so no test touches the owner's real home. Many tests
 // leave their temp folders behind; the run folder takes them all and is removed at the end, pass or fail.
-// Usage: npm test, or npm test -- <test files or node --test flags>.
+// A full run writes each file's time to TIMING_FILE and prints the slowest ten. `npm test -- --fast` runs the whole
+// suite without the files that took over FAST_LIMIT_MS in the last full run (for a quick check; a merge still wants the full run).
+// Usage: npm test, or npm test -- <test files or node --test flags>, or npm test -- --fast.
 
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -17,6 +19,35 @@ export const DEFAULT_GLOBS = ['tools/**/test/*.test.mjs', 'hooks/test/*.test.mjs
 const RUN_PREFIX = 'yt-testrun-';
 const STALE_MS = 6 * 3600 * 1000; // a run folder this old belongs to a run that was killed
 const NICE = 10;
+export const TIMING_FILE = path.join(os.homedir(), '.local', 'share', 'yt', 'test-timing.jsonl');
+export const FAST_LIMIT_MS = 20_000;
+const REPORTER = path.join(path.dirname(fileURLToPath(import.meta.url)), 'lib', 'timing-reporter.mjs');
+
+/** The reporter flags: the normal spec output, plus one line per file into `file`. */
+export const timingArgs = (file) => ['--test-reporter=spec', '--test-reporter-destination=stdout', `--test-reporter=${pathToFileURL(REPORTER).href}`, `--test-reporter-destination=${file}`];
+
+/** Timing rows from the text of a timing file; broken lines are skipped. */
+export function readTiming(text) {
+  return String(text ?? '').split('\n').flatMap((l) => {
+    try {
+      const r = JSON.parse(l);
+      return r && typeof r.file === 'string' && Number.isFinite(r.ms) ? [r] : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
+/** The files of `all` that took at most `limit` ms in `rows`. A file with no row (a new one) stays in. */
+export function fastFiles(all, rows, limit) {
+  const slow = new Set(rows.filter((r) => r.ms > limit).map((r) => r.file));
+  return all.filter((f) => !slow.has(f));
+}
+
+/** The slowest `n` rows, as printable lines. */
+export function slowest(rows, n) {
+  return [...rows].sort((a, b) => b.ms - a.ms).slice(0, n).map((r) => `${(r.ms / 1000).toFixed(1).padStart(6)} s  ${r.file}`);
+}
 
 /** How many test files run at once: YT_TEST_JOBS when it is a positive whole number, else half the cores, at least 2. */
 export function defaultJobs(cores, env) {
@@ -68,14 +99,45 @@ function main() {
     // not allowed here: run at normal priority
   }
   // a full run is a heavy job: at most two across sessions, and it waits while the machine is loaded. What it starts shares its slot.
-  const release = isFullRun(process.argv.slice(2)) ? acquireHeavySlot('a full test run') : () => {};
-  const args = nodeArgs(process.argv.slice(2), defaultJobs(os.availableParallelism(), process.env));
+  let argv = process.argv.slice(2);
+  const fast = argv.includes('--fast');
+  argv = argv.filter((a) => a !== '--fast');
+  const full = isFullRun(argv);
+  if (fast && full) {
+    let rows = [];
+    try {
+      rows = readTiming(fs.readFileSync(TIMING_FILE, 'utf8'));
+    } catch {
+      // no full run timed yet: everything runs
+    }
+    const all = DEFAULT_GLOBS.flatMap((g) => fs.globSync(g, { cwd: root })).sort();
+    const keep = fastFiles(all, rows, FAST_LIMIT_MS);
+    console.log(`fast run: ${keep.length} of ${all.length} files (skipping ${all.length - keep.length} that took over ${FAST_LIMIT_MS / 1000} s in the last full run)`);
+    argv = [...argv, ...keep];
+  }
+  const release = full ? acquireHeavySlot('a full test run') : () => {};
+  // only a whole, unfiltered run writes the timing file: a part of the suite would replace it with a part
+  const timed = full && !fast && !argv.some((a) => a.startsWith('--test-reporter'));
+  const timingTmp = path.join(runDir, 'timing.jsonl');
+  const args = nodeArgs([...(timed ? timingArgs(timingTmp) : []), ...argv], defaultJobs(os.availableParallelism(), process.env));
   const env = { ...process.env, TMPDIR: runDir, YT_HEAVY_LOCK_HELD: '1' };
   delete env.NODE_TEST_CONTEXT; // set when started from inside a test run; it would make this run report to that one
   const child = spawn(process.execPath, args, { cwd: root, stdio: 'inherit', env });
   // Ctrl-C reaches the test run too; stay alive until it stops so the run folder is still removed.
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => child.kill(sig));
   child.on('exit', (code, signal) => {
+    if (timed) {
+      try {
+        const rows = readTiming(fs.readFileSync(timingTmp, 'utf8'));
+        if (rows.length) {
+          fs.mkdirSync(path.dirname(TIMING_FILE), { recursive: true });
+          fs.writeFileSync(TIMING_FILE, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+          console.log(`\nslowest test files (all ${rows.length} in ${TIMING_FILE}):\n${slowest(rows, 10).join('\n')}`);
+        }
+      } catch {
+        // no timing written (the run was stopped early)
+      }
+    }
     fs.rmSync(runDir, { recursive: true, force: true });
     release();
     process.exit(code ?? (signal ? 1 : 0));

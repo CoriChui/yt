@@ -160,7 +160,7 @@ test('the props check runs on every build, not only a final one, and names the p
 
 test('both rules are known to the waiver check (which never lets a privacy rule through) and listed in the video-qa skill', async () => {
   const { RULES } = await import('../lib/qa-waivers.mjs');
-  const skill = fs.readFileSync(path.join(here, '..', '..', '..', 'skills', 'video-qa', 'SKILL.md'), 'utf8');
+  const skill = fs.readFileSync(path.join(here, '..', '..', '..', 'skills', 'video-qa', 'rules.md'), 'utf8');
   for (const r of ['privacy-props', 'privacy-final']) {
     assert.ok(RULES.includes(r), r);
     assert.ok(skill.includes(`\`${r}\``), r);

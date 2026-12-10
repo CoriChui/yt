@@ -28,6 +28,12 @@ A week of every project (2026-11-30 to 12-07, about $2,780 at API prices) put th
 
 The numbers (150k, 180k, 200k, the main session's 150k and 50k steps, 1280x720) are at the top of those two files. `yt install` writes the hooks; run it again after a change to `tools/install/lib/render.mjs`.
 
+## What a helper loads
+
+A helper agent skips the instructions file (a setting in each `agents/*.md` frontmatter). Its first step is `yt rules helper`, which prints the files the video's instructions file imports, in order, with three things left out: the lead's part of AGENTS.md (`## Leading the agents`), the dated owner quotes, and the channel's voice file. The script writer, judge, critic and scenario agents add `--voice` to get the voice file too. The owner's global file stays with the lead; the few lines a helper needs from it are at the end of the output. For an agent-devlog video that is about 24k characters, against about 51k before.
+
+Skills load in steps too: a skill's body names its reference files, and an agent reads one only when its task needs it (`skills/video-qa/rules.md`, `skills/shorts/style.md`, `skills/overnight/start.md`).
+
 ## Measure
 
 ```

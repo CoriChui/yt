@@ -12,9 +12,9 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..',
 const NEW = ['raw-id-on-screen', 'highlight-off-object', 'draft-voice-in-final', 'standin-in-final', 'banned-design-word', 'banned-voice-word', 'illustration-label', 'quote-source', 'replayed-footage', 'camera-move', 'caption-overlap', 'card-row', 'edge-text', 'empty-start', 'empty-end', 'real-footage-count', 'underline-offset', 'frame-height', 'backdrop-mismatch', 'one-stagger', 'linear-move', 'reference-distance', 'sound-off', 'overlay-blank', 'overlay-clipped', 'overlay-outside-safe', 'overlay-timing', 'overlay-size', 'same-moment-zoom', 'full-frame-flash', 'picture-loops-back', 'slow-mo-held-frames', 'overlay-covers-footage', 'unexplained-code'];
 
 test('every ported rule is in the video-qa skill and is a known rule name', () => {
-  const skill = fs.readFileSync(path.join(root, 'skills', 'video-qa', 'SKILL.md'), 'utf8');
+  const skill = fs.readFileSync(path.join(root, 'skills', 'video-qa', 'rules.md'), 'utf8');
   for (const r of NEW) {
-    assert.ok(skill.includes(`\`${r}\``), `${r} is not in skills/video-qa/SKILL.md`);
+    assert.ok(skill.includes(`\`${r}\``), `${r} is not in skills/video-qa/rules.md`);
     assert.ok(RULES.includes(r), `${r} is not in RULES`);
   }
 });

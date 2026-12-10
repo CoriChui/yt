@@ -13,12 +13,15 @@ const step = (n) => text.match(new RegExp(`^${n}\\. \\*\\*([^*]+)\\*\\*`, 'm'))?
 test('step 2 is the style bakeoff, the step the no-style refusal names', () => {
   assert.match(NO_STYLE, /skills\/shorts\/SKILL\.md, step 2/)
   assert.equal(step(2), 'The style.')
+  // the bakeoff's own steps live in style.md, which step 2 points at
   const two = text.slice(text.indexOf('2. **The style.**'), text.indexOf('3. **The pieces.**'))
+  assert.match(two, /style\.md/)
+  const bake = two + readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'skills', 'shorts', 'style.md'), 'utf8')
   assert.match(two, /style bakeoff/)
-  assert.match(two, /2 or 3 distinct directions/)
-  assert.match(two, /style gate \(gate 3\)/)
+  assert.match(bake, /2 or 3 distinct directions/)
+  assert.match(bake, /style gate \(gate 3\)/)
   assert.match(two, /shorts\.style/)
-  assert.match(two, /another video's style only when the owner says so/)
+  assert.match(bake, /another video's style only when the owner says so/)
 })
 
 test('the brief names the self-checks, the storyboard strip, the phone look copy and the Resolve build', () => {

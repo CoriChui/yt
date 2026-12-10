@@ -13,6 +13,8 @@
 // yt rules judgment <step> [--stamp] [--json]                             the judge's scores for the step's options against the options as they are now (judge/<step>.json);
 //                                                                          --stamp writes the stamps after the judge wrote its scores. Exit 1 on any problem, the rules check's own included
 // yt rules raw-check <file.jsonl> [more files]                              problems in raw extraction files, one per line, then a per-concept summary; exit 1 on any problem
+// yt rules helper [--voice]                                                the rules a helper agent holds (it skips the instructions file): what the video's
+//                                                                          instructions file imports, without the lead's part of AGENTS.md; the voice file only with --voice
 // --rules-dir <dir> reads the bank from another folder (tests). The bank lives in rules/.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolveProjectRoot, loadConfig } from '../core/lib/project.mjs'
@@ -20,7 +22,8 @@ import { judgmentLines, stampJudgment } from './lib/judgment.mjs'
 import { isStep } from './lib/options.mjs'
 import { stepCheck } from './lib/step-check.mjs'
 import { join } from 'node:path'
-import { FOUNDATION_ROOT } from '../core/lib/foundation.mjs'
+import { FOUNDATION_ROOT, rtPaths } from '../core/lib/foundation.mjs'
+import { helperRules } from './lib/helper.mjs'
 import { RULES_DIR, loadBank, originOf, resolveId, tierOf } from './lib/bank.mjs'
 import { capLines, checklist, lineOf } from './lib/checklist.mjs'
 import { checkCites, checkRawCites, defaultRoots } from './lib/cites.mjs'
@@ -30,7 +33,7 @@ import { validate } from '../core/lib/validate.mjs'
 import { lint, renderConcept, renderCreatorRules } from './lib/render.mjs'
 import { failSummary } from './lib/summary.mjs'
 
-const USAGE = 'usage: yt rules checklist <step> [--format f] [--batch k | --all] [--json] | yt rules show <id> [--short] | yt rules list <concept> [--all] | yt rules lint | yt rules render [--write] | yt rules cite-check [<concept>] [--raw <file.jsonl>] | yt rules check <step> <file> | yt rules summary <step> [<file>] | yt rules judgment <step> [--stamp] [--json] | yt rules raw-check <file.jsonl> [more]'
+const USAGE = 'usage: yt rules checklist <step> [--format f] [--batch k | --all] [--json] | yt rules show <id> [--short] | yt rules list <concept> [--all] | yt rules lint | yt rules render [--write] | yt rules cite-check [<concept>] [--raw <file.jsonl>] | yt rules check <step> <file> | yt rules summary <step> [<file>] | yt rules judgment <step> [--stamp] [--json] | yt rules raw-check <file.jsonl> [more] | yt rules helper [--voice]'
 
 function fail(msg, code = 1) {
   console.error(`yt rules: ${msg}`)
@@ -284,6 +287,15 @@ const [sub, ...rest] = args
 if (!sub) fail(USAGE, 2)
 if (sub === 'raw-check') {
   cmdRawCheck(rest)
+  process.exit(0)
+}
+if (sub === 'helper') {
+  const voice = option(rest, '--voice', false)
+  let root = null
+  try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch { /* outside a video: the foundation rules only */ }
+  const file = root ? join(root, rtPaths().instructionsFileName) : null
+  const instructions = file && existsSync(file) ? readFileSync(file, 'utf8') : null
+  process.stdout.write(helperRules({ root: root ?? FOUNDATION_ROOT, instructions, foundationRoot: FOUNDATION_ROOT, voice: Boolean(voice) }))
   process.exit(0)
 }
 if (sub === 'judgment') {
