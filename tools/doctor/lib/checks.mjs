@@ -533,6 +533,15 @@ export function checkShapeVoice(pythons, { canImport }) {
   return warn('shape voice', `none of ${pythons.join(', ')} can import parselmouth, so yt audio shape cannot run`, SHAPE_FIX);
 }
 
+// Tracking an object in footage (yt motion track): a Python environment with opencv-contrib-python-headless (CSRT). Optional.
+// exists(path) and canImport(python) -> boolean are injected.
+export const TRACK_FIX = 'uv venv ~/Library/Caches/yt/motion/track --python 3.11 && VIRTUAL_ENV=~/Library/Caches/yt/motion/track uv pip install "opencv-contrib-python-headless==5.1.0.95" numpy';
+export function checkMotionTrack(python, { exists, canImport }) {
+  if (!exists(python)) return warn('motion track', `no Python environment at ${python}, so yt motion track cannot run`, TRACK_FIX);
+  if (!canImport(python)) return warn('motion track', `${python} has no OpenCV with the CSRT tracker`, TRACK_FIX);
+  return ok('motion track', python);
+}
+
 /**
  * The foundation bug reports waiting in the queue (tools/bug). open: how many are open, oldest: the oldest id. Inside a
  * video folder it only states the count, since a video session cannot fix them; in a foundation session it warns.

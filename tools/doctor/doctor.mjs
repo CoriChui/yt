@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path'
 import { FOUNDATION_ROOT, rtPaths, userSettingsPath } from '../core/lib/foundation.mjs'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { channelChecks, envSecretCheck } from './lib/channel-checks.mjs'
-import { checkChannelRulesImport, checkChannelVoiceImport, checkAccessibility, checkBannedWord, checkBinaries, checkPython, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkResolveScript, checkHookProbe, checkShellYt, checkFfmpegFeatures, checkDtd, checkObs, checkObsKeychain, checkObsReach, checkScreenRecording, SCREEN_RECORDING_PROBE, checkNoRecall, checkWhisperModel, checkAnalytics, scoutState, checkDraftVoice, checkDraftSpeech, checkSfxLibrary, checkMusicLibrary, checkHyperframes, checkMotionLibrary, checkHfTelemetry, checkGitignore, appendGitignore, checkListener, checkMicPermission, checkGuideVoice, checkShapeVoice, checkBugQueue, checkCapture, checkFlow } from './lib/checks.mjs'
+import { checkChannelRulesImport, checkChannelVoiceImport, checkAccessibility, checkBannedWord, checkBinaries, checkPython, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkResolveScript, checkHookProbe, checkShellYt, checkFfmpegFeatures, checkDtd, checkObs, checkObsKeychain, checkObsReach, checkScreenRecording, SCREEN_RECORDING_PROBE, checkNoRecall, checkWhisperModel, checkAnalytics, scoutState, checkDraftVoice, checkDraftSpeech, checkSfxLibrary, checkMusicLibrary, checkHyperframes, checkMotionLibrary, checkHfTelemetry, checkGitignore, appendGitignore, checkListener, checkMicPermission, checkGuideVoice, checkShapeVoice, checkMotionTrack, checkBugQueue, checkCapture, checkFlow } from './lib/checks.mjs'
 import { canShape, shapePythons } from '../audio/lib/shape.mjs'
 import { outwardTextHits } from './lib/outward.mjs'
 import { sfxDir, sfxSources } from '../audio/lib/sfx.mjs'
@@ -18,6 +18,7 @@ import { probePaths } from '../roughcut/lib/probe-music.mjs'
 import { installedScriptState } from '../roughcut/lib/resolve-task.mjs'
 import { reach } from '../obs/lib/reach.mjs'
 import { checkEngine, hfConfigFile } from '../motion/lib/hf.mjs'
+import { TRACK_PYTHON } from '../motion/lib/track.mjs'
 import { SCREEN_TAG, libraryDir, loadCatalog, loadRecipes } from '../motion/lib/library/catalog.mjs'
 import { createHash } from 'node:crypto'
 import { expandHome } from '../core/lib/project.mjs'
@@ -146,6 +147,7 @@ const checks = [
   checkMicPermission(listenState(listenBinary(config)) === 'missing' ? null : micStatus(listenBinary(config))),
   checkGuideVoice(expandHome(config.voice.booth.guidePython), { exists: existsSync, canImport: py => spawnSync(py, ['-I', '-c', 'import mlx_audio'], { stdio: 'ignore', timeout: 20000 }).status === 0 }),
   checkShapeVoice(shapePythons(config), { canImport: canShape }),
+  checkMotionTrack(TRACK_PYTHON(), { exists: existsSync, canImport: py => spawnSync(py, ['-I', '-c', 'import cv2; cv2.TrackerCSRT_create'], { stdio: 'ignore', timeout: 20000 }).status === 0 }),
   checkDtd({ ...config.fcpxml.dtd, file: expandHome(config.fcpxml.dtd.file) }, file => (existsSync(file) ? createHash('sha256').update(readFileSync(file)).digest('hex') : null)),
   checkHyperframes(checkEngine()),
   motionLibraryCheck(),

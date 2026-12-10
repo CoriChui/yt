@@ -13,6 +13,8 @@ Load `yt:motion-craft` before any scene code, and `yt:3d` too for a 3D shot. The
 
 Who writes what, so there is one writer per file:
 - You write `motion.json` (and shorts' `motion.json`). The editor does not, except the verbatim /yt:memes copy.
+- Two designers can be in one folder. Edit `motion.json` through a yt tool, or hold its lock: `yt motion lock take --who <your-name>`, read, edit, save, `yt motion lock release --who <your-name>` (`docs/how-to/lock-motion-json.md`). Take it before you read the file, keep the turn short, and never save a copy you read before you took the lock. A lock over 10 minutes old is taken over.
+- A highlight on a moving thing in footage follows a track: `yt motion track` writes a box per frame and a check sheet, the Focus scene's `follow` draws the ring on it (`docs/how-to/track-an-object.md`). Look at the sheet before you use a track, and report a track that was lost instead of placing the ring by hand.
 - Scene files under `tools/motion/hf/` are foundation files. Build from the existing scenes and the kit, or write a piece of your own in the video folder (below), and don't change scene files from the video folder. If a shot needs a scene that doesn't exist, say so in your report, with what it must show. The lead briefs a builder to add it on a feature branch in a worktree under `~/Desktop/web/youtube/yt-worktrees/`, with tests, and merges it on the owner's yes.
 - Never work while a /yt:memes apply round is open, or at the same time as an editor.
 - You never write `cut.json` or `editor-notes.md`. If a shot needs a new graphic beat, or a beat changed, say so in your report. The lead sends the editor.

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { checkChannelRulesImport, checkChannelVoiceImport, checkQuotaShares, checkChannelSignin, checkNode, checkPython, checkBinaries, checkPluginEnv, checkGenerated, checkResolve, checkAccessibility, checkShellYt, findParentInstructionFiles, checkParentInstructions, checkBannedWord, checkConfig, trackedNameHits, checkHookProbe, checkWhisperModel, checkSfxLibrary, checkMusicLibrary, checkHyperframes, checkHfTelemetry, checkListener, checkMicPermission, checkGuideVoice, GUIDE_FIX, SCREEN_RECORDING_PROBE } from '../lib/checks.mjs'
+import { checkChannelRulesImport, checkChannelVoiceImport, checkQuotaShares, checkChannelSignin, checkNode, checkPython, checkBinaries, checkPluginEnv, checkGenerated, checkResolve, checkAccessibility, checkShellYt, findParentInstructionFiles, checkParentInstructions, checkBannedWord, checkConfig, trackedNameHits, checkHookProbe, checkWhisperModel, checkSfxLibrary, checkMusicLibrary, checkHyperframes, checkHfTelemetry, checkListener, checkMicPermission, checkGuideVoice, GUIDE_FIX, checkMotionTrack, TRACK_FIX, SCREEN_RECORDING_PROBE } from '../lib/checks.mjs'
 import { execFileSync } from 'node:child_process'
 
 test('checkNode fails below 22.12', () => {
@@ -532,4 +532,13 @@ test('checkDraftSpeech warns (never fails) when audio.music.draftSpeech is set',
   assert.equal(w.level, 'warn')
   assert.match(w.detail, /not under the recorded voice/)
   assert.ok(w.fix)
+})
+
+test('checkMotionTrack: no environment, one without the CSRT tracker, and a good one', () => {
+  const py = '/p/track/bin/python'
+  const none = checkMotionTrack(py, { exists: () => false, canImport: () => true })
+  assert.equal(none.level, 'warn')
+  assert.equal(none.fix, TRACK_FIX)
+  assert.equal(checkMotionTrack(py, { exists: () => true, canImport: () => false }).level, 'warn')
+  assert.equal(checkMotionTrack(py, { exists: () => true, canImport: () => true }).level, 'ok')
 })
