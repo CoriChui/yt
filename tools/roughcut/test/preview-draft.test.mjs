@@ -190,3 +190,55 @@ test('a missing picture file names the beat', { skip, timeout: 120000 }, () => {
   const p = project();
   assert.throws(() => preview(p.ctx(), { run: () => {}, pictureFor: (i) => (i === 1 ? { file: path.join(p.dir, 'gone.png') } : null) }), /beat 2.*picture.*gone\.png/s);
 });
+
+const streams = (file) => spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', file], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
+
+test('a jpg source on a cut beat plays as a still clip of the beat length, with a picture (bug 20261209-224000-0e54)', { skip, timeout: 120000 }, () => {
+  const p = project();
+  const jpg = path.join(p.dir, 'steam.jpg');
+  ff(['-f', 'lavfi', '-i', 'color=c=0x804020:s=320x180', '-frames:v', '1', jpg]);
+  const raw = JSON.parse(fs.readFileSync(path.join(p.root, 'cut.json'), 'utf8'));
+  raw.media.J = jpg;
+  // a nonzero in is what left the old part with no picture: -ss past the one frame
+  raw.beats[1] = { label: 'Steam', src: 'J', in: 4, dur: 2 };
+  fs.writeFileSync(path.join(p.root, 'cut.json'), JSON.stringify(raw));
+  for (const useFocus of [false, true]) {
+    fs.rmSync(path.join(p.config.paths.output, 'preview', 'parts'), { recursive: true, force: true });
+    const r = preview(p.ctx(), { height: 180, useFocus });
+    assert.ok(Math.abs(r.partLens[1] - 2) < 1e-9);
+    const dir = path.join(p.config.paths.output, 'preview', 'parts');
+    const parts = fs.readdirSync(dir).filter((f) => f.endsWith('.mov') && f !== 'joined.mov');
+    for (const f of parts) assert.ok(streams(path.join(dir, f)).includes('video'), `${f} has a video stream`);
+    assert.ok(Math.abs(durOf(r.dest) - 7) < 0.3, `whole preview ${durOf(r.dest)}`);
+  }
+});
+
+test('a draft whose last line spans the last two beats keeps its sound as long as its picture, with a jpg beat in it (bug 20261209-224213-776f)', { skip, timeout: 120000 }, () => {
+  const p = project();
+  const jpg = path.join(p.dir, 'steam.jpg');
+  ff(['-f', 'lavfi', '-i', 'color=c=0x804020:s=320x180', '-frames:v', '1', jpg]);
+  const raw = JSON.parse(fs.readFileSync(path.join(p.root, 'cut.json'), 'utf8'));
+  raw.media.J = jpg;
+  raw.beats[1] = { label: 'Steam', src: 'J', in: 4, dur: 4 };
+  fs.writeFileSync(path.join(p.root, 'cut.json'), JSON.stringify(raw));
+  const wav = path.join(p.dir, 'draft.wav');
+  ff(['-f', 'lavfi', '-i', 'sine=frequency=300:d=3', '-ar', '48000', '-ac', '2', wav]);
+  // one line that starts in the second beat and runs into the last one
+  const pieces = [{ beat: 2, srcFrame: 0, durFrames: 90, startFrame: 3 * 30 + 15 }];
+  const r = preview(p.ctx(), { height: 180, voiceOverride: { file: wav, pieces, warnings: [] } });
+  const dur = (s) => Number(spawnSync('ffprobe', ['-v', 'error', '-select_streams', s, '-show_entries', 'stream=duration', '-of', 'csv=p=0', r.dest], { encoding: 'utf8' }).stdout);
+  assert.ok(Math.abs(dur('a') - dur('v')) < 0.1, `sound ${dur('a')} s, picture ${dur('v')} s`);
+  assert.ok(Math.abs(dur('v') - 9) < 0.2);
+});
+
+test('a part with no picture is refused, not joined', { skip, timeout: 120000 }, () => {
+  const p = project();
+  assert.throws(() => preview(p.ctx(), {
+    height: 180,
+    run: (args) => {
+      const out = args.at(-1);
+      // stands in for the old failure: ffmpeg wrote a sound-only part
+      ff(['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', '2', '-c:a', 'pcm_s16le', out]);
+    },
+  }), /no picture/);
+});

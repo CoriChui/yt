@@ -66,6 +66,26 @@ function defaultRun(args) {
 const hasAudio = (file) =>
   spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0', file], { encoding: 'utf8' }).stdout.trim() !== '';
 
+/**
+ * A part made here has a picture and a sound of the beat's length, or the concat slips every later beat (a part with no
+ * picture shifted the sound 4 s against the video in a whole night's draft). Only checked when ffmpeg really wrote the file.
+ */
+function checkPart(part, frames, len, where) {
+  if (!fs.existsSync(part)) return;
+  const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,duration', '-of', 'csv=p=0', part], { encoding: 'utf8' });
+  const got = Object.fromEntries(r.stdout.split('\n').filter(Boolean).map((l) => l.split(',').slice(0, 2)));
+  // a file ffprobe cannot read at all is a test's stand-in for ffmpeg's output, not a part to judge
+  if (r.status !== 0 || !Object.keys(got).length) return;
+  if (!got.video || !got.audio) {
+    fs.rmSync(part, { force: true });
+    throw new Error(`${where}: its preview part has no ${got.video ? 'sound' : 'picture'}; that would slip every later beat. Nothing was joined.`);
+  }
+  if (Math.abs(Number(got.video) - len) > 0.1 || Math.abs(Number(got.audio) - len) > 0.1) {
+    fs.rmSync(part, { force: true });
+    throw new Error(`${where}: its preview part is ${got.video}s of picture and ${got.audio}s of sound, not ${len.toFixed(2)}s; that would slip every later beat. Nothing was joined.`);
+  }
+}
+
 /** drawtext needs : \ ' and % escaped */
 export const drawtextEscape = (s) => s.replace(/\\/g, '\\\\\\\\').replace(/:/g, '\\:').replace(/'/g, '\u2019').replace(/%/g, '\\%');
 
@@ -135,8 +155,9 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
     // a picture shorter than its beat (a short render, footage that ends early) holds its last frame to the full beat length (tpad, then trim),
     // so the part is always exactly its frames long, in picture and in sound, and the beats after it never move
     // a still holds for the whole beat; read once it would be one frame and the part would come out about 1 s
-    const still = !!picture && /\.(png|jpe?g)$/i.test(src);
-    const read = previewInput(b, focused);
+    // a still source on a cut beat (a jpg or png) is the same: one frame, held for the beat, never read from b.in or sped
+    const still = /\.(png|jpe?g)$/i.test(src);
+    const read = previewInput(b, focused || still);
     const { readSec, speed } = read;
     const inSec = picture?.inSec ?? read.inSec;
     const { len, frames } = spans[i];
@@ -175,6 +196,7 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
       args.push(...enc, '-c:a', 'pcm_s16le', '-y', part);
       dropPartPicture(part);
       run(capThreads(args));
+      checkPart(part, frames, len, beatWhere(cut, i, starts));
       // the label's digits are its time and beat number: a beat that only moved shows the same picture
       savePartPicture(part, frames, [enc, short ? null : labelOf(label.replace(/\d/g, '0'))]);
     }

@@ -67,3 +67,71 @@ test('the check: ok, then a stuck file, then a stall, then simpler and placehold
   run('finish', n.d)
   assert.match(run('tick', n.d).stdout, /FINISHED/)
 })
+
+import { mkdirSync, symlinkSync, lstatSync } from 'node:fs'
+
+function real() {
+  const base = mkdtempSync(join(tmpdir(), 'yt-night-real-'))
+  const src = join(base, 'video')
+  mkdirSync(join(src, 'capture'), { recursive: true })
+  mkdirSync(join(src, 'sub'))
+  writeFileSync(join(src, 'capture', 'a.mp4'), 'clip')
+  writeFileSync(join(src, 'paper-edit.md'), 'the real paper edit')
+  writeFileSync(join(src, 'sub', 'x.json'), '{}')
+  // a file in the real folder that is itself a link, as in the bug
+  writeFileSync(join(base, 'elsewhere.md'), 'elsewhere')
+  symlinkSync(join(base, 'elsewhere.md'), join(src, 'linked.md'))
+  return { base, src }
+}
+
+test('night copy: plain files are copied, only the named read-only folders are linked', () => {
+  const { base, src } = real()
+  const dest = join(base, 'night', 'video')
+  const r = run('copy', src, dest, '--link', 'capture')
+  assert.equal(r.status, 0, r.stderr)
+  assert.ok(lstatSync(join(dest, 'capture')).isSymbolicLink())
+  for (const f of ['paper-edit.md', 'linked.md', join('sub', 'x.json')]) assert.ok(!lstatSync(join(dest, f)).isSymbolicLink(), `${f} is a plain file`)
+  assert.ok(lstatSync(join(dest, 'sub')).isDirectory() && !lstatSync(join(dest, 'sub')).isSymbolicLink())
+  // writing in the copy leaves the real file alone
+  writeFileSync(join(dest, 'paper-edit.md'), 'draft overwrote it')
+  assert.equal(readFileSync(join(src, 'paper-edit.md'), 'utf8'), 'the real paper edit')
+  assert.equal(run('guard', dest).status, 0)
+  assert.notEqual(run('copy', src, join(base, 'n2'), '--link', 'nope').status, 0)
+})
+
+test('night guard: a linked file, or a link nobody asked for, in the copy fails', () => {
+  const { base, src } = real()
+  const dest = join(base, 'night', 'video')
+  run('copy', src, dest, '--link', 'capture')
+  symlinkSync(join(src, 'paper-edit.md'), join(dest, 'peek.md'))
+  const g = run('guard', dest)
+  assert.notEqual(g.status, 0)
+  assert.match(g.stderr, /peek\.md/)
+  const dest2 = join(base, 'night', 'video2')
+  run('copy', src, dest2)
+  symlinkSync(join(src, 'sub'), join(dest2, 'sneaky'))
+  assert.match(run('guard', dest2).stderr, /sneaky/)
+})
+
+test('a night command never writes through a link out of the night folder', () => {
+  const n = night()
+  const outside = join(mkdtempSync(join(tmpdir(), 'yt-night-out-')), 'picks.md')
+  writeFileSync(outside, 'real file\n')
+  symlinkSync(outside, join(n.d, 'picks.md'))
+  const r = run('pick', n.d, 'which?', 'A', '--why', 'w', '--undo', 'u')
+  assert.notEqual(r.status, 0)
+  assert.match(r.stderr, /outside the night folder/)
+  assert.equal(readFileSync(outside, 'utf8'), 'real file\n')
+})
+
+test('the night skill holds the look check to the slick bar and briefs the designer with a story, not a shot list', () => {
+  const skill = readFileSync(join(FOUNDATION_ROOT, 'skills', 'overnight', 'SKILL.md'), 'utf8')
+  const checks = skill.slice(skill.indexOf('## Checks'), skill.indexOf('## The 10-minute check'))
+  assert.match(checks, /slick-motion-bar\.md/)
+  for (const w of ['always moving', 'one hero', 'caused transitions', 'highlight on the named thing', 'slideshow']) assert.ok(checks.includes(w), w)
+  assert.match(checks, /look fail/)
+  const order = skill.slice(skill.indexOf('## Order'), skill.indexOf('## Checks'))
+  assert.match(order, /story of the whole piece/)
+  assert.match(order, /slick-motion-bar\.md/)
+  assert.match(order, /Never a list of shots/)
+})
