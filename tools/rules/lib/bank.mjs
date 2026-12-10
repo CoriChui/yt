@@ -81,8 +81,11 @@ export function formatProblem(format) {
   return !format || FORMATS.includes(format) ? null : `unknown format "${format}" (known: ${FORMATS.join(', ')}), so no format filter`
 }
 
-/** creator (what the YouTubers teach, the strict group) or study (our own view studies, hints). Absent is creator. */
-export const originOf = (p) => (p.origin === 'study' ? 'study' : 'creator')
+/**
+ * creator (what the YouTubers teach), owner (a call the owner made, always strict) or study (our own view studies,
+ * hints). Absent is creator.
+ */
+export const originOf = (p) => (p.origin === 'study' ? 'study' : p.origin === 'owner' ? 'owner' : 'creator')
 
 /**
  * The three groups a checklist and a fail summary are split into, in the order they print (owner, 2026-12-09: "2, apply
@@ -95,9 +98,10 @@ export const GROUPS = {
   study: { title: 'Our data', rule: 'hints from our view studies: a fail is a note' },
 }
 
-/** Which group a principle belongs to: creator (strict), notes or study. Needs no video: tier, grade and origin only. */
+/** Which group a principle belongs to: creator (strict), notes or study. An owner rule is always strict. Needs no video: tier, grade and origin only. */
 export function groupOf(bank, p) {
   if (originOf(p) === 'study') return 'study'
+  if (originOf(p) === 'owner') return 'creator'
   const best = tierOf(bank, p).best
   return best !== 'other' || p.evidence === 'A' || p.evidence === 'B' || p.ourData?.verdict === 'supported' ? 'creator' : 'notes'
 }

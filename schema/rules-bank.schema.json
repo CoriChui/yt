@@ -258,11 +258,17 @@
       }
     },
     "origin": {
-      "description": "Where the rule comes from: creator (what the YouTubers teach, the strict group) or study (our own view studies, hints). Absent means creator.",
+      "description": "Where the rule comes from: creator (what the YouTubers teach, the strict group) or owner (a call the owner made, always the strict group) or study (our own view studies, hints). Absent means creator.",
       "enum": [
         "creator",
+        "owner",
         "study"
       ]
+    },
+    "ownerWords": {
+      "description": "For an owner rule: the owner's own words, with the date, that made it a rule.",
+      "type": "string",
+      "minLength": 1
     },
     "stat": {
       "description": "For a study rule: the numbers in a few words, like 'build 1.9x, p 0.013'. Shown on its checklist line.",

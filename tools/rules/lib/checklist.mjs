@@ -29,7 +29,7 @@ function adaptation(p, format) {
  */
 export function lineOf(bank, p, format) {
   const status = p.status === 'active' ? '' : ` [${p.status}]`
-  const from = originOf(p) === 'study' ? `our data: ${p.stat ?? p.ourData?.note ?? 'no numbers'}` : `grade ${p.evidence}, ${tierOf(bank, p).best}`
+  const from = originOf(p) === 'study' ? `our data: ${p.stat ?? p.ourData?.note ?? 'no numbers'}` : originOf(p) === 'owner' ? 'owner rule' : `grade ${p.evidence}, ${tierOf(bank, p).best}`
   return `${p.id} ${p.short} (${from})${status}${adaptation(p, format)}`
 }
 

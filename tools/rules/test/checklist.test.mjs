@@ -160,6 +160,14 @@ test('checklist splits YouTuber rules from our data and never cuts a line', () =
   assert.deepEqual(tight.lines.map((l) => l.split(' ')[0]), ['AA1', 'AA2', 'AA3'], 'a small cap makes more batches, never fewer lines')
 })
 
+test('an owner rule is always in the strict group, even with no source and grade D', () => {
+  const p = make('AA1', 'a', 'Nobody', 'D', { origin: 'owner', ownerWords: '2026-12-11: "words"', sources: [] })
+  const r = checklist(fake([p], { steps: { s: ['a'] } }), 's')
+  assert.deepEqual(r.strictLines, ['AA1 Short AA1 word word word word word word word word word word (owner rule)'])
+  assert.equal(r.noteLines.length, 0)
+  assert.equal(r.studyLines.length, 0)
+})
+
 test('a study rule reaches the checklist with no creator source, but not for a format it does not fit', () => {
   const p = make('AA1', 'a', 'Nobody', 'D', { origin: 'study', stat: 's', sources: [], formats: { character: { fit: 'no' } }, ourData: { verdict: 'untested', note: 'n', source: 's', date: '2026-12-09' } })
   const b = fake([p], { steps: { s: ['a'] } })

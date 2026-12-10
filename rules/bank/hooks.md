@@ -814,3 +814,16 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Format character: yes
 - Our data: contradicted, Round 3 (fresh sample, 789 videos, pre-registered): a joke or surprise in the first 30 s 0.90x (184 videos, p 0.89), below 1 in all three groups. Round 1 exploratory 1.4x did not hold. (2026-12-08-success-formula.md, 2026-12-10)
 
+## HK56: First 5 s bring a fitting emotion; no human feeling fails.
+
+- Rule: The first 5 seconds bring an emotion that fits the video: laughter, awe, tension, curiosity, nostalgia, shock. A picture or line with no human feeling in it fails.
+- Why (inference): A viewer who feels nothing in the first seconds has no reason to stay, however clear the opening is.
+- Detail: Owner rule, 2026-12-11. The judge scored a dull opening (base building, a tiny dog, two quotes) above the owner's funny one, because the hook checklist rewarded naming the models and the game early and had nothing on emotion. The owner: "option 2 is super weak, why do you rate it highest?", then "first 5 sec can be not only joke surprise but really any emotion that would fit the video, at least it should bring emotion, it there is no connection with human it worth nothing". Any emotion that fits the video counts: laughter, awe, tension, curiosity, nostalgia, shock. It sits beside the rules on the first sentence and shot, which the owner kept.
+- From: the owner (strict)
+- Status: active, grade B, ADOPT, stage Hook, checkable judge
+- ownerWords: 2026-12-11: "first 5 sec can be not only joke surprise but really any emotion that would fit the video, at least it should bring emotion, it there is no connection with human it worth nothing"
+- Format build: yes
+- Format commentary: yes
+- Format character: yes
+- Related: HK2, HK7, HK9, HK10, HK45
+
