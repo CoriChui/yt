@@ -23,7 +23,7 @@ export const STORY_RULES = [
   'story-missing', 'bad-field', 'untagged', 'artifact-share', 'artifact-first', 'built-first', 'artifact-last', 'end-card',
   'ends-on-artifact', 'length', 'goal-early', 'peaks', 'status-line', 'connectives', 'number-without-picture',
   'plain-footage-narration', 'explain-designed', 'reading-time', 'hook-phrase', 'promise-first', 'ending-phrase', 'long-sentence', 'reading-level', 'voice-stock', 'speech-opening', 'speech-banned', 'shot-length',
-  'replay-unsaid', 'replay-order', 'replay-card',
+  'replay-unsaid', 'replay-order', 'replay-card', 'opening-silence', 'opening-static',
   'fragments', 'gapped-clause', 'gag-list', 'bare-possessive', 'squeeze', 'shot-fit',
 ];
 
@@ -223,7 +223,7 @@ export function phraseHits(text, phrases) {
 const pct = (x) => Math.round(x * 10) / 10;
 
 /** Checks the story of a cut list. Returns { stats, findings }; each finding is { rule, level, beats: [{n, start, label}], detail }. */
-export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = null, numberAllow = [], shownText = {}, readText = {}, hookPhrases = [], endingPhrases = [], stockPhrases = [], speech = null, cardIds = null, tooFast = [], maxWpm = null } = {}) {
+export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = null, numberAllow = [], shownText = {}, readText = {}, hookPhrases = [], endingPhrases = [], stockPhrases = [], speech = null, cardIds = null, tooFast = [], maxWpm = null, voiceWpm = null, voiceLead = null } = {}) {
   const allowRes = numberAllowRes(numberAllow);
   const story = cut.story ?? {};
   const T = { ...thresholds, ...(story.thresholds ?? {}) };
@@ -548,6 +548,49 @@ export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = 
       run.push(b);
     }
     close();
+  }
+
+  // 23 the dead opening (owner, 2026-12-10: "the hook part super boring, the shots are static, nothing haapening on the
+  // screen, a lot of long silences, no excitement whatsoever"). In the first openingSec: a stretch with no voice and no
+  // designed motion over silenceMaxSec, and a still picture held over staticShotMaxSec. Voice timing is the estimate the
+  // storyboard uses (voiceAt else the lead, then words at the preview wpm), so no video is decoded. Warnings only.
+  if (typeof T.openingSec === 'number' && T.openingSec > 0) {
+    const win = Math.min(T.openingSec, total);
+    const wpm = voiceWpm > 0 ? voiceWpm : 165;
+    const lead = typeof voiceLead === 'number' ? voiceLead : 0.25;
+    // what already moves or sounds with no voice: a designed shot, the artifact's own sound, an overlay card, a meme
+    const alive = (b) => isMotion(b) || b.ownSound === true || b.overlay !== undefined || b.meme !== undefined;
+    const talking = bs.filter((b) => (b.voice ?? '').trim()).map((b) => {
+      const from = b.start + (typeof b.voiceAt === 'number' ? b.voiceAt : lead);
+      return [from, from + (spokenWords(b.voice) * 60) / wpm];
+    });
+    const covered = [...talking, ...bs.filter(alive).map((b) => [b.start, b.start + b.len])].sort((a, c) => a[0] - c[0]);
+    const quiet = [];
+    let at = 0;
+    for (const [from, to] of covered) {
+      if (from > at) quiet.push([at, Math.min(from, win)]);
+      at = Math.max(at, to);
+      if (at >= win) break;
+    }
+    if (at < win) quiet.push([at, win]);
+    const maxQuiet = typeof T.silenceMaxSec === 'number' ? T.silenceMaxSec : 1;
+    for (const [from, to] of quiet) {
+      if (to - from <= maxQuiet + 1e-6) continue;
+      const under = bs.filter((b) => b.start < to - 1e-6 && b.start + b.len > from + 1e-6);
+      add('opening-silence', 'warn', `${secText(to - from)} of silence with no voice and no designed motion from ${mmss(from)} to ${mmss(to)}, over the ${maxQuiet} s limit in the first ${Math.round(win)} s (owner: "a lot of long silences"); put a line there, or cut the beat shorter, or give it a designed shot or the artifact's own sound (ownSound)`, under);
+    }
+    const stillRe = T.staticSrcPattern ? new RegExp(T.staticSrcPattern, 'i') : null;
+    const isStill = (b) => {
+      if (isMotion(b) || b.placeholder !== undefined) return false;
+      if (b.fx && typeof b.fx === 'object' && b.fx.zoom !== undefined && b.fx.zoom !== false) return false;
+      const file = String((cut.media ?? {})[b.src] ?? '');
+      return b.still === true || /\.(png|jpe?g|webp|gif|bmp|tiff?)$/i.test(file) || (stillRe !== null && stillRe.test(file.split('/').pop()));
+    };
+    const maxStill = typeof T.staticShotMaxSec === 'number' ? T.staticShotMaxSec : 2;
+    const statics = bs.filter((b) => b.start < win && b.len > maxStill + 1e-6 && isStill(b));
+    if (statics.length) {
+      add('opening-static', 'warn', `${statics.length} still picture(s) held over ${maxStill} s in the first ${Math.round(win)} s (owner: "the shots are static, nothing happening on the screen"); replace each with moving footage or a designed shot, punch in (fx.zoom and fx.target, then yt cut focus), or cut it to ${maxStill} s or less`, statics);
+    }
   }
 
   findings.sort((a, b) => (a.level === b.level ? 0 : a.level === 'error' ? -1 : 1));

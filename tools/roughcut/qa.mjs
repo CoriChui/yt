@@ -83,6 +83,8 @@ import { checkCutNames } from './lib/qa-cut-names.mjs';
 import { checkUnderlineRows, hexRgb, phraseLine, underlineBelow } from './lib/qa-underline.mjs';
 import { heightFlags } from './lib/qa-height.mjs';
 import { checkCodes } from './lib/qa-codes.mjs';
+import { checkScreenIds } from './lib/qa-screen-ids.mjs';
+import { checkHighlights, readTrackFile, shotHighlights } from './lib/qa-highlight-object.mjs';
 import { coverFlags } from './lib/qa-overlay-cover.mjs';
 import { backdropFlags } from './lib/qa-backdrop.mjs';
 import { linearMoves, moveSpeeds, oneStagger, referenceFlag, stripDistance } from './lib/qa-look.mjs';
@@ -241,7 +243,7 @@ export function bandOnScreen(samples, t, { th, frame } = {}) {
 }
 
 /** Rules whose flags belong to the cut as a whole; a --changed run works them out again instead of carrying them over. */
-const GLOBAL_RULES = new Set(['stale-preview', 'voice-cut', 'voice-overlap', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'unexplained-code', 'one-stagger', 'illustration-label', 'replayed-footage', 'same-moment-zoom', 'chapter-ahead', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'draft-speech-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
+const GLOBAL_RULES = new Set(['raw-id-on-screen', 'highlight-off-object', 'stale-preview', 'voice-cut', 'voice-overlap', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'unexplained-code', 'one-stagger', 'illustration-label', 'replayed-footage', 'same-moment-zoom', 'chapter-ahead', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'draft-speech-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
 
 /**
  * The key of what a beat shows: the render's key, or for raw footage the clip, its cut and the recording
@@ -368,6 +370,20 @@ function wordChecks(I, flag, byN) {
   const items = beatShotItems(I.motion?.shots ?? [], I.beats, I.raw?.media);
   const found = [...checkDesignWords(items, words), ...checkVoiceWords(I.beats, words), ...checkIllustrations(I.beats, items, I.th.illustration.words), ...checkQuoteSources(items, I.motion?.defaults ?? {}), ...checkCodes(I.beats, items, I.th.codes, I.config.qa?.glossary ?? [])];
   for (const f of found) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+  // raw ids on screen (lib/qa-screen-ids.mjs): the beat's own on-screen fields come from the raw cut list
+  const onScreen = I.beats.map((b) => ({ ...(I.raw?.beats?.[b.i] ?? {}), n: b.n, held: b.held }));
+  for (const f of checkScreenIds(onScreen, items, I.th.codes, I.config.qa?.glossary ?? [], I.config.qa?.screenIds)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+  // highlights that miss their tracked object (lib/qa-highlight-object.mjs): the track file is read once per shot
+  for (const { beat, shot } of items) {
+    const h = shotHighlights(shot);
+    if (!h) continue;
+    try {
+      if (!h.trackFile) throw new Error(`shot "${shot.name ?? shot.composition}" has highlights but no props.trackFile (the tracked boxes from yt motion track)`);
+      for (const f of checkHighlights(readTrackFile(h.trackFile, I.root), h.highlights, I.th.highlightObject)) flag(byN.get(beat), f.rule, f.severity, `shot "${shot.name ?? shot.composition}": ${f.evidence}`);
+    } catch (e) {
+      flag(byN.get(beat), 'highlight-off-object', 'error', e.message);
+    }
+  }
   // the text of every designed shot's props: cheap, so it runs on every build (lib/qa-leaks.mjs)
   const scan = leakScanSetup(I.config, I.root);
   for (const { beat, shot } of items) {

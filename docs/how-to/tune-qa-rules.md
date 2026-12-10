@@ -30,6 +30,12 @@ A beat of type `graphic` is checked for `camera-move`, `caption-overlap`, `edge-
 
 `unexplained-code` (settings `qa.codes`) warns when a beat shows or says a raw code with no plain name. List a video's codes in `video.json`: `"qa": { "glossary": [{ "code": "HTNK", "plain": "Rhino Heavy Tank" }] }`, then say the plain name in the voice or on screen. Known acronyms go in `qa.codes.allow`.
 
+`raw-id-on-screen` (settings `qa.screenIds`) is the strict version for designed on-screen text only: a raw id such as GAPOWR is an error even if the voice explains it. Write the plain in-game name; real acronyms go in `qa.screenIds.allow`.
+
+`highlight-off-object` (settings `qa.highlightObject`) fails a shot whose `props.highlights` do not sit on their tracked object. The track file format is in the header of `tools/roughcut/lib/qa-highlight-object.mjs`.
+
+The story check `opening-silence` and `opening-static` (settings `story.thresholds.openingSec`, `silenceMaxSec`, `staticShotMaxSec`) warn about silences and held still pictures in the first minute.
+
 ## Layout rules that need config
 
 - `card-row`: name the scenes that draw a row of cards in `qa.cardRow.scenes`, as `{ "<composition>": { "cards": "<props key>", "cardWidth": 800, "gap": 60 } }` (widths in px on the timeline canvas). Margins are shares of the canvas width.

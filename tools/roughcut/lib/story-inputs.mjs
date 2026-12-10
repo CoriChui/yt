@@ -126,7 +126,7 @@ export function analyzeCut(raw, { config, file, root }) {
   } catch {
     // a cut that does not read was refused above; a free-take voice that does not time is left to yt audio script
   }
-  const found = analyzeStory(spoken, { ...storyOptions(config), starts, shownText, readText, cardIds, tooFast, maxWpm })
+  const found = analyzeStory(spoken, { ...storyOptions(config), starts, shownText, readText, cardIds, tooFast, maxWpm, voiceWpm: config.preview?.voice?.wpm, voiceLead: config.audio?.lead })
   const result = isFree(config) ? warnOnly(found) : found
   // a cut that grows with no brief behind it is how a story drifts: say so, never block
   const open = unansweredSpine(root)

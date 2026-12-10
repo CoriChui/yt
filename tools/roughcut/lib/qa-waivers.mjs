@@ -29,6 +29,8 @@ export const RULES = [
   'overlay-blank', 'overlay-clipped', 'overlay-outside-safe', 'overlay-timing', 'overlay-size',
   // highlights
   'underline-offset',
+  // raw ids and highlights that miss their object
+  'raw-id-on-screen', 'highlight-off-object',
   // layout
   'card-row', 'real-footage-count',
   // designed beats
