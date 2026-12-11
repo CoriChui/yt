@@ -153,23 +153,13 @@
       "budget": 12
     },
     "why": {
-      "pace": "owner 2026-11-24: picked a slow push on holds and a transition budget in config, raised for this channel, after gta6 measured 3 niche references (median shot 1.2, 2.5, 3.2 s; wipes, whips and push-ins throughout). \"We want this fast pace action driven video guide to be real guard rails and always lead me to its implementaton\". The numbers are the lead's provisional pick: drift under the kit caps (0.01, 0.03), 12 transitions a video",
+      "pace": "owner 2026-11-24: picked a slow push on holds and a transition budget in config, raised for this channel, after gta6 measured 3 niche references (median shot 1.2, 2.5, 3.2 s; wipes, whips and push-ins throughout). The numbers are the lead's provisional pick: drift under the kit caps (0.01, 0.03), 12 transitions a video. How many shots a video holds is not set here: the owner picks a pace per video (yt pace, owner 2026-12-12)",
       "shorts": "a Short keeps the foundation's 3: the owner raised the budget for the long video only"
     }
   },
   "shorts": {
     "transitions": {
       "budget": 3
-    }
-  },
-  "story": {
-    "thresholds": {
-      "shotMedianMaxSec": 3,
-      "shortShotMinPct": 30
-    },
-    "why": {
-      "shotMedianMaxSec": "owner 2026-11-24 picked a median shot of about 3 s for this channel. The 3 niche references gta6 measured run 1.2, 2.5 and 3.2 s",
-      "shortShotMinPct": "the lead's provisional pick, below the 40 to 68% of shots under 2 s in those references, so a first cut is pushed without failing every beat. Replace it with a yt study reading or the channel's own retention data"
     }
   },
   "capture": {

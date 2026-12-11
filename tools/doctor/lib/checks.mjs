@@ -1,5 +1,6 @@
 // The checks behind yt doctor. Each returns { name, level, detail, fix? } where
 // level is 'ok', 'warn' or 'fail'. All inputs are injected so tests stay offline.
+import { resolvePace } from '../../core/lib/pace.mjs'
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path'
@@ -288,6 +289,13 @@ export function checkDraftSpeech(config) {
   const f = musicSettings(config).draftSpeech
   if (!f) return ok('draft speech', 'audio.music.draftSpeech is not set')
   return warn('draft speech', `audio.music.draftSpeech is set (${f}): the music ducks under that file when no voice is timed, not under the recorded voice`, 'remove audio.music.draftSpeech from video.json once the recorded voice is timed (yt audio retime)')
+}
+
+// The video's pace (yt pace): a warning when the owner has not picked one, because the shot-length check then uses medium.
+export function checkPace(config) {
+  const p = resolvePace(config)
+  if (p.set) return ok('pace', p.level)
+  return warn('pace', `no pace is picked; the story check uses ${p.level}`, 'ask the owner at the storyboard stop (yt pace --pick <fast|medium|slow> --because "<why>"), then yt pace set <level> --words "<their words>"')
 }
 
 // The capture switch (docs/how-to/capture-a-build.md). final: off, nothing to check. build: the tracked paths must be

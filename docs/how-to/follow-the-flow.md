@@ -5,7 +5,7 @@ A video folder with `"flow": {}` in its `video.json` tells its session where the
 ## Where it stops for you
 
 - the picks: thumbnail, title, hook, voice style, voice lines, music, sound effects
-- the storyboard, with the story brief shown beside it
+- the storyboard, with the story brief shown beside it, and the pace (fast, medium or slow) with the lead's pick (`pick-the-pace.md`)
 - the final watch in Resolve
 - art and other creative calls
 

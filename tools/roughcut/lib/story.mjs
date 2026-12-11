@@ -28,6 +28,7 @@ export const STORY_RULES = [
 ];
 
 import { fmtTimeline } from './timeline.mjs';
+import { resolvePace } from '../../core/lib/pace.mjs';
 import { countWords, readingSec } from '../../core/lib/reading.mjs';
 import { lineProblems } from '../../packaging/lib/check.mjs';
 import { bannedIn, openingProblems } from '../../core/lib/speech.mjs';
@@ -212,7 +213,7 @@ const mmss = fmtTimeline;
 export function storyOptions(config) {
   const skip = new Set((config.story?.voiceStockSkip ?? []).map((p) => p.toLowerCase()));
   const stockPhrases = (config.packaging?.stockPhrases ?? []).filter((p) => !skip.has(p.toLowerCase()));
-  return { ...config.story, stockPhrases, speech: config.speech };
+  return { ...config.story, stockPhrases, speech: config.speech, pace: resolvePace(config) };
 }
 
 /** Which of the phrases a text holds: case-insensitive, on word edges, with ' and ’ alike. Returns them as written in the list. */
@@ -223,10 +224,11 @@ export function phraseHits(text, phrases) {
 const pct = (x) => Math.round(x * 10) / 10;
 
 /** Checks the story of a cut list. Returns { stats, findings }; each finding is { rule, level, beats: [{n, start, label}], detail }. */
-export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = null, numberAllow = [], shownText = {}, readText = {}, hookPhrases = [], endingPhrases = [], stockPhrases = [], speech = null, cardIds = null, tooFast = [], maxWpm = null, voiceWpm = null, voiceLead = null } = {}) {
+export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = null, numberAllow = [], shownText = {}, readText = {}, hookPhrases = [], endingPhrases = [], stockPhrases = [], speech = null, cardIds = null, tooFast = [], maxWpm = null, voiceWpm = null, voiceLead = null, pace = null } = {}) {
   const allowRes = numberAllowRes(numberAllow);
   const story = cut.story ?? {};
-  const T = { ...thresholds, ...(story.thresholds ?? {}) };
+  // the video's pace (yt pace) sits over the channel's numbers; a cut's own story.thresholds still win
+  const T = { ...thresholds, ...(pace?.thresholds ?? {}), ...(story.thresholds ?? {}) };
   const escape = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, (c) => `\\${c}`);
   const connectiveRe = connectives.length ? new RegExp(`\\b(${connectives.map(escape).join('|')})\\b`, 'g') : null;
   const findings = [];
@@ -321,6 +323,9 @@ export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = 
     for (const b of [...longBeats].sort((x, y) => y.len - x.len)) {
       add('shot-length', 'warn', `beat ${b.n} is one ${secText(b.len)} shot at ${mmss(b.start)}: ${shotFix(b)}`);
     }
+  }
+  if (pace && !pace.set && bs.length) {
+    add('shot-length', 'warn', `no pace is picked for this video, so the shot-length check uses ${pace.level}; ask the owner at the storyboard stop (yt pace), then run yt pace set <fast|medium|slow> --words "<their words>"`);
   }
   if (typeof T.shortShotMinPct === 'number' && bs.length && shortShotPct < T.shortShotMinPct) {
     const biggest = [...bs].sort((x, y) => y.len - x.len).slice(0, 5).map((b) => `beat ${b.n} at ${mmss(b.start)} (${secText(b.len)})`).join(', ');
