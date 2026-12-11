@@ -15,6 +15,10 @@
 // yt rules raw-check <file.jsonl> [more files]                              problems in raw extraction files, one per line, then a per-concept summary; exit 1 on any problem
 // yt rules helper [--voice]                                                the rules a helper agent holds (it skips the instructions file): what the video's
 //                                                                          instructions file imports, without the lead's part of AGENTS.md; the voice file only with --voice
+// yt rules add-video "<owner words>" --kind <min-hold|ends-before-cut|no-overlap|max-count|side-colour|manual> [--select events:k,k|shots:Name|overlay] [--a <sel> --b <sel>]
+//                    [--min <s>] [--max <n> --per part|beat|video --mode total|alive] [--cut-props a,b] [--colours side=#hex,...|json] [--part <name>] [--why "<text>"] [--severity warn|error]
+//                                                                          adds a rule to rules/video-rules.json in this video folder (the owner's words, today's local date, a declarative check)
+// yt rules list-video                                                      the video's own rules, one line each, with the count of manual ones (not enforced)
 // --rules-dir <dir> reads the bank from another folder (tests). The bank lives in rules/.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolveProjectRoot, loadConfig } from '../core/lib/project.mjs'
@@ -32,8 +36,9 @@ import { checkRaw } from './lib/raw.mjs'
 import { validate } from '../core/lib/validate.mjs'
 import { lint, renderConcept, renderCreatorRules } from './lib/render.mjs'
 import { failSummary } from './lib/summary.mjs'
+import { addVideoRule, loadVideoRules, manualCount, ruleLine } from './lib/video-rules.mjs'
 
-const USAGE = 'usage: yt rules checklist <step> [--format f] [--batch k | --all] [--json] | yt rules show <id> [--short] | yt rules list <concept> [--all] | yt rules lint | yt rules render [--write] | yt rules cite-check [<concept>] [--raw <file.jsonl>] | yt rules check <step> <file> | yt rules summary <step> [<file>] | yt rules judgment <step> [--stamp] [--json] | yt rules raw-check <file.jsonl> [more] | yt rules helper [--voice]'
+const USAGE = 'usage: yt rules checklist <step> [--format f] [--batch k | --all] [--json] | yt rules show <id> [--short] | yt rules list <concept> [--all] | yt rules lint | yt rules render [--write] | yt rules cite-check [<concept>] [--raw <file.jsonl>] | yt rules check <step> <file> | yt rules summary <step> [<file>] | yt rules judgment <step> [--stamp] [--json] | yt rules raw-check <file.jsonl> [more] | yt rules helper [--voice] | yt rules add-video "<owner words>" --kind <kind> ... | yt rules list-video'
 
 function fail(msg, code = 1) {
   console.error(`yt rules: ${msg}`)
@@ -256,6 +261,37 @@ function cmdRawCheck(files) {
   if (bad) process.exit(1)
 }
 
+function videoRoot() {
+  const root = resolveProjectRoot({ cwd: process.cwd(), env: process.env })
+  if (!root) fail('no video folder here (no video.json found)')
+  return root
+}
+
+function cmdAddVideo(args) {
+  const get = (n) => option(args, n)
+  const kind = get('--kind')
+  const p = { select: get('--select'), a: get('--a'), b: get('--b'), min: get('--min'), max: get('--max'), per: get('--per'), mode: get('--mode'), cutProps: get('--cut-props'), colours: get('--colours'), part: get('--part'), why: get('--why'), severity: get('--severity') }
+  const [quote, ...extra] = args
+  if (!kind) fail(USAGE, 2)
+  if (extra.length) fail(`unexpected argument "${extra[0]}"`, 2)
+  try {
+    const r = addVideoRule(videoRoot(), kind, p, { quote })
+    console.log(`added ${r.id} ${r.kind} (${r.date}) to rules/video-rules.json`)
+    if (r.kind === 'manual') console.log('manual: yt doctor lists it as not enforced')
+  } catch (e) {
+    fail(e.message)
+  }
+}
+
+function cmdListVideo() {
+  const { rules, problems } = loadVideoRules(videoRoot())
+  for (const p of problems) console.log(`problem: ${p}`)
+  for (const r of rules) console.log(ruleLine(r))
+  const c = manualCount(rules)
+  console.log(`${rules.length ? `${c.manual} of ${c.total} rules are manual (not enforced)` : 'no video rules (yt rules add-video "<owner words>" --kind ...)'}`)
+  if (problems.length) process.exit(1)
+}
+
 function cmdJudgment(rulesDir, args) {
   const stamp = option(args, '--stamp', false)
   const json = option(args, '--json', false)
@@ -296,6 +332,14 @@ if (sub === 'helper') {
   const file = root ? join(root, rtPaths().instructionsFileName) : null
   const instructions = file && existsSync(file) ? readFileSync(file, 'utf8') : null
   process.stdout.write(helperRules({ root: root ?? FOUNDATION_ROOT, instructions, foundationRoot: FOUNDATION_ROOT, voice: Boolean(voice) }))
+  process.exit(0)
+}
+if (sub === 'add-video') {
+  cmdAddVideo(rest)
+  process.exit(0)
+}
+if (sub === 'list-video') {
+  cmdListVideo()
   process.exit(0)
 }
 if (sub === 'judgment') {

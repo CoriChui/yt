@@ -23,6 +23,8 @@ export const RULES = [
   'premature-mark', 'mark-order', 'glyph-artifact', 'highlight-late', 'highlight-style',
   // guards
   'late-element', 'same-graphic', 'loudness-step',
+  // the video's own rules (rules/video-rules.json)
+  'video-rule',
   // a note: a HyperFrames shot's props could not be resolved for QA
   'shot-props',
   // the beat overlay track (kinetic type cards with alpha)

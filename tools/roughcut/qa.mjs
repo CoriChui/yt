@@ -86,6 +86,7 @@ import { checkCodes } from './lib/qa-codes.mjs';
 import { checkScreenIds } from './lib/qa-screen-ids.mjs';
 import { checkCameraMoves } from './lib/qa-camera-moves.mjs';
 import { checkLossMarks } from './lib/qa-loss-marks.mjs';
+import { videoRuleFlags } from '../rules/lib/video-rules.mjs';
 import { checkMarksFootage } from './lib/qa-marks-footage.mjs';
 import { checkHighlights, readTrackFile, shotHighlights } from './lib/qa-highlight-object.mjs';
 import { coverFlags } from './lib/qa-overlay-cover.mjs';
@@ -246,7 +247,7 @@ export function bandOnScreen(samples, t, { th, frame } = {}) {
 }
 
 /** Rules whose flags belong to the cut as a whole; a --changed run works them out again instead of carrying them over. */
-const GLOBAL_RULES = new Set(['raw-id-on-screen', 'highlight-off-object', 'camera-reversal', 'camera-no-cause', 'camera-budget', 'loss-mark-pile', 'loss-mark-on-building', 'stale-preview', 'voice-cut', 'voice-overlap', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'unexplained-code', 'one-stagger', 'illustration-label', 'replayed-footage', 'same-moment-zoom', 'chapter-ahead', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'draft-speech-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
+const GLOBAL_RULES = new Set(['raw-id-on-screen', 'highlight-off-object', 'camera-reversal', 'camera-no-cause', 'camera-budget', 'loss-mark-pile', 'loss-mark-on-building', 'video-rule', 'stale-preview', 'voice-cut', 'voice-overlap', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'unexplained-code', 'one-stagger', 'illustration-label', 'replayed-footage', 'same-moment-zoom', 'chapter-ahead', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'draft-speech-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
 
 /**
  * The key of what a beat shows: the render's key, or for raw footage the clip, its cut and the recording
@@ -643,6 +644,8 @@ function cutChecks(I, flag, byN) {
   for (const f of [...checkCardRows(shotItems, I.frame.width, I.th.cardRow), ...checkRealFootage(beats, I.th.realFootage)]) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   for (const f of checkHeadingOverlap(shotItems)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   overlayChecks(I, flag);
+  // the video's own rules (rules/video-rules.json, yt rules add-video): the owner's complaints as checks
+  for (const f of videoRuleFlags(I)) flag(byN.get(f.beat) ?? beats[0], f.rule, f.severity, f.evidence);
   // a motion shot's items arrive before the last half second of the shot
   for (const b of beats) {
     const shot = I.shotFor.get(b.n);
