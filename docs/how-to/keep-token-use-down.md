@@ -101,3 +101,7 @@ The new session reads the handoff, runs "How to verify", and only then acts. Whe
 - Many short "already done" turns in a row.
 - One agent with over 1,000 messages.
 - A `yt tokens` report where the main session is more than half of the total.
+
+## Long jobs
+
+A render, encode, capture or test run started from a script goes through `yt job run --heavy --owner <tag> -- <cmd>`. It takes a slot, runs at utility priority and always logs how the job ended. See `run-a-long-job.md`.

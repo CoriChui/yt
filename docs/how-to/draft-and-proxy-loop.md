@@ -8,7 +8,7 @@ One test round spent most of its time decoding 4K footage to cut contact sheets,
 
 ## The heavy-job lock
 
-At most two heavy jobs run at once across every session: renders, proxy builds, draft assembly and a full `npm test`. Renders also still hold the render lock, so only one render runs at a time. The code is `tools/core/lib/heavy-lock.mjs` and `tools/core/lib/render-lock.mjs`.
+At most two heavy jobs run at once across every session: renders, proxy builds, draft assembly and a full `npm test`. Renders also still hold the render lock, so only one render runs at a time. The code is `tools/core/lib/heavy-lock.mjs` and `tools/core/lib/render-lock.mjs`. A hand script that calls ffmpeg or node itself takes a slot with `yt job run --heavy` (see `run-a-long-job.md`).
 
 - Slots are folders next to the render lock (`.heavy-slots`, or `YT_HEAVY_LOCK`). Each has an `owner.json`. A slot whose process is gone is taken over.
 - A job that finds both slots taken waits and prints one line a minute saying who holds them.
