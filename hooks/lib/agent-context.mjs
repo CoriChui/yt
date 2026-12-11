@@ -3,6 +3,7 @@
 // After each tool call inside a helper agent this reads the agent's own transcript and, at most once per mark:
 //   at WARN_AT it tells the agent to finish its step, write a handoff and end, so the lead starts a fresh one from it;
 //   at URGENT_AT it says so again, now;
+//   at NO_OUTPUT_AT, once, if the agent has written nothing yet: write the first change now or split the task (reading is where helpers burn the cap);
 //   after a compaction (the agents' autoCompactWindow, CAP) it tells the agent to re-read its handoff first.
 // A main session (no agent_id) is never capped or compacted here: at MAIN_WARN_AT and every MAIN_STEP after it, it is
 // nudged once to offer the owner a handoff and a clear at its next stop (owner, 2026-12-08: "add warning").
@@ -15,6 +16,7 @@ import { runtimeName } from '../../tools/core/lib/foundation.mjs'
 export const CAP = 200_000
 export const WARN_AT = 150_000
 export const URGENT_AT = 180_000
+export const NO_OUTPUT_AT = 90_000 // 60% of WARN_AT: reading with nothing written yet
 export const MAIN_WARN_AT = 150_000
 export const MAIN_STEP = 50_000
 const TAIL = 4 * 1024 * 1024
@@ -69,20 +71,48 @@ export function handoffPath({ cwd = '', agent_type: type = '', agent_id: id = ''
   return join(home, `.${runtimeName()}`, 'handoffs', basename(cwd || 'session'), 'agents', `${name}-${String(id).slice(0, 8)}.md`)
 }
 
+const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit'])
+// a Bash command that makes or changes a file: a build, a redirect (not 2>&1, not /dev/null), tee, sed -i
+const WRITING_BASH = /\byt (build|motion (render|save)|cut src)\b|\btee\b|\bsed -i\b|(?<![\d&])>>?\s*(?!&|\/dev\/null)[\w./~"'$]/
+
+/** Has the agent written anything yet: a Write or Edit under its working folder, or a Bash command that writes. Reads the whole transcript. */
+export function wroteSomething(file, cwd) {
+  let text
+  try { text = readFileSync(file, 'utf8') } catch { return true }
+  for (const line of text.split('\n')) {
+    if (!line.includes('"tool_use"')) continue
+    try {
+      for (const b of JSON.parse(line)?.message?.content ?? []) {
+        if (b?.type !== 'tool_use') continue
+        const i = b.input ?? {}
+        if (WRITE_TOOLS.has(b.name) && typeof i.file_path === 'string' && (!cwd || i.file_path.startsWith(cwd))) return true
+        if (b.name === 'Bash' && typeof i.command === 'string' && WRITING_BASH.test(i.command)) return true
+      }
+    } catch {}
+  }
+  return false
+}
+
 const k = (n) => `${Math.round(n / 1000)}k`
 
 /** What to tell the agent now, given its state and what it was told before. Returns { text, state }; text '' says nothing. */
-export function decide({ context, compactions }, before = {}, path) {
+export function decide({ context, compactions, wrote }, before = {}, path) {
   const state = { warned: before.warned ?? 0, compactions: before.compactions ?? 0 }
+  if (before.noOutput) state.noOutput = true
   if (compactions > state.compactions) {
     state.compactions = compactions
     state.warned = 0
+    delete state.noOutput
     return { state, text: `yt: your context was compacted. Read your handoff ${path} before anything else (if you did not write one, write it now from the summary), then go on from its next steps.` }
+  }
+  if (wrote === false && !state.noOutput && context >= NO_OUTPUT_AT && context < WARN_AT) {
+    state.noOutput = true
+    return { state, text: `yt: context ${k(context)} and no output yet (nothing written under the video folder): write the first change now or split the task (by beat range: \`yt cut digest --range 20-40\`) and report what is done. Read digests, not whole files: \`yt cut digest\`, \`yt moments digest --ids a,b\`, \`yt cut notes --last 2\`.` }
   }
   const mark = context >= URGENT_AT ? 2 : context >= WARN_AT ? 1 : 0
   if (mark <= state.warned) return { state, text: '' }
   state.warned = mark
-  const write = `write your handoff to ${path} (under 60 lines: the task, done, not done, files changed, frames already judged, next steps), send your final report with that path in it, and end. The lead starts a fresh agent from the handoff`
+  const write = `write your handoff to ${path} (under 60 lines, first line "changed so far: <files or none>", then the task, done, not done, files changed, frames already judged, next steps), send your final report with that path in it, and end. The lead starts a fresh agent from the handoff`
   return {
     state,
     text: mark === 2
@@ -106,7 +136,7 @@ export function decideMain({ context }, before = {}, dir) {
   state.warned = mark
   return {
     state,
-    text: `yt: this main session is at ${k(context)} context, and every message re-reads all of it. Do not stop the task for this. At the next stop (the task done, or a phase boundary), tell the owner in one line, write a handoff to ${dir}/<topic>.md (under 60 lines: the task, done, not done, files, next steps), and suggest they /clear and say "Read <handoff> and continue".`,
+    text: `yt: this main session is at ${k(context)} context, and every message re-reads all of it. Do not stop the task for this. At the next stop (the task done, or a phase boundary), tell the owner in one line, write a handoff to ${dir}/<topic>.md (under 60 lines, first line "changed so far: <files or none>", then the task, done, not done, files, next steps), and suggest they /clear and say "Read <handoff> and continue".`,
   }
 }
 
@@ -135,7 +165,9 @@ export function agentContextNote(input, { home = homedir(), stateDir } = {}) {
   let before = {}
   try { before = JSON.parse(readFileSync(stateFile, 'utf8')) } catch {}
   const path = handoffPath(input, home)
-  const { text, state } = decide(readAgent(file), before, path)
+  const read = readAgent(file)
+  if (read.context >= NO_OUTPUT_AT && read.context < WARN_AT && !before.noOutput) read.wrote = wroteSomething(file, input.cwd)
+  const { text, state } = decide(read, before, path)
   if (text) {
     mkdirSync(dir, { recursive: true })
     writeFileSync(stateFile, JSON.stringify(state))

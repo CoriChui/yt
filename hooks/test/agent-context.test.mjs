@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { agentContextNote, agentTranscript, decide, decideMain, handoffPath, mainHandoffDir, readAgent, CAP, WARN_AT, URGENT_AT, MAIN_WARN_AT, MAIN_STEP } from '../lib/agent-context.mjs'
+import { agentContextNote, agentTranscript, decide, decideMain, handoffPath, mainHandoffDir, readAgent, wroteSomething, CAP, WARN_AT, URGENT_AT, NO_OUTPUT_AT, MAIN_WARN_AT, MAIN_STEP } from '../lib/agent-context.mjs'
 import { runtimeName } from '../../tools/core/lib/foundation.mjs'
 
 const guard = join(dirname(fileURLToPath(import.meta.url)), '..', 'guard.mjs')
@@ -107,4 +107,39 @@ test('the guard prints the note as PostToolUse context in any folder, once, and 
   assert.match(JSON.parse(main.stdout).hookSpecificOutput.additionalContext, /main session is at 300k/)
   assert.equal(run({ ...s.input, agent_id: undefined, cwd: s.base }).stdout, '')
   assert.equal(spawnSync(process.execPath, [guard, 'post-tool'], { input: 'not json', encoding: 'utf8' }).status, 0)
+})
+
+const tool = (name, input) => JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't', name, input }] } })
+
+test('a write is a Write or Edit under the working folder, or a Bash command that writes; reading is not', (t) => {
+  const s = session(t)
+  const wrote = (...lines) => { writeFileSync(s.file, lines.join('\n') + '\n'); return wroteSomething(s.file, '/x/y/my-video') }
+  assert.equal(wrote(tool('Read', { file_path: '/x/y/my-video/cut.json' }), tool('Bash', { command: 'yt cut digest 2>/dev/null | head' }), tool('Bash', { command: 'cat a 2>&1' })), false)
+  assert.equal(wrote(tool('Edit', { file_path: '/x/y/my-video/cut.json' })), true)
+  assert.equal(wrote(tool('Write', { file_path: '/elsewhere/a.md' })), false)
+  assert.equal(wrote(tool('Bash', { command: 'yt build' })), true)
+  assert.equal(wrote(tool('Bash', { command: 'echo hi > notes.txt' })), true)
+})
+
+test('at 90k with no output yet: one line to write the first change or split the task; never when it has written; never again', () => {
+  const p = '/h.md'
+  assert.equal(decide({ context: NO_OUTPUT_AT - 1, compactions: 0, wrote: false }, {}, p).text, '')
+  assert.equal(decide({ context: NO_OUTPUT_AT, compactions: 0, wrote: true }, {}, p).text, '')
+  assert.equal(decide({ context: NO_OUTPUT_AT, compactions: 0 }, {}, p).text, '')
+  let r = decide({ context: NO_OUTPUT_AT, compactions: 0, wrote: false }, {}, p)
+  assert.match(r.text, /no output yet.*write the first change now or split the task/)
+  assert.equal(decide({ context: NO_OUTPUT_AT + 5000, compactions: 0, wrote: false }, r.state, p).text, '')
+  // the 150k note still comes after it
+  assert.match(decide({ context: WARN_AT, compactions: 0, wrote: false }, r.state, p).text, /handoff/)
+})
+
+test('the handoff note asks for a changed-so-far line first', () => {
+  assert.match(decide({ context: WARN_AT, compactions: 0 }, {}, '/h.md').text, /first line "changed so far: <files or none>"/)
+})
+
+test('the hook reads the transcript for writes only between 90k and 150k, and says it once', (t) => {
+  const s = session(t)
+  s.add(msg('a', 100_000)); s.add(tool('Read', { file_path: '/x/y/my-video/cut.json' }))
+  assert.match(agentContextNote(s.input, { home: s.base }), /no output yet/)
+  assert.equal(agentContextNote(s.input, { home: s.base }), '')
 })

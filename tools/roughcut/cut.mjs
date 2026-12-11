@@ -18,6 +18,8 @@
 // yt cut probe-music [--measure [wav]]                         the one-time check that Resolve reads music volume keyframes (the owner runs it)
 // yt cut paper [cut.json]                                       the paper edit: the story in words, written to paper-edit.md
 // yt cut src <beat> <file> [cut.json] [--in <seconds>]            point one beat at a new clip; a media key other beats share is left alone and the beat gets its own
+// yt cut digest [cut.json] [--range 20-40]                      one line per beat (timeline time, length, label, media, marks, voice line): what a helper reads instead of cut.json
+// yt cut notes [--last 2]                                       the last rounds of editor-notes.md and the earlier headings in one line
 // yt cut calibrate-still [--labels file]                         the still-picture limit against labelled clips
 // The cut list defaults to cut.json in the video folder. yt build runs these in order.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
@@ -50,11 +52,12 @@ import { renderTextByBeat } from './lib/render-text.mjs'
 import { motionFileFor, motionListFor } from './lib/shot-beats.mjs'
 import { shortRender } from './lib/short-render.mjs'
 import { defaultList, listConfig, shortOf } from '../core/lib/short.mjs'
+import { cutDigest, notesTail, parseRange } from './lib/digest.mjs'
 import { pointBeat } from './lib/cut-src.mjs'
 import { readEvents, syncRows } from './lib/sync.mjs'
 import { timelineStarts } from './lib/timeline.mjs'
 
-const USAGE = 'usage: yt cut lint|sync|story|coverage|honesty|verify|focus|beat|timeline|preview|review|strip|qa|qa-batch [cut.json] [options] | yt cut paper [cut.json] | yt cut src <beat> <file> [cut.json] [--in <seconds>] | yt cut install-resolve | yt cut probe-music [--measure [wav]] | yt cut prune-resolve [--keep N] [--apply] | yt cut calibrate-still [--labels file]'
+const USAGE = 'usage: yt cut lint|sync|story|coverage|honesty|verify|focus|beat|timeline|preview|review|strip|qa|qa-batch|digest [cut.json] [options] | yt cut notes [--last N] | yt cut paper [cut.json] | yt cut src <beat> <file> [cut.json] [--in <seconds>] | yt cut install-resolve | yt cut probe-music [--measure [wav]] | yt cut prune-resolve [--keep N] [--apply] | yt cut calibrate-still [--labels file]'
 
 function fail(msg, code = 1) {
   console.error(`yt cut: ${msg}`)
@@ -403,6 +406,25 @@ function runSrc(args) {
   console.log('  next: yt cut lint')
 }
 
+function runDigest(args) {
+  const ri = args.indexOf('--range')
+  let range = null
+  if (ri >= 0) { try { range = parseRange(args[ri + 1]) } catch (e) { fail(e.message, 2) } }
+  const rest = ri < 0 ? args : args.filter((_, i) => i !== ri && i !== ri + 1)
+  const { raw } = context(rest)
+  console.log(cutDigest(raw, { range }))
+}
+
+function runNotes(args) {
+  const li = args.indexOf('--last')
+  const last = li >= 0 ? Number(args[li + 1]) : 2
+  if (!Number.isInteger(last) || last < 1) fail('--last needs a whole number, like --last 2', 2)
+  const { root } = context([])
+  const file = join(root, 'editor-notes.md')
+  if (!existsSync(file)) fail(`no editor-notes.md in ${root}`)
+  process.stdout.write(notesTail(readFileSync(file, 'utf8'), last))
+}
+
 const [sub, ...rest] = process.argv.slice(2)
 if (sub === 'lint') runLint(rest)
 else if (sub === 'sync') runSync(rest)
@@ -430,6 +452,8 @@ else if (sub === 'paper') {
   } catch (e) { fail(e.message) }
 }
 else if (sub === 'src') runSrc(rest)
+else if (sub === 'digest') runDigest(rest)
+else if (sub === 'notes') runNotes(rest)
 else if (sub === 'install-resolve') installResolve()
 else if (sub === 'prune-resolve') await runPruneCmd(rest)
 else if (sub === 'probe-music') await runProbeMusicCmd(rest)
