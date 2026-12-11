@@ -86,6 +86,7 @@ import { checkCodes } from './lib/qa-codes.mjs';
 import { checkScreenIds } from './lib/qa-screen-ids.mjs';
 import { checkCameraMoves } from './lib/qa-camera-moves.mjs';
 import { checkLossMarks } from './lib/qa-loss-marks.mjs';
+import { checkMarksFootage } from './lib/qa-marks-footage.mjs';
 import { checkHighlights, readTrackFile, shotHighlights } from './lib/qa-highlight-object.mjs';
 import { coverFlags } from './lib/qa-overlay-cover.mjs';
 import { backdropFlags } from './lib/qa-backdrop.mjs';
@@ -387,6 +388,12 @@ function wordChecks(I, flag, byN) {
     } catch (e) {
       flag(byN.get(beat), 'highlight-off-object', 'error', e.message);
     }
+  }
+  // tracked marks on an empty patch of their own clip (lib/qa-marks-footage.mjs): read from the clip, not the tracker
+  try {
+    for (const f of checkMarksFootage(items, I.motion?.defaults ?? {}, I.th.marksFootage, { root: I.root })) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+  } catch (e) {
+    flag(byN.get(items[0]?.beat), 'mark-off-sprite', 'error', e.message);
   }
   // the text of every designed shot's props: cheap, so it runs on every build (lib/qa-leaks.mjs)
   const scan = leakScanSetup(I.config, I.root);
