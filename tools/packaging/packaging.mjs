@@ -16,8 +16,8 @@
 //   owner's ChatGPT weekly limit. --dry-run prints the command and the prompt and runs nothing.
 // yt packaging compose <spec.json> [--out file]  the real logo and the real mark badges on an image (tools/packaging/py/thumb_compose.py)
 // yt packaging feed [--queries "a,b"] [--versions a.png,b.png] [--out dir] [--from feed.json] [--title t]  the feed scroll test page:
-//   the current top search results with our versions at a random spot, as a phone feed, a desktop search page and the
-//   168x94 suggested column. See docs/how-to/make-the-thumbnail.md.
+//   the current top search results with our versions at a random spot, as one responsive page (the phone
+//   home feed at 700px wide or less, the desktop browse grid above it). See docs/how-to/make-the-thumbnail.md.
 //
 // The final check also wants the upload title to be one of the candidate titles (a new one is added to the list first and
 // passes the same checks). A video folder made before candidates (no candidatesRequired in video.json) gets a warning, not a failure.

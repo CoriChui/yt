@@ -1,7 +1,7 @@
 // yt packaging feed: the feed scroll test, as it was done by hand on 2026-12-09 (docs/how-to/make-the-thumbnail.md).
 // The current top search results for a few queries (yt-dlp --flat-playlist ytsearch, thumbnails from i.ytimg.com), and one
-// page that shows them as a phone feed, a desktop search page or the 168x94 suggested column, with one of our versions at
-// a random spot. Scroll at normal speed and tap the first video that stops you; the page times it and reveals ours.
+// page that shows them as the phone home feed (700px wide or less) or the desktop browse grid (wider), chosen by a CSS
+// media query, with one of our versions at a random spot. The 168x94 suggested size is checked by yt packaging glance. Scroll at normal speed and tap the first video that stops you; the page times it and reveals ours.
 // Everything the page needs is inline, so it opens from file:// with no server.
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -80,49 +80,45 @@ export function feedPage({ feed, versions, ours }) {
 <style>
   :root { --bg:#0f0f0f; --fg:#f1f1f1; --mute:#aaa; }
   * { box-sizing:border-box; }
-  body { margin:0; background:#222; color:var(--fg); font:14px/1.35 Roboto, "Helvetica Neue", Arial, sans-serif; }
-  .bar { position:sticky; top:0; z-index:5; background:#111; border-bottom:1px solid #333; padding:8px 12px; display:flex; gap:10px; flex-wrap:wrap; align-items:center; font-size:13px; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.35 Roboto, "Helvetica Neue", Arial, sans-serif; }
+  .bar { position:sticky; top:0; z-index:5; background:#0f0f0f; border-bottom:1px solid #272727; padding:8px 12px; display:flex; gap:10px; flex-wrap:wrap; align-items:center; font-size:13px; }
   .bar button, .bar select { background:#272727; color:var(--fg); border:1px solid #444; border-radius:16px; padding:5px 12px; font:inherit; cursor:pointer; }
-  .bar button.on { background:#f1f1f1; color:#0f0f0f; }
   .bar .hint { color:var(--mute); }
-  #stage { margin:0 auto; background:var(--bg); min-height:100vh; }
-  .phone #stage { width:390px; }
-  .phone .card { margin-bottom:18px; }
-  .phone .thumb { width:390px; height:219px; }
-  .phone .meta { padding:10px 12px 0 12px; display:flex; gap:10px; }
-  .search #stage { width:1100px; padding:16px; }
-  .search .card { display:flex; gap:16px; margin-bottom:16px; }
-  .search .thumb { width:500px; height:281px; border-radius:12px; flex:none; }
-  .search .meta { padding-top:2px; display:block; }
-  .search .title { font-size:18px; }
-  .sidebar #stage { width:402px; padding:12px; }
-  .sidebar .card { display:flex; gap:8px; margin-bottom:8px; }
-  .sidebar .thumb { width:168px; height:94px; border-radius:8px; flex:none; }
-  .sidebar .meta { display:block; }
-  .sidebar .title { font-size:14px; -webkit-line-clamp:2; }
-  .sidebar .avatar { display:none; }
   .card { position:relative; cursor:pointer; }
-  .thumbwrap { position:relative; flex:none; }
-  .thumb { display:block; object-fit:cover; background:#333; }
+  .thumbwrap { position:relative; }
+  .thumb { display:block; width:100%; aspect-ratio:16/9; object-fit:cover; background:#333; }
   .dur { position:absolute; right:6px; bottom:6px; background:rgba(0,0,0,.8); color:#fff; font-size:12px; font-weight:500; padding:1px 4px; border-radius:4px; }
+  .meta { display:flex; gap:12px; }
   .avatar { width:36px; height:36px; border-radius:50%; background:#555; flex:none; }
-  .title { font-weight:500; font-size:15px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .title { font-weight:500; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
   .sub { color:var(--mute); font-size:12px; margin-top:3px; }
-  .card.mine.reveal { outline:3px solid #22d3ee; outline-offset:2px; }
+  .card.mine.reveal .thumb { outline:3px solid #22d3ee; outline-offset:2px; }
   #result { position:fixed; right:12px; bottom:12px; background:#111; border:1px solid #444; border-radius:10px; padding:10px 14px; max-width:320px; font-size:13px; display:none; z-index:6; }
+  /* Phone: the mobile home feed, one full-width card after another. */
+  @media (max-width: 700px) {
+    #stage { display:block; }
+    .card { margin-bottom:16px; }
+    .thumb { border-radius:0; }
+    .meta { padding:10px 12px 0; }
+    .title { font-size:15px; }
+    .bar .hint { display:none; }
+  }
+  /* Desktop: the browse (home) grid. */
+  @media (min-width: 701px) {
+    #stage { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:40px 16px; padding:24px; max-width:2000px; margin:0 auto; }
+    .thumb { border-radius:12px; }
+    .meta { padding-top:12px; }
+    .title { font-size:16px; line-height:1.4; }
+  }
 </style>
 </head>
-<body class="phone">
+<body>
 <div class="bar">
-  <span>Layout:</span>
-  <button data-l="phone" class="on">Phone feed</button>
-  <button data-l="search">Desktop search</button>
-  <button data-l="sidebar">Suggested (168x94)</button>
   <span>Ours:</span>
   <select id="ver"></select>
   <button id="shuffle">New shuffle</button>
   <button id="reveal">Reveal ours</button>
-  <span class="hint">Scroll at normal speed. Tap the first video that stops you.</span>
+  <span class="hint">Narrow the window (or open on a phone) for the mobile feed; wide is the desktop home grid. Tap the first video that stops you.</span>
 </div>
 <div id="stage"></div>
 <div id="result"></div>
@@ -161,10 +157,6 @@ function pick(mine, v) {
   r.textContent = mine ? 'You stopped on ours (' + name + ') after ' + s + ' s.' : 'You stopped on "' + v.title + '" after ' + s + ' s. Ours was ' + name + '.';
   document.querySelector('.card.mine').classList.add('reveal');
 }
-document.querySelectorAll('[data-l]').forEach(b => b.onclick = () => {
-  document.querySelectorAll('[data-l]').forEach(x => x.classList.toggle('on', x === b));
-  document.body.className = b.dataset.l; build();
-});
 document.getElementById('shuffle').onclick = build;
 document.getElementById('reveal').onclick = () => document.querySelector('.card.mine').classList.toggle('reveal');
 sel.onchange = build;
