@@ -84,7 +84,7 @@ export function acquireHeavySlot(what, { dir, env = process.env, wait = sleepMs,
         const o = readOwner(path.join(base, `slot-${i}`))
         held.push(o ? `${o.what}, pid ${o.pid}, since ${o.since}` : 'a shell, no owner.json')
       }
-      log(`waiting for a heavy-job slot (${n} of ${n} taken: ${held.join('; ')}): ${base}`)
+      log(`waiting for a heavy-job slot (${n} of ${n} taken: ${held.join('; ')}): ${base}. A hand script takes a slot with: yt job run --heavy --owner <tag> -- <cmd>`)
       last = waited
     }
     wait(pollMs)

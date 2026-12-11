@@ -52,3 +52,7 @@ test('every node tool starts with a usage comment, so --help has something to sa
   }
   assert.equal(helpText('init/init.mjs').split('\n')[0], 'yt init --pitch <id-or-prefix> [--slug s] [--dir d] [--no-git] [--channel <id>] [--fixture pitch.json]')
 })
+
+test('dispatch resolves job', () => {
+  assert.deepEqual(resolveTool('job'), { entry: 'job/job.mjs' })
+})

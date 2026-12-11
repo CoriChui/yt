@@ -31,6 +31,7 @@ export const TOOLS = {
   hook: 'hook/hook.mjs',
   init: 'init/init.mjs',
   instagram: 'instagram/instagram.mjs',
+  job: 'job/job.mjs',
   meme: 'meme/meme.mjs',
   moment: 'capture/moment.mjs',
   moments: 'moments/moments.mjs',

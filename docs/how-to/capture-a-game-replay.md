@@ -12,7 +12,7 @@ yt capture calibrate <game.json> --replay <match.rpl> --out <dir> --profile <dir
 yt capture replay <game.json> --replay <match.rpl> --plan aims-red.json --out <dir> --profile <dir> [--dpr 3] [--slow-from 815] [--end 838]
 ```
 
-They work in any folder, a video folder or not. Paths are taken from where you run them. Calibrate and replay are heavy jobs: they wait for a free heavy-job slot, refuse while OBS records, and run ffmpeg at utility priority with 8 threads (x264, `faster`, CRF 16).
+They work in any folder, a video folder or not. Paths are taken from where you run them. A hand script around them or around ffmpeg runs under `yt job run --heavy` (`run-a-long-job.md`). Calibrate and replay are heavy jobs: they wait for a free heavy-job slot, refuse while OBS records, and run ffmpeg at utility priority with 8 threads (x264, `faster`, CRF 16).
 
 ## 1. The game config
 

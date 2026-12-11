@@ -71,3 +71,5 @@ Flags live in `capture/flags.jsonl`. `yt moments` reads cards and flags as momen
 The Changes row names the card: `- C4 (2026-11-25, R3): wider road, small`. `yt cut coverage` (part of `yt build`) names a card id that is not a card. A row with no card id is fine.
 
 Recording itself: `docs/how-to/record-a-session.md`.
+
+A capture script you run by hand goes through `yt job run --capture <name> --owner <tag>`, so two helpers never film the same capture. See `run-a-long-job.md`.
