@@ -17,6 +17,7 @@ import { validate } from '../core/lib/validate.mjs'
 import { loadBank } from './lib/bank.mjs'
 import { loadPassages, passageCounts } from './lib/passages.mjs'
 import { ID, listStyles, PARTS, readStyle, STYLES_DIR, styleFiles, videoStyle } from './lib/styles.mjs'
+import { localDate } from '../core/lib/local-date.mjs'
 
 export const USAGE = 'usage: yt voice style list [--json] | show [<id>] [--json] | pick <id> --words "<the owner\'s words>" | new <id> --title "<title>" [--category "<words>"] [--about "<words>"] [--wpm 150-170] | check [<id>]'
 /** What a fresh style's files say until the skill writes them; check refuses them. */
@@ -128,7 +129,7 @@ function pick(args, ctx, fr) {
   const before = videoStyle({ root, config, foundationRoot: fr })
   const file = join(root, 'video.json')
   const raw = JSON.parse(readFileSync(file, 'utf8'))
-  const day = new Date(ctx.now).toISOString().slice(0, 10)
+  const day = localDate(ctx.now)
   raw.voice = { ...(raw.voice ?? {}), style: id, styleWhy: `owner, ${day}: "${words}"` }
   const bad = validate('video', raw)
   if (bad.length) throw fail(bad.slice(0, 4).join('\n'))
@@ -158,7 +159,7 @@ function create(args, ctx, fr) {
     id, title,
     about: opt(args, '--about') ?? `Videos about ${category ?? title.toLowerCase()}.`,
     wpm,
-    source: { made: new Date(ctx.now).toISOString().slice(0, 10), ...(category ? { category } : {}) },
+    source: { made: localDate(ctx.now), ...(category ? { category } : {}) },
   }
   const bad = validate('voice-style', style)
   if (bad.length) throw fail(bad.join('\n'))

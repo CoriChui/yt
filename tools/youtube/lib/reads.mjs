@@ -94,7 +94,7 @@ async function window(c, id, today) {
   return { title: v.snippet?.title ?? '', from: from > today ? today : from }
 }
 
-const todayUtc = () => new Date().toISOString().slice(0, 10)
+const todayUtc = () => new Date().toISOString().slice(0, 10) // utc-date: calendar math or an API day, not an owner stamp
 
 /** Views, watch time and the retention curve (audienceWatchRatio per 1% of the video). */
 export async function retention(c, id, { today = todayUtc() } = {}) {

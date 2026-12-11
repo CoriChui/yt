@@ -22,7 +22,7 @@ const lettersOnly = text => String(text ?? '').toLowerCase().replace(/[^\p{L}\p{
 const isRealDate = d => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false
   const t = new Date(`${d}T00:00:00Z`)
-  return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === d
+  return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === d // utc-date: calendar math or an API day, not an owner stamp
 }
 const planned = ref => String(ref).startsWith('planned:')
 

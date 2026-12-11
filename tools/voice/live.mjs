@@ -16,6 +16,7 @@ import { mustSayOf, silentErrors } from './lib/sheet.mjs'
 import { modelCall } from './lib/model-call.mjs'
 import { readStyle, styleFiles } from './lib/styles.mjs'
 import { fmtTimeline } from '../roughcut/lib/timeline.mjs'
+import { localDate } from '../core/lib/local-date.mjs'
 
 const USAGE = 'usage: yt voice live [--style <id>] [--model <id>] [--effort <e>] [--about "<one line>"] [--replace <id>[,<id>] | live] [--plan]'
 
@@ -105,7 +106,7 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
   const rules = existsSync(files.rules) ? readFileSync(files.rules, 'utf8') : ''
   const lexicon = existsSync(files.lexicon) ? read(files.lexicon, 'the lexicon') : null
   const title = read(join(p.root, 'video.json'), 'video.json').title
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localDate()
   let r
   try {
     r = await liveRun({ beats, facts, style: s.style, call, today, about: about ?? `"${title}"`, sample, passages, rules, lexicon, picked, silent, model, effort, terms: p.config.voice?.terms ?? [], log: (m) => console.log(m) })

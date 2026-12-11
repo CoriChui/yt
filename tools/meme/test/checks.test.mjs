@@ -28,7 +28,8 @@ const proposal = {
 
 // Runtime and pacing findings may change with a clip in; nothing else may.
 const LENGTH_RULES = new Set(['runtime', 'pacing'])
-const stable = (findings) => findings.filter((f) => !LENGTH_RULES.has(f.rule)).map((f) => `${f.rule}|${f.level}|${f.detail}`)
+// The opening window is the shorter of the channel's openingSec and the runtime, so its length moves with a clip too.
+const stable = (findings) => findings.filter((f) => !LENGTH_RULES.has(f.rule)).map((f) => `${f.rule}|${f.level}|${f.detail.replace(/in the first \d+ s/, 'in the opening')}`)
 
 test('adding a clip and a sound changes only runtime and pacing findings, honesty stays', () => {
   const beats = memeBeats(bare, readCut(bare, { config: noVoice }), { config: noVoice })

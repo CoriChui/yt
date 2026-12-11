@@ -14,6 +14,7 @@ import { resolveProjectRoot } from '../core/lib/project.mjs'
 import { cutHash } from '../roughcut/lib/cut-hash.mjs'
 import { motionListFor } from '../roughcut/lib/shot-beats.mjs'
 import { checkRound, compareRounds, formatComparison, parseStore, storedRound } from './lib/rounds.mjs'
+import { localDate } from '../core/lib/local-date.mjs'
 
 const fail = (msg) => {
   console.error(`yt critic: ${msg}`)
@@ -64,7 +65,7 @@ if (sub === 'check') {
 } else if (sub === 'add') {
   const { round, hash } = checked(rest)
   const all = rounds()
-  const row = storedRound(round, { n: (all.at(-1)?.round ?? 0) + 1, date: new Date().toISOString().slice(0, 10), cut: hash })
+  const row = storedRound(round, { n: (all.at(-1)?.round ?? 0) + 1, date: localDate(), cut: hash })
   mkdirSync(join(root, 'critic'), { recursive: true })
   appendFileSync(store, `${JSON.stringify(row)}\n`)
   console.log(`stored round ${row.round} in ${store}`)

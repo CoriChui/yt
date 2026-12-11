@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { fmtDur, fmtViews } from './render.mjs'
+import { localDate } from '../../core/lib/local-date.mjs'
 
 const tsSec = (t) => {
   const m = String(t).trim().match(/^(?:(\d+):)?(\d+):(\d+(?:\.\d+)?)$/)
@@ -98,7 +99,7 @@ export function hooksMarkdown(sections, { source, untilSec = 60, at = new Date()
   return [
     `# Opening words of the top outliers`,
     '',
-    `From ${source}, ${at.toISOString().slice(0, 10)}. The first ${untilSec} s of each video's English subtitles (auto captions when the video has no written ones), with the time each line starts. A video with no words says why: a 429 or a wordless video (a chat skit) means its hook is in the picture, the title and the thumbnail.`,
+    `From ${source}, ${localDate(at)}. The first ${untilSec} s of each video's English subtitles (auto captions when the video has no written ones), with the time each line starts. A video with no words says why: a 429 or a wordless video (a chat skit) means its hook is in the picture, the title and the thumbnail.`,
     '',
     'For the reader: per video, say the hook (what the first lines promise and the picture they paint), the wedge (the one twist that makes it different) and the moat (what a copy could not easily take), then what the set says for our video. See docs/how-to/find-outlier-videos.md.',
     '',

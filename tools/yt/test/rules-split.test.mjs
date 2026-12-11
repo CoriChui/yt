@@ -37,6 +37,8 @@ const SPLITS = [
 
 // Bullets the owner added after the split, word for word. A new rule goes here on purpose, never by accident.
 const ADDED = [
+  // 2026-12-12, owner: the pace is picked per video, not fixed by the channel (commit 898e054b)
+  "- How fast the video cuts is picked per video, not fixed by the channel (owner, 2026-12-12). The owner picks fast, medium or slow at the storyboard stop with the lead's pick beside it, and `yt cut story` reads the shot lengths from it. See `docs/how-to/pick-the-pace.md`. [yt cut story]",
   // a helper's report with no frames behind it was taken as a check
   '- A helper\'s "all correct" with no frame named for each beat counts as not checked. Send it back for the frame per beat.',
   // 2026-12-01, owner, on the slick motion bar: "it's still ugly, no kinetic type, no transitions, no motion design", "how make these instructions always persistent, not me telling you each time"
@@ -77,8 +79,15 @@ const ADDED = [
   "- Inside a helper agent a picture with more pixels than a 1280x720 frame is refused: read a smaller copy, a crop, or one contact sheet for several frames. Every picture is re-read with each later message. [hook: big pictures]"
 ]
 
+// Original bullets the owner dropped on purpose (2026-12-11, "Drop the demo-recorded-later rule").
+const DROPPED = new Set([
+  "- A demo recorded later is fine when the voice presents it as how a tool works, never as the original moment. Never present a new session as an earlier one; a fresh session is labelled with its real date."
+])
+
 // Original bullets the owner changed later: the original, then its wording now. Changed on purpose, never by accident.
 const CHANGED = new Map([
+  // 2026-12-11, owner dropped the demo-recorded-later rule and shortened the capture gap rule (commit 11e3d0a7)
+  ["- A capture gap is said once, in the voice or the description. Never cover it with other footage dressed up as the missing moment.", "- A capture gap is said once, in the voice or the description."],
   // 2026-12-01, owner on yt archive: "Recordings are uploaded and removed from the disk"
   ["- Never delete or overwrite raw recordings or casts. [hook: raw folders]", "- Never delete or overwrite raw recordings or casts. The one exception is `yt archive clean` on the owner's words for that video: it removes a recording only after it is in the bucket with the same hash (owner, 2026-12-01: \"Recordings are uploaded and removed from the disk\"). Never by hand, and casts in the repo stay. [hook: raw folders]"],
   // 2026-11-30, owner on the automatic flow: "only picks, storyboard and final watch"; 2026-12-01 "go ahead with your picks" (brief and storyboard are one stop); 2026-12-09 "we need the required step in yt to select the preferrable configuration from the list" (the voice style); 2026-12-09 "I also want thumbnail to be second important in the order after idea, then title"
@@ -117,6 +126,7 @@ test('every original bullet lands exactly once in AGENTS.md or the Agent Devlog 
   const split = new Map(SPLITS.map(s => [s.whole, s]))
   const problems = []
   for (const b of bullets(original)) {
+    if (DROPPED.has(b)) continue
     const pieces = split.has(b) ? [split.get(b).shared, split.get(b).moved] : [CHANGED.get(b) ?? b]
     for (const p of pieces) {
       const n = count(agents, p) + count(devlog, p)

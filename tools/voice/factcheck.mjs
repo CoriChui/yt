@@ -12,6 +12,7 @@ import { draftProblems } from './lib/draft.mjs'
 import { modelCall } from './lib/model-call.mjs'
 import { CHECK_MODEL, factcheck, reportText } from './lib/factcheck.mjs'
 import { beatFacts, mustSayOf } from './lib/sheet.mjs'
+import { localDate } from '../core/lib/local-date.mjs'
 
 const USAGE = 'usage: yt voice factcheck [voice-draft.json] [--fix] [--model <id>]'
 
@@ -47,7 +48,7 @@ export async function runFactcheck(args, { fail, project, call = modelCall }) {
   const badFacts = validate('voice-facts', facts)
   if (badFacts.length) fail(badFacts.join('\n'))
 
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localDate()
   let r
   try {
     const keep = new Map()

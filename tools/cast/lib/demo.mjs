@@ -4,16 +4,13 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { localDate } from '../../core/lib/local-date.mjs';
 
 const DEFAULTS = { cols: 110, rows: 30, prompt: '\x1b[32m$\x1b[0m ', typeSpeed: 0.04, enterPause: 0.3, linePace: 0.05 };
 const round = (n) => Math.round(n * 1e6) / 1e6;
 const shq = (s) => `'${String(s).replaceAll("'", `'\\''`)}'`;
 
-/** The local calendar date as YYYY-MM-DD. */
-export function localDate(d = new Date()) {
-  const p = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
+export { localDate }
 
 /** "<name>-YYYY-MM-DD.cast". */
 export function demoFileName(name, date) {

@@ -18,7 +18,7 @@ export async function liveCountsFromApi(client, id, now = new Date()) {
 /** The last day the Analytics API has views for this video, as YYYY-MM-DD, or null when it cannot be read. */
 export async function analyticsThroughFromApi(client, id, publishedAt, now = new Date()) {
   const r = await client.analytics({
-    ids: 'channel==MINE', startDate: String(publishedAt).slice(0, 10), endDate: now.toISOString().slice(0, 10),
+    ids: 'channel==MINE', startDate: String(publishedAt).slice(0, 10), endDate: now.toISOString().slice(0, 10), // utc-date: calendar math or an API day, not an owner stamp
     dimensions: 'day', metrics: 'views', filters: `video==${id}`, sort: 'day',
   });
   const days = (r.rows ?? []).map((row) => String(row[0])).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
