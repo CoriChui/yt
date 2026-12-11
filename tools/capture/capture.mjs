@@ -6,6 +6,8 @@
 // yt capture replay <game.json> --replay <file> --plan <aims.json> --out <dir> [--dpr 3] [--speed s] [--slow-from s] [--end s]
 //                   film a game's replay headless, the camera aimed by the plan (game-replay.mjs)
 // yt capture calibrate <game.json> --replay <file> --out <dir> [--dpr 3] [--speed s]   find the page clock speed first
+// yt capture queue <log> --when "<text>" -- <replay args>   wait for a line in a log (a match ended), then film
+// yt capture verify <capture-dir> --events <events.jsonl>   is each moment's subject in the camera's frame
 // yt capture plan <track.json> --side <name|both> [--hold 12] [--override t:rx,ry[:why]]   a camera plan from a game track
 //   How-to: docs/how-to/capture-a-game-replay.md.
 // In a final video it prints the off line and exits 0. How-to: docs/how-to/capture-a-build.md.
@@ -25,9 +27,9 @@ if (['stepped', 'sound'].includes(process.argv[2])) {
 }
 
 // a game replay is not part of the capture switch either: it works anywhere, in a video folder or not
-if (['replay', 'calibrate', 'plan'].includes(process.argv[2])) {
+if (['replay', 'calibrate', 'plan', 'queue', 'verify'].includes(process.argv[2])) {
   const m = await import('./game-replay.mjs')
-  const run = { replay: m.runReplay, calibrate: m.runCalibrate, plan: m.runPlan }[process.argv[2]]
+  const run = { replay: m.runReplay, calibrate: m.runCalibrate, plan: m.runPlan, queue: m.runQueue, verify: m.runVerify }[process.argv[2]]
   await run(process.argv.slice(3))
   process.exit(0)
 }
