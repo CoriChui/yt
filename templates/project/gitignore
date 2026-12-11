@@ -12,3 +12,4 @@ redact-terms.txt
 capture/prompts.jsonl
 flow/state.json
 flow/lease.json
+.history/

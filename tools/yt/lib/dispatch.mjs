@@ -51,6 +51,7 @@ export const TOOLS = {
   rules: 'rules/rules.mjs',
   scout: { exec: 'scout/bin/scout' },
   session: 'session/session.mjs',
+  snap: 'snap/snap.mjs',
   shipped: 'measure/shipped.mjs',
   stats: 'roughcut/stats.mjs',
   study: 'study/study.mjs',

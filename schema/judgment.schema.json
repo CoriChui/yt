@@ -7,6 +7,7 @@
   "additionalProperties": false,
   "properties": {
     "step": { "type": "string", "pattern": "^[a-z][a-z-]*$", "description": "The rules step, as in rules/steps.json (packaging, hook, script, ...)." },
+    "set": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "description": "Options drafted outside the step's own files (yt rules judgment <step> --options <file> --set <name>): the file is judge/<step>-<set>.json and rules/<step>-<set>.json." },
     "stamp": { "type": "string", "pattern": "^[0-9a-f]{16}$", "description": "The hash of the whole option set it judged. Written by --stamp." },
     "glance": { "type": "string", "pattern": "^[0-9a-f]{16}$", "description": "The packaging step: the stamp of packaging/glance.json (yt packaging glance) the judge looked at. Written by --stamp, which refuses while a thumbnail has an image and the glance is missing or stale. A new glance makes the judgment stale." },
     "sources": {

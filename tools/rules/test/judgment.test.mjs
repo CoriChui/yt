@@ -1,6 +1,7 @@
 // The judge's scores against the options as they are now: what an option is in each step, the schema, stale and fresh,
 // picks, and the step check that yt flow end and accept hold to.
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -11,10 +12,12 @@ import { validate } from '../../core/lib/validate.mjs'
 import { groupOf, loadBank } from '../lib/bank.mjs'
 import { glanceStamp, thumbnailImages } from '../../packaging/lib/glance.mjs'
 import { checklist } from '../lib/checklist.mjs'
-import { judgmentStatus, pickProblem, scoreText, stampJudgment } from '../lib/judgment.mjs'
-import { OPTION_STEPS, hashOf, stepOptions } from '../lib/options.mjs'
+import { judgmentLines, judgmentStatus, pickProblem, scoreText, stampJudgment } from '../lib/judgment.mjs'
+import { OPTION_STEPS, hashOf, readOptionsFile, stepOptions } from '../lib/options.mjs'
+import { addWaiver, lineageOf, removeWaiver } from '../lib/waivers.mjs'
 import { hasOwnerWords, stepCheck } from '../lib/step-check.mjs'
 
+const RULES = join(dirname(fileURLToPath(import.meta.url)), '..', 'rules.mjs')
 const FIX = join(dirname(fileURLToPath(import.meta.url)), 'fixtures')
 
 function video(t, files = {}) {
@@ -307,4 +310,71 @@ test('a part of the packaging step: the thumbnails stand on their own scores and
   assert.equal(check('packaging:title').length, 1)
   assert.deepEqual(check('packaging:thumbnail'), [])
   assert.equal(check('packaging').length, 1)
+})
+
+// ---- options drafted outside the step's own files, and waivers that follow an option's lineage ----
+
+test('an options file is judged and stamped as its own set, apart from the step\'s own judgment', (t) => {
+  const f = video(t, { 'packaging/candidates.json': CANDS })
+  const drafts = [{ id: 'n1', text: '1,112 rooms in one prompt' }, { id: 'n2', text: 'Two numbers', derivedFrom: 'n1' }]
+  f.put('packaging/dog-number/drafts.json', drafts)
+  const { options, problems } = readOptionsFile(join(f.root, 'packaging/dog-number/drafts.json'))
+  assert.deepEqual(problems, [])
+  const st = () => judgmentStatus({ root: f.root, config: f.config, step: 'packaging', set: 'dog-number', optionList: options })
+  assert.equal(st().state, 'missing')
+  assert.match(st().problems[0], /packaging dog-number options are not judged.*--set dog-number --options <file> --stamp/)
+  f.put('judge/packaging-dog-number.json', { step: 'packaging', judge: { model: 'm', at: 'x' }, options: options.map((o) => ({ id: o.id, score: 5, verdict: 'keep', fails: [], notes: [], why: 'ok' })) })
+  assert.deepEqual(stampJudgment({ root: f.root, config: f.config, step: 'packaging', set: 'dog-number', optionList: options }).problems, [])
+  assert.equal(st().state, 'fresh')
+  assert.equal(JSON.parse(readFileSync(join(f.root, 'judge/packaging-dog-number.json'), 'utf8')).set, 'dog-number')
+  assert.equal(f.status('packaging').state, 'missing', 'the step\'s own judgment is untouched')
+  // an edited draft makes the set stale
+  const edited = options.map((o) => (o.id === 'n2' ? { ...o, of: 'ffffffffffffffff' } : o))
+  assert.match(judgmentStatus({ root: f.root, config: f.config, step: 'packaging', set: 'dog-number', optionList: edited }).problems[0], /changed: n2/)
+})
+
+test('an options file with no id, a repeat or nothing to judge is named', (t) => {
+  const f = video(t, { 'd.json': [{ text: 'x' }, { id: 'a', text: 'y' }, { id: 'a', text: 'z' }, { id: 'b' }] })
+  const { options, problems } = readOptionsFile(join(f.root, 'd.json'))
+  assert.deepEqual(options.map((o) => o.id), ['a'])
+  assert.equal(problems.length, 3)
+  assert.match(readOptionsFile(join(f.root, 'nope.json')).problems[0], /not a JSON list/)
+})
+
+test('a waiver on an option holds for the options derived from it, and the judgment says so', (t) => {
+  const f = video(t, { 'packaging/candidates.json': { ...CANDS, titles: [CANDS.titles[0], { ...CANDS.titles[1], derivedFrom: 'title-1' }] } })
+  const fail2 = (id) => (id === 'title-1' || id === 'title-2' ? { fails: [{ id: 'TI2', why: 'w' }] } : {})
+  f.judge('packaging', fail2)
+  assert.equal(f.status('packaging').problems.filter((p) => /fails a YouTuber rule/.test(p)).length, 2)
+  addWaiver(f.root, { step: 'packaging', option: 'title-1', rule: 'TI2', quote: 'ship it anyway', now: new Date(2026, 11, 12) })
+  const st = f.status('packaging')
+  assert.deepEqual(st.problems, [])
+  assert.equal(scoreText(st, 'title-1'), '[6/10, waived: TI2]')
+  assert.equal(scoreText(st, 'title-2'), '[6/10, waived: TI2]')
+  const lines = judgmentLines(st).join('\n')
+  assert.match(lines, /fails TI2: w \(waived on 2026-12-12 by "ship it anyway"\)/)
+  assert.match(lines, /fails TI2: w \(waived on 2026-12-12 by "ship it anyway", given on title-1\)/)
+  // another rule is not waived, and taking the waiver back brings the problem back
+  assert.equal(removeWaiver(f.root, { step: 'packaging', option: 'title-1', rule: 'TI2' }), true)
+  assert.equal(f.status('packaging').problems.length, 2)
+  assert.throws(() => addWaiver(f.root, { step: 'packaging', option: 'title-1', rule: 'TI2', quote: ' ' }), /owner's words/)
+})
+
+test('lineage stops at a loop and a missing parent', () => {
+  assert.deepEqual(lineageOf([{ id: 'a', derivedFrom: 'b' }, { id: 'b', derivedFrom: 'a' }], 'a'), ['a', 'b'])
+  assert.deepEqual(lineageOf([{ id: 'a', derivedFrom: 'zzz' }], 'a'), ['a', 'zzz'])
+})
+
+test('the CLI: --options stamps and reads a set, waive and waivers work', (t) => {
+  const f = video(t, { 'drafts.json': { options: [{ id: 'n1', text: 'one' }] } })
+  const run = (...a) => spawnSync(process.execPath, [RULES, ...a], { cwd: f.root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: f.root } })
+  f.put('judge/packaging-drafts.json', { step: 'packaging', judge: { model: 'm', at: 'x' }, options: [{ id: 'n1', score: 7, verdict: 'keep', fails: [], notes: [], why: 'ok' }] })
+  let r = run('judgment', 'packaging', '--options', join(f.root, 'drafts.json'), '--stamp')
+  assert.match(r.stdout, /stamped judge\/packaging-drafts\.json/)
+  assert.match(r.stdout, /n1  \[7\/10\]/)
+  r = run('waive', 'packaging', 'n1', 'TI2', '--quote', 'fine by me')
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(run('waivers').stdout, /packaging n1 TI2  \d{4}-\d\d-\d\d  "fine by me"/)
+  assert.equal(run('waive', 'packaging', 'n1', 'TI2').status, 2)
+  assert.equal(run('judgment', 'packaging', '--set', 'x').status, 2)
 })
