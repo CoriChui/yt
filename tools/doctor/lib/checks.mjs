@@ -298,6 +298,17 @@ export function checkPace(config) {
   return warn('pace', `no pace is picked; the story check uses ${p.level}`, 'ask the owner at the storyboard stop (yt pace --pick <fast|medium|slow> --because "<why>"), then yt pace set <level> --words "<their words>"')
 }
 
+// The video's own rules (yt rules add-video): a broken file fails; manual rules are listed as not enforced, with their count,
+// so a rule no check runs is never invisible. rules is { rules, problems } from loadVideoRules.
+export function checkVideoRules({ rules, problems }) {
+  if (problems.length) return fail('video rules', problems.join('; '), 'fix rules/video-rules.json (yt rules list-video shows what it reads)')
+  if (!rules.length) return ok('video rules', 'none')
+  const manual = rules.filter((r) => r.kind === 'manual')
+  const run = rules.length - manual.length
+  if (!manual.length) return ok('video rules', `${run} enforced by yt cut qa`)
+  return warn('video rules', `${run} enforced by yt cut qa, ${manual.length} manual and not enforced (${manual.map((r) => r.id).join(', ')})`, 'turn a manual rule into a kind the checks can run (yt rules add-video ... --kind min-hold|ends-before-cut|no-overlap|max-count|side-colour), or leave it for the cold read')
+}
+
 // The capture switch (docs/how-to/capture-a-build.md). final: off, nothing to check. build: the tracked paths must be
 // set and there, a static kind needs its build command, and the prompt hook must be wired (hooks.json from ./install)
 // or no card ever opens. hooksText is hooks.json as text, or null when there is none.

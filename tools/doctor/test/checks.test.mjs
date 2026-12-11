@@ -542,3 +542,13 @@ test('checkMotionTrack: no environment, one without the CSRT tracker, and a good
   assert.equal(checkMotionTrack(py, { exists: () => true, canImport: () => false }).level, 'warn')
   assert.equal(checkMotionTrack(py, { exists: () => true, canImport: () => true }).level, 'ok')
 })
+
+test('checkVideoRules: ok with none, warns with the manual count, fails on a broken file', async () => {
+  const { checkVideoRules } = await import('../lib/checks.mjs')
+  assert.equal(checkVideoRules({ rules: [], problems: [] }).level, 'ok')
+  assert.equal(checkVideoRules({ rules: [{ id: 'v1', kind: 'min-hold' }], problems: [] }).level, 'ok')
+  const w = checkVideoRules({ rules: [{ id: 'v1', kind: 'min-hold' }, { id: 'v2', kind: 'manual' }, { id: 'v3', kind: 'manual' }], problems: [] })
+  assert.equal(w.level, 'warn')
+  assert.match(w.detail, /1 enforced by yt cut qa, 2 manual and not enforced \(v2, v3\)/)
+  assert.equal(checkVideoRules({ rules: [], problems: ['bad'] }).level, 'fail')
+})
