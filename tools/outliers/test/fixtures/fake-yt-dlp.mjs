@@ -30,7 +30,9 @@ if (process.env.FAKE_WORLD) {
     process.exit(1)
   } else if (target.includes('watch?v=')) out(world.videos[target.split('=')[1]] ?? {})
   else process.exit(1)
-  process.exit(0)
+  // exit only after stdout has flushed: a big world (130 hits) is cut at the pipe size otherwise
+  process.stdout.write('', () => process.exit(0))
+  await new Promise(() => {})
 }
 
 if (isSearch(target)) {

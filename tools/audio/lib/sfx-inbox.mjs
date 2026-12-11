@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { fileSeconds } from '../../roughcut/lib/music.mjs';
+import { localDate } from '../../core/lib/local-date.mjs';
 
 const FREESOUND = /^(\d+)__([^_].*?)__(.+)\.(wav|mp3|ogg|flac|aiff?|m4a)$/i;
 // An Epidemic Sound download, as the site names it (Content-Disposition): ES_<title> - <artist>.wav. A sound effect's artist
@@ -120,7 +121,7 @@ function isLong(file, minSec, measure) {
 export async function fileDownloads({ downloads, libraryDir, readPage = defaultReadPage, now = new Date(), moveFile = move, musicMinSec = null, measure = fileSeconds }) {
   const inbox = path.join(libraryDir, 'inbox');
   const dupDir = path.join(libraryDir, 'raw', 'duplicates');
-  const fetched = now.toISOString().slice(0, 10);
+  const fetched = localDate(now);
   const filed = [];
   const left = [];
   const duplicates = [];

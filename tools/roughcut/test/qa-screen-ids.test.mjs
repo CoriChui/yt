@@ -40,9 +40,9 @@ test('with no glossary entry it still says to write the plain in-game name', () 
 });
 
 test('the voice is not on screen, headings and allowed acronyms are fine', () => {
-  const beats = [{ n: 3, voice: 'Claude sells the GAPOWR' }];
+  const beats = [{ n: 3, voice: 'Gemini sells the GAPOWR' }];
   assert.deepEqual(checkScreenIds(beats, [{ beat: 3, shot: shot('a', { text: 'ATTACK' }) }], th, glossary, DEFAULT_QA.screenIds), []);
-  assert.deepEqual(checkScreenIds(beats, [{ beat: 3, shot: shot('a', { text: 'Claude vs ChatGPT on the GPU' }) }], th, glossary, DEFAULT_QA.screenIds), []);
+  assert.deepEqual(checkScreenIds(beats, [{ beat: 3, shot: shot('a', { text: 'Gemini vs ChatGPT on the GPU' }) }], th, glossary, DEFAULT_QA.screenIds), []);
   assert.deepEqual(checkScreenIds(beats, [{ beat: 3, shot: shot('a', { text: 'sell GAPOWR' }) }], th, glossary, { allow: ['GAPOWR'] }), []);
 });
 

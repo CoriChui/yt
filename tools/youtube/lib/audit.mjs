@@ -37,7 +37,7 @@ const r2 = (x) => Number(x.toFixed(2))
 const rowsOf = (d) => (d.rows ?? []).map((row) => Object.fromEntries((d.columnHeaders ?? []).map((h, i) => [h.name, row[i]])))
 const plural = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`
 
-const addDays = (iso, k) => new Date(Date.parse(`${iso}T00:00:00Z`) + k * 86400000).toISOString().slice(0, 10)
+const addDays = (iso, k) => new Date(Date.parse(`${iso}T00:00:00Z`) + k * 86400000).toISOString().slice(0, 10) // utc-date: calendar math or an API day, not an owner stamp
 
 /** Seconds in an ISO 8601 duration such as PT9M30S, or null when it is not one. */
 export function isoSeconds(d) {
@@ -133,7 +133,7 @@ export function standOut({ totals, traffic, videos, channelSubsPer1k, shortMaxSe
  * The audit. today and cacheDir are given by the caller (cacheDir is where the reach files are kept).
  * Returns { lines, data }.
  */
-export async function audit(c, { today = new Date().toISOString().slice(0, 10), cacheDir, shortMaxSec = SHORT_MAX_SEC } = {}) {
+export async function audit(c, { today = new Date().toISOString().slice(0, 10), cacheDir, shortMaxSec = SHORT_MAX_SEC } = {}) { // utc-date: calendar math or an API day, not an owner stamp
   const end = addDays(today, -LAG_DAYS)
   const windows = {
     current: { from: addDays(end, -(DAYS - 1)), to: end },

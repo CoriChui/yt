@@ -10,6 +10,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 import { runtimeName } from '../core/lib/foundation.mjs'
+import { localDate } from '../core/lib/local-date.mjs'
 
 export const WEIGHTS = { input_tokens: 1, cache_creation_input_tokens: 1.25, cache_read_input_tokens: 0.1, output_tokens: 5 }
 const KEYS = Object.keys(WEIGHTS)
@@ -258,7 +259,7 @@ export function allProjects({ home = os.homedir(), since = '', top = 12, log = c
     if (!d.isDirectory()) continue
     const p = { name: d.name, dollars: 0, weighted: 0, agents: 0, n: 0, big: 0 }
     for (const f of collectFiles(path.join(root, d.name))) {
-      if (since && fs.statSync(f).mtime.toISOString().slice(0, 10) < since) continue
+      if (since && localDate(fs.statSync(f).mtime) < since) continue
       const r = scanFile(f, since)
       if (!r.n) continue
       const w = cost(r.tot)

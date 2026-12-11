@@ -53,6 +53,7 @@ import { comments, reach, reportsCreatePlan, reportsFetch, reportsList, retentio
 import { planBanner, planChannelDescription } from './lib/channel-writes.mjs'
 import { planUpload } from './lib/upload.mjs'
 import { planCaptions, planDescription, planPrivacy, planReply, planThumbnail, planTitle } from './lib/writes.mjs'
+import { localDate } from '../core/lib/local-date.mjs'
 
 const USAGE = 'usage: yt youtube login | whoami | audit [--json] | stats [<videoId>] | retention <videoId> | reach <videoId> | comments <videoId> | reports list|fetch|create ... | set-title|set-description|set-thumbnail|set-captions|set-privacy <videoId> ... | upload-private [shorts/<name>/cut.json] | reply <commentId> <text> | set-channel-description <file> | set-banner <file>; yt youtube --help for more'
 
@@ -167,7 +168,7 @@ const READS = {
   async audit(args) {
     if (args.some((a) => a !== '--json')) fail('audit takes only --json')
     const r = await audit(client(), { cacheDir: reportsDir() })
-    const file = path.join(path.dirname(channelPaths(channelConfig).ranks), 'audit', `audit-${new Date().toISOString().slice(0, 10)}.json`)
+    const file = path.join(path.dirname(channelPaths(channelConfig).ranks), 'audit', `audit-${localDate()}.json`)
     fs.mkdirSync(path.dirname(file), { recursive: true })
     fs.writeFileSync(file, JSON.stringify({ at: new Date().toISOString(), channel: channelConfig.channel.id, ...r.data }, null, 2) + '\n')
     if (args.includes('--json')) {

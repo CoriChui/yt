@@ -4,6 +4,7 @@
 // No secret goes in a file, a log or an error message. fetch, the Keychain and the clock are injected, so tests stay offline.
 import { keychainSecret } from '../../core/lib/keychain.mjs'
 import { scrub } from '../../youtube/lib/client.mjs'
+import { localDate } from '../../core/lib/local-date.mjs'
 
 export const GRAPH = 'https://graph.facebook.com'
 export const RUPLOAD = 'https://rupload.facebook.com/ig-api-upload'
@@ -51,7 +52,7 @@ export function expiryLine(times, at) {
   if (!times) return 'token expiry: unknown (login stored no dates)'
   if (!times.expires) return 'token expiry: never'
   const days = Math.floor((times.expires - at) / DAY)
-  const date = new Date(times.expires).toISOString().slice(0, 10)
+  const date = localDate(times.expires)
   if (days < 0) return `token expired on ${date}. ${REGENERATE}`
   if (times.estimated) return `token expires about ${date} (${TOKEN_DAYS} days from login, ${days} days left)${times.expires - at < WARN_WITHIN ? `. ${REGENERATE}` : ''}`
   return `token expires ${date} (${days} days left)${times.expires - at < WARN_WITHIN ? `. ${REGENERATE}` : ''}`

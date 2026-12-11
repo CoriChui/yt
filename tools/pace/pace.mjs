@@ -11,6 +11,7 @@ import { pathToFileURL } from 'node:url'
 import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
 import { PACE_LEVELS, resolvePace } from '../core/lib/pace.mjs'
 import { validate } from '../core/lib/validate.mjs'
+import { localDate } from '../core/lib/local-date.mjs'
 
 const USAGE = 'usage: yt pace [--pick <fast|medium|slow> --because "<why>"] | set <fast|medium|slow> --words "<the owner\'s words>" | clear'
 
@@ -62,7 +63,7 @@ export function main(argv, { cwd = process.cwd(), env = process.env, log = conso
   if (!PACE_LEVELS.includes(level)) throw fail(USAGE, 2)
   if (!words) throw fail('the pick is the owner\'s: yt pace set <fast|medium|slow> --words "<their words>"')
   raw.pace = level
-  raw.paceWhy = `owner, ${new Date(now).toISOString().slice(0, 10)}: "${words}"`
+  raw.paceWhy = `owner, ${localDate(now)}: "${words}"`
   const bad = validate('video', raw)
   if (bad.length) throw fail(bad.slice(0, 4).join('\n'))
   writeFileSync(file, `${JSON.stringify(raw, null, 2)}\n`)
