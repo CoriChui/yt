@@ -25,6 +25,15 @@
       "fragmentPctMax": 20, "fragmentMinSentences": 10, "gagSubjectsMin": 3, "fitRunBeats": 8, "fitWordsMax": 8, "fitSpreadSec": 0.5,
       "captionPctMax": 50, "captionWordsMax": 12, "openingSec": 60, "silenceMaxSec": 1, "staticShotMaxSec": 2, "staticSrcPattern": "(^|[-_.])(still|freeze|frozen)([-_.]|$)", "talkMinLines": 6, "talkMinWpm": 90, "talkSilentMaxSec": 30, "repeatSimilarity": 0.6, "repeatLookback": 40, "repeatMinWords": 3
     },
+    "paces": {
+      "fallback": "medium",
+      "levels": {
+        "fast": { "meaning": "action cut: the median shot is 3 s or less and at least 30% of shots are under 2 s. For montage, build-in-a-blur and talk-over-a-slideshow videos", "thresholds": { "shotMedianMaxSec": 3, "shortShotMinPct": 30 } },
+        "medium": { "meaning": "a steady cut: the median shot is 5 s or less and at least 15% of shots are under 2 s. The default when the owner has not picked", "thresholds": { "shotMedianMaxSec": 5, "shortShotMinPct": 15 } },
+        "slow": { "meaning": "room to read: the median shot is 8 s or less and no minimum of short shots. For game or screen footage the viewer has to follow", "thresholds": { "shotMedianMaxSec": 8, "shortShotMinPct": 0 } }
+      },
+      "why": "owner 2026-12-12: pace varies from video to video, so it is picked per video (yt pace) and not fixed by the channel. Fast is the old Agent Devlog number (owner 2026-11-24; 3 niche references ran median shots of 1.2, 2.5 and 3.2 s, 40 to 68% under 2 s). Medium and slow are the lead's provisional picks, made after the owner found a game video's shots too fast to follow; replace them with a yt study reading or the channel's own retention data. With no pace set the story check warns and uses the fallback"
+    },
     "why": {
       "connectivesPer1000": "15 is a warning floor, not a target: comparable scripts run 25 to 35 per 1,000 words, and a higher floor would flag cuts the owner already approved (call of 2026-11-18)",
       "hookPhrases": "R15 (grade B): the first seconds show the thing, not throat-clearing. The audit's 'welcome', 'subscribe' and 'background' are cut to phrases, because single words fire on honest lines",
@@ -34,8 +43,8 @@
       "lixMax": "R21: LIX is the mean words per sentence plus the percent of words with 7 or more letters; 45 is about plain adult text, and it is not a grade formula because tech terms skew grades",
       "readingMinWords": "R21: under 50 spoken words a score is noise, so the check stays quiet",
       "longWordLetters": "R21: a word of 7 or more letters counts as long in the LIX score",
-      "shotMedianMaxSec": "off (null) until a channel or video sets it. Provisional: three reference videos in one niche cut at median shots of 1.2, 2.5 and 3.2 s. The readout always prints; the warning needs this set",
-      "shortShotMinPct": "off (null) until a channel or video sets it. Provisional: the same three videos had 40 to 68 shots under 2 s. A warning when fewer than this percent of shots are shorter than shortShotSec",
+      "shotMedianMaxSec": "off (null) until the video's pace (story.paces), a channel or the cut sets it. Provisional: three reference videos in one niche cut at median shots of 1.2, 2.5 and 3.2 s. The readout always prints; the warning needs this set",
+      "shortShotMinPct": "off (null) until the video's pace (story.paces), a channel or the cut sets it. Provisional: the same three videos had 40 to 68 shots under 2 s. A warning when fewer than this percent of shots are shorter than shortShotSec",
       "shortShotSec": "a shot under this many seconds counts as short in the readout",
       "voiceStockSkip": "gap 9: the packaging stock list on voice lines, minus phrases an honest narration says ('the first try failed')",
       "hookPhraseSec": "R15: the window is the 0:20 opening AGENTS.md already holds",

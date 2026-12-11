@@ -262,7 +262,7 @@ const READ = {
     const evidence = Boolean(s.approval)
     const sheet = c.output ? readSheetRecord(sheetRecordFile(c.config, c.beats.file)) : null
     if (sheet?.hash !== c.beats.stamp) return { ...missing(evidence ? `the cut changed since the owner approved it: ${s.changed.slice(0, 3).join(', ')}${s.changed.length > 3 ? ` and ${s.changed.length - 3} more` : ''}` : 'no storyboard for this cut', how), state: evidence ? 'stale' : 'missing', evidence }
-    return owner(evidence ? 'the storyboard changed since the owner\'s yes' : 'the owner has not approved the storyboard', 'show it with the brief, then yt storyboard approve --words "<their words>"', { evidence })
+    return owner(evidence ? 'the storyboard changed since the owner\'s yes' : 'the owner has not approved the storyboard', `show it with the brief${['fast', 'medium', 'slow'].includes(c.config?.pace) ? '' : ', and ask the pace (yt pace --pick <your pick> --because "<why>": fast, medium or slow; no pace is set, so the shot check uses medium)'}, then yt storyboard approve --words "<their words>"`, { evidence })
   },
 
   voice(c) {

@@ -420,7 +420,7 @@ test('reading-level: quiet under 50 spoken words and on a cut with no voice', ()
   assert.doesNotMatch(analyzeStory(none).findings.map((f) => f.detail).join(' '), /NaN/);
 });
 
-const full = (cut) => analyze(cut, storyOptions(config));
+const full = (cut) => analyze(cut, storyOptions({ ...config, pace: 'medium' }));
 
 test('voice-stock: an em-dash or a stock phrase in a voice line is a warning at its time', () => {
   const r = full(withVoice(1, 'It was a game-changer \u2014 truly.'));
@@ -439,7 +439,8 @@ test('reading score measures letters only, not punctuation', () => {
 });
 
 test('voice-stock: "first try" is skipped on voice lines, and good() stays clean with the full options', () => {
-  assert.deepEqual(full(good()).findings, []);
+  // good() holds 10 s shots on purpose; shot length per pace is tested under "pace:" below
+  assert.deepEqual(full(good()).findings.filter((f) => f.rule !== 'shot-length'), []);
 });
 
 test('shot lengths: the readout always shows, and defaults warn about nothing', () => {
@@ -549,4 +550,47 @@ test('the opening checks are in STORY_RULES and their settings have a why in con
     assert.equal(typeof config.story.thresholds[k], 'number', k);
     assert.match(config.story.why[k], /owner|2026-12-10/i, k);
   }
+});
+
+// ---- pace: the video's pick (yt pace) sets the shot-length numbers ----
+import { resolvePace } from '../../core/lib/pace.mjs';
+
+const withPace = (extra) => storyOptions({ ...config, ...extra });
+const longBeats = () => [clip({ label: 'a', dur: 6 }), clip({ label: 'b', dur: 6 }), clip({ label: 'c', dur: 6 })];
+const shotLen = (r) => r.findings.filter((f) => f.rule === 'shot-length');
+
+test('pace: a 6 s median warns at fast and medium, and is fine at slow', () => {
+  const run = (pace) => analyze({ story, beats: longBeats() }, withPace({ pace }));
+  assert.match(shotLen(run('fast'))[0].detail, /median shot is 6 s, above the 3 s limit/);
+  assert.match(shotLen(run('medium'))[0].detail, /median shot is 6 s, above the 5 s limit/);
+  assert.deepEqual(shotLen(run('slow')), []);
+});
+
+test('pace: a 4 s median is too slow for fast only, and short-shot share counts at fast and medium but not slow', () => {
+  const beats = [clip({ label: 'a', dur: 4 }), clip({ label: 'b', dur: 4 }), clip({ label: 'c', dur: 4 })];
+  const run = (pace) => shotLen(analyze({ story, beats }, withPace({ pace }))).map((f) => f.detail).join('\n');
+  assert.match(run('fast'), /above the 3 s limit/);
+  assert.match(run('fast'), /0% of shots are under 2 s, below the 30% minimum/);
+  assert.match(run('medium'), /0% of shots are under 2 s, below the 15% minimum/);
+  assert.doesNotMatch(run('medium'), /median shot/);
+  assert.equal(run('slow'), '');
+});
+
+test('pace: with none set the check warns once and uses medium, not fast', () => {
+  const r = analyze({ story, beats: [clip({ label: 'a', dur: 4 }), clip({ label: 'b', dur: 1 }), clip({ label: 'c', dur: 1 })] }, withPace({}));
+  const found = shotLen(r);
+  assert.equal(found.length, 1);
+  assert.match(found[0].detail, /no pace is picked.*uses medium.*yt pace set/);
+  assert.equal(resolvePace({ ...config }).level, 'medium');
+  // a 4 s median passes at medium (it would warn at fast)
+  assert.ok(!found.some((f) => /median shot/.test(f.detail)));
+});
+
+test('pace: a cut\'s own story.thresholds win over the pace', () => {
+  const r = analyze({ story: { ...story, thresholds: { shotMedianMaxSec: 9 } }, beats: longBeats() }, withPace({ pace: 'fast' }));
+  assert.ok(!shotLen(r).some((f) => /median shot/.test(f.detail)));
+});
+
+test('pace: options without a pace (no storyOptions) keep the old behaviour and add no warning', () => {
+  assert.deepEqual(shotLen(analyzeStory({ story, beats: longBeats() })), []);
 });

@@ -39,6 +39,7 @@ export const TOOLS = {
   motion: 'motion/motion.mjs',
   obs: 'obs/obs.mjs',
   outliers: 'outliers/outliers.mjs',
+  pace: 'pace/pace.mjs',
   packaging: 'packaging/packaging.mjs',
   pitch: 'init/pitch.mjs',
   prompt: 'prompt/prompt.mjs',

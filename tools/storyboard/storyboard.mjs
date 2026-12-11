@@ -38,6 +38,7 @@ import { timelinePage } from './lib/timeline-page.mjs';
 import { bankFile } from '../voice/lib/bank.mjs';
 import { storyboardInputsGate } from '../flow/lib/gates.mjs';
 import { draftGap } from '../voice/lib/draft.mjs';
+import { resolvePace } from '../core/lib/pace.mjs';
 import { approvalStatus, approve, clearApproval, readSheetRecord, sheetRecordFile, writeSheetRecord } from './lib/approval.mjs';
 
 const argv = process.argv.slice(2);
@@ -102,6 +103,7 @@ if (sub === 'approve') {
     const a = approve(approvals, raw, words, { config, motion: motion?.list ?? null, record: readSheetRecord(sheetRecordFile(config, file)) });
     console.log(`storyboard: approved cut ${a.hash.slice(0, 8)} with the owner's words "${words}"`);
     console.log('undo: yt storyboard approve --clear');
+    if (!shortOf(file, root) && !resolvePace(videoConfig).set) console.log('pace: not picked yet; the shot check uses medium. Ask the owner (yt pace --pick <fast|medium|slow> --because "<why>")');
     process.exit(0);
   } catch (e) {
     fail(e.message);
@@ -238,6 +240,7 @@ try {
     console.log(`  paper  ${paper}`);
     const gap = shortOf(file, root) ? null : draftGap(raw, config, readVoiceDraft(root), existsSync(bankFile(config)));
     if (gap) console.log(gap);
+    if (!shortOf(file, root) && !resolvePace(videoConfig).set) console.log('  pace   not picked: show the owner fast, medium and slow with your pick (yt pace --pick <level> --because "<why>"); the shot check uses medium until then');
   };
   buildPage();
   if (draft) {
