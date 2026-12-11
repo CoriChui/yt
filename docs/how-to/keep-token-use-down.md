@@ -34,6 +34,32 @@ A helper agent skips the instructions file (a setting in each `agents/*.md` fron
 
 Skills load in steps too: a skill's body names its reference files, and an agent reads one only when its task needs it (`skills/video-qa/rules.md`, `skills/shorts/style.md`, `skills/overnight/start.md`).
 
+## Digests: read less before you build
+
+On 2026-12-12 an editor and two motion designers hit the 150k cap having only read, and built nothing. In a long video the raw files are huge: the cut list 59k characters, `editor-notes.md` 155k, `motion.json` 41k, `moments.json` more than that. A helper that opens them all has used most of its cap before the first change.
+
+Read these instead:
+
+- `yt cut digest [cut.json] [--range 20-40]`: one line per beat. Beat number, timeline time, length, label, media keys, marks (standin, synthetic, span, mute, speed) and the voice line cut at 90 characters. `--range` keeps the real beat numbers, so a task can be split by beat range.
+- `yt cut notes [--last 2]`: the last two rounds of `editor-notes.md`, and the earlier round headings in one line.
+- `yt moments digest [--ids a,b]`: one line per named moment with its footage files and ranges. No ids prints every moment.
+
+Open `cut.json` or `motion.json` only at the beats or shots you change.
+
+Size at start, in characters, on the ai-vs-ai-rts video (about 4 characters a token):
+
+```
+                  before    after
+editor            250k      45k    agent file 5k, rules 24k, brief 6k, cut 59k -> digest 4.4k, notes 155k -> tail 4.9k
+motion designer   291k      45k    agent file 12k, rules 24k, motion 41k -> one shot 0.5k, cut 59k -> range digest 1.3k, notes 155k -> tail 4.9k
+```
+
+Roughly 60k tokens to 11k tokens for each, before the handoff and the task.
+
+The no-output nudge. The cap hook cannot tell reading from work, so it also checks writes. Between 90k and 150k, if the transcript holds no Write or Edit under the working folder and no Bash command that writes (`yt build`, a redirect, `tee`, `sed -i`), it says once: no output yet, write the first change now or split the task. It does not fire again, and a compaction clears it.
+
+The handoff's first line is now `changed so far: <files or none>`, so the lead sees a run that built nothing at a glance. Hook and numbers: `hooks/lib/agent-context.mjs` (`NO_OUTPUT_AT`).
+
 ## Measure
 
 ```

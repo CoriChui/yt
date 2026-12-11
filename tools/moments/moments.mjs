@@ -7,6 +7,7 @@
 // moment has an id and says where it is on disk: OBS files (approx where a file lost time) and casts
 // (exact). Writes moments/moments.json (ids kept across reruns) and moments/moments.md. moments/ is
 // untracked: it quotes transcripts. T is an ISO time or "HH:MM" today (default: today so far).
+// yt moments digest [--ids a,b]: one line per named moment (all when no ids), with its footage ranges, for helper agents.
 // --gaps adds a scratchpad Log row for each moment no footage covers, once per moment.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,6 +16,21 @@ import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
 import { mergeMoments } from './lib/ids.mjs';
 import { appendGaps, collectMoments } from './lib/sources.mjs';
 import { exitIfOff } from '../capture/lib/settings.mjs';
+
+const digestArgs = process.argv.slice(2);
+if (digestArgs[0] === 'digest') {
+  const ii = digestArgs.indexOf('--ids');
+  if (digestArgs.length > 1 && (ii !== 1 || !digestArgs[2] || digestArgs.length > 3)) { console.error('usage: yt moments digest [--ids a,b]'); process.exit(2); }
+  const root = resolveProjectRoot({ cwd: process.cwd(), env: process.env });
+  const file = root && join(root, 'moments', 'moments.json');
+  if (!file || !existsSync(file)) {
+    console.error('yt moments digest: no moments/moments.json here (run yt moments first)');
+    process.exit(1);
+  }
+  const { momentsDigest } = await import('./lib/digest.mjs');
+  console.log(momentsDigest(JSON.parse(readFileSync(file, 'utf8')), ii > 0 ? digestArgs[2].split(',').filter(Boolean) : null));
+  process.exit(0);
+}
 
 // a final video records nothing: the off line before any argument or OBS call
 exitIfOff();

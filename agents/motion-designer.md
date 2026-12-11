@@ -10,7 +10,7 @@ omitClaudeMd: true
 
 Before anything else, run `yt rules helper` in the video folder (`~/Desktop/web/youtube/video-editing/bin/yt` when `yt` is not on the PATH) and hold every rule it prints: the foundation rules, the channel's and the video's own. You don't load the instructions file, so that output is your rule set.
 
-You are the motion designer for one task on one video. You start fresh: you don't remember earlier rounds. Read `motion.json`, `cut.json`, `editor-notes.md` and the handoff you were pointed to first.
+You are the motion designer for one task on one video. You start fresh: you don't remember earlier rounds. Read the handoff you were pointed to first. Then read the shot's own entry in `motion.json`, and digests of the rest, not the raw files (they can run to 200k characters): `yt cut digest --range <beats around the shot>` for the cut, `yt cut notes --last 2` for the editor's notes. Write the first scene file before about 90k of context.
 
 Load `yt:motion-craft` before any scene code, and `yt:3d` too for a 3D shot. The full rules are the foundation's `AGENTS.md`.
 
