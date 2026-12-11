@@ -76,9 +76,36 @@ The clock is read every 5 frames and never goes backwards or jumps more than 5 g
 
 When the measured speed is more than 5% off the asked one, it says so in the output and in `warnings`. Calibrate again and film again.
 
+## 6. When the capture stops, and the end line
+
+A refilm once kept filming frozen frames after the game ended, then ffmpeg closed and the script died with EPIPE and no exit line. The capture now guards against that itself:
+
+- It stops after `--frozen` identical frames in a row (default 60, `endWatch.frozenFrames` in the game config), or when the game clock has not moved for `endWatch.stallReads` clock reads (default 80, so 400 frames). A stop after the replay's end is `game-end`, `frozen-after-end` or `stalled-after-end`. A stop before it is `early` and adds a warning.
+- If ffmpeg dies, writes stop and the capture ends with `encoder-died`. No EPIPE crash.
+- The last line is always `capture end: <ok|early|failed>, ended at game <s> s (frame <n>) by <reason>`. It is also in `aims-log.json` as `ended`. A failed run exits 1.
+- `--progress <file>` appends `HH:MM <out folder> <line>` for the start, the result and the end line, so one log follows many captures. This replaces the `echo ... >> progress.log` wrappers.
+
+For `yt job` (the sibling branch that guards long jobs): the end line comes from `endLine()` in `tools/capture/lib/guard.mjs`, and the capture slot is still taken with `acquireHeavySlot` in `game-replay.mjs`. A job wrapper can keep that line and the exit code as its own.
+
+## 7. Refilm, per-side, override and queue
+
+- A refilm with fixed aims is `--plan <aims.json>` (any plan file, made by hand or by `yt capture plan`), so there is no separate refilm script. Per-side cameras are `yt capture plan --side Red` and `--side Blue`, one `replay` for each with its own `--profile` and `--out`.
+- `--preload <file>[=name]` puts a file in the page's own storage (OPFS) before the game loads, then reloads. `--preload none=<name>` removes one. The Red Alert 2 rule rounds needed their custom rules file there, or the player refuses the replay. Which file belongs to which run is the video's call: pass it here. It can be given more than once.
+- `yt capture queue <log> --when "<text>" -- <replay args>` waits for a new line holding the text in a log (a match ended), waits until no other capture runs, then films. `--from-start` also counts lines already there. One command per capture; start several to film a series, they wait their turn.
+
+## 8. Is the subject in frame
+
+```
+yt capture verify <capture-dir> --events events.jsonl --box 24,12
+```
+
+Events are JSON lines: `{ "id": "dogs-ko", "t0": 465, "t1": 475, "rx": 77, "ry": 134 }`, or `"track": [{ "t": 465, "rx": 77, "ry": 134 }, ...]` for a subject that moves. The check samples every half game second of the window, finds where the camera was aimed (the last aim in `aims-log.json`), and counts the share of samples where the subject is inside the camera box. The box is half the view in the map's diamond axes (u = rx - ry, v = rx + ry); give it with `--box halfU,halfV` or as `"view": { "halfU": .., "halfV": .. }` in the game config with `--game`. Measure it once from a still. It writes `verify.json` (yes at 80% or more, no under 20%, partial between) and exits 1 when a moment is `no`. A window outside the filmed range is `no` and says "not filmed". It checks the aim, not the picture, so a camera that never arrived (a bad click) still shows as in frame.
+
+Not wired yet: `yt moments` reading `verify.json` to mark `subject: yes|no|partial`, and `yt build` warning on a beat that uses a `no` moment.
+
 ## Checks
 
-The tests are in `tools/capture/test/game-replay.test.mjs`: the config checks, the minimap formula, the clock reader on real crops at 1.5x and 3x, the speed math, and the plans against the ones the first Red Alert 2 footage was filmed with. The real browser run is skipped unless you name a profile and a replay:
+The guards (end watch, end line, dead encoder, preload, queue wait, verify) are tested in `tools/capture/test/guard.test.mjs`. The rest is in `tools/capture/test/game-replay.test.mjs`: the config checks, the minimap formula, the clock reader on real crops at 1.5x and 3x, the speed math, and the plans against the ones the first Red Alert 2 footage was filmed with. The real browser run is skipped unless you name a profile and a replay:
 
 ```
 YT_CAPTURE_SMOKE_PROFILE=<a copy of the profile> YT_CAPTURE_SMOKE_REPLAY=<match.rpl> YT_TEST_JOBS=6 taskpolicy -c utility npm test -- tools/capture/test/game-replay.test.mjs

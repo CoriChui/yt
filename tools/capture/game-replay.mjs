@@ -1,13 +1,18 @@
 // yt capture replay <game.json> --replay <file> --plan <aims.json> --out <dir> [--profile <dir>] [--dpr 3] [--speed <game s per video s>]
 //                   [--slow-from <game s>] [--slow-speed <game s per video s>] [--end <game s>] [--ts <k>] [--chrome <path>]
+//                   [--preload <file>[=name] | none=<name>]... [--frozen <frames>] [--progress <file>]
 //     films a game's replay headless with a camera that follows the plan: <out>/follow.mp4, aims-log.json, clock crops
 // yt capture calibrate <game.json> --replay <file> --out <dir> [--profile <dir>] [--dpr 3] [--speed 3.3] [--frames 300]
 //     a short run that reads the game clock and finds the page clock scale for the asked speed: <out>/calibration.json
+// yt capture queue <log> --when "<text>" [--from-start] [--poll 30] -- <yt capture replay args>
+//     waits for a line in a log (a match ending), then films, one capture at a time
+// yt capture verify <capture-dir> --events <events.jsonl> [--game <game.json>] [--box halfU,halfV]
+//     is each moment's subject inside the camera's frame: <capture-dir>/verify.json
 // yt capture plan <track.json> --side <name|both> [--hold 12] [--override t:rx,ry[:why]]... [--out <file>]
 //     the camera plan from a game track
 // Always headless, ffmpeg at utility priority. How-to: docs/how-to/capture-a-game-replay.md.
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
@@ -19,7 +24,9 @@ import { expandHome, loadConfig, resolveProjectRoot } from '../core/lib/project.
 import { loadTemplates, readClock } from './lib/clock-ocr.mjs'
 import { calibratedTs, clockTracker, firstTs, gamePerFrame, loadGame, minimapPoint, slowTs, speedOff } from './lib/game.mjs'
 import { decodePng } from './lib/png.mjs'
+import { endLine, endWatch, openEncoder, parsePreload, waitForLine } from './lib/guard.mjs'
 import { parseOverride, planBoth, planSide, trackProblems } from './lib/plan.mjs'
+import { parseEvents, summarize, verifyMoments } from './lib/verify.mjs'
 
 const TIMEWARP = readFileSync(new URL('./lib/timewarp.js', import.meta.url), 'utf8')
 const CAL = 'calibration.json'
@@ -114,7 +121,7 @@ function common(pos, opt, usage) {
 }
 
 /** Opens the game headless on its profile and loads the replay with the config's steps. */
-async function openGame({ cfg, replay, prof, dpr, chrome }) {
+async function openGame({ cfg, replay, prof, dpr, chrome, preload = [] }) {
   const executablePath = chrome ? abs(chrome) : headlessChromes()[0]
   if (!executablePath || !existsSync(executablePath)) fail('no headless Chrome on this Mac (yt doctor says how), or name one with --chrome')
   const puppeteer = createRequire(new URL('../motion/package.json', import.meta.url))('puppeteer-core')
@@ -140,6 +147,7 @@ async function openGame({ cfg, replay, prof, dpr, chrome }) {
       await sleep(load.retryWaitMs ?? 10000)
     }
   }
+  await preloadFiles(page, preload, cfg)
   const stem = basename(replay).replace(/\.[^.]+$/, '')
   const fill = (s) => s.replaceAll('{replayStem}', stem).replaceAll('{replayFile}', basename(replay))
   for (const s of load.steps) {
@@ -172,16 +180,30 @@ async function clickText(page, text, exact, timeout) {
   await page.mouse.click(x, y)
 }
 
-/** The ffmpeg that turns piped JPEG frames into an x264 mp4, at utility priority. */
+/** The ffmpeg that turns piped JPEG frames into an x264 mp4, at utility priority. If it dies, writes stop quietly and dead() says so. */
 function encoder(file, fps, crf = 16) {
   const [cmd, args] = heavyCmd('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-',
     '-c:v', 'libx264', '-preset', 'faster', '-crf', String(crf), '-pix_fmt', 'yuv420p', '-threads', String(FF_THREADS), file])
-  const ff = spawn(cmd, args, { stdio: ['pipe', 'inherit', 'inherit'] })
-  const done = new Promise((res, rej) => ff.on('close', (code) => (code === 0 ? res() : rej(new Error(`ffmpeg exited ${code} on ${file}`)))))
-  return {
-    async write(buf) { if (!ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once('drain', r)) },
-    end() { ff.stdin.end(); return done },
-  }
+  return openEncoder(() => spawn(cmd, args, { stdio: ['pipe', 'inherit', 'inherit'] }), file)
+}
+
+/** Puts files into the page's own storage (OPFS) before the game reads it, then reloads: an override file the game
+ * must find next to its own files (a custom rules file, say). file null removes the name. */
+async function preloadFiles(page, items, cfg) {
+  if (!items.length) return
+  const specs = items.map((i) => ({ name: i.name, text: i.file ? readFileSync(abs(i.file), 'utf8') : null }))
+  const names = await page.evaluate(async (list) => {
+    const root = await navigator.storage.getDirectory()
+    for (const { name, text } of list) {
+      if (text == null) { try { await root.removeEntry(name) } catch (e) { if (e.name !== 'NotFoundError') throw e } }
+      else { const fh = await root.getFileHandle(name, { create: true }); const w = await fh.createWritable(); await w.write(text); await w.close() }
+    }
+    const out = []
+    for await (const [n] of root.entries()) out.push(n)
+    return out
+  }, specs)
+  console.log(`preload: ${specs.map((x) => `${x.text == null ? 'removed' : 'wrote'} ${x.name}`).join(', ')} | storage: ${names.join(',')}`)
+  await page.reload({ waitUntil: 'load', timeout: cfg.load.timeoutMs ?? 60000 })
 }
 
 /** What both loops need from the page: the clock and a frame. */
@@ -278,8 +300,8 @@ export async function runCalibrate(args) {
 }
 
 export async function runReplay(args) {
-  const usage = 'usage: yt capture replay <game.json> --replay <file> --plan <aims.json> --out <dir> [--profile <dir>] [--dpr 3] [--speed <game s per video s>] [--slow-from <game s>] [--slow-speed <game s per video s>] [--end <game s>] [--ts <k>] [--chrome <path>]'
-  const { pos, opt, error } = parse(args, ['--replay', '--plan', '--out', '--profile', '--dpr', '--speed', '--slow-from', '--slow-speed', '--end', '--ts', '--chrome', '--crf'])
+  const usage = 'usage: yt capture replay <game.json> --replay <file> --plan <aims.json> --out <dir> [--profile <dir>] [--dpr 3] [--speed <game s per video s>] [--slow-from <game s>] [--slow-speed <game s per video s>] [--end <game s>] [--ts <k>] [--chrome <path>] [--preload <file>[=name] | none=<name>]... [--frozen <frames>] [--progress <file>]'
+  const { pos, opt, error } = parse(args, ['--replay', '--plan', '--out', '--profile', '--dpr', '--speed', '--slow-from', '--slow-speed', '--end', '--ts', '--chrome', '--crf', '--frozen', '--progress'], { many: ['--preload'] })
   if (error) fail(`${error}\n${usage}`, 2)
   if (!opt.plan) fail(usage, 2)
   const c = common(pos, opt, usage)
@@ -304,17 +326,26 @@ export async function runReplay(args) {
     if (now !== cal.alongside) notes.push(`calibrated with ${cal.alongside} other capture running and now ${now}: the speed will be off (two at once ran 15% faster in the first 4K run). Calibrate the same way you film.`)
   }
   for (const n of notes) console.log(`note: ${n}`)
+  let preload
+  try { preload = (opt.preload ?? []).map(parsePreload) } catch (e) { fail(e.message, 2) }
+  for (const p of preload) if (p.file && !existsSync(abs(p.file))) fail(`--preload: no file at ${abs(p.file)}`)
   refuseWhileRecording()
   mkdirSync(join(c.out, 'clock'), { recursive: true })
   const templates = loadTemplates(c.game.templates)
+  const label = basename(c.out)
+  const progress = opt.progress ? abs(opt.progress) : null
+  const say = (text) => {
+    console.log(text)
+    if (progress) { try { appendFileSync(progress, `${new Date().toTimeString().slice(0, 5)} ${label} ${text}\n`) } catch { /* a progress log that can't be written never stops a capture */ } }
+  }
+  say('start')
   const release = acquireHeavySlot('yt capture replay')
-  const { browser, page } = await openGame({ ...c, chrome: opt.chrome })
-  const f = filmer(page, c.cfg, templates)
   const every = c.cfg.clock.every ?? 5
   const maxJump = c.cfg.clock.maxJump ?? 5
   const pad = c.cfg.endPadFrames ?? 100
   const park = c.cfg.mousePark
   const sTs = slowTs(ts, c.speed, slowSpeed)
+  const watch = endWatch({ frozenFrames: Math.round(numOpt(opt, 'frozen', c.cfg.endWatch?.frozenFrames ?? 60)), stallReads: c.cfg.endWatch?.stallReads ?? 80 })
   const log = []
   const reads = []
   let frame = 0
@@ -323,19 +354,29 @@ export async function runReplay(args) {
   let slowStart = -1
   let end
   let ff
+  let browser
+  let f
+  let clk
+  let reason = 'game-end'
+  let failure = null
   const t0 = Date.now()
   try {
+    const opened = await openGame({ ...c, chrome: opt.chrome, preload })
+    browser = opened.browser
+    const { page } = opened
+    f = filmer(page, c.cfg, templates)
     const first = await f.clock()
     end = opt.end != null ? numOpt(opt, 'end') : await f.clock('total')
-    if (!end) fail('could not read the replay\'s total time from its clock: give --end <game s>')
-    const clk = clockTracker(Math.max(c.cfg.clock.start ?? 0, first ?? 0), maxJump)
+    if (!end) throw new Error('could not read the replay\'s total time from its clock: give --end <game s>')
+    clk = clockTracker(Math.max(c.cfg.clock.start ?? 0, first ?? 0), maxJump)
     const start = clk.now()
     const maxFrames = Math.ceil(((end - start) / Math.min(c.speed, slowSpeed)) * c.fps * 1.5) + pad + 500
     let next = 0
     while (next + 1 < plan.length && plan[next + 1].t <= clk.now()) next++
     ff = encoder(join(c.out, 'follow.mp4'), c.fps, opt.crf ?? 16)
     await f.setTs(ts)
-    console.log(`filming ${basename(c.replay)} at ${c.dpr}x: game ${start} to ${end} s, page clock ${ts.toFixed(4)}${slowFrom ? `, slow motion from ${slowFrom} s at ${sTs.toFixed(4)}` : ''}`)
+    say(`filming ${basename(c.replay)} at ${c.dpr}x: game ${start} to ${end} s, page clock ${ts.toFixed(4)}${slowFrom ? `, slow motion from ${slowFrom} s at ${sTs.toFixed(4)}` : ''}`)
+    let stop = null
     while (frame < maxFrames && (endFrame < 0 || frame < endFrame + pad)) {
       if (endFrame < 0 && clk.now() >= end - 1) endFrame = frame
       if (next < plan.length && plan[next].t <= clk.now()) {
@@ -350,16 +391,25 @@ export async function runReplay(args) {
         const v = await f.clock()
         if (clk.take(v)) reads.push({ frame, s: v })
         bad = clk.bad
+        stop = watch.clock(v)
       }
-      await ff.write(await f.frame())
+      const buf = await f.frame()
+      await ff.write(buf)
+      if (ff.dead()) { stop = 'encoder-died'; break }
       frame++
+      stop ??= watch.frame(buf)
+      if (stop) break
       if (frame % 1500 === 0) console.log(`frame ${frame}, game ${clk.now()} s, wall ${((Date.now() - t0) / 1000).toFixed(0)} s`)
     }
-    if (endFrame < 0) console.log(`warning: stopped at the frame guard (${maxFrames}) before game ${end} s`)
+    if (stop) { reason = endFrame >= 0 ? `${stop}-after-end` : stop; if (stop === 'encoder-died') throw new Error('ffmpeg died while filming') }
+    else if (endFrame < 0) { reason = 'frame-guard'; say(`warning: stopped at the frame guard (${maxFrames}) before game ${end} s`) }
+  } catch (e) {
+    failure = e
+    reason = 'error'
   } finally {
-    await ff?.end().catch((e) => console.error(e.message))
-    await f.saveClock(join(c.out, 'clock', `end-${frame}.png`)).catch(() => {})
-    await browser.close().catch(() => {})
+    try { await ff?.end() } catch (e) { if (!failure) { failure = e; reason = 'encoder-died' } else console.error(e.message) }
+    await f?.saveClock(join(c.out, 'clock', `end-${frame}.png`)).catch(() => {})
+    await browser?.close().catch(() => {})
     release?.()
   }
   const base = gamePerFrame(reads.filter((r) => slowStart < 0 || r.frame < slowStart))
@@ -370,11 +420,58 @@ export async function runReplay(args) {
   if (w1) warnings.push(w1)
   const w2 = measured.slowSpeed && speedOff(slowSpeed, measured.slowSpeed, WARN)
   if (w2) warnings.push(`slow motion ${w2}`)
+  const early = !failure && endFrame < 0 && reason !== 'frame-guard'
+  if (early) warnings.push(`stopped early by ${reason} at game ${clk?.now()} s, before the replay's end at ${end} s`)
+  const status = failure ? 'failed' : early || reason === 'frame-guard' ? 'early' : 'ok'
+  const ended = { status, reason, game: clk ? +clk.now().toFixed(1) : null, frame, ...(failure ? { error: failure.message.split('\n')[0] } : {}) }
   writeFileSync(join(c.out, 'aims-log.json'), `${JSON.stringify({
-    game: c.cfg.name, replay: basename(c.replay), plan: planFile, dpr: c.dpr, fps: c.fps, frames: frame, endFrame, endGame: end,
+    game: c.cfg.name, replay: basename(c.replay), plan: planFile, dpr: c.dpr, fps: c.fps, frames: frame, endFrame, endGame: end ?? null, ended,
     slowFrom, slowStartFrame: slowStart, speed: c.speed, slowSpeed, baseTs: +ts.toFixed(5), slowTs: +sTs.toFixed(5), measured,
     badClockReads: bad, goodClockReads: reads.length, warnings, aims: log,
   }, null, 1)}\n`)
-  console.log(`${join(c.out, 'follow.mp4')}: ${frame} frames (${(frame / c.fps).toFixed(1)} s), ${log.length} aims, played ${measured.speed ?? '?'} game s per video s${measured.slowSpeed ? `, slow ${measured.slowSpeed}` : ''}, ${bad} bad clock reads, wall ${((Date.now() - t0) / 1000).toFixed(0)} s`)
-  for (const w of warnings) if (!notes.includes(w)) console.log(`warning: ${w}`)
+  if (!failure) say(`${join(c.out, 'follow.mp4')}: ${frame} frames (${(frame / c.fps).toFixed(1)} s), ${log.length} aims, played ${measured.speed ?? '?'} game s per video s${measured.slowSpeed ? `, slow ${measured.slowSpeed}` : ''}, ${bad} bad clock reads, wall ${((Date.now() - t0) / 1000).toFixed(0)} s`)
+  for (const w of warnings) if (!notes.includes(w)) say(`warning: ${w}`)
+  // the end line is always last, whatever ended the run (hook point for yt job: it keeps this line and the exit code)
+  say(endLine(ended))
+  if (failure) { process.exitCode = 1; throw failure }
+}
+
+/** yt capture queue: wait for a line in a log, then film. */
+export async function runQueue(args) {
+  const usage = 'usage: yt capture queue <log> --when "<text>" [--from-start] [--poll 30] -- <yt capture replay args>'
+  const cut = args.indexOf('--')
+  if (cut < 0) fail(usage, 2)
+  const { pos, opt, error } = parse(args.slice(0, cut), ['--when', '--poll'], { bare: ['--from-start'] })
+  if (error) fail(`${error}\n${usage}`, 2)
+  if (pos.length !== 1 || !opt.when || cut === args.length - 1) fail(usage, 2)
+  const file = abs(pos[0])
+  const pollMs = numOpt(opt, 'poll', 30) * 1000
+  console.log(`queue: waiting for "${opt.when}" in ${file}`)
+  const got = await waitForLine(file, opt.when, { fromEnd: !opt['from-start'], pollMs }).catch((e) => fail(e.message))
+  console.log(`queue: line ${got.at}: ${got.line}`)
+  // one capture at a time: wait until no other capture runs (the heavy slot then covers the rest)
+  while (othersRunning() > 0) await sleep(pollMs)
+  await runReplay(args.slice(cut + 1))
+}
+
+/** yt capture verify: is each moment's subject inside the camera's frame. */
+export async function runVerify(args) {
+  const usage = 'usage: yt capture verify <capture-dir> --events <events.jsonl> [--game <game.json>] [--box halfU,halfV]'
+  const { pos, opt, error } = parse(args, ['--events', '--game', '--box'])
+  if (error) fail(`${error}\n${usage}`, 2)
+  if (pos.length !== 1 || !opt.events) fail(usage, 2)
+  const dir = abs(pos[0])
+  let log, events
+  try { log = JSON.parse(readFileSync(join(dir, 'aims-log.json'), 'utf8')) } catch (e) { fail(`no usable aims-log.json in ${dir}: ${e.message}`) }
+  try { events = parseEvents(readFileSync(abs(opt.events), 'utf8')) } catch (e) { fail(e.message) }
+  let box = null
+  if (opt.box) { const [halfU, halfV] = opt.box.split(',').map(Number); if (halfU > 0 && halfV > 0) box = { halfU, halfV } }
+  if (!box && opt.game) { const g = loadGame(abs(opt.game)); box = g.cfg?.view ?? null }
+  if (!box) fail('the camera box is not known: give --box halfU,halfV (half the view in map diamond units: u = rx - ry, v = rx + ry), or a game config with "view": { halfU, halfV }', 2)
+  const rows = verifyMoments(log, events, box)
+  writeFileSync(join(dir, 'verify.json'), `${JSON.stringify({ box, at: new Date().toISOString(), summary: summarize(rows), moments: rows }, null, 1)}\n`)
+  for (const r of rows) console.log(`${r.id.padEnd(24)} ${r.inFrame.padEnd(8)} ${String(Math.round(r.share * 100)).padStart(3)}%  game ${r.t0}-${r.t1}${r.note ? `  (${r.note})` : ''}`)
+  const sum = summarize(rows)
+  console.log(`${join(dir, 'verify.json')}: ${sum.yes} yes, ${sum.partial} partial, ${sum.no} no`)
+  if (sum.no) process.exitCode = 1
 }
