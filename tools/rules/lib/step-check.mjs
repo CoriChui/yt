@@ -39,8 +39,8 @@ function wantedIds(step, { root, rulesDir }) {
  * Where rules/<step>.json lives. The idea step is checked in the idea's own folder before the video folder exists, so a
  * video whose video.json names that idea (idea.report) reads it there when the video folder has none of its own.
  */
-export function rulesFile({ root, config, step }) {
-  const own = join(root, 'rules', `${step}.json`)
+export function rulesFile({ root, config, step, set = null }) {
+  const own = join(root, 'rules', `${step}${set ? `-${set}` : ''}.json`)
   const report = config?.idea?.report
   if (step !== 'idea' || existsSync(own) || typeof report !== 'string' || !report) return own
   const there = join(dirname(report), 'rules', 'idea.json')
@@ -52,14 +52,14 @@ export function rulesFile({ root, config, step }) {
  * files (a step with no options; a step with options goes by its judgment's stamp instead), a YouTuber rule failed, a waiver
  * without the owner's words, and the judgment's own problems. judgment: the judgmentStatus, or null for a step without options.
  */
-export function stepCheck({ root, config, step: name, rulesDir = RULES_DIR, foundationRoot }) {
+export function stepCheck({ root, config, step: name, rulesDir = RULES_DIR, foundationRoot, set = null, optionList = null }) {
   const { step, part } = splitStep(name)
   const problems = []
-  const judgment = judgmentStatus({ root, config, step: name, foundationRoot, rulesDir })
+  const judgment = judgmentStatus({ root, config, step: name, foundationRoot, rulesDir, set, optionList })
   const want = wantedIds(step, { root, rulesDir })
   if (want && want.ids.length) {
-    const file = rulesFile({ root, config, step })
-    if (!existsSync(file)) problems.push(`rules check missing for ${step}: run yt rules checklist ${step} and write rules/${step}.json`)
+    const file = rulesFile({ root, config, step, set })
+    if (!existsSync(file)) problems.push(`rules check missing for ${step}: run yt rules checklist ${step} and write rules/${step}${set ? `-${set}` : ''}.json`)
     else {
       let entries = null
       try { entries = JSON.parse(readFileSync(file, 'utf8')) } catch { /* below */ }

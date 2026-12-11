@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path'
 import { validate } from '../../core/lib/validate.mjs'
 import { GROUPS, RULES_DIR, groupOf, loadBank, resolveId } from './bank.mjs'
 import { setStamp, stepOptions } from './options.mjs'
+import { lineageOf, readWaivers, waiverOf } from './waivers.mjs'
 import { glanceStatus } from '../../packaging/lib/glance.mjs'
 
 const banks = new Map()
@@ -37,10 +38,12 @@ export function splitStep(name) {
   return { step, part: part && PARTS[step]?.[part] ? part : null, prefix: part ? PARTS[step]?.[part] ?? null : null }
 }
 
-export const judgmentFile = (root, step) => join(root, 'judge', `${splitStep(step).step}.json`)
-export const JUDGE_HOW = (name) => {
+/** judge/<step>.json, or judge/<step>-<set>.json for a set of options drafted outside the step's own files (yt rules judgment <step> --options). */
+export const judgmentFile = (root, step, set = null) => join(root, 'judge', `${splitStep(step).step}${set ? `-${set}` : ''}.json`)
+export const JUDGE_HOW = (name, set = null) => {
   const step = splitStep(name).step
-  return `the yt:judge agent for the ${step} step, then yt rules judgment ${step} --stamp`
+  const more = set ? ` --set ${set} --options <file>` : ''
+  return `the yt:judge agent for the ${step} step, then yt rules judgment ${step}${more} --stamp`
 }
 
 const arr = (v) => (Array.isArray(v) ? v : [])
@@ -99,17 +102,19 @@ export function firstGlanceProblems({ root, doc, glance, bank }) {
 }
 
 /** { doc, problems } of the judgment file; doc null when it is missing or broken. */
-export function readJudgment(root, step) {
-  const file = judgmentFile(root, step)
+export function readJudgment(root, step, set = null) {
+  const file = judgmentFile(root, step, set)
+  const rel = `judge/${step}${set ? `-${set}` : ''}.json`
   if (!existsSync(file)) return { doc: null, problems: [], missing: true }
   let doc
   try {
     doc = JSON.parse(readFileSync(file, 'utf8'))
   } catch (e) {
-    return { doc: null, problems: [`judge/${step}.json is not valid JSON (${e.message})`], missing: false }
+    return { doc: null, problems: [`${rel} is not valid JSON (${e.message})`], missing: false }
   }
-  const problems = validate('judgment', doc).map((p) => p.replace(/^judgment\.json/, `judge/${step}.json`))
-  if (!problems.length && doc.step !== step) problems.push(`judge/${step}.json is for the ${doc.step} step`)
+  const problems = validate('judgment', doc).map((p) => p.replace(/^judgment\.json/, rel))
+  if (!problems.length && doc.step !== step) problems.push(`${rel} is for the ${doc.step} step`)
+  if (!problems.length && set && doc.set && doc.set !== set) problems.push(`${rel} is for the set ${doc.set}`)
   return { doc: problems.length ? null : doc, problems, missing: false }
 }
 
@@ -118,20 +123,21 @@ export function readJudgment(root, step) {
  * stale (the options changed after judging, or it was never stamped) or fresh. problems: the lines to print; empty only when
  * none or fresh with nothing wrong. byId: the judgment's entry per option id. dropped: ids the judge dropped.
  */
-export function judgmentStatus({ root, config, step: name, foundationRoot, rulesDir = RULES_DIR }) {
+export function judgmentStatus({ root, config, step: name, foundationRoot, rulesDir = RULES_DIR, set = null, optionList = null }) {
   const { step, part, prefix } = splitStep(name)
-  const all = stepOptions(step, { root, config, foundationRoot })
+  const rel = `judge/${step}${set ? `-${set}` : ''}.json`
+  const all = optionList ?? stepOptions(step, { root, config, foundationRoot })
   const mine = (id) => !prefix || String(id).startsWith(prefix)
   const options = all === null ? null : all.filter((o) => mine(o.id))
   const base = { step, part, options: options ?? [], doc: null, byId: new Map(), dropped: new Set(), changed: [], unjudged: [], gone: [] }
   if (options === null || !options.length) return { ...base, state: 'none', problems: [] }
   // packaging: the glance comes before the judge; the titles part shows no pictures
-  const pictures = step === 'packaging' && part !== 'title'
-  const r = readJudgment(root, step)
+  const pictures = step === 'packaging' && part !== 'title' && !set
+  const r = readJudgment(root, step, set)
   if (r.missing) {
     const g = pictures ? packagingGlance(root) : null
     const first = g && g.state !== 'none' ? g.problems : []
-    return { ...base, state: 'missing', problems: [...first, `the ${step} options are not judged: ${JUDGE_HOW(step)}`], ...(first.length ? { how: `yt packaging glance, then ${JUDGE_HOW(step)}` } : {}) }
+    return { ...base, state: 'missing', problems: [...first, `the ${step}${set ? ` ${set}` : ''} options are not judged: ${JUDGE_HOW(step, set)}`], ...(first.length ? { how: `yt packaging glance, then ${JUDGE_HOW(step)}` } : {}) }
   }
   if (!r.doc) return { ...base, state: 'broken', problems: r.problems }
   const doc = r.doc
@@ -145,9 +151,9 @@ export function judgmentStatus({ root, config, step: name, foundationRoot, rules
   const out = { ...base, doc, byId, dropped, changed, unjudged, gone }
   const problems = []
   const what = () => [changed.length && `changed: ${list(changed)}`, unjudged.length && `not judged: ${list(unjudged)}`, gone.length && `no longer there: ${list(gone)}`].filter(Boolean).join('; ')
-  if (!doc.stamp || entries.some((o) => !o.of)) problems.push(`judge/${step}.json is not stamped: yt rules judgment ${step} --stamp`)
+  if (!doc.stamp || entries.some((o) => !o.of)) problems.push(`${rel} is not stamped: yt rules judgment ${step}${set ? ` --set ${set} --options <file>` : ''} --stamp`)
   else if (part ? changed.length || unjudged.length || gone.length : doc.stamp !== setStamp(options)) {
-    problems.push(`the ${step} options changed after judging (${what() || 'their order changed'}): ${JUDGE_HOW(step)}`)
+    problems.push(`the ${step} options changed after judging (${what() || 'their order changed'}): ${JUDGE_HOW(step, set)}`)
   }
   const glance = pictures ? packagingGlance(root) : null
   if (glance && glance.state !== 'none') {
@@ -156,12 +162,18 @@ export function judgmentStatus({ root, config, step: name, foundationRoot, rules
   }
   if (problems.length) return { ...out, state: 'stale', problems, ...(glance?.problems.length ? { how: `yt packaging glance, then ${JUDGE_HOW(step)}` } : {}) }
   const bank = bankOf(rulesDir)
+  const waivers = readWaivers(root)
+  const waived = new Map()
   if (glance) problems.push(...firstGlanceProblems({ root, doc, glance, bank }))
   for (const o of entries) {
     // fails hold the strict YouTuber rules only; a YouTuber note or an our-data rule there is a note in the wrong place
     const misplaced = arr(o.fails).filter((f) => groupOfId(bank, f.id) !== 'creator')
     if (misplaced.length) problems.push(`${o.id} lists ${misplaced.map((f) => `${f.id} (${GROUPS[groupOfId(bank, f.id)].title})`).join(', ')} under fails; only strict YouTuber rules go there, move ${misplaced.length > 1 ? 'them' : 'it'} to notes`)
-    const strict = arr(o.fails).filter((f) => groupOfId(bank, f.id) === 'creator')
+    const strictAll = arr(o.fails).filter((f) => groupOfId(bank, f.id) === 'creator')
+    const lineage = lineageOf(options, o.id)
+    const hits = strictAll.map((f) => [f.id, waiverOf(waivers, step, lineage, f.id)]).filter(([, w]) => w)
+    if (hits.length) waived.set(o.id, new Map(hits))
+    const strict = strictAll.filter((f) => !waived.get(o.id)?.has(f.id))
     // the owner's pick is never changed by the judge: its fail waits in rules/<step>.json for the owner's fix or waiver
     if (o.verdict !== 'dropped' && o.verdict !== 'picked' && strict.length) problems.push(`${o.id} fails a YouTuber rule (${strict.map((f) => f.id).join(', ')}) and is not dropped; drop it or rewrite it (or mark it picked when the owner already picked it)`)
   }
@@ -170,7 +182,7 @@ export function judgmentStatus({ root, config, step: name, foundationRoot, rules
     const bad = b.options.filter((id) => !ids.has(id) || dropped.has(id))
     if (bad.length) problems.push(`a best combination names ${list(bad)}, which ${bad.length > 1 ? 'are' : 'is'} not a kept option`)
   }
-  return { ...out, state: 'fresh', problems }
+  return { ...out, waived, state: 'fresh', problems }
 }
 
 /** A pick of option id on this status: a problem line, or null. */
@@ -190,6 +202,7 @@ export function scoreText(status, id) {
   if (e.verdict === 'dropped') parts.push(`dropped: ${arr(e.fails).map((f) => f.id).join(', ')}`)
   else if (e.verdict === 'rewritten') parts.push('rewritten')
   else if (e.verdict === 'picked') parts.push('picked, fails wait for the owner')
+  if (status.waived?.has(id)) parts.push(`waived: ${[...status.waived.get(id).keys()].join(', ')}`)
   if (arr(e.notes).length) parts.push(`notes: ${e.notes.map((n) => n.id).join(', ')}`)
   if (status.changed.includes(id)) parts.push('changed since judged')
   return `[${parts.join(', ')}]`
@@ -205,7 +218,10 @@ export function judgmentLines(status) {
     if (e?.why) out.push(`      ${e.why}`)
     if (e?.glance) out.push(`      first glance: ${e.glance.seen}; ${e.glance.feeling} (${e.glance.verdict})`)
     if (e?.rewrite) out.push(`      rewritten from: ${e.rewrite.from} (${e.rewrite.why})`)
-    for (const f of arr(e?.fails)) out.push(`      fails ${f.id}: ${f.why}`)
+    for (const f of arr(e?.fails)) {
+      const w = status.waived?.get(o.id)?.get(f.id)
+      out.push(`      fails ${f.id}: ${f.why}${w ? ` (waived on ${w.at} by "${w.quote}"${w.option !== o.id ? `, given on ${w.option}` : ''})` : ''}`)
+    }
     for (const n of arr(e?.notes)) out.push(`      note ${n.id}: ${n.why}`)
   }
   for (const b of arr(status.doc?.best)) out.push(`  best: ${b.options.join(' + ')}  [${b.score}/10]  ${b.why}`)
@@ -216,32 +232,34 @@ export function judgmentLines(status) {
  * Writes stamp and each option's of into judge/<step>.json from the options as they are now, and judge.at when empty.
  * Refuses (returns problems, writes nothing) when an option has no entry or an entry names no option.
  */
-export function stampJudgment({ root, config, step: name, foundationRoot, now = Date.now() }) {
+export function stampJudgment({ root, config, step: name, foundationRoot, now = Date.now(), set = null, optionList = null }) {
   const step = splitStep(name).step
-  const options = stepOptions(step, { root, config, foundationRoot })
+  const rel = `judge/${step}${set ? `-${set}` : ''}.json`
+  const options = optionList ?? stepOptions(step, { root, config, foundationRoot })
   if (options === null) return { problems: [`the ${step} step shows the owner no options; it has nothing to judge`] }
   if (!options.length) return { problems: [`the ${step} step has no options written yet`] }
-  const r = readJudgment(root, step)
-  if (r.missing) return { problems: [`no judge/${step}.json: the judge writes it first`] }
+  const r = readJudgment(root, step, set)
+  if (r.missing) return { problems: [`no ${rel}: the judge writes it first`] }
   if (!r.doc) return { problems: r.problems }
   const byId = new Map(r.doc.options.map((o) => [o.id, o]))
   const ids = new Set(options.map((o) => o.id))
   const problems = [
-    ...options.filter((o) => !byId.has(o.id)).map((o) => `${o.id} has no score in judge/${step}.json`),
-    ...[...byId.keys()].filter((id) => !ids.has(id)).map((id) => `judge/${step}.json scores ${id}, which is not an option (yt rules judgment ${step} lists them)`),
+    ...options.filter((o) => !byId.has(o.id)).map((o) => `${o.id} has no score in ${rel}`),
+    ...[...byId.keys()].filter((id) => !ids.has(id)).map((id) => `${rel} scores ${id}, which is not an option (yt rules judgment ${step}${set ? ` --set ${set} --options <file>` : ''} lists them)`),
   ]
   if (problems.length) return { problems }
   // packaging: thumbnails with images are judged on a fresh glance, and the judgment records which one
-  const glance = step === 'packaging' ? packagingGlance(root) : null
+  const glance = step === 'packaging' && !set ? packagingGlance(root) : null
   if (glance && glance.state !== 'none' && glance.problems.length) return { problems: glance.problems.map((p) => `not stamped: ${p}`) }
   const doc = {
     ...r.doc,
+    ...(set ? { set } : {}),
     ...(glance && glance.state === 'fresh' ? { glance: glance.stamp } : {}),
     stamp: setStamp(options),
     judge: { ...r.doc.judge, at: r.doc.judge.at || new Date(now).toISOString() },
     options: options.map((o) => ({ ...byId.get(o.id), of: o.of })),
   }
-  const file = judgmentFile(root, step)
+  const file = judgmentFile(root, step, set)
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(file, JSON.stringify(doc, null, 2) + '\n')
   return { problems: [], doc }

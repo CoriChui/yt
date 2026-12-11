@@ -10,3 +10,4 @@ hook/outliers/outliers.json
 hook/outliers/outliers.md
 build/
 voice/
+.history/

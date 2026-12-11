@@ -12,6 +12,11 @@
 // yt rules check <step> <file>                                              checks a rules/<step>.json against the schema and every id of the step's checklist, all three groups; exit 1 on any problem
 // yt rules judgment <step> [--stamp] [--json]                             the judge's scores for the step's options against the options as they are now (judge/<step>.json);
 //                                                                          --stamp writes the stamps after the judge wrote its scores. Exit 1 on any problem, the rules check's own included
+// yt rules judgment <step> --options <file.json> [--set <name>] [--stamp] [--json]
+//                                                                          the same for options drafted outside the step's own files (title drafts, say): the file is a list of
+//                                                                          { id, text, derivedFrom? }. Judged in judge/<step>-<set>.json (set: the file's name), rules in rules/<step>-<set>.json
+// yt rules waive <step> <option-id> <rule-id> --quote "<owner's words>"   record the owner's waiver of a strict fail; it holds for the option and the options derived from it
+// yt rules waivers [--remove <step> <option-id> <rule-id>]                list the waivers (or take one back)
 // yt rules raw-check <file.jsonl> [more files]                              problems in raw extraction files, one per line, then a per-concept summary; exit 1 on any problem
 // yt rules helper [--voice]                                                the rules a helper agent holds (it skips the instructions file): what the video's
 //                                                                          instructions file imports, without the lead's part of AGENTS.md; the voice file only with --voice
@@ -19,9 +24,10 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolveProjectRoot, loadConfig } from '../core/lib/project.mjs'
 import { judgmentLines, stampJudgment } from './lib/judgment.mjs'
-import { isStep } from './lib/options.mjs'
+import { isStep, readOptionsFile } from './lib/options.mjs'
+import { addWaiver, readWaivers, removeWaiver } from './lib/waivers.mjs'
 import { stepCheck } from './lib/step-check.mjs'
-import { join } from 'node:path'
+import { basename, extname, join } from 'node:path'
 import { FOUNDATION_ROOT, rtPaths } from '../core/lib/foundation.mjs'
 import { helperRules } from './lib/helper.mjs'
 import { RULES_DIR, loadBank, originOf, resolveId, tierOf } from './lib/bank.mjs'
@@ -33,7 +39,7 @@ import { validate } from '../core/lib/validate.mjs'
 import { lint, renderConcept, renderCreatorRules } from './lib/render.mjs'
 import { failSummary } from './lib/summary.mjs'
 
-const USAGE = 'usage: yt rules checklist <step> [--format f] [--batch k | --all] [--json] | yt rules show <id> [--short] | yt rules list <concept> [--all] | yt rules lint | yt rules render [--write] | yt rules cite-check [<concept>] [--raw <file.jsonl>] | yt rules check <step> <file> | yt rules summary <step> [<file>] | yt rules judgment <step> [--stamp] [--json] | yt rules raw-check <file.jsonl> [more] | yt rules helper [--voice]'
+const USAGE = 'usage: yt rules checklist <step> [--format f] [--batch k | --all] [--json] | yt rules show <id> [--short] | yt rules list <concept> [--all] | yt rules lint | yt rules render [--write] | yt rules cite-check [<concept>] [--raw <file.jsonl>] | yt rules check <step> <file> | yt rules summary <step> [<file>] | yt rules judgment <step> [--options <file> [--set <name>]] [--stamp] [--json] | yt rules waive <step> <option-id> <rule-id> --quote "<words>" | yt rules waivers [--remove <step> <option-id> <rule-id>] | yt rules raw-check <file.jsonl> [more] | yt rules helper [--voice]'
 
 function fail(msg, code = 1) {
   console.error(`yt rules: ${msg}`)
@@ -259,26 +265,66 @@ function cmdRawCheck(files) {
 function cmdJudgment(rulesDir, args) {
   const stamp = option(args, '--stamp', false)
   const json = option(args, '--json', false)
+  const optionsFile = option(args, '--options')
+  let set = option(args, '--set') ?? null
   const [step] = args
   if (!step || args.length > 1) fail(USAGE, 2)
   if (!isStep(step)) fail(`no step "${step}"`, 2)
+  if (set && !optionsFile) fail('--set needs --options <file>: the options live in that file', 2)
+  let optionList = null
+  if (optionsFile) {
+    const r = readOptionsFile(optionsFile)
+    if (r.problems.length) fail(r.problems.join('\n'))
+    optionList = r.options
+    set = (set ?? basename(optionsFile, extname(optionsFile))).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+    if (!set) fail('give the set a name with --set', 2)
+  }
+  const rel = `judge/${step}${set ? `-${set}` : ''}.json`
   // the idea step can run before video.json exists: the folder it runs in holds judge/idea.json
   const root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) ?? process.cwd()
   const { config } = existsSync(join(root, 'video.json')) ? loadConfig(root, { lenient: true, failSoft: true }) : { config: {} }
   if (stamp) {
-    const r = stampJudgment({ root, config, step })
+    const r = stampJudgment({ root, config, step, set, optionList })
     if (r.problems.length) fail(r.problems.join('\n'))
-    console.log(`stamped judge/${step}.json: ${r.doc.options.length} options, stamp ${r.doc.stamp}`)
+    console.log(`stamped ${rel}: ${r.doc.options.length} options, stamp ${r.doc.stamp}`)
   }
-  const { problems, judgment } = stepCheck({ root, config, step, rulesDir })
-  if (json) console.log(JSON.stringify({ step, state: judgment?.state ?? 'none', problems, options: judgment ? judgment.options.map((o) => ({ ...o, judged: judgment.byId.get(o.id) ?? null })) : [] }, null, 2))
+  const { problems, judgment } = stepCheck({ root, config, step, rulesDir, set, optionList })
+  if (json) console.log(JSON.stringify({ step, set, state: judgment?.state ?? 'none', problems, options: judgment ? judgment.options.map((o) => ({ ...o, judged: judgment.byId.get(o.id) ?? null })) : [] }, null, 2))
   else {
-    console.log(`yt rules judgment ${step}: ${judgment ? judgment.state : 'no options to judge'}${judgment?.doc ? ` (${judgment.doc.judge.model}, ${judgment.doc.judge.at})` : ''}`)
+    console.log(`yt rules judgment ${step}${set ? ` (${set})` : ''}: ${judgment ? judgment.state : 'no options to judge'}${judgment?.doc ? ` (${judgment.doc.judge.model}, ${judgment.doc.judge.at})` : ''}`)
     if (judgment) for (const l of judgmentLines(judgment)) console.log(l)
     for (const p of problems) console.log(`  problem: ${p}`)
     if (!problems.length) console.log('  passed')
   }
   if (problems.length) process.exit(1)
+}
+
+function cmdWaive(args) {
+  const quote = option(args, '--quote')
+  const [step, id, rule] = args
+  if (!step || !id || !rule || args.length > 3 || quote === undefined) fail('usage: yt rules waive <step> <option-id> <rule-id> --quote "<what the owner said>"', 2)
+  const root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) ?? process.cwd()
+  try {
+    const w = addWaiver(root, { step, option: id, rule, quote })
+    console.log(`waived ${w.rule} on ${w.step} ${w.option} (${w.at}): "${w.quote}"; it holds for the options derived from it`)
+  } catch (e) {
+    fail(e.message, 2)
+  }
+}
+
+function cmdWaivers(args) {
+  const i = args.indexOf('--remove')
+  const root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) ?? process.cwd()
+  if (i >= 0) {
+    const [step, option, rule] = args.slice(i + 1)
+    if (!step || !option || !rule) fail('usage: yt rules waivers --remove <step> <option-id> <rule-id>', 2)
+    if (!removeWaiver(root, { step, option, rule })) fail(`no waiver of ${rule} on ${step} ${option}`)
+    console.log(`took back the waiver of ${rule} on ${step} ${option}`)
+    return
+  }
+  const all = readWaivers(root).filter((w) => !args[0] || w.step === args[0])
+  if (!all.length) console.log('no waivers')
+  for (const w of all) console.log(`${w.step} ${w.option} ${w.rule}  ${w.at}  "${w.quote}"`)
 }
 
 const args = process.argv.slice(2)
@@ -296,6 +342,14 @@ if (sub === 'helper') {
   const file = root ? join(root, rtPaths().instructionsFileName) : null
   const instructions = file && existsSync(file) ? readFileSync(file, 'utf8') : null
   process.stdout.write(helperRules({ root: root ?? FOUNDATION_ROOT, instructions, foundationRoot: FOUNDATION_ROOT, voice: Boolean(voice) }))
+  process.exit(0)
+}
+if (sub === 'waive') {
+  cmdWaive(rest)
+  process.exit(0)
+}
+if (sub === 'waivers') {
+  cmdWaivers(rest)
   process.exit(0)
 }
 if (sub === 'judgment') {

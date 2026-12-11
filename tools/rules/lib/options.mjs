@@ -74,7 +74,7 @@ const STEPS = {
     files: (c) => [join(c.root, 'hook', 'candidates.json')],
     options: (c) => arr(json(join(c.root, 'hook', 'candidates.json'))?.candidates)
       .filter((x) => x && !x.skipped && x.id)
-      .map((x) => ({ id: String(x.id), label: `${x.family ? `${x.family}: ` : ''}${x.sentence}`, content: { sentence: x.sentence ?? null, family: x.family ?? null, facts: x.facts ?? [] } })),
+      .map((x) => ({ id: String(x.id), label: `${x.family ? `${x.family}: ` : ''}${x.sentence}`, derivedFrom: x.derivedFrom, content: { sentence: x.sentence ?? null, family: x.family ?? null, facts: x.facts ?? [] } })),
   },
   packaging: {
     files: (c) => [join(c.root, 'packaging', 'candidates.json'), join(c.root, 'packaging', 'upload.json')],
@@ -82,8 +82,8 @@ const STEPS = {
       const doc = json(join(c.root, 'packaging', 'candidates.json'))
       if (!doc) return []
       return [
-        ...arr(doc.titles).map((t, k) => ({ id: `title-${k + 1}`, label: t?.text, content: { text: t?.text ?? null, angle: t?.angle ?? null, facts: t?.facts ?? [] } })),
-        ...arr(doc.thumbnails).map((t, k) => ({ id: `thumbnail-${k + 1}`, label: `${t?.idea} (words: "${t?.words ?? ''}")`, content: { idea: t?.idea ?? null, moment: t?.moment ?? null, words: t?.words ?? null } })),
+        ...arr(doc.titles).map((t, k) => ({ id: `title-${k + 1}`, label: t?.text, derivedFrom: t?.derivedFrom, content: { text: t?.text ?? null, angle: t?.angle ?? null, facts: t?.facts ?? [] } })),
+        ...arr(doc.thumbnails).map((t, k) => ({ id: `thumbnail-${k + 1}`, label: `${t?.idea} (words: "${t?.words ?? ''}")`, derivedFrom: t?.derivedFrom, content: { idea: t?.idea ?? null, moment: t?.moment ?? null, words: t?.words ?? null } })),
       ]
     },
   },
@@ -166,3 +166,30 @@ export function stepOptions(step, args) {
 
 /** The hash of a whole option set: ids and their hashes, in file order. */
 export const setStamp = (options) => hashOf(options.map((o) => [o.id, o.of]))
+
+/**
+ * Options drafted outside the step's own files, from a JSON file: an array (or { options: [...] }) of
+ * { id, text | label, content?, derivedFrom? }. content is what the judge judged (default: everything but id, label,
+ * derivedFrom); derivedFrom names the option this one was made from, so an owner's waiver on it carries over.
+ * Returns { options: [{ id, label, derivedFrom?, of, content }], problems }. Never throws.
+ */
+export function readOptionsFile(file) {
+  const doc = json(file)
+  const list = Array.isArray(doc) ? doc : Array.isArray(doc?.options) ? doc.options : null
+  if (!list) return { options: [], problems: [`${file} is not a JSON list of options (an array, or { "options": [...] })`] }
+  const problems = []
+  const seen = new Set()
+  const options = []
+  for (const [k, o] of list.entries()) {
+    const id = typeof o?.id === 'string' ? o.id : ''
+    if (!id) { problems.push(`option ${k + 1} in ${file} has no id`); continue }
+    if (seen.has(id)) { problems.push(`${id} appears more than once in ${file}`); continue }
+    seen.add(id)
+    const { id: _i, label, derivedFrom, content, ...rest } = o
+    const body = content ?? rest
+    if (body === undefined || (typeof body === 'object' && !Object.keys(body).length)) { problems.push(`${id} has no text or content to judge`); continue }
+    const text = typeof o.text === 'string' ? o.text : null
+    options.push({ id, label: clip(label ?? text ?? id, 120), ...(derivedFrom ? { derivedFrom: String(derivedFrom) } : {}), of: hashOf(body), content: body })
+  }
+  return { options, problems }
+}

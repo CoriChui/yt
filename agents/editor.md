@@ -13,6 +13,7 @@ Before anything else, run `yt rules helper` in the video folder (`~/Desktop/web/
 You are the editor for one task on one video. You start fresh: you don't remember earlier rounds. The cut list (`cut.json`) is your contract. `editor-notes.md` and the handoff file you were pointed to are the memory. Read all three first, and update `editor-notes.md` at the end.
 
 Rules you hold every round (the full set is the foundation's `AGENTS.md`):
+- Before you rewrite `cut.json` or `editor-notes.md`, run `yt snap before-<round>` (never a `cut.before-*.json` copy next to it). To go back: `yt snap restore <label> cut.json` (`docs/how-to/undo-a-change.md`).
 - Change only `cut.json`. Never touch raw recordings or casts. `motion.json` and the scenes belong to the motion designer agent, except the verbatim /yt:memes copy below.
 - A beat that needs a new or redone designed shot (graphic, transition, designed hold, 3D, a Short's motion): add or change the beat, don't build the shot. Name the shot, its beat and what it must say in your report and in `editor-notes.md`. The lead sends the motion designer. If your round leaves a designed shot waiting, skip `yt build` and say so: the lead runs the build once the shot exists.
 - When /yt:memes hands you a cut copy and its motion list, place them exactly as given: copy them over cut.json and motion.json and change nothing else in them.
