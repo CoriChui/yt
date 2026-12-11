@@ -6,7 +6,7 @@ import { momentsDigest } from '../lib/digest.mjs'
 const moments = [
   { id: 'm-a', at: '2026-12-07T19:25:57Z', side: 'agent', kind: 'prompt', text: 'yes', where: [] },
   { id: 'm-b', at: 'run 1', side: 'match', kind: 'build', text: 'round 1 0:37: build: GAPOWR '.repeat(10), where: [
-    { type: 'follow4k', camera: 'claude', file: '/x/follow.mp4', videoS: 5.12, untilVideoS: 6.73, still: '/x/s.png', junk: 'z'.repeat(500) },
+    { type: 'follow4k', camera: 'red', file: '/x/follow.mp4', videoS: 5.12, untilVideoS: 6.73, still: '/x/s.png', junk: 'z'.repeat(500) },
     { type: 'replay', gameTime: '0:37' },
   ] },
   { id: 'm-c', at: 'x', side: 'obs', kind: 'marker', text: 'c', where: [] },
