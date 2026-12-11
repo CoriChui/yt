@@ -19,6 +19,7 @@ import { openList } from './render.mjs'
 import { shownTexts } from '../core/lib/reading.mjs'
 import { DEFAULT_QA } from '../roughcut/lib/qa-config.mjs'
 import { checkCameraMoves } from '../roughcut/lib/qa-camera-moves.mjs'
+import { checkMarksFootage } from '../roughcut/lib/qa-marks-footage.mjs'
 import { checkLossMarks } from '../roughcut/lib/qa-loss-marks.mjs'
 
 export { shownTexts }
@@ -56,7 +57,7 @@ export async function main(args) {
   const picked = list.shots.filter(s => !only || only.includes(s.name))
   const th = { ...DEFAULT_QA, ...(config.qa ?? {}) }
   const items = picked.map(shot => ({ beat: shot.beat ?? shot.name, shot }))
-  for (const f of [...checkCameraMoves(items, list.defaults ?? {}, th.cameraMoves), ...checkLossMarks(items, list.defaults ?? {}, th.lossMarks)]) {
+  for (const f of [...checkCameraMoves(items, list.defaults ?? {}, th.cameraMoves), ...checkLossMarks(items, list.defaults ?? {}, th.lossMarks), ...checkMarksFootage(items, list.defaults ?? {}, th.marksFootage, { root: path.dirname(path.resolve(args[0])) })]) {
     bad++
     console.log(`  ${f.rule}: ${f.evidence}`)
   }
