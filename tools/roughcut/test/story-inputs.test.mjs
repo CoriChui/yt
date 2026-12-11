@@ -1,4 +1,5 @@
 // analyzeCut: the one place the story numbers are assembled, shared by yt cut story and the storyboard page.
+import { resolvePace } from '../../core/lib/pace.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -46,7 +47,7 @@ test('analyzeCut equals analyzeStory called by hand', () => {
     const shownText = {}
     const readText = {}
     CUT.beats.forEach((b, i) => { shownText[i + 1] = `${shotText([], i + 1)} `; readText[i + 1] = beatReadText(b, i + 1, []) })
-    assert.deepEqual(out.result, analyzeStory(CUT, { ...config.story, starts, shownText, readText }))
+    assert.deepEqual(out.result, analyzeStory(CUT, { ...config.story, pace: resolvePace(config), starts, shownText, readText }))
     assert.deepEqual(out.starts, starts)
     assert.deepEqual(out.shots, [])
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
