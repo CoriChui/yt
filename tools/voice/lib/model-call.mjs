@@ -1,19 +1,73 @@
-// One the runtime's headless mode (`-p`) call on the owner's runtime login: no tools, no MCP, no settings, no session, run from an empty
-// folder so no instructions file is read. No API key anywhere. The binary is the runtime's binary, or YT_MODEL_BIN (the tests' fake).
+// The one place yt's model calls go. Two backends, in the order config `models.<step>` gives (a string or a list, see
+// tools/codex/lib/route.mjs): when one hits its usage limit the step goes on with the next.
+// - default: one call of the runtime's headless mode (`-p`) on the owner's runtime login: no tools, no MCP, no settings, no
+//   session, run from an empty folder so no instructions file is read. The binary is the runtime's, or YT_MODEL_BIN (the tests' fake).
+// - codex: one locked-down `codex exec` on the owner's ChatGPT login (tools/codex/lib/codex.mjs): read-only, no tools,
+//   config `codex.model` and `codex.effort`.
+// A usage limit throws a LimitError with the reset time when the refusal names one. No API key anywhere.
 import { spawn } from 'node:child_process'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { runtimeName } from '../../core/lib/foundation.mjs'
+import { codexAsk } from '../../codex/lib/codex.mjs'
+import { LIMIT_RE, LimitError, STEPS, activeBackend, resetFrom, withFallback } from '../../codex/lib/route.mjs'
+
+export { STEPS }
 
 export const DEFAULT_TIMEOUT_MS = 15 * 60 * 1000
 
 /** The arguments of one call. The prompt for the user turn goes on stdin. */
 export const modelArgs = ({ model, effort, system }) => ['-p', '--model', model, '--effort', effort, '--system-prompt', system, '--tools', '', '--strict-mcp-config', '--setting-sources', '', '--no-session-persistence', '--output-format', 'json']
 
+/**
+ * The backend a step would use now: the first in its order that is not out, as { backend: 'default' } or
+ * { backend: 'codex', model, effort }. Missing means default, so nothing changes until a step is set.
+ */
+export function backendFor(config, step) {
+  const { out: _out, ...spec } = activeBackend(config, step) ?? { backend: 'default' }
+  return spec
+}
+
+/** A usage limit from the runtime login. */
+export class RuntimeLimitError extends LimitError {
+  constructor(msg) {
+    super('default', `the default backend hit its usage limit: ${String(msg).slice(0, 200)}`, resetFrom(msg))
+    this.name = 'RuntimeLimitError'
+  }
+}
+
+/**
+ * One call for a step, through its order: tries the first backend that is not out and moves to the next on a usage limit,
+ * with one line to `say`. Resolves { text, model, backend }. Throws AllOutError when every backend is out.
+ */
+export async function modelCallStep({ config, step, root = null, say, ...o }) {
+  const r = await withFallback({
+    config, step, root, say,
+    run: (spec) => modelCallFull({ ...o, backend: spec.backend, codexModel: spec.model ?? null, codexEffort: spec.effort ?? null }),
+  })
+  return { ...r.result, backend: r.backend.backend }
+}
+
+/**
+ * Like modelCall, but resolves { text, model }: model is the one that answered (for an output file's model field).
+ * backend 'codex' sends the call to Codex with codexModel and codexEffort (null: Codex's own default); `model` and `bin` are then unused.
+ */
+export async function modelCallFull({ backend = 'default', codexModel = null, codexEffort = null, timeoutMs = DEFAULT_TIMEOUT_MS, ...o }) {
+  if (backend === 'codex') {
+    const r = await codexAsk({ system: o.system, user: o.user, model: codexModel, effort: codexEffort ?? o.effort ?? null, timeoutMs })
+    return { text: r.text, model: r.model }
+  }
+  return { text: await runtimeCall({ ...o, timeoutMs }), model: o.model }
+}
+
 /** Sends `user` and returns the model's text. Throws one clear line on an error reply, a bad reply, a timeout or a missing binary. */
-export function modelCall({ model, effort = 'medium', system, user, bin = process.env.YT_MODEL_BIN || runtimeName(), timeoutMs = DEFAULT_TIMEOUT_MS }) {
+export async function modelCall(o) {
+  return (await modelCallFull(o)).text
+}
+
+function runtimeCall({ model, effort = 'medium', system, user, bin = process.env.YT_MODEL_BIN || runtimeName(), timeoutMs = DEFAULT_TIMEOUT_MS }) {
   return new Promise((resolve, reject) => {
     const cwd = mkdtempSync(join(tmpdir(), 'yt-model-'))
     const p = spawn(bin, modelArgs({ model, effort, system }), { cwd, detached: true, stdio: ['pipe', 'pipe', 'pipe'] })
@@ -39,9 +93,10 @@ export function modelCall({ model, effort = 'medium', system, user, bin = proces
       try {
         d = JSON.parse(out)
       } catch {
-        return reject(new Error(`the model call exited ${code}: ${(err || out).slice(0, 200)}`))
+        const msg = err || out
+        return reject(LIMIT_RE.test(msg) ? new RuntimeLimitError(msg.trim()) : new Error(`the model call exited ${code}: ${msg.slice(0, 200)}`))
       }
-      if (d.is_error) return reject(new Error(`model call: ${String(d.result).slice(0, 200)}`))
+      if (d.is_error) return reject(LIMIT_RE.test(String(d.result)) ? new RuntimeLimitError(d.result) : new Error(`model call: ${String(d.result).slice(0, 200)}`))
       resolve(String(d.result ?? '').trim())
     })
     p.stdin.on('error', () => {})

@@ -87,7 +87,7 @@ test('a model error, a missing draft, missing facts and bad flags are one clear 
   const f = folder()
   const r = spawnSync(process.execPath, [VOICE, 'factcheck'], { cwd: f.root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '', YT_MODEL_BIN: FAKE, FAKE_DIR: f.fake, FAKE_ERROR: '1' } })
   assert.equal(r.status, 1)
-  assert.match(r.stderr, /yt voice: model call: rate limited/)
+  assert.match(r.stderr, /yt voice: model call: the model failed/)
   assert.match(f.run('factcheck', 'nope.json').err, /no voice draft at .*nope\.json/)
   assert.match(f.run('factcheck', '--bad').err, /usage: yt voice factcheck/)
   fs.unlinkSync(path.join(f.root, 'voice-facts.json'))
