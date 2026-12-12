@@ -33,6 +33,7 @@ export const TOOLS = {
   init: 'init/init.mjs',
   instagram: 'instagram/instagram.mjs',
   job: 'job/job.mjs',
+  judge: 'judge/judge.mjs',
   meme: 'meme/meme.mjs',
   models: 'codex/models.mjs',
   moment: 'capture/moment.mjs',

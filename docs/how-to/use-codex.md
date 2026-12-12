@@ -25,6 +25,7 @@ When a backend hits its usage limit, the step goes on with the next one in its o
 
 - `yt models` shows each step's order, the backend it used last in this video, and any backend that is out until its reset time.
 - `yt models use codex` puts Codex first and the default second for every step. `yt models use default` is the other way round. `yt models use auto` puts Codex first for the judge-type steps (judge, spoken judge, critic, beat checker, age panel) and the default first for the fact check. It writes the `models` block in `video.json`.
+- `yt models use balance` sends each call to the plan that is furthest behind on its week. See `docs/how-to/balance-usage.md`.
 - `yt models out default --until 18:00` marks a backend out by hand, say when the lead session itself hit its limit. Without `--until` it is out for 30 minutes. `yt models back codex` clears the mark.
 - `yt codex route` is the same list. `yt codex route judge` prints the backend the step uses now (`codex` or `default`), skipping one that is out, or exits 3 when all are out.
 

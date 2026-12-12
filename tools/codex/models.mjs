@@ -9,16 +9,27 @@
 //   Marks a backend out by hand (say, the lead session hit its limit), until that time or for 30 minutes.
 // yt models back <codex|default>
 //   Clears an out mark, so the next call tries that backend again.
-// See docs/how-to/use-codex.md.
+// yt models use balance
+//   Every step is "balance": each call goes to the backend whose weekly plan is furthest behind (see yt models status).
+// yt models status [--scan]
+//   Per plan: used%, elapsed%, pace, where each number came from, and the backend balance would pick now. --scan reads the
+//   default-runtime transcripts (slow the first time) to refresh the estimate.
+// yt models budget default <tokens> [--resets <time>]
+//   The weekly token budget the estimate counts against, and when the weekly window resets (HH:MM or a date and time).
+// yt models record-default
+//   Reads one statusline input on stdin and saves its rate_limits. A statusline script runs it each refresh.
+// See docs/how-to/use-codex.md and docs/how-to/balance-usage.md.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { validate } from '../core/lib/validate.mjs'
-import { STEPS, clearOut, clock, lastUsed, markOut, orderForMode, outNow, routeOf } from './lib/route.mjs'
+import { STEPS, balancePick, clearOut, clock, lastUsed, markOut, orderForMode, outNow, routeOf, usesBalance } from './lib/route.mjs'
+import { readStdinSync } from './lib/stdin.mjs'
+import { WEEK_MS, forgetUsage, readUsage, recordDefault, scanDefaultTokens, setBudget, tokensBetween } from './lib/usage.mjs'
 
-const USAGE = 'usage: yt models\n       yt models use codex|default|auto\n       yt models out <codex|default> [--until <time>]\n       yt models back <codex|default>'
+const USAGE = 'usage: yt models\n       yt models use codex|default|auto|balance\n       yt models status [--scan]\n       yt models budget default <tokens> [--resets <time>]\n       yt models record-default   (statusline JSON on stdin)\n       yt models out <codex|default> [--until <time>]\n       yt models back <codex|default>'
 const BACKENDS = ['codex', 'default']
 
 class Usage extends Error {}
@@ -43,9 +54,38 @@ export function show({ root, config, out = console.log }) {
     const lastText = last ? `, last ${last.backend}${last.model ? ` (${last.model})` : ''} at ${clock(last.at)}` : ''
     out(`${s}: ${order.map((x) => `${name(x)}${x.out ? ' [out]' : ''}`).join(' > ')}${lastText}`)
   }
+  if (steps.some((s) => usesBalance(config, s))) {
+    const pick = balancePick(config, steps.find((s) => usesBalance(config, s)))
+    out(`balance: ${pick.order.map((b) => (b === 'codex' ? 'codex' : 'default')).join(' > ')} (${pick.why}). yt models status has the numbers.`)
+  }
   for (const b of BACKENDS) {
     const o = outNow(b)
     if (o) out(`${b} is out of its limit until ${clock(o.until)}${o.known ? '' : ' (no reset time given, a guess)'}`)
+  }
+}
+
+const pct = (x) => `${x.toFixed(1)}%`
+const NAME = { codex: 'codex', default: 'default' }
+
+/** The lines yt models status prints. */
+export function status({ config = {}, out = console.log, scan = false, now = new Date(), usage = null } = {}) {
+  if (scan) {
+    const cache = scanDefaultTokens({ now })
+    out(`default transcripts: ${tokensBetween(cache, now.getTime() - WEEK_MS, now.getTime() + 3_600_000)} tokens in the last 7 days (input, output and cache writes), the number to calibrate a budget against`)
+  }
+  const u = usage ?? readUsage({ now })
+  for (const k of ['default', 'codex']) {
+    const r = u[k]
+    if (r.missing) {
+      out(`${NAME[k]}: no reading. ${r.missing}`)
+      continue
+    }
+    out(`${NAME[k]}: ${pct(r.used)} used, ${pct(r.elapsed * 100)} of the week gone, pace ${r.pace.toFixed(2)}, resets ${clock(new Date(r.resetsMs).toISOString())}${r.rolled ? ' (the window rolled since the reading, counted as 0%)' : ''}`)
+    out(`  source: ${r.source}${r.asOf ? `, as of ${clock(r.asOf)}` : ''}`)
+  }
+  for (const step of ['judge', 'factcheck']) {
+    const p = balancePick(config, step, { now, usage: u })
+    out(`balance would pick for ${step}: ${p.order.map((b) => (b === 'codex' ? 'codex' : 'default')).join(' > ')} (${p.why})`)
   }
 }
 
@@ -91,6 +131,22 @@ export function main(argv, { cwd = process.cwd(), out = console.log } = {}) {
     use(root, rest[0])
     out(`wrote models for every step in video.json (${rest[0]})`)
     return show({ root, config: project(cwd).config, out })
+  }
+  if (sub === 'status') return status({ config, out, scan: rest.includes('--scan') })
+  if (sub === 'record-default') {
+    const snap = recordDefault(readStdinSync())
+    forgetUsage()
+    return
+  }
+  if (sub === 'budget') {
+    if (rest[0] !== 'default') throw new Usage(USAGE)
+    const tokens = rest[1] && !rest[1].startsWith('--') ? Number(rest[1]) : undefined
+    if (tokens !== undefined && !(tokens > 0)) throw new Usage('give the weekly token budget as a number')
+    const i = rest.indexOf('--resets')
+    const resetsAt = i > 0 ? untilOf(rest[i + 1]) : undefined
+    if (tokens === undefined && resetsAt === undefined) throw new Usage(USAGE)
+    setBudget('default', { tokens, resetsAt })
+    return out(`default budget saved${tokens ? `: ${tokens} tokens a week` : ''}${resetsAt ? `, weekly reset ${clock(resetsAt)}` : ''}`)
   }
   if (sub === 'out' || sub === 'back') {
     const b = rest[0]

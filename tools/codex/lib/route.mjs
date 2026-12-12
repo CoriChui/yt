@@ -4,9 +4,8 @@
 // (a small state file), prints one line and goes on with the next. Other errors don't fall back. When every backend
 // is out it throws AllOutError (exit 3) with the reset time when known.
 // The state file is ~/.local/share/yt/models-state.json, or YT_MODELS_STATE. It also keeps which backend each step used last.
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { homedir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { readState, statePath, updateState } from './state.mjs'
+import { pickBalance, usageNow } from './usage.mjs'
 
 /** The exit code for a usage limit, for yt codex and every step that falls back. */
 export const LIMIT_EXIT = 3
@@ -68,14 +67,31 @@ export function specOf(config, v) {
 }
 
 /** The order of one step as specs. Missing means ["default"], so nothing changes until a step is set. */
-export function orderFor(config, step) {
+export function orderFor(config, step, { now = new Date(), file = statePath(), usage = null } = {}) {
   const v = config?.models?.[step]
   const list = Array.isArray(v) ? v : typeof v === 'string' ? [v] : []
-  const specs = list.map((x) => specOf(config, x))
+  const specs = list.flatMap((x) => (x === 'balance' ? balanceSpecs(config, step, { now, file, usage }) : [specOf(config, x)]))
   const seen = new Set()
   const out = specs.filter((s) => !seen.has(s.backend) && seen.add(s.backend))
   return out.length ? out : [{ backend: 'default' }]
 }
+
+/** True when a step's order has the balance entry. */
+export const usesBalance = (config, step) => {
+  const v = config?.models?.[step]
+  return Array.isArray(v) ? v.includes('balance') : v === 'balance'
+}
+
+/** The order of fallback `balance` keeps on a tie: Codex first for the judge-type steps, default first for the rest. */
+export const tieOrder = (step) => (JUDGE_STEPS.includes(step) ? ['codex', 'default'] : ['default', 'codex'])
+
+/** The pick `balance` makes for a step now: { order, why, paces } (see usage.mjs). */
+export function balancePick(config, step, { now = new Date(), file = statePath(), usage = null } = {}) {
+  const out = ['codex', 'default'].filter((b) => outNow(b, { now, file }))
+  return pickBalance({ usage: usage ?? usageNow({ now, file }), tie: tieOrder(step), out })
+}
+
+const balanceSpecs = (config, step, opts) => balancePick(config, step, opts).order.map((b) => specOf(config, b === 'codex' ? 'codex' : 'default'))
 
 /** The models block `yt models use <mode>` writes: one order per step. */
 export function orderForMode(mode, steps = Object.keys(STEPS)) {
@@ -84,35 +100,14 @@ export function orderForMode(mode, steps = Object.keys(STEPS)) {
   if (mode === 'codex') return Object.fromEntries(steps.map((s) => [s, codexFirst]))
   if (mode === 'default') return Object.fromEntries(steps.map((s) => [s, defaultFirst]))
   if (mode === 'auto') return Object.fromEntries(steps.map((s) => [s, JUDGE_STEPS.includes(s) ? codexFirst : defaultFirst]))
-  throw new Error(`no mode ${mode}: use codex, default or auto`)
+  if (mode === 'balance') return Object.fromEntries(steps.map((s) => [s, 'balance']))
+  throw new Error(`no mode ${mode}: use codex, default, auto or balance`)
 }
 
 // ---- the state file ----
 
-export const statePath = (env = process.env) => env.YT_MODELS_STATE || join(homedir(), '.local', 'share', 'yt', 'models-state.json')
-
-export function readState(file = statePath()) {
-  try {
-    const s = JSON.parse(readFileSync(file, 'utf8'))
-    return { out: s.out ?? {}, last: s.last ?? {} }
-  } catch {
-    return { out: {}, last: {} }
-  }
-}
-
-function writeState(s, file = statePath()) {
-  mkdirSync(dirname(file), { recursive: true })
-  const tmp = `${file}.${process.pid}.tmp`
-  writeFileSync(tmp, `${JSON.stringify(s, null, 2)}\n`)
-  renameSync(tmp, file)
-}
-
-const update = (fn, file = statePath()) => {
-  const s = readState(file)
-  fn(s)
-  writeState(s, file)
-  return s
-}
+export { readState, statePath, updateState }
+const update = updateState
 
 /** The out record of a backend while it is still out at `now`, else null. */
 export function outNow(backend, { now = new Date(), file = statePath() } = {}) {
@@ -139,8 +134,8 @@ export function noteUsed(root, step, backend, model = null, { now = new Date(), 
 export const lastUsed = (root, step, { file = statePath() } = {}) => readState(file).last[`${root ?? '-'}|${step}`] ?? null
 
 /** The order of a step with the backends that are out now marked: [{ ...spec, out }]. */
-export function routeOf(config, step, { now = new Date(), file = statePath() } = {}) {
-  return orderFor(config, step).map((s) => ({ ...s, out: outNow(s.backend, { now, file }) }))
+export function routeOf(config, step, { now = new Date(), file = statePath(), usage = null } = {}) {
+  return orderFor(config, step, { now, file, usage }).map((s) => ({ ...s, out: outNow(s.backend, { now, file }) }))
 }
 
 /** The first backend of a step that is not out now, or null when all are. */
