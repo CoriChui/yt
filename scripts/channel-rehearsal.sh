@@ -98,9 +98,8 @@ JS_FILE="$SCRATCH/rehearsal-helper.mjs"
 cat > "$JS_FILE" <<'JSEOF'
 import { DatabaseSync } from 'node:sqlite'
 import { createHash } from 'node:crypto'
-import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
 
 const [mode, ...args] = process.argv.slice(2)
 
@@ -148,12 +147,15 @@ if (mode === 'env') {
   }
   const dbFile = join(dataBase, 'scout.db')
   if (existsSync(dbFile)) {
-    const db = new DatabaseSync(`${pathToFileURL(dbFile).href}?immutable=1`, { readOnly: true })
+    // plain path: Node 22.14 cannot open a file: URL string; drop the -wal/-shm a read-only open leaves behind
+    const made = ['-wal', '-shm'].map((x) => dbFile + x).filter((f) => !existsSync(f))
+    const db = new DatabaseSync(dbFile, { readOnly: true })
     result.integrity = db.prepare('PRAGMA integrity_check').all().map((r) => r.integrity_check).join('; ')
     for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all()) {
       try { result.tables[name] = db.prepare(`SELECT count(*) AS n FROM "${name.replaceAll('"', '""')}"`).get().n } catch (e) { result.tables[name] = `error: ${e.message}` }
     }
     db.close()
+    for (const f of made) rmSync(f, { force: true })
   }
   writeFileSync(out, JSON.stringify(result, null, 2) + '\n')
   console.log(`-- ${which}`)
