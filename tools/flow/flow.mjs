@@ -63,7 +63,7 @@ export function main(argv, { cwd = process.cwd(), env = process.env, log = conso
     if (sub) log(JSON.stringify({ on: true, root, paused: state.paused, spent: totals, over, boundary: boundary?.id ?? null, next: nextStep(stages), beats, stages }, null, 2))
     else {
       log(flowText(stages, { baseline, paused: state.paused, over, boundary, max: 6000 }))
-      for (const w of rulesWarnings({ root, stages, rulesDir })) log(w)
+      for (const w of rulesWarnings({ root, config, stages, rulesDir })) log(w)
       log(`spent by the flow: ${units(totals.between)} of ${units(flow.cap.between)} since the owner's last message, ${units(totals.video)} of ${units(flow.cap.video)} on this video`)
     }
     return 0

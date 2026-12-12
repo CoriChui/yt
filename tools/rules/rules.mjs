@@ -30,6 +30,7 @@ import { resolveProjectRoot, loadConfig } from '../core/lib/project.mjs'
 import { judgmentLines, stampJudgment } from './lib/judgment.mjs'
 import { isStep, readOptionsFile } from './lib/options.mjs'
 import { addWaiver, readWaivers, removeWaiver } from './lib/waivers.mjs'
+import { effectiveVerdicts } from './lib/verdicts.mjs'
 import { stepCheck } from './lib/step-check.mjs'
 import { basename, extname, join } from 'node:path'
 import { FOUNDATION_ROOT, rtPaths } from '../core/lib/foundation.mjs'
@@ -219,12 +220,19 @@ function cmdCheck(bank, args) {
   }
   for (const p of problems) console.log(p)
   if (problems.length) process.exit(1)
+  entries = reportVerdicts(bank, step, entries)
   console.log(`${file} covers the ${step} checklist (${counts})`)
   const n = { pass: 0, fail: 0, na: 0, waived: 0 }
   for (const e of entries) if (e.verdict in n) n[e.verdict]++
   console.log(`${n.pass} pass, ${n.fail} fail, ${n.na} na${n.waived ? `, ${n.waived} waived` : ''}`)
   if (entries.length && n.na > entries.length / 3) console.log(`warning: ${n.na} of ${entries.length} entries are na, more than a third; check they really do not apply`)
   console.log(failSummary(bank, step, entries))
+}
+
+function reportVerdicts(bank, step, entries) {
+  const root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) ?? process.cwd()
+  const { config } = existsSync(join(root, 'video.json')) ? loadConfig(root, { lenient: true, failSoft: true }) : { config: {} }
+  return effectiveVerdicts(bank, entries, { root, config, step })
 }
 
 function cmdSummary(bank, args) {
@@ -238,7 +246,7 @@ function cmdSummary(bank, args) {
   }
   const problems = validate('rules-check', entries)
   if (problems.length) fail(`${file}: ${problems.join('; ')}`)
-  console.log(failSummary(bank, step, entries))
+  console.log(failSummary(bank, step, reportVerdicts(bank, step, entries)))
 }
 
 function cmdRawCheck(files) {

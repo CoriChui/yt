@@ -201,7 +201,7 @@ export function scoreText(status, id) {
   const parts = [`${e.score}/10`]
   if (e.verdict === 'dropped') parts.push(`dropped: ${arr(e.fails).map((f) => f.id).join(', ')}`)
   else if (e.verdict === 'rewritten') parts.push('rewritten')
-  else if (e.verdict === 'picked') parts.push('picked, fails wait for the owner')
+  else if (e.verdict === 'picked') parts.push(arr(e.fails).some((f) => !status.waived?.get(id)?.has(f.id)) ? 'picked, fails wait for the owner' : 'picked')
   if (status.waived?.has(id)) parts.push(`waived: ${[...status.waived.get(id).keys()].join(', ')}`)
   if (arr(e.notes).length) parts.push(`notes: ${e.notes.map((n) => n.id).join(', ')}`)
   if (status.changed.includes(id)) parts.push('changed since judged')
