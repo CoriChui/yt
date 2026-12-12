@@ -1,7 +1,7 @@
 // Weekly plan usage of the two backends, and the pick rule for `balance`.
 // Each plan has its own weekly window. pace = used share / elapsed share of that window. 1.0 means on pace to end the
-// week at 100%, 0.5 means half as fast. `balance` sends a call to the backend with the lower pace, so both plans end the
-// week at about the same percent.
+// week at 100%, 0.5 means half as fast. What a plan has left at its reset is lost, so `balance` sends a call to the plan
+// with more headroom per hour: (100 - used%) / hours to its reset. Pace is still shown, but it does not pick.
 //
 // Sources, best first (the status output names the one used for each number):
 //   codex   the newest rate_limits block in ~/.codex/sessions/**/rollout-*.jsonl (written by the Codex CLI itself).
@@ -19,8 +19,10 @@ import { codexHome, newestLimits } from './rollouts.mjs'
 import { readState, statePath, updateState } from './state.mjs'
 
 export const WEEK_MS = 7 * 86_400_000
-/** Two paces closer than this are a tie. */
-export const TIE = 0.05
+/** Two headroom values closer than this share of the larger one are a tie. */
+export const TIE = 0.1
+/** Hours to a reset are never taken below this, so a plan seconds from its reset does not give an infinite number. */
+export const MIN_HOURS = 1
 /** Elapsed share is never taken below this, so the first hours of a window do not give wild paces. */
 export const MIN_ELAPSED = 0.02
 /** A statusline snapshot older than this is replaced by the estimate when one exists. */
@@ -60,13 +62,19 @@ function finish({ used, resetsMs, windowMs = WEEK_MS, source, asOf = null, now }
   const w = rollWindow(resetsMs, windowMs, nowMs)
   const elapsed = Math.min(1, Math.max(0, (nowMs - (w.resetsMs - windowMs)) / windowMs))
   const usedPct = w.rolled ? 0 : used
-  return { used: usedPct, usedRaw: used, resetsMs: w.resetsMs, windowMs, rolled: w.rolled, elapsed, pace: paceOf(usedPct, elapsed), source, asOf }
+  return { used: usedPct, usedRaw: used, resetsMs: w.resetsMs, windowMs, rolled: w.rolled, elapsed, pace: paceOf(usedPct, elapsed), hoursLeft: Math.max(0, (w.resetsMs - nowMs) / 3_600_000), headroom: headroomOf(usedPct, Math.max(0, (w.resetsMs - nowMs) / 3_600_000)), source, asOf }
 }
 
 /** used% over elapsed%, with elapsed floored. Null when either is not a number. */
 export function paceOf(usedPct, elapsed) {
   if (!Number.isFinite(usedPct) || !Number.isFinite(elapsed)) return null
   return usedPct / 100 / Math.max(elapsed, MIN_ELAPSED)
+}
+
+/** Percent of the plan left per hour to its reset, hours floored at MIN_HOURS. Null when either is not a number. 0 at 100% used. */
+export function headroomOf(usedPct, hoursLeft) {
+  if (!Number.isFinite(usedPct) || !Number.isFinite(hoursLeft)) return null
+  return Math.max(0, 100 - usedPct) / Math.max(hoursLeft, MIN_HOURS)
 }
 
 // ---- Codex ----
@@ -222,26 +230,34 @@ export function readUsage(opts = {}) {
 // ---- the pick ----
 
 /**
- * The order `balance` gives. usage: { codex, default }, each with a pace or missing. tie: the order to keep when it cannot
- * tell ['codex', 'default']. out: backends that are out now; they go last (a call skips them anyway).
- * Returns { order, why, paces }.
+ * The order `balance` gives. usage: { codex, default }, each with used and hoursLeft or missing. tie: the order to keep when it
+ * cannot tell ['codex', 'default']. out: backends that are out now; they go last (a call skips them anyway).
+ * The plan with more headroom per hour to its reset goes first. A plan at 100% goes behind the other one.
+ * Returns { order, why, paces, headroom }.
  */
 export function pickBalance({ usage, tie = ['codex', 'default'], out = [] }) {
-  const pc = usage?.codex?.pace
-  const pd = usage?.default?.pace
-  const paces = { codex: pc ?? null, default: pd ?? null }
+  const hr = (b) => headroomOf(usage?.[b]?.used, usage?.[b]?.hoursLeft)
+  const hc = hr('codex')
+  const hd = hr('default')
+  const paces = { codex: usage?.codex?.pace ?? null, default: usage?.default?.pace ?? null }
+  const full = (b) => Number(usage?.[b]?.used) >= 100
   let order = [...tie]
   let why
-  if (pc == null || pd == null) why = `no ${pc == null ? 'codex' : 'default'} reading, keeping the fallback order`
-  else if (Math.abs(pc - pd) < TIE) why = 'paces are within 0.05, keeping the fallback order'
+  if (full('codex') !== full('default')) {
+    const f = full('codex') ? 'codex' : 'default'
+    order = [...tie.filter((b) => b !== f), f]
+    why = `${f} is at 100%`
+  } else if (hc == null || hd == null) why = `no ${hc == null ? 'codex' : 'default'} reading, keeping the fallback order`
+  else if (Math.abs(hc - hd) <= TIE * Math.max(hc, hd)) why = `headroom per hour is within ${TIE * 100}%, keeping the fallback order`
   else {
-    order = pc < pd ? ['codex', 'default'] : ['default', 'codex']
-    why = `${order[0] === 'codex' ? 'codex' : 'default'} is behind (pace ${(order[0] === 'codex' ? pc : pd).toFixed(2)} against ${(order[0] === 'codex' ? pd : pc).toFixed(2)})`
+    order = hc > hd ? ['codex', 'default'] : ['default', 'codex']
+    const [top, low] = order[0] === 'codex' ? [hc, hd] : [hd, hc]
+    why = `${order[0]} has more to lose (headroom ${top.toFixed(2)}%/h against ${low.toFixed(2)}%/h)`
   }
   const live = order.filter((b) => !out.includes(b))
   const dead = order.filter((b) => out.includes(b))
   if (dead.length) why += `; ${dead.join(', ')} is out`
-  return { order: [...live, ...dead], why, paces }
+  return { order: [...live, ...dead], why, paces, headroom: { codex: hc, default: hd } }
 }
 
 let memo = null

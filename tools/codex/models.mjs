@@ -12,7 +12,7 @@
 // yt models use balance
 //   Every step is "balance": each call goes to the backend whose weekly plan is furthest behind (see yt models status).
 // yt models status [--scan]
-//   Per plan: used%, elapsed%, pace, where each number came from, and the backend balance would pick now. --scan reads the
+//   Per plan: used%, elapsed%, pace, headroom per hour, where each number came from, and the backend balance would pick now. --scan reads the
 //   default-runtime transcripts (slow the first time) to refresh the estimate.
 // yt models budget default <tokens> [--resets <time>]
 //   The weekly token budget the estimate counts against, and when the weekly window resets (HH:MM or a date and time).
@@ -80,7 +80,7 @@ export function status({ config = {}, out = console.log, scan = false, now = new
       out(`${NAME[k]}: no reading. ${r.missing}`)
       continue
     }
-    out(`${NAME[k]}: ${pct(r.used)} used, ${pct(r.elapsed * 100)} of the week gone, pace ${r.pace.toFixed(2)}, resets ${clock(new Date(r.resetsMs).toISOString())}${r.rolled ? ' (the window rolled since the reading, counted as 0%)' : ''}`)
+    out(`${NAME[k]}: ${pct(r.used)} used, ${pct(r.elapsed * 100)} of the week gone, pace ${r.pace.toFixed(2)}, headroom ${r.headroom.toFixed(2)}%/h, resets ${clock(new Date(r.resetsMs).toISOString())}${r.rolled ? ' (the window rolled since the reading, counted as 0%)' : ''}`)
     out(`  source: ${r.source}${r.asOf ? `, as of ${clock(r.asOf)}` : ''}`)
   }
   for (const step of ['judge', 'factcheck']) {
