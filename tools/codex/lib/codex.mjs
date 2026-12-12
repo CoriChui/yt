@@ -51,6 +51,13 @@ const limitError = (msg, threadId, env) => {
 
 export const codexBin = (env = process.env) => env.YT_CODEX_BIN || 'codex'
 
+// The model and effort every yt Codex step uses unless the step, the video or the env names another (owner 2026-12-13:
+// "use sol at high"). The Codex default (no reasoning) stopped builds halfway.
+export const DEFAULT_MODEL = 'gpt-6.1-sol'
+export const DEFAULT_EFFORT = 'high'
+export const pickModel = (model, env = process.env) => model || env.YT_CODEX_MODEL || DEFAULT_MODEL
+export const pickEffort = (effort, env = process.env) => effort || env.YT_CODEX_EFFORT || DEFAULT_EFFORT
+
 /** The arguments of one locked-down ask. `instructions` is the file that replaces Codex's own instructions. */
 export function askArgs({ dir, instructions, model, effort, schemaFile }) {
   const a = ['exec', '--json', '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules', '-s', 'read-only', '-C', dir,
@@ -60,8 +67,8 @@ export function askArgs({ dir, instructions, model, effort, schemaFile }) {
     '-c', 'project_doc_max_bytes=0', '-c', 'web_search=disabled',
     '-c', 'agents.enabled=false', '-c', 'skills.include_instructions=false', '-c', 'skills.bundled.enabled=false',
     '-c', 'tools.experimental_request_user_input.enabled=false']
-  if (effort) a.push('-c', `model_reasoning_effort=${effort}`)
-  if (model) a.push('-m', model)
+  a.push('-c', `model_reasoning_effort=${pickEffort(effort)}`)
+  a.push('-m', pickModel(model))
   if (schemaFile) a.push('--output-schema', schemaFile)
   for (const f of OFF_FEATURES) a.push('--disable', f)
   return a
@@ -70,8 +77,8 @@ export function askArgs({ dir, instructions, model, effort, schemaFile }) {
 /** The arguments of a code task in one worktree: its tools on, writes only inside the worktree. */
 export function taskArgs({ dir, model, effort }) {
   const a = ['exec', '--json', '-s', 'workspace-write', '-C', dir]
-  if (effort) a.push('-c', `model_reasoning_effort=${effort}`)
-  if (model) a.push('-m', model)
+  a.push('-c', `model_reasoning_effort=${pickEffort(effort)}`)
+  a.push('-m', pickModel(model))
   return a
 }
 

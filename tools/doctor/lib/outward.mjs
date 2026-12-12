@@ -2,6 +2,7 @@
 import { execFileSync } from 'node:child_process'
 
 import { isFoundation, rtPaths, runtimeName } from '../../core/lib/foundation.mjs'
+import { helperSettingLine } from '../../core/lib/text-rules.mjs'
 import { trackedNameHits } from './checks.mjs'
 
 const git = (args, cwd) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 })
@@ -20,7 +21,10 @@ export function outwardTextHits(dir) {
     const word = allow ? rtPaths().instructionsFileName : runtimeName()
     let out = ''
     try { out = git(['grep', '-i', '-n', '-I', '--untracked', '-F', word], dir) } catch { /* no match */ }
-    return [...out.split('\n').filter(Boolean), ...trackedNameHits(git(['ls-files'], dir), { allowVendorName: allow })]
+    // the helper setting line in an agent's frontmatter is the one place the word may stand (core/lib/text-rules.mjs)
+    const setting = helperSettingLine()
+    const hits = out.split('\n').filter(Boolean).filter((l) => !(/^agents\/[a-z-]+\.md:\d+:/.test(l) && setting.test(l.replace(/^[^:]+:\d+:/, ''))))
+    return [...hits, ...trackedNameHits(git(['ls-files'], dir), { allowVendorName: allow })]
   } catch {
     return []
   }
