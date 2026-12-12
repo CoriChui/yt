@@ -28,6 +28,7 @@ macOS Keychain, generic password, service `fal-api-key`. The tool reads it at ca
 yt fal models                                   endpoint ids and live unit prices
 yt fal run wan3 --prompt "..." --image start.png --end-image end.png --seed 1
 yt fal run image --prompt "..."                 text to image, no input file
+yt fal run edit --image a.png --image b.png --prompt "..." --name x   edit a.png, b.png is a reference
 yt fal run <model> ... --dry                    show payload and cost, call nothing
 yt fal spend                                    total of the logged estimates
 ```
@@ -43,6 +44,7 @@ Run two jobs at most at the same time (a new account gets 2 concurrent requests,
 Endpoint ids and field names are from fal's own schemas (2026-12-07). Prices from `yt fal models`.
 
 - `image`: `bytedance/seedream/v5/pro/text-to-image`. About $0.07 a picture, about 1 minute. Text only. No seed.
+- `edit`: `bytedance/seedream/v5/pro/edit`. About $0.07 a picture plus $0.0045 for each extra input image. Changes one thing in a picture and keeps the rest. Pass `--image` up to 10 times, the first is the one that gets edited. No seed. No `--end-image`.
 - `wan3`: `alibaba/wan-3.0/image-to-video`. $0.05 a second at 480p, so a 5 s draft is about $0.25. Fields `start_image_url`, `end_image_url`, `resolution`, `duration` (seconds), `audio`, `seed`. Start and end frame make it the pick for walks and pose-to-pose references. Keep `enable_prompt_expansion` false so the prompt is not rewritten. Default resolution on fal is 1080p, the tool drafts at 480p.
 - `seedance-flash`: `bytedance/seedance-2.5/flash/image-to-video`. $0.014 per 1000 tokens, so cost grows with resolution and length. Field `image_url`, `end_image_url`, `duration` as a string, `generate_audio`. No seed. For hero moments.
 - `seedance-mini`: `bytedance/seedance-2.0/mini/image-to-video`. $0.007 per 1000 tokens. Cheapest Seedance, good for tests.
