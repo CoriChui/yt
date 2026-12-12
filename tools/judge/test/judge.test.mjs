@@ -22,11 +22,11 @@ function box() {
   const yt = path.join(dir, 'yt')
   fs.writeFileSync(yt, '#!/bin/sh\necho "yt $@" >> "$FAKE_DIR/yt.log"\necho "stub output of yt $1 $2"\n')
   fs.chmodSync(yt, 0o755)
-  const default = path.join(dir, 'rt.mjs')
+  const rtBin = path.join(dir, 'rt.mjs')
   const answer = { judge: { step: 'hook', judge: { model: 'm', at: '2026-12-12T12:00:00Z' }, options: [{ id: 'h1', score: 5, verdict: 'keep', fails: [], notes: [], why: 'ok' }] }, rules: [{ id: 'HK1', verdict: 'pass', why: 'ok' }] }
-  fs.writeFileSync(default, `#!/usr/bin/env node\nimport { appendFileSync } from 'node:fs'\nfor await (const c of process.stdin) void c\nappendFileSync(process.env.FAKE_DIR + '/rt.log', 'call\\n')\nprocess.stdout.write(JSON.stringify({ result: ${JSON.stringify(JSON.stringify(answer))}, is_error: false }))\n`)
-  fs.chmodSync(default, 0o755)
-  const env = { ...process.env, YT_PROJECT: '', FAKE_DIR: fake, YT_CODEX_BIN: CODEX, YT_JUDGE_YT: yt, YT_MODEL_BIN: default, CODEX_HOME: path.join(dir, 'ch'), YT_RUNTIME_HOME: path.join(dir, 'cl'), YT_MODELS_STATE: path.join(dir, 'state.json') }
+  fs.writeFileSync(rtBin, `#!/usr/bin/env node\nimport { appendFileSync } from 'node:fs'\nfor await (const c of process.stdin) void c\nappendFileSync(process.env.FAKE_DIR + '/rt.log', 'call\\n')\nprocess.stdout.write(JSON.stringify({ result: ${JSON.stringify(JSON.stringify(answer))}, is_error: false }))\n`)
+  fs.chmodSync(rtBin, 0o755)
+  const env = { ...process.env, YT_PROJECT: '', FAKE_DIR: fake, YT_CODEX_BIN: CODEX, YT_JUDGE_YT: yt, YT_MODEL_BIN: rtBin, CODEX_HOME: path.join(dir, 'ch'), YT_RUNTIME_HOME: path.join(dir, 'cl'), YT_MODELS_STATE: path.join(dir, 'state.json') }
   const run = (args, extra = {}) => {
     const r = spawnSync(process.execPath, [JUDGE, ...args], { cwd, encoding: 'utf8', env: { ...env, ...extra } })
     return { code: r.status, out: r.stdout, err: r.stderr }
