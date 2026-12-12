@@ -8,6 +8,21 @@ yt voice guide [cut.json] [--gap 0.2] [--out <file.wav>]
 
 It writes `<output>/audio/draft-guide-mix.wav` and `draft-guide-mix.json` next to it. The name starts with `draft-`, so the draft voice check keeps it out of a final (`tools/core/lib/draft-voice.mjs`). It needs the guide Python (`voice.booth.guidePython`; `yt doctor` says how to install it) and refuses while OBS records.
 
+## Match the clone's pace
+
+```
+yt voice guide match
+yt voice guide match --write
+```
+
+The first command measures and prints the speed. `--write` stores it under `voice.guide.matchClone` in the video's own `video.json`, with `cloneWpm`, `liamWpm`, the word file names and SHA-256 hashes in `takes`, and the measurement time `at`.
+
+The measurement uses `<output>/audio/*-pvc.words.json`, `voice-clone[.chain][.loud].words.json` from `yt voice clone apply`, and renamed word files whose voice sidecar has `clone: true`. `yt voice clone read` makes the audio; it needs `yt audio transcribe` for word timings, or `yt voice clone apply` to run the whole chain. Word files are lists of `{ word, start, end }` in seconds. Each take's rate counts word durations and gaps shorter than 0.35 s. Overlapping word timings subtract the overlap once. The median across takes keeps an unusual take from setting the pace.
+
+Liam reads a fixed calibration text at speed 1.0. The same local word transcriber measures it once and caches the word timings under `<output>/audio/guide-calibration/`. This needs the guide Python, ffmpeg, whisper-cli and the configured audio model. The guide speed is clone wpm divided by Liam wpm, clamped to the supported range of 0.5 to 2.0.
+
+Every guide mix, booth guide, guide storyboard draft and guide pace reading checks the clone word file hashes before using its cache. The first clone timings start matching automatically; new, changed or removed word files refresh and save the match. Readings are cached by speed as well as voice, text, slot, fitting mode and pronunciations, so a speed change reads the lines again. Without any clone timings or a saved match, fitting works as before. If all clone timings are removed after matching, the last saved speed stays in use.
+
 ## Where each line goes
 
 The rule is in `tools/voice/lib/guide-place.mjs`, shared with `yt storyboard --draft`:
@@ -17,7 +32,7 @@ The rule is in `tools/voice/lib/guide-place.mjs`, shared with `yt storyboard --d
 - Every later line starts at its slot, or 0.2 s (`--gap`) after the line before ends, whichever is later. Two lines never overlap.
 - A line that ends after its slot runs over, and the command says by how much.
 
-The guide speeds a line up (up to 1.3 times) to fit its slot before it is placed, so a line that still runs over is one to shorten, or its beat needs more time (`yt voice pace`, `voiceSpan`).
+When `voice.guide.matchClone` is set, the guide stays at the clone speed. A long line is reported as an overrun so the editor can shorten it or give its beat more time (`yt voice pace`, `voiceSpan`). Without a match, the guide keeps the old fitting behaviour: it speeds a line up by at most 1.3 times to fit its slot.
 
 ## What it prints
 

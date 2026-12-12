@@ -1,6 +1,6 @@
 // The guide voice for the storyboard draft: each line read by Kokoro (am_liam by default) through the same guide
 // script the voice booth uses, then made a 48 kHz stereo wav in the shared cache. Like the say lines, a reading is
-// cached by what it depends on: engine, voice, the text and the slot it must fit (the guide speeds a line up to fit).
+// cached by what it depends on: engine, voice, text, slot, speed, fitting mode and pronunciations. Matched readings stay at clone speed.
 // A stand-in for hearing the pace; it never reaches a final cut.
 import crypto from 'node:crypto'
 import fs from 'node:fs'
@@ -13,7 +13,7 @@ const hash = (x) => crypto.createHash('sha256').update(JSON.stringify(x)).digest
 const slotKey = (slot) => Math.round(slot * 100) / 100
 
 /** The cached file of one guide reading: tts-<12 hex>.wav in `cache`. */
-export const guideFile = (cache, { line, slot, voice = DEFAULT_GUIDE_VOICE }) => path.join(cache, `tts-${hash(['guide', voice, line, slotKey(slot)])}.wav`)
+export const guideFile = (cache, { line, slot, voice = DEFAULT_GUIDE_VOICE, speed = 1, fit = true, pron = null }) => path.join(cache, `tts-${hash(['guide', voice, line, slotKey(slot), speed, fit, pron])}.wav`)
 
 /**
  * Reads these lines with the guide voice. lines: [{ n, line, slot }] (slot: seconds the line has before its beat
@@ -21,11 +21,12 @@ export const guideFile = (cache, { line, slot, voice = DEFAULT_GUIDE_VOICE }) =>
  * injectable: run(spec) resolves the guide's printed lines (see guide-run.mjs), ff takes an ffmpeg argument list.
  * Throws a plain sentence when the guide fails or leaves a line unread.
  */
-export async function guideTts(lines, { cache, python, voice = DEFAULT_GUIDE_VOICE, pronFile = null, run = runGuide, ff = defaultFfmpeg }) {
+export async function guideTts(lines, { cache, python, voice = DEFAULT_GUIDE_VOICE, speed = 1, fit = true, pronFile = null, run = runGuide, ff = defaultFfmpeg }) {
   const files = new Map()
   const todo = []
+  const pron = pronFile && fs.existsSync(pronFile) ? fs.readFileSync(pronFile, 'utf8') : null
   for (const l of lines) {
-    const out = guideFile(cache, { ...l, voice })
+    const out = guideFile(cache, { ...l, voice, speed, fit, pron })
     files.set(l.n, out)
     if (!fs.existsSync(out)) todo.push({ ...l, out })
   }
@@ -36,7 +37,7 @@ export async function guideTts(lines, { cache, python, voice = DEFAULT_GUIDE_VOI
   try {
     const list = path.join(work, 'lines.json')
     fs.writeFileSync(list, JSON.stringify({ lines: todo.map((l) => ({ n: l.n, slug: `sb-${l.n}`, text: l.line, slotStart: 0, slotEnd: Math.max(0.5, l.slot) })) }))
-    await run(guideCommand({ guidePython: python, list, outDir: work, pronFile: pronFile && fs.existsSync(pronFile) ? pronFile : null, voice }))
+    await run(guideCommand({ guidePython: python, list, outDir: work, pronFile: pronFile && fs.existsSync(pronFile) ? pronFile : null, voice, speed, fit }))
     const indexFile = path.join(work, 'guides.json')
     const index = fs.existsSync(indexFile) ? JSON.parse(fs.readFileSync(indexFile, 'utf8')) : {}
     for (const l of todo) {

@@ -10,6 +10,7 @@ import { dirname, join, resolve } from 'node:path'
 import { isRecording } from '../../hooks/lib/context.mjs'
 import { isFree } from '../core/lib/free-voice.mjs'
 import { expandHome } from '../core/lib/project.mjs'
+import { guideTiming, matchGuide } from './lib/guide-match.mjs'
 import { guideCommand, guideInstalled, guidePythonOf, runGuide } from './lib/guide-run.mjs'
 import { pacePlan, roomProblem } from './lib/pace.mjs'
 import { shortRefusal } from './lib/short-guard.mjs'
@@ -17,7 +18,7 @@ import { shortRefusal } from './lib/short-guard.mjs'
 const USAGE = 'usage: yt voice pace [cut.json] [--booth] [--shots <voice-shots.json>] [--estimate] [--write]'
 
 /** Seconds of each line read by the guide voice at its own speed: Map line -> seconds. Readings are kept and made once. */
-async function guideSeconds({ root, config, raw, log, run = runGuide }) {
+export async function guideSeconds({ root, config, raw, log, run = runGuide, guide = {} }) {
   const python = guidePythonOf(config)
   if (!guideInstalled(python)) {
     log('the guide voice is not installed (yt doctor says how): line lengths are estimated from their words')
@@ -27,6 +28,7 @@ async function guideSeconds({ root, config, raw, log, run = runGuide }) {
     log('OBS is recording, so the guide voice waits: line lengths are estimated from their words')
     return new Map()
   }
+  const match = await matchGuide({ root, config }, { ...guide, python, run })
   const dir = join(config.paths.output, 'audio', 'pace-guides')
   mkdirSync(dir, { recursive: true })
   const slug = (t) => `l${createHash('sha1').update(t).digest('hex').slice(0, 10)}`
@@ -34,7 +36,7 @@ async function guideSeconds({ root, config, raw, log, run = runGuide }) {
   // a slot of two minutes: the guide is never sped up to fit
   writeFileSync(join(dir, 'lines.json'), JSON.stringify({ lines: texts.map((text, n) => ({ n, slug: slug(text), text, slotStart: 0, slotEnd: 120 })) }))
   const pron = resolve(root, expandHome(config.voice?.pronounce ?? 'pronounce.json'))
-  await run(guideCommand({ guidePython: python, list: join(dir, 'lines.json'), outDir: dir, pronFile: existsSync(pron) ? pron : null, voice: config.voice?.booth?.guideVoice }))
+  await run(guideCommand({ guidePython: python, list: join(dir, 'lines.json'), outDir: dir, pronFile: existsSync(pron) ? pron : null, voice: config.voice?.booth?.guideVoice, ...guideTiming(match) }))
   const index = JSON.parse(readFileSync(join(dir, 'guides.json'), 'utf8'))
   return new Map(texts.filter((t) => index[slug(t)]).map((t) => [t, index[slug(t)].dur]))
 }

@@ -15,10 +15,10 @@ export const DEFAULT_GUIDE_VOICE = 'am_liam'
 export const guidePythonOf = (config) => expandHome(config?.voice?.booth?.guidePython ?? DEFAULT_GUIDE_PYTHON)
 
 /** The command that runs guide.py: { cmd, args, env }. list: lines.json, outDir: where readings go. */
-export function guideCommand({ guidePython, list, outDir, pronFile = null, voice = DEFAULT_GUIDE_VOICE }) {
+export function guideCommand({ guidePython, list, outDir, pronFile = null, voice = DEFAULT_GUIDE_VOICE, speed = 1, fit = true }) {
   const venv = path.dirname(path.dirname(guidePython))
   const env = { ...process.env, VIRTUAL_ENV: venv, PATH: `${path.dirname(guidePython)}:${process.env.PATH}` }
-  const args = ['-I', GUIDE_SCRIPT, list, outDir, ...(pronFile ? ['--pronounce', pronFile] : []), '--voice', voice]
+  const args = ['-I', GUIDE_SCRIPT, list, outDir, ...(pronFile ? ['--pronounce', pronFile] : []), '--voice', voice, ...(speed !== 1 ? ['--speed', String(speed)] : []), ...(!fit ? ['--no-fit'] : [])]
   return { cmd: guidePython, args, env }
 }
 

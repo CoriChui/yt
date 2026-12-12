@@ -16,9 +16,10 @@ import { expandHome, loadConfigOrExit, resolveProjectRoot } from '../core/lib/pr
 import { readCut } from '../roughcut/lib/cut.mjs'
 import { fmtTimeline, timelineStarts } from '../roughcut/lib/timeline.mjs'
 import { DEFAULT_GUIDE_VOICE, guideInstalled, guidePythonOf } from './lib/guide-run.mjs'
+import { guideTiming, matchGuide } from './lib/guide-match.mjs'
 import { guideSlots, mixArgs, placeLines, placementProblems } from './lib/guide-place.mjs'
 
-const USAGE = 'usage: yt voice guide [cut.json] [--gap <seconds>] [--out <file.wav>]'
+const USAGE = 'usage: yt voice guide [cut.json] [--gap <seconds>] [--out <file.wav>] | yt voice guide match [--write]'
 
 const fail = (msg, code = 1) => {
   console.error(`yt voice guide: ${msg}`)
@@ -39,8 +40,9 @@ export async function guideMix({ root, config, raw }, { gapSec = 0.2, out = null
   const cache = join(config.paths.output, 'previews', '.cache')
   mkdirSync(cache, { recursive: true })
   const voice = config.preview?.voice?.guideVoice ?? config.voice?.booth?.guideVoice ?? DEFAULT_GUIDE_VOICE
+  const match = await matchGuide({ root, config }, { ...guide, python })
   const files = await guideTts(slots.map((s) => ({ n: s.n, line: s.text, slot: s.slotEnd - s.slotStart })), {
-    cache, python, voice, pronFile: resolve(root, expandHome(config.voice?.pronounce ?? 'pronounce.json')), ...(guide.run ? { run: guide.run } : {}), ...(ff ? { ff: async (a) => ff(a) } : {}),
+    cache, python, voice, ...guideTiming(match), pronFile: resolve(root, expandHome(config.voice?.pronounce ?? 'pronounce.json')), ...(guide.run ? { run: guide.run } : {}), ...(ff ? { ff: async (a) => ff(a) } : {}),
   })
   const placed = placeLines(slots.map((s) => ({ ...s, file: files.get(s.n), sec: Math.round(wavSec(files.get(s.n)) * 1000) / 1000 })), { gapSec })
   const audio = join(config.paths.output, 'audio')
@@ -56,11 +58,24 @@ export async function guideMix({ root, config, raw }, { gapSec = 0.2, out = null
   renameSync(part, wav)
   const problems = placementProblems(placed, fmtTimeline)
   const report = wav.replace(/\.wav$/i, '.json')
-  writeFileSync(report, `${JSON.stringify({ wav, voice, gapSec, totalSec: Math.round(totalSec * 1000) / 1000, lines: placed }, null, 1)}\n`)
+  writeFileSync(report, `${JSON.stringify({ wav, voice, ...guideTiming(match), gapSec, totalSec: Math.round(totalSec * 1000) / 1000, lines: placed }, null, 1)}\n`)
   return { wav, report, placed, problems, totalSec }
 }
 
 export async function runGuideMix(args) {
+  if (args[0] === 'match') {
+    if (args.length > 2 || (args[1] && args[1] !== '--write')) fail(USAGE, 2)
+    const root = resolveProjectRoot({ cwd: process.cwd(), env: process.env })
+    if (!root) fail('run it in a video folder (no video.json found)')
+    const { config } = loadConfigOrExit(root, 'yt voice')
+    if (isRecording(config, root)) fail('OBS is recording: wait for it to stop')
+    try {
+      const match = await matchGuide({ root, config }, { write: args.includes('--write'), force: true })
+      console.log(`yt voice guide match: ${match.cloneWpm.toFixed(1)} clone wpm / ${match.liamWpm.toFixed(1)} Liam wpm = speed ${match.speed.toFixed(4)} (${match.takes.length} takes)`)
+      console.log(args.includes('--write') ? 'stored voice.guide.matchClone in video.json' : 'preview only; --write stores voice.guide.matchClone in video.json')
+    } catch (e) { fail(e.message) }
+    return
+  }
   const flag = (name) => {
     const i = args.indexOf(name)
     if (i < 0) return null
