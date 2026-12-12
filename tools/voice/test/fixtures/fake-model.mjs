@@ -6,7 +6,7 @@
 // given unchanged; a cold reader call ("You are a first-time viewer") with cold-N.json for the Nth, or the highest, or no issues.
 // The holds: a must-say yes-or-no ("You answer yes or no") with yesno-N.txt, or "yes"; a put-back ("You put lines") with restore-N.txt,
 // or "restored line"; a trim ("You shorten") with trim-N.txt, or "trimmed line". N counts calls of that kind, else the highest file.
-// FAKE_ERROR=1 answers with is_error true.
+// FAKE_ERROR=1 answers with is_error true ("the model failed"); any other FAKE_ERROR text is the error reply as given (a usage limit, say).
 import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -23,7 +23,7 @@ const numbered = (re, n) => {
   return f ? readFileSync(join(dir, f), 'utf8') : null
 }
 const out = (result, is_error = false) => process.stdout.write(JSON.stringify({ result, is_error, usage: {} }))
-if (process.env.FAKE_ERROR) out('rate limited', true)
+if (process.env.FAKE_ERROR) out(process.env.FAKE_ERROR === '1' ? 'the model failed' : process.env.FAKE_ERROR, true)
 else if (system.startsWith('You are the narrator')) {
   const n = nth('You are the narrator')
   const f = join(dir, `live-${n}.txt`)

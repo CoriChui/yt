@@ -27,6 +27,8 @@ Write the file you were given, as JSON, nothing else in it:
 
 Every id in the packet exactly once. `verdict` is `real` or `model`. The reason is one plain sentence.
 
+When `yt codex route spokenJudge` prints `codex`, the lead runs Codex in your place and no agent starts: `yt codex ask --step spokenJudge --agent spoken-judge "Judge this packet." --in <packet> --schema schema/spoken-judge-answer.schema.json --out <answer file> --model-field model`. The answer file is the same. If that exits 3 and its line says the step continues on default, the lead starts this agent as before, and the answer's `model` is the agent's own model.
+
 ## Report
 
 One line, then end: the file you wrote and how many ids. Nothing about which ones you think are ours.
