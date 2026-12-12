@@ -77,7 +77,7 @@ import { checkReplay } from './lib/qa-replay.mjs';
 import { checkSameMoment } from './lib/qa-same-moment.mjs';
 import { checkSpeedNotes } from './lib/qa-speed.mjs';
 import { checkFlash, colourMeans } from './lib/qa-flash.mjs';
-import { checkLoop, checkSlowHold } from './lib/qa-loop.mjs';
+import { checkLoop, checkSlowHold, checkRepeatedFrames } from './lib/qa-loop.mjs';
 import { checkChapterAhead } from './lib/qa-chapter-ahead.mjs';
 import { checkCutNames } from './lib/qa-cut-names.mjs';
 import { checkUnderlineRows, hexRgb, phraseLine, underlineBelow } from './lib/qa-underline.mjs';
@@ -176,6 +176,18 @@ function spotReveal(plan, gate) {
  * Gray frames of what a beat shows, from its render (or the clip itself when it has none), as the beat plays.
  * A render is read at the cut's aspect (readSize with frame); the source recording stays at w x h, its own 16:9.
  */
+const srcFpsCache = new Map();
+/** Frame rate of a source file (0 when unknown). */
+function sourceFps(file) {
+  if (!file) return 0;
+  if (!srcFpsCache.has(file)) {
+    const r = fs.existsSync(file) ? spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=avg_frame_rate', '-of', 'csv=p=0', file], { encoding: 'utf8' }) : null;
+    const [a, b] = String(r?.stdout ?? '').trim().split('/').map(Number);
+    srcFpsCache.set(file, a > 0 ? a / (b || 1) : 0);
+  }
+  return srcFpsCache.get(file);
+}
+
 async function beatClip(b, pick, cut, w, h, fps, from = 0, len = b.len, frame = null) {
   if (pick) {
     const s = readSize({ w, h }, frame);
@@ -890,6 +902,7 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
           if (colours) for (const f of checkFlash(colours.means, { fps: colours.fps, start: b.start, end: b.end, n: b.n, flashOk: b.flashOk }, th.flash)) flag(b, f.rule, f.severity, f.evidence, f.t);
           for (const f of checkLoop(gray, { start: b.start, end: b.end, n: b.n, refrain: b.refrain }, th.loopBack)) flag(b, f.rule, f.severity, f.evidence, f.t);
           for (const f of checkSlowHold(gray, { start: b.start, end: b.end, n: b.n, slowmo: b.slowmo, speed: b.speed }, th.slowHold)) flag(b, f.rule, f.severity, f.evidence, f.t);
+          if (b.kind === 'clip' && b.type === 'footage') for (const f of checkRepeatedFrames(gray, { start: b.start, end: b.end, n: b.n, slowmo: b.slowmo, speed: b.speed, srcFps: sourceFps(cut.media[b.src]) }, th.repeatFrames)) flag(b, f.rule, f.severity, f.evidence, f.t);
           // something new arriving in the last half second of the beat (lateElement does this for motion shots)
           for (const f of lateFootage(gray, { start: b.start, end: b.end, guards: th.guards, inBeat: th.inBeat })) flag(b, f.rule, f.severity, f.evidence, f.t);
           if (sparse) {

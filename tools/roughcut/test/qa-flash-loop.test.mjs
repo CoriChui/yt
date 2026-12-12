@@ -6,7 +6,7 @@ import { test } from 'node:test';
 
 import { ffFixture } from '../../core/test/ff-fixture.mjs';
 import { checkFlash, colourMeans, flashBursts } from '../lib/qa-flash.mjs';
-import { checkLoop, checkSlowHold } from '../lib/qa-loop.mjs';
+import { checkLoop, checkSlowHold, checkRepeatedFrames } from '../lib/qa-loop.mjs';
 import { readPreview } from '../lib/qa-extra.mjs';
 import { RULES } from '../lib/qa-waivers.mjs';
 import { gate, project, skip, only } from './qa-rules-helpers.mjs';
@@ -118,4 +118,14 @@ test('the gate raises the flash and the loop on footage, and a waiver or a mark 
   const w = await gate(p);
   assert.deepEqual(only(w, 'full-frame-flash'), []);
   assert.deepEqual(only(w, 'picture-loops-back'), []);
+});
+
+test('footage-repeated-frames: warns on repeats the source rate does not explain', { skip, timeout: 120000 }, () => {
+  const p = project();
+  const dup = path.join(p.root, 'dup2.mp4');
+  ff(['-f', 'lavfi', '-i', 'mandelbrot=s=160x90:r=15,trim=duration=4', '-vf', 'fps=30:round=down,setpts=N/30/TB', '-pix_fmt', 'yuv420p', dup]);
+  const beat = { start: 0, end: 4, n: 1, speed: 1 };
+  assert.equal(checkRepeatedFrames(grayOf(dup), { ...beat, srcFps: 30 })[0]?.rule, 'footage-repeated-frames');
+  assert.deepEqual(checkRepeatedFrames(grayOf(dup), { ...beat, srcFps: 15 }), []);
+  assert.deepEqual(checkRepeatedFrames(grayOf(dup), { ...beat, srcFps: 30, speed: 0.5 }), []);
 });

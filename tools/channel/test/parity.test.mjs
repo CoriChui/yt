@@ -113,6 +113,7 @@ function normalize(config, foundation) {
     delete c.qa.flash
     delete c.qa.loopBack
     delete c.qa.slowHold
+    delete c.qa.repeatFrames
   }
   // a music cue's duck under a draft voice, off (null) by default
   delete c.audio?.music?.draftSpeech
@@ -199,7 +200,7 @@ test('the only keys the branch adds to the default channel config are channel an
     }
   }
   walk(old, now, '')
-  const allowed = ['archive', 'audio.music.draftSpeech', 'capture', 'channel', 'flow', 'packaging.short', 'preview.voice.engine', 'preview.voice.guideVoice', 'qa.chapterAhead', 'qa.cutNames', 'qa.overlay.typeBandShare', 'qa.overlay.typeBlurShare', 'qa.overlay.typeContrast', 'qa.flash', 'qa.loopBack', 'qa.slowHold', 'qa.sameMoment', 'resolve.prune.afterImport', 'rife', 'resolve.renderQueue', 'resolve.why.renderQueue', 'speech.scripted', 'speech.why.scripted', 'channel.keychain.instagram', 'shorts.kit.captionSlot', 'audio.masterGainDb', 'voice.clone.chain', 'voice.clone.pronunciation', 'voice.clone.why.chain', 'voice.clone.why.pronunciation', 'voice.free', 'voice.mode', 'youtube']
+  const allowed = ['archive', 'audio.music.draftSpeech', 'capture', 'channel', 'flow', 'packaging.short', 'preview.voice.engine', 'preview.voice.guideVoice', 'qa.chapterAhead', 'qa.cutNames', 'qa.overlay.typeBandShare', 'qa.overlay.typeBlurShare', 'qa.overlay.typeContrast', 'qa.flash', 'qa.loopBack', 'qa.slowHold', 'qa.repeatFrames', 'qa.sameMoment', 'resolve.prune.afterImport', 'rife', 'resolve.renderQueue', 'resolve.why.renderQueue', 'speech.scripted', 'speech.why.scripted', 'channel.keychain.instagram', 'shorts.kit.captionSlot', 'audio.masterGainDb', 'voice.clone.chain', 'voice.clone.pronunciation', 'voice.clone.why.chain', 'voice.clone.why.pronunciation', 'voice.free', 'voice.mode', 'youtube']
   assert.deepEqual(added.filter((k) => !allowed.includes(k)), [])
   assert.deepEqual(Object.keys(now.youtube).sort(), ['projectQuota', 'why'])
 })
