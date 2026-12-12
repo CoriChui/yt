@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path'
 import { FOUNDATION_ROOT, rtPaths, userSettingsPath } from '../core/lib/foundation.mjs'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { channelChecks, envSecretCheck } from './lib/channel-checks.mjs'
-import { checkChannelRulesImport, checkChannelVoiceImport, checkAccessibility, checkBannedWord, checkBinaries, checkPython, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkResolveScript, checkHookProbe, checkShellYt, checkFfmpegFeatures, checkDtd, checkObs, checkObsKeychain, checkObsReach, checkScreenRecording, SCREEN_RECORDING_PROBE, checkNoRecall, checkWhisperModel, checkAnalytics, scoutState, checkDraftVoice, checkDraftSpeech, checkSfxLibrary, checkMusicLibrary, checkHyperframes, checkMotionLibrary, checkHfTelemetry, checkGitignore, appendGitignore, checkListener, checkMicPermission, checkGuideVoice, checkShapeVoice, checkMotionTrack, checkBugQueue, checkCapture, checkFlow, checkPace, checkVideoRules } from './lib/checks.mjs'
+import { checkChannelRulesImport, checkChannelVoiceImport, checkAccessibility, checkBannedWord, checkBinaries, checkPython, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkResolveScript, checkHookProbe, checkShellYt, checkFfmpegFeatures, checkDtd, checkObs, checkObsKeychain, checkObsReach, checkScreenRecording, SCREEN_RECORDING_PROBE, checkNoRecall, checkWhisperModel, checkRife, checkAnalytics, scoutState, checkDraftVoice, checkDraftSpeech, checkSfxLibrary, checkMusicLibrary, checkHyperframes, checkMotionLibrary, checkHfTelemetry, checkGitignore, appendGitignore, checkListener, checkMicPermission, checkGuideVoice, checkShapeVoice, checkMotionTrack, checkBugQueue, checkCapture, checkFlow, checkPace, checkVideoRules } from './lib/checks.mjs'
 import { loadVideoRules } from '../rules/lib/video-rules.mjs'
 import { canShape, shapePythons } from '../audio/lib/shape.mjs'
 import { outwardTextHits } from './lib/outward.mjs'
@@ -19,6 +19,7 @@ import { probePaths } from '../roughcut/lib/probe-music.mjs'
 import { installedScriptState } from '../roughcut/lib/resolve-task.mjs'
 import { reach } from '../obs/lib/reach.mjs'
 import { checkEngine, hfConfigFile } from '../motion/lib/hf.mjs'
+import { pinProblems, rifeBin } from '../rife/lib/run.mjs'
 import { TRACK_PYTHON } from '../motion/lib/track.mjs'
 import { SCREEN_TAG, libraryDir, loadCatalog, loadRecipes } from '../motion/lib/library/catalog.mjs'
 import { createHash } from 'node:crypto'
@@ -139,6 +140,7 @@ const checks = [
   checkHookProbe(probeHook),
   checkFfmpegFeatures(kind => execFileSync('ffmpeg', ['-hide_banner', `-${kind}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })),
   checkWhisperModel(expandHome(config.audio.model), existsSync),
+  checkRife(pinProblems(), rifeBin().bin),
   checkSfxLibrary(config, { exists: existsSync, sourcesText: existsSync(sfxSources(config)) ? readFileSync(sfxSources(config), 'utf8') : '', cueFiles: existsSync(sfxDir(config)) ? readdirSync(sfxDir(config)) : [] }),
   checkMusicLibrary(config, musicInputs(config)),
   checkAnalytics(scoutState(config), config.channel?.id),
