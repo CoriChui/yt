@@ -86,13 +86,16 @@ test('backendFor: missing or default stays default, codex and codex:<id> go to c
   assert.deepEqual(backendFor({ models: { critic: 'codex:m2' }, codex: { model: 'm1' } }, 'critic'), { backend: 'codex', model: 'm2', effort: null })
 })
 
-test('askArgs: read-only, the instructions file, the shell off, no model flag when none is set', () => {
+test('askArgs: read-only, the instructions file, the shell off, the default model and effort when none is set', () => {
   const a = askArgs({ dir: '/d', instructions: '/d/i.md' })
+  assert.equal(a[a.indexOf('-m') + 1], process.env.YT_CODEX_MODEL || 'gpt-6.1-sol')
+  assert.ok(a.includes(`model_reasoning_effort=${process.env.YT_CODEX_EFFORT || 'high'}`))
+  assert.equal(askArgs({ dir: '/d', instructions: '/d/i.md', model: 'm2', effort: 'low' })[askArgs({ dir: '/d', instructions: '/d/i.md', model: 'm2' }).indexOf('-m') + 1], 'm2')
   assert.equal(a[a.indexOf('-s') + 1], 'read-only')
   assert.ok(a.includes('model_instructions_file=/d/i.md'))
   assert.ok(a.includes('project_doc_max_bytes=0') && a.includes('web_search=disabled'))
   assert.equal(a[a.indexOf('shell_tool') - 1], '--disable')
-  assert.ok(!a.includes('-m') && !a.includes('--output-schema'))
+  assert.ok(!a.includes('--output-schema'))
 })
 
 test('yt codex ask: the prompt and the --in files on stdin, the answer printed', () => {
