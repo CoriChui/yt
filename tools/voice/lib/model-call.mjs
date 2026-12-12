@@ -19,7 +19,7 @@ export { STEPS }
 export const DEFAULT_TIMEOUT_MS = 15 * 60 * 1000
 
 /** The arguments of one call. The prompt for the user turn goes on stdin. */
-export const modelArgs = ({ model, effort, system }) => ['-p', '--model', model, '--effort', effort, '--system-prompt', system, '--tools', '', '--strict-mcp-config', '--setting-sources', '', '--no-session-persistence', '--output-format', 'json']
+export const modelArgs = ({ model, effort, system, readDir = null }) => ['-p', '--model', model, '--effort', effort, '--system-prompt', system, '--tools', readDir ? 'Read' : '', ...(readDir ? ['--allowedTools', 'Read', '--add-dir', readDir] : []), '--strict-mcp-config', '--setting-sources', '', '--no-session-persistence', '--output-format', 'json']
 
 /**
  * The backend a step would use now: the first in its order that is not out, as { backend: 'default' } or
@@ -67,10 +67,10 @@ export async function modelCall(o) {
   return (await modelCallFull(o)).text
 }
 
-function runtimeCall({ model, effort = 'medium', system, user, bin = process.env.YT_MODEL_BIN || runtimeName(), timeoutMs = DEFAULT_TIMEOUT_MS }) {
+function runtimeCall({ model, effort = 'medium', system, user, readDir = null, bin = process.env.YT_MODEL_BIN || runtimeName(), timeoutMs = DEFAULT_TIMEOUT_MS }) {
   return new Promise((resolve, reject) => {
     const cwd = mkdtempSync(join(tmpdir(), 'yt-model-'))
-    const p = spawn(bin, modelArgs({ model, effort, system }), { cwd, detached: true, stdio: ['pipe', 'pipe', 'pipe'] })
+    const p = spawn(bin, modelArgs({ model, effort, system, readDir }), { cwd, detached: true, stdio: ['pipe', 'pipe', 'pipe'] })
     let out = ''
     let err = ''
     const timer = setTimeout(() => {
