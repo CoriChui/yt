@@ -193,7 +193,7 @@ async function renderHfJob({ t, still, profile, hfDir, publicDir, workers, run, 
     if (typeof mod.build !== 'function') fail(`scene ${t.comp} has no build(props, ctx) export`)
     let built
     try {
-      built = await mod.build(t.props, { ...frame, seconds, look: t.props.theme, media, scratch, ...(t.props.rules === true ? { rules: true } : {}) })
+      built = await mod.build(t.props, { ...frame, seconds, look: t.props.theme, media, scratch, ...(t.props.rules === true ? { rules: true } : {}), ...(t.props.motionStyle ? { motionStyle: t.props.motionStyle } : {}) })
     } catch (e) {
       fail(`scene ${t.comp} could not build: ${firstLines(e?.message ?? e)}`)
     }

@@ -80,7 +80,7 @@ export function kitPage(ctx, { tokens, body = '', css = '', script = '', layers 
     tok.grain > 0 ? `#grain{position:absolute;inset:0;background-image:${GRAIN_TILE};background-size:256px 256px;mix-blend-mode:overlay;opacity:${tok.grain};pointer-events:none}` : '',
     css,
   ].filter(Boolean).join('\n')
-  const html = `${grid ? '<div id="grid"></div>' : ''}${layers}<div id="design" data-s="${s}">${body}${ctx.rules === true ? rulesHtml(seconds) : ''}</div>${tok.grain > 0 ? '<div id="grain"></div>' : ''}`
+  const html = `${grid ? '<div id="grid"></div>' : ''}${layers}<div id="design" data-s="${s}">${body}${ctx.rules === true ? rulesHtml(seconds, ctx.motionStyle) : ''}</div>${tok.grain > 0 ? '<div id="grain"></div>' : ''}`
   // the kit's lines sit in their own block, so the scene script below may use any name
   const kit = `
 {

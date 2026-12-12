@@ -310,3 +310,17 @@ test('a shot linked to its beat by its output file counts for its section', asyn
   assert.equal(firstOfSection(list, title, cut), true)
   assert.equal(firstOfSection(list, steps, cut), false)
 })
+
+test('the rules take their ease and durations from the video\'s motionStyle', async () => {
+  const { rulesHtml } = await import('../hf/_shared/devices.mjs')
+  const { tweenStyleWarnings } = await import('../lib/tween-style.mjs')
+  const style = { ease: 'out', durations: [0.25, 0.5, 0.9] }
+  const plain = rulesHtml(3)
+  assert.ok(plain.includes('&quot;ease&quot;:&quot;linear&quot;') && plain.includes('&quot;ease&quot;:&quot;wipe&quot;'), 'no style: the rules keep their own')
+  assert.equal(tweenStyleWarnings(plain, style, 's').length > 0, true, 'the own tweens warn against a style')
+  const styled = rulesHtml(3, style)
+  assert.ok(!styled.includes('wipe') && !styled.includes('&quot;linear'))
+  assert.deepEqual(tweenStyleWarnings(styled, style, 's'), [])
+  assert.ok(styled.includes('&quot;dur&quot;:0.5'), 'print 0.4 and retract 0.35 go to the nearest of the set')
+  assert.equal(rulesHtml(1.4, { ease: 'out', durations: [0.9] }), '', 'a shot too short for the set skips the rules')
+})
