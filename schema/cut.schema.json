@@ -272,6 +272,10 @@
             "exclusiveMinimum": 0,
             "maximum": 30
           },
+          "rife": {
+            "type": "boolean",
+            "description": "false: a slowed footage beat repeats its frames instead of getting model frames in between (yt rife)"
+          },
           "mute": {
             "type": "boolean"
           },

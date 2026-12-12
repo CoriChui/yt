@@ -43,3 +43,28 @@ export function renderSpeed(beat, src, dir) {
   fs.renameSync(`${out}.part.mp4`, out)
   return out
 }
+
+const RIFE_CLI = path.join(path.dirname(new URL(import.meta.url).pathname), '../../rife/rife.mjs')
+
+/** Does this beat get model frames between its source frames? A slowed footage clip, unless it or the video says no. */
+export const wantsRife = (beat, settings = {}) => beat.kind === 'clip' && (beat.speed ?? 1) < 1 && beat.rife !== false && settings.enabled !== false
+
+/** The yt rife retime arguments for a piece, with the video's tuning. */
+export function rifeArgs({ src, inSec, durSec, speed, dir, settings = {} }) {
+  const args = [RIFE_CLI, 'retime', src, '--cache', dir, '--in', String(inSec), '--dur', String(durSec), '--speed', String(speed)]
+  for (const [k, flag] of [['model', 'model'], ['workers', 'workers'], ['jumpDiff', 'jump']]) if (settings[k] !== undefined) args.push(`--${flag}`, String(settings[k]))
+  return args
+}
+
+/**
+ * A slowed piece with model frames in between (yt rife retime, cached under dir), or null with a warning when the
+ * program is missing or fails, so the caller falls back to repeated frames.
+ */
+export function rifeSpeed({ src, inSec, durSec, speed, dir, settings = {}, what = 'beat', spawn = spawnSync, warn = (m) => console.warn(m) }) {
+  const args = rifeArgs({ src, inSec, durSec, speed, dir, settings })
+  const r = process.platform === 'darwin' ? spawn('taskpolicy', ['-c', 'utility', process.execPath, ...args], { encoding: 'utf8' }) : spawn(process.execPath, args, { encoding: 'utf8' })
+  const out = r.status === 0 ? String(r.stdout).trim().split('\n').at(-1) : ''
+  if (out && fs.existsSync(out)) return out
+  warn(`${what}: no RIFE frames, slowed with repeated frames instead (${(r.stderr || String(r.error ?? '')).trim().split('\n').at(-1) || 'no output'}). Fix: yt rife install, or "rife": false on the beat.`)
+  return null
+}

@@ -176,12 +176,17 @@ export async function retime({ src, out, inSec, durSec, speed, opts = {}, env = 
   } finally { fs.rmSync(tmp, { recursive: true, force: true }) }
 }
 
-/** The cached smoothed piece for a beat: <dir>/<key>.mp4, made when missing. Returns its path. */
+/** Where the cached smoothed piece for a beat lives (made or not): <dir>/<key>.mp4. Runs no model. */
+export function cachedPath({ src, dir, inSec, durSec, speed, model = DEFAULTS.model, env = process.env }) {
+  const binary = rifeBin(env).pinned ? PIN.sha256['rife-ncnn-vulkan'] : 'stub'
+  return path.join(dir, `${cacheKey({ source: sourceId(src), inSec, durSec, speed, fps: probe(src).rate, model, binary })}.mp4`)
+}
+
+/** The cached smoothed piece for a beat, made when missing. Returns its path. */
 export async function retimeCached({ src, dir, inSec, durSec, speed, opts = {}, env = process.env }) {
   const o = { ...DEFAULTS, ...opts }
-  const { binHash } = rifeReady(env, o.model)
-  const key = cacheKey({ source: sourceId(src), inSec, durSec, speed, fps: probe(src).rate, model: o.model, binary: binHash })
-  const out = path.join(dir, `${key}.mp4`)
+  rifeReady(env, o.model)
+  const out = cachedPath({ src, dir, inSec, durSec, speed, model: o.model, env })
   if (fs.existsSync(out)) return { out, cached: true }
   const r = await retime({ src, out, inSec, durSec, speed, opts: o, env })
   return { out, cached: false, ...r }

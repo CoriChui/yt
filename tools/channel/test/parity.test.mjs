@@ -77,6 +77,8 @@ function normalize(config, foundation) {
   delete c.archive
   // the automatic flow is a new key, off (null) by default
   delete c.flow
+  // yt rife's settings are new with the RIFE tool
+  delete c.rife
   // the channel voice work gives Agent Devlog its speech checks on purpose (channels/agent-devlog/config.json)
   delete c.speech
   // the free-take voice mode adds voice.mode and voice.free; the default mode, lines, is the old behaviour
@@ -197,7 +199,7 @@ test('the only keys the branch adds to the default channel config are channel an
     }
   }
   walk(old, now, '')
-  const allowed = ['archive', 'audio.music.draftSpeech', 'capture', 'channel', 'flow', 'packaging.short', 'preview.voice.engine', 'preview.voice.guideVoice', 'qa.chapterAhead', 'qa.cutNames', 'qa.overlay.typeBandShare', 'qa.overlay.typeBlurShare', 'qa.overlay.typeContrast', 'qa.flash', 'qa.loopBack', 'qa.slowHold', 'qa.sameMoment', 'resolve.prune.afterImport', 'resolve.renderQueue', 'resolve.why.renderQueue', 'speech.scripted', 'speech.why.scripted', 'channel.keychain.instagram', 'shorts.kit.captionSlot', 'audio.masterGainDb', 'voice.clone.chain', 'voice.clone.pronunciation', 'voice.clone.why.chain', 'voice.clone.why.pronunciation', 'voice.free', 'voice.mode', 'youtube']
+  const allowed = ['archive', 'audio.music.draftSpeech', 'capture', 'channel', 'flow', 'packaging.short', 'preview.voice.engine', 'preview.voice.guideVoice', 'qa.chapterAhead', 'qa.cutNames', 'qa.overlay.typeBandShare', 'qa.overlay.typeBlurShare', 'qa.overlay.typeContrast', 'qa.flash', 'qa.loopBack', 'qa.slowHold', 'qa.sameMoment', 'resolve.prune.afterImport', 'rife', 'resolve.renderQueue', 'resolve.why.renderQueue', 'speech.scripted', 'speech.why.scripted', 'channel.keychain.instagram', 'shorts.kit.captionSlot', 'audio.masterGainDb', 'voice.clone.chain', 'voice.clone.pronunciation', 'voice.clone.why.chain', 'voice.clone.why.pronunciation', 'voice.free', 'voice.mode', 'youtube']
   assert.deepEqual(added.filter((k) => !allowed.includes(k)), [])
   assert.deepEqual(Object.keys(now.youtube).sort(), ['projectQuota', 'why'])
 })

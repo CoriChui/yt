@@ -449,5 +449,6 @@
       "prompt": "files (relative to the video folder) attached to every pose-sheet prompt, after the channel's canonical character art"
     }
   },
+  "rife": { "enabled": true, "model": "rife-v4.6", "jumpDiff": 5, "workers": 4, "repeatLevel": 6, "repeatPx": 3, "maxGapFrames": 6 },
   "doctor": { "binaries": ["ffmpeg", "ffprobe", "yt-dlp", "whisper-cli", "asciinema", "agg", "zellij", "just", "sqlite3", "xmllint", "swiftc", "deno"] }
 }
