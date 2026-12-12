@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // yt fal models                                  the models yt knows, their endpoint ids and unit prices (live, from fal)
-// yt fal run <model> --prompt "<text>" [--image <file>] [--end-image <file>] [--seed N] [--set key=value ...]
+// yt fal run <model> --prompt "<text>" [--image <file> ...] [--end-image <file>] [--seed N] [--set key=value ...]
 //        [--out <dir>] [--name <file stem>] [--yes] [--dry]
 //   Runs one model on fal.ai through the queue (submit, poll, download) and saves the result in <out>, by default
 //   ~/Movies/yt/<slug>/fal/ for the video folder you are in. Local images are uploaded to fal first. The key is read from
@@ -8,7 +8,7 @@
 //   (model, endpoint, payload without images, seed, estimated cost, seconds, file), so spend can be totalled with `yt fal spend`.
 //   --dry prints the payload and the estimated cost and calls nothing. A job estimated at more than $0.50 needs --yes.
 // yt fal spend [--out <dir>]                     total of the estimated costs in the log
-// See skills/fal/SKILL.md. Models: image, wan3, seedance-flash, seedance-mini, kling, hailuo, wan22.
+// See skills/fal/SKILL.md. Models: image, edit, wan3, seedance-flash, seedance-mini, kling, hailuo, wan22.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -20,10 +20,13 @@ import { resolveProjectRoot } from '../core/lib/project.mjs'
 const QUEUE = 'https://queue.fal.run/'
 const PRICE_API = 'https://api.fal.ai/v1/models/pricing?endpoint_id='
 const MAX_FREE_COST = 0.5
+const EXTRA_IMAGE_PRICE = 0.0045 // edit model: each input image after the first
+export const MAX_EDIT_IMAGES = 10
 
 // Field names and enums are from fal's own OpenAPI schemas, checked 2026-12-07. Defaults here are the cheap draft settings.
 export const MODELS = {
   image: { endpoint: 'bytedance/seedream/v5/pro/text-to-image', kind: 'image', defaults: { image_size: 'landscape_16_9', output_format: 'png' }, note: 'Seedream 5 Pro, text to image. No seed field.' },
+  edit: { endpoint: 'bytedance/seedream/v5/pro/edit', kind: 'edit', images: 'image_urls', defaults: { image_size: 'landscape_16_9', output_format: 'png', enhance_prompt_mode: 'standard' }, note: 'Seedream 5 Pro edit. Changes one element, keeps the rest. Up to 10 images, the first is the one edited. No seed.' },
   wan3: { endpoint: 'alibaba/wan-3.0/image-to-video', kind: 'video', image: 'start_image_url', endImage: 'end_image_url', seconds: true, defaults: { resolution: '480p', duration: 5, audio: false, enable_prompt_expansion: false }, note: 'Wan 3.0. Start and end frame. Has a seed.' },
   'seedance-flash': { endpoint: 'bytedance/seedance-2.5/flash/image-to-video', kind: 'video', image: 'image_url', endImage: 'end_image_url', tokens: true, defaults: { resolution: '480p', duration: '5', generate_audio: false }, note: 'Seedance 2.5 Flash. Hero moments. No seed field.' },
   'seedance-mini': { endpoint: 'bytedance/seedance-2.0/mini/image-to-video', kind: 'video', image: 'image_url', endImage: 'end_image_url', tokens: true, defaults: { resolution: '480p', duration: '5', generate_audio: false }, note: 'Seedance 2.0 Mini. Cheapest Seedance.' },
@@ -46,7 +49,11 @@ export function parseArgs(argv) {
       return argv[++i]
     }
     if (a === '--prompt') o.prompt = val()
-    else if (a === '--image') o.image = val()
+    else if (a === '--image') {
+      const v = val()
+      o.image = o.image ?? v // the first one, for models that take a single image
+      ;(o.images ??= []).push(v)
+    }
     else if (a === '--end-image') o.endImage = val()
     else if (a === '--seed') o.seed = Number(val())
     else if (a === '--out') o.out = val()
@@ -74,9 +81,10 @@ export function buildPayload(model, { prompt, seed, set = {} }) {
 }
 
 /** Rough cost in dollars from a unit price. Token models are billed by tokens, so no estimate (null). */
-export function estimate(model, payload, price) {
+export function estimate(model, payload, price, images = 0) {
   const m = MODELS[model]
   if (price == null) return null
+  if (m.kind === 'edit') return price * (payload.num_images ?? 1) + EXTRA_IMAGE_PRICE * Math.max(0, images - 1)
   if (m.kind === 'image') return price * (payload.num_images ?? 1)
   if (m.perVideo) return price
   if (m.seconds) return price * Number(payload.duration ?? 5)
@@ -137,21 +145,30 @@ async function run(o) {
   const m = MODELS[model]
   if (!m) fail(`unknown model "${model ?? ''}". Models: ${Object.keys(MODELS).join(', ')}`, 2)
   if (!o.prompt) fail('--prompt is required', 2)
+  const imgs = o.images ?? []
+  if (m.kind === 'edit') {
+    if (!imgs.length) fail(`${model} edits pictures: pass --image <file> (the first is the one edited)`, 2)
+    if (imgs.length > MAX_EDIT_IMAGES) fail(`${model} takes at most ${MAX_EDIT_IMAGES} images, got ${imgs.length}`, 2)
+    if (o.endImage) fail(`${model} takes no --end-image`, 2)
+  } else if (imgs.length > 1) fail(`${model} takes one --image`, 2)
   if (m.kind === 'video' && !o.image) fail(`${model} is image to video: pass --image <file>`, 2)
   if (m.kind === 'image' && (o.image || o.endImage)) fail(`${model} is text to image and takes no --image`, 2)
   const payload = buildPayload(model, o)
   const key = apiKey()
   const price = await unitPrice(m.endpoint, key)
-  const est = estimate(model, payload, price?.unit_price)
+  const est = estimate(model, payload, price?.unit_price, imgs.length)
   const priceText = price ? `$${price.unit_price} per ${price.unit}` : 'price unknown'
   const estText = est != null ? `about $${est.toFixed(2)}` : 'billed by tokens, check the unit price'
   console.log(`${model} (${m.endpoint}): ${priceText}, ${estText}`)
   if (o.flags.has('dry')) {
-    console.log(JSON.stringify({ ...payload, ...(o.image && { [m.image]: `<${o.image}>` }), ...(o.endImage && { [m.endImage]: `<${o.endImage}>` }) }, null, 2))
+    console.log(JSON.stringify({ ...payload, ...(m.kind === 'edit' ? { [m.images]: imgs.map((f) => `<${f}>`) } : o.image && { [m.image]: `<${o.image}>` }), ...(o.endImage && { [m.endImage]: `<${o.endImage}>` }) }, null, 2))
     return
   }
   if (est != null && est > MAX_FREE_COST && !o.flags.has('yes')) fail(`estimated $${est.toFixed(2)} is over $${MAX_FREE_COST}: add --yes to run it`, 2)
-  if (o.image) payload[m.image] = await upload(path.resolve(o.image), key)
+  if (m.kind === 'edit') {
+    payload[m.images] = []
+    for (const f of imgs) payload[m.images].push(await upload(path.resolve(f), key))
+  } else if (o.image) payload[m.image] = await upload(path.resolve(o.image), key)
   if (o.endImage) {
     if (!m.endImage) fail(`${model} takes no --end-image`, 2)
     payload[m.endImage] = await upload(path.resolve(o.endImage), key)
@@ -176,7 +193,8 @@ async function run(o) {
   fs.writeFileSync(dest, Buffer.from(await dl.arrayBuffer()))
   const seconds = Math.round((Date.now() - t0) / 1000)
   const logged = { ...payload }
-  for (const f of [m.image, m.endImage]) if (f && logged[f]) logged[f] = o.image && f === m.image ? path.resolve(o.image) : path.resolve(o.endImage)
+  if (m.kind === 'edit') logged[m.images] = imgs.map((f) => path.resolve(f))
+  else for (const f of [m.image, m.endImage]) if (f && logged[f]) logged[f] = o.image && f === m.image ? path.resolve(o.image) : path.resolve(o.endImage)
   fs.appendFileSync(path.join(dir, 'fal-log.jsonl'), JSON.stringify({ at: new Date().toISOString(), model, endpoint: m.endpoint, payload: logged, seed: res.seed ?? payload.seed ?? null, estCost: est, seconds, file: dest }) + '\n')
   console.log(`${dest}\n${seconds}s, seed ${res.seed ?? payload.seed ?? 'none'}${est != null ? `, about $${est.toFixed(2)}` : ''}`)
 }
