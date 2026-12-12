@@ -9,7 +9,10 @@ import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { codexHome, newestLimits, readRollout, rollouts } from './rollouts.mjs'
 import { LIMIT_RE, LimitError, resetFrom } from './route.mjs'
+
+export { codexHome, newestLimits, readRollout, rollouts }
 
 export const DEFAULT_TIMEOUT_MS = 15 * 60 * 1000
 
@@ -46,7 +49,6 @@ const limitError = (msg, threadId, env) => {
   return new CodexLimitError(msg, reset)
 }
 
-export const codexHome = (env = process.env) => env.CODEX_HOME || join(homedir(), '.codex')
 export const codexBin = (env = process.env) => env.YT_CODEX_BIN || 'codex'
 
 /** The arguments of one locked-down ask. `instructions` is the file that replaces Codex's own instructions. */
@@ -232,63 +234,10 @@ export function jsonOf(text) {
   throw new Error(`the reply has no JSON: ${t.slice(0, 120)}`)
 }
 
-/** Every rollout file under CODEX_HOME/sessions, newest first (by the date folders, then the name). */
-export function rollouts(home = codexHome()) {
-  const root = join(home, 'sessions')
-  const out = []
-  const walk = (d, depth) => {
-    let names
-    try {
-      names = readdirSync(d).sort().reverse()
-    } catch {
-      return
-    }
-    for (const n of names) {
-      const f = join(d, n)
-      if (depth < 3) walk(f, depth + 1)
-      else if (n.startsWith('rollout-') && n.endsWith('.jsonl')) out.push(f)
-    }
-  }
-  walk(root, 0)
-  return out
-}
-
-/** The model and the last rate limits in one rollout file. */
-export function readRollout(file) {
-  let model = null
-  let rateLimits = null
-  let at = null
-  for (const l of readFileSync(file, 'utf8').split('\n')) {
-    if (!l.trim()) continue
-    let d
-    try {
-      d = JSON.parse(l)
-    } catch {
-      continue
-    }
-    if (d.type === 'turn_context' && d.payload?.model) model = d.payload.model
-    const rl = d.payload?.rate_limits
-    if (rl && (rl.primary || rl.secondary)) {
-      rateLimits = rl
-      at = d.timestamp ?? null
-    }
-  }
-  return { model, rateLimits, at }
-}
-
 /** The model and rate limits of the session with this thread id, from its rollout. {} when it is not found. */
 export function sessionInfo(threadId, home = codexHome()) {
   const f = rollouts(home).find((x) => x.endsWith(`-${threadId}.jsonl`))
   return f ? readRollout(f) : {}
-}
-
-/** The newest rate limits on disk: { rateLimits, at, file } or null. Looks at the 50 newest sessions at most. */
-export function newestLimits(home = codexHome()) {
-  for (const f of rollouts(home).slice(0, 50)) {
-    const r = readRollout(f)
-    if (r.rateLimits) return { rateLimits: r.rateLimits, at: r.at ?? new Date(statSync(f).mtimeMs).toISOString(), file: f }
-  }
-  return null
 }
 
 const windowName = (min) => (min === 300 ? '5-hour' : min === 10080 ? 'weekly' : min % 1440 === 0 ? `${min / 1440}-day` : `${min}-minute`)

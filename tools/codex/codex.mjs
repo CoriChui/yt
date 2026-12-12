@@ -26,7 +26,7 @@ import { pathToFileURL } from 'node:url'
 
 import { FOUNDATION_ROOT } from '../core/lib/foundation.mjs'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
-import { LIMIT_EXIT, AllOutError, activeBackend, clock, markOut, noteUsed, routeOf } from './lib/route.mjs'
+import { LIMIT_EXIT, AllOutError, activeBackend, clock, markOut, noteUsed, routeOf, usesBalance } from './lib/route.mjs'
 import { show as showModels } from './models.mjs'
 import { CodexLimitError, NO_TOOLS, agentBody, codexAsk, codexHome, inlineRefs, jsonOf, limitLines, newestLimits, runCodex, schemaProblems, taskArgs } from './lib/codex.mjs'
 
@@ -94,6 +94,11 @@ export async function ask(argv, { cwd = process.cwd(), out = console.log } = {})
   if (step) {
     const order = routeOf(cfg, step)
     const mine = order.find((x) => x.backend === 'codex')
+    const first = order.find((x) => !x.out)
+    if (usesBalance(cfg, step) && first && first.backend !== 'codex') {
+      noteUsed(root, step, first.backend)
+      throw new StepLimit(`balance puts ${step} on ${first.backend} now (codex is further ahead on its week)`)
+    }
     if (mine?.out) {
       const next = order.find((x) => !x.out)
       if (!next) throw new AllOutError(step, order.map((x) => ({ backend: x.backend, until: x.out?.until ?? null })))
