@@ -1,0 +1,23 @@
+{
+  "config": { "slug": "waiver-regression", "channel": "agent-devlog" },
+  "files": {
+    "hook/candidates.json": {
+      "candidates": [
+        { "id": "dogs-86", "family": "result-show", "sentence": "They built 86 dogs.", "facts": [] },
+        { "id": "dogs-question", "family": "mystery", "sentence": "Can dogs win?", "facts": [] }
+      ]
+    },
+    "hook/pick.json": { "id": "dogs-86", "words": "dogs-86", "at": "2026-12-12T08:54:18.348Z" },
+    "judge/hook.json": {
+      "step": "hook",
+      "judge": { "model": "m", "at": "2026-12-12T17:03:09Z" },
+      "options": [
+        { "id": "dogs-86", "score": 7.5, "verdict": "picked", "fails": [{ "id": "HK41", "why": "A signpost follows the hook." }], "notes": [], "why": "The current pick." },
+        { "id": "dogs-question", "score": 6, "verdict": "picked", "fails": [{ "id": "HK41", "why": "A signpost follows the old hook too." }], "notes": [], "why": "An earlier pick." }
+      ]
+    },
+    "rules/waivers.json": {
+      "waivers": [{ "step": "hook", "option": "dogs-86", "rule": "HK41", "quote": "keep as is the hook", "at": "2026-12-12" }]
+    }
+  }
+}

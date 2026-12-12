@@ -8,6 +8,7 @@ import { videoContext } from '../../rules/lib/context.mjs'
 import { failGroups } from '../../rules/lib/summary.mjs'
 import { stepCheck } from '../../rules/lib/step-check.mjs'
 import { splitStep } from '../../rules/lib/judgment.mjs'
+import { effectiveVerdicts } from '../../rules/lib/verdicts.mjs'
 import { settledBefore } from './legacy.mjs'
 
 /** The stages that show the owner options, and the rules steps whose options they are: the judge scores them first. */
@@ -63,7 +64,7 @@ export function reopenUnruled(stage, { root, config, rulesDir = RULES_DIR, found
 }
 
 /** One line per done stage that maps to a rules step (rules/steps.json flowStages) and has no current check file. */
-export function rulesWarnings({ root, stages, rulesDir = RULES_DIR }) {
+export function rulesWarnings({ root, config, stages, rulesDir = RULES_DIR }) {
   try {
     if (!existsSync(rulesDir)) return []
     const bank = loadBank(rulesDir)
@@ -87,7 +88,8 @@ export function rulesWarnings({ root, stages, rulesDir = RULES_DIR }) {
       const have = entries.map((e) => e?.id)
       const changed = wanted.filter((id) => !have.includes(id)).length + have.filter((id) => !wanted.includes(id)).length
       if (changed) out.push(`rules check is stale for ${step} (${changed} ids changed): run yt rules checklist ${step}`)
-      const failed = failGroups(bank, entries.filter((e) => e?.id)).creator.failed
+      const effective = effectiveVerdicts(bank, entries.filter((e) => e?.id), { root, config, step, rulesDir })
+      const failed = failGroups(bank, effective).creator.failed
       if (failed.length) out.push(`${failed.length} YouTuber rules failed for ${step} (${failed.map((f) => f.id).join(', ')}): fix them or get the owner's waiver, yt rules summary ${step}`)
     }
     return out

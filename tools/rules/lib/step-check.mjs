@@ -10,6 +10,7 @@ import { videoContext } from './context.mjs'
 import { judgmentStatus, splitStep } from './judgment.mjs'
 import { stepFiles } from './options.mjs'
 import { failGroups } from './summary.mjs'
+import { effectiveVerdicts } from './verdicts.mjs'
 
 const mtime = (f) => statSync(f, { throwIfNoEntry: false })?.mtimeMs ?? 0
 
@@ -74,7 +75,8 @@ export function stepCheck({ root, config, step: name, rulesDir = RULES_DIR, foun
         }
         const concepts = part ? PART_CONCEPTS[step]?.[part] : null
         const ours = (e) => !concepts || concepts.includes(resolveId(want.bank, e.id)?.concept)
-        const g = failGroups(want.bank, entries.filter((e) => e?.id && ours(e))).creator
+        const effective = effectiveVerdicts(want.bank, entries.filter((e) => e?.id && ours(e)), { root, config, step: name, rulesDir, foundationRoot, set, optionList, judgment })
+        const g = failGroups(want.bank, effective).creator
         if (g.failed.length) problems.push(`${g.failed.length} YouTuber rules failed for ${step} (${g.failed.map((f) => f.id).join(', ')}): fix them or get the owner's waiver, yt rules summary ${step}`)
         const bare = g.waived.filter((w) => !hasOwnerWords(w.why))
         if (bare.length) problems.push(`waived for ${step} without the owner's words in quotes (${bare.map((w) => w.id).join(', ')}): a waiver holds what the owner said`)
