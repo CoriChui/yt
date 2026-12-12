@@ -8,13 +8,15 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import { markOut, orderFor, orderForMode, routeOf, tieOrder } from '../lib/route.mjs'
-import { WEEK_MS, paceOf, pickBalance, readDefaultUsage, readCodexUsage, recordDefault, rollWindow, scanDefaultTokens, setBudget, tokensOf } from '../lib/usage.mjs'
+import { WEEK_MS, headroomOf, paceOf, pickBalance, readDefaultUsage, readCodexUsage, recordDefault, rollWindow, scanDefaultTokens, setBudget, tokensOf } from '../lib/usage.mjs'
 
 const MODELS = fileURLToPath(new URL('../models.mjs', import.meta.url))
 const NOW = new Date('2026-12-12T12:00:00Z')
 
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-usage-')))
-const reading = (pace) => ({ pace, used: pace * 50, elapsed: 0.5 })
+const reading = (pace) => ({ pace, used: pace * 50, elapsed: 0.5, hoursLeft: 84 })
+// A plan with `used` percent gone and `hoursLeft` hours to its reset.
+const plan = (used, hoursLeft) => ({ used, hoursLeft, elapsed: 1 - hoursLeft / 168, pace: used / 100 / Math.max(1 - hoursLeft / 168, 0.02) })
 
 test('paceOf is used share over elapsed share, with elapsed floored', () => {
   assert.equal(paceOf(50, 0.5), 1)
@@ -31,18 +33,39 @@ test('rollWindow moves a passed reset forward by whole windows', () => {
   assert.equal(r.resetsMs, now - 8 * 86_400_000 + 2 * WEEK_MS)
 })
 
-test('pickBalance: the plan with the lower pace goes first', () => {
-  const a = pickBalance({ usage: { codex: reading(0.4), default: reading(0.9) } })
-  assert.deepEqual(a.order, ['codex', 'default'])
-  const b = pickBalance({ usage: { codex: reading(1.2), default: reading(0.9) } })
-  assert.deepEqual(b.order, ['default', 'codex'])
+test('headroomOf is the percent left per hour to the reset, with the hours floored at 1', () => {
+  assert.equal(headroomOf(54, 8), 46 / 8)
+  assert.equal(headroomOf(100, 8), 0)
+  assert.equal(headroomOf(50, 0), 50)
+  assert.equal(headroomOf(null, 8), null)
 })
 
-test('pickBalance: a tie (within 0.05) keeps the given order', () => {
-  const u = { codex: reading(0.8), default: reading(0.84) }
+test('pickBalance: a plan about to reset with room left goes first (default 54% used, resets in 8 h; codex 1% used)', () => {
+  const r = pickBalance({ usage: { codex: plan(1, 166), default: plan(54, 8) }, tie: ['codex', 'default'] })
+  assert.deepEqual(r.order, ['default', 'codex'])
+  assert.match(r.why, /default/)
+})
+
+test('pickBalance: the plan with more headroom per hour goes first', () => {
+  assert.deepEqual(pickBalance({ usage: { codex: plan(10, 40), default: plan(10, 120) } }).order, ['codex', 'default'])
+  assert.deepEqual(pickBalance({ usage: { codex: plan(60, 100), default: plan(10, 100) } }).order, ['default', 'codex'])
+})
+
+test('pickBalance: equal plans mid-week tie and keep the given order', () => {
+  const u = { codex: plan(40, 84), default: plan(40, 84) }
   assert.deepEqual(pickBalance({ usage: u, tie: ['codex', 'default'] }).order, ['codex', 'default'])
   assert.deepEqual(pickBalance({ usage: u, tie: ['default', 'codex'] }).order, ['default', 'codex'])
-  assert.match(pickBalance({ usage: u }).why, /within 0.05/)
+  assert.match(pickBalance({ usage: u }).why, /tie|within/)
+  // a small gap is still a tie
+  const near = { codex: plan(40, 84), default: plan(38, 84) }
+  assert.deepEqual(pickBalance({ usage: near, tie: ['codex', 'default'] }).order, ['codex', 'default'])
+})
+
+test('pickBalance: a plan at 100% is never picked first', () => {
+  assert.deepEqual(pickBalance({ usage: { codex: plan(100, 2), default: plan(95, 150) }, tie: ['codex', 'default'] }).order, ['default', 'codex'])
+  assert.deepEqual(pickBalance({ usage: { codex: plan(95, 150), default: plan(100, 2) }, tie: ['default', 'codex'] }).order, ['codex', 'default'])
+  // even when the other reading is missing
+  assert.deepEqual(pickBalance({ usage: { codex: plan(100, 2), default: { missing: 'x' } }, tie: ['codex', 'default'] }).order, ['default', 'codex'])
 })
 
 test('pickBalance: a missing reading keeps the given order', () => {
@@ -53,7 +76,7 @@ test('pickBalance: a missing reading keeps the given order', () => {
 })
 
 test('pickBalance: a backend that is out goes last even when it is behind', () => {
-  const r = pickBalance({ usage: { codex: reading(0.1), default: reading(0.9) }, out: ['codex'] })
+  const r = pickBalance({ usage: { codex: plan(0, 100), default: plan(90, 100) }, out: ['codex'] })
   assert.deepEqual(r.order, ['default', 'codex'])
   assert.match(r.why, /codex is out/)
 })

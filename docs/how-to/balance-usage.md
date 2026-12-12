@@ -13,11 +13,13 @@ A step can also list it with a fallback, like `"judge": ["balance"]`. It expands
 
 ## The rule
 
-For each plan: pace = used share of the week divided by the elapsed share of that plan's own window (the two windows reset at different times). Pace 1.0 is on course to finish the week at 100%.
+What a plan has left when its week resets is lost. So the pick looks at what could still expire. For each plan: headroom = percent left (100 minus used) divided by the hours to that plan's own reset. The two windows reset at different times.
 
-- The lower pace goes first.
-- Paces within 0.05 of each other, or a missing reading, keep the old order: Codex first for the judge-type steps, default first for the rest.
-- Elapsed share is floored at 2%, so the first hours after a reset do not give wild numbers.
+- The higher headroom goes first. Example: default at 54% used with 8 hours to its reset gives 5.75 per hour. Codex at 1% used with almost the whole week ahead gives about 0.6. Default goes first, because its 46% left is lost soon.
+- Headroom within 10% of the larger value, or a missing reading, keeps the old order: Codex first for the judge-type steps, default first for the rest. Two equal plans mid-week tie.
+- A plan at 100% always goes behind the other one.
+- Hours to the reset are floored at 1, so a plan minutes from its reset does not give a huge number.
+- Pace (used share divided by elapsed share of the window) is still printed in the status, but it no longer picks.
 - A window whose reset time has passed counts as 0% used until a fresh reading arrives.
 
 ## Where the numbers come from
@@ -46,4 +48,4 @@ The default plan: The default runtime has no file with the weekly percent. Its s
 
 ## Check
 
-`yt models status` prints, per plan: used percent, share of the week gone, pace, reset time, source. Then the order balance gives for a judge step and for the fact check.
+`yt models status` prints, per plan: used percent, share of the week gone, pace, headroom per hour, reset time, source. Then the order balance gives for a judge step and for the fact check.
