@@ -3,9 +3,9 @@
   "title": "Building games",
   "about": "A person builds a game and talks the viewer through the build and the playtest: first person, past tense for the build, short sentences, calm or deadpan, failures kept in.",
   "wpm": {
-    "min": 150,
+    "min": 170,
     "max": 170,
-    "why": "owner's range, 2026-12-08. The field is faster (median channel 215 wpm, 158 to 289); the one ranked channel inside the range talks at 158"
+    "why": "owner, 2026-12-12: \"We need 170wpm\", then \"all videos\" (was 150-170 from 2026-12-08). The field is faster (median channel 215 wpm, 158 to 289)."
   },
   "source": {
     "made": "2026-12-08",

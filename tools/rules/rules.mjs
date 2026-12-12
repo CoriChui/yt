@@ -44,7 +44,7 @@ import { lint, renderConcept, renderCreatorRules } from './lib/render.mjs'
 import { failSummary } from './lib/summary.mjs'
 import { addVideoRule, loadVideoRules, manualCount, ruleLine } from './lib/video-rules.mjs'
 
-const USAGE = 'usage: yt rules checklist <step> [--format f] [--batch k | --all] [--json] | yt rules show <id> [--short] | yt rules list <concept> [--all] | yt rules lint | yt rules render [--write] | yt rules cite-check [<concept>] [--raw <file.jsonl>] | yt rules check <step> <file> | yt rules summary <step> [<file>] | yt rules judgment <step> [--options <file> [--set <name>]] [--stamp] [--json] | yt rules waive <step> <option-id> <rule-id> --quote "<words>" | yt rules waivers [--remove <step> <option-id> <rule-id>] | yt rules raw-check <file.jsonl> [more] | yt rules helper [--voice] | yt rules add-video "<owner words>" --kind <kind> ... | yt rules list-video'
+const USAGE = 'usage: yt rules checklist <step> [--format f] [--batch k | --all] [--json] | yt rules show <id> [--short] | yt rules list <concept> [--all] | yt rules lint | yt rules render [--write] | yt rules cite-check [<concept>] [--raw <file.jsonl>] | yt rules check <step> [<file>] | yt rules summary <step> [<file>] | yt rules judgment <step> [--options <file> [--set <name>]] [--stamp] [--json] | yt rules waive <step> <option-id> <rule-id> --quote "<words>" | yt rules waivers [--remove <step> <option-id> <rule-id>] | yt rules raw-check <file.jsonl> [more] | yt rules helper [--voice] | yt rules add-video "<owner words>" --kind <kind> ... | yt rules list-video'
 
 function fail(msg, code = 1) {
   console.error(`yt rules: ${msg}`)
@@ -184,13 +184,17 @@ function cmdCiteCheck(bank, args) {
 }
 
 function cmdCheck(bank, args) {
-  const [step, file] = args
-  if (!step || !file) fail(USAGE)
+  const [step, file = step && join('rules', `${step}.json`)] = args
+  if (!step) fail(USAGE)
   let entries
   try {
     entries = JSON.parse(readFileSync(file, 'utf8'))
   } catch (e) {
     fail(`${file} cannot be read: ${e.message}`)
+  }
+  // judge/<step>.json is an object { step, judge, options }; the check wants the array in rules/<step>.json
+  if (entries && !Array.isArray(entries) && typeof entries === 'object' && Array.isArray(entries.options)) {
+    fail(`${file} is a judge file (an object with options), not a rules file. Check rules/${step}.json instead: an array with one { id, verdict, why } entry per checklist id`)
   }
   const problems = validate('rules-check', entries)
   let counts = ''

@@ -1,6 +1,6 @@
 // The yt rules CLI, run as a child process against the fixture bank.
 import assert from 'node:assert/strict'
-import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
@@ -108,6 +108,24 @@ const writeVerdicts = (entries) => {
 }
 const inVideo = videoFolder({ channel: 'agent-devlog' })
 const hookIds = () => run(['checklist', 'hook'], inVideo).stdout.split('\n').filter((l) => /^[A-Z]+\d+ /.test(l)).map((l) => l.split(' ')[0])
+
+test('yt rules check on a judge file (an object with options) says it is not a rules file and names rules/<step>.json', () => {
+  const f = join(mkdtempSync(join(tmpdir(), 'rules-check-')), 'music.json')
+  writeFileSync(f, JSON.stringify({ step: 'music', judge: { model: 'm', at: 'now' }, options: [] }))
+  const r = run(['check', 'hook', f], inVideo)
+  assert.equal(r.status, 1)
+  assert.match(r.stdout + r.stderr, /judge\/hook\.json|judge file/)
+  assert.match(r.stdout + r.stderr, /rules\/hook\.json/)
+})
+
+test('yt rules check without a file reads rules/<step>.json of the video folder', () => {
+  const dir = videoFolder({ channel: 'agent-devlog' })
+  mkdirSync(join(dir, 'rules'))
+  writeFileSync(join(dir, 'rules', 'hook.json'), JSON.stringify(hookIds().map((id) => ({ id, verdict: 'pass', why: 'fine' }))))
+  const r = run(['check', 'hook'], dir)
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.match(r.stdout, /covers the hook checklist/)
+})
 
 test('yt rules check passes a file with one entry for every checklist id of the video', () => {
   const ids = hookIds()
