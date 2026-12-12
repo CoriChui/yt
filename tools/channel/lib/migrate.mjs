@@ -18,7 +18,6 @@
 import { execFileSync } from 'node:child_process'
 import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
 
 import { DEFAULT_CHANNEL, channelPathSets } from '../../core/lib/channel.mjs'
 
@@ -254,20 +253,25 @@ export function describePlan(plan) {
   return lines
 }
 
-/** The integrity_check of an SQLite file, opened read-only and immutable so nothing is written beside it: 'ok' or the problems. */
+/** The integrity_check of an SQLite file, opened read-only so nothing is written to it: 'ok' or the problems. */
 export function sqliteIntegrity(file) {
   const script = `import { DatabaseSync } from 'node:sqlite'
+import fs from 'node:fs'
 try {
-  const db = new DatabaseSync(process.argv[1], { readOnly: true })
+  const file = process.argv[1]
+  // a read-only open of a WAL db leaves -wal and -shm behind, and Node 22.14 cannot open it immutable: drop the ones this run made
+  const made = ['-wal', '-shm'].map((x) => file + x).filter((f) => !fs.existsSync(f))
+  const db = new DatabaseSync(file, { readOnly: true })
   const rows = db.prepare('PRAGMA integrity_check').all()
   db.close()
+  for (const f of made) fs.rmSync(f, { force: true })
   process.stdout.write(rows.map((r) => r.integrity_check).join('; '))
 } catch (e) {
   process.stdout.write(String(e.message))
 }`
-  const url = `${pathToFileURL(file).href}?immutable=1`
+  // a plain path: Node 22.12 to 22.14 treat a file: URL string (with ?immutable=1) as a path and fail to open it
   // the warning flag is for this child only: node:sqlite still prints an experimental notice on load in Node 22
-  return execFileSync(process.execPath, ['--disable-warning=ExperimentalWarning', '--input-type=module', '-e', script, url], { encoding: 'utf8' }).trim()
+  return execFileSync(process.execPath, ['--disable-warning=ExperimentalWarning', '--input-type=module', '-e', script, file], { encoding: 'utf8' }).trim()
 }
 
 const runQuiet = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
