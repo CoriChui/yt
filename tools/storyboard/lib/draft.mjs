@@ -10,6 +10,7 @@ import path from 'node:path'
 
 import { expandHome } from '../../core/lib/project.mjs'
 import { isRecording } from '../../../hooks/lib/context.mjs'
+import { guideTiming, matchGuide } from '../../voice/lib/guide-match.mjs'
 import { guideTts } from '../../audio/lib/guide-tts.mjs'
 import { defaultFfmpeg, sayAvailable, tts, wavSec } from '../../audio/lib/tts.mjs'
 import { DEFAULT_GUIDE_VOICE, guideInstalled, guidePythonOf } from '../../voice/lib/guide-run.mjs'
@@ -155,11 +156,13 @@ export async function makeDraft(ctx, { say, ff, run, guide = {}, recording = () 
       const lead = config.audio?.lead ?? 0.25
       const files = new Map() // say: by line text; guide: by beat number (the slot is part of a reading)
       if (guideOn) {
-        // the guide speeds a line up to fit what is left of its beat after the lead
+        // Unmatched readings fit the beat; matched readings preserve clone speed and expose overruns.
         // a line with voiceSpan has the beats it runs over too
         const slotOf = new Map(guideSlots(raw, read, { lead }).map((s) => [s.n, s]))
         const slots = lines.map(({ n, line }) => ({ n, line, slot: slotOf.get(n).slotEnd - slotOf.get(n).slotStart }))
-        const got = await guideTts(slots, { cache, python: guidePython, voice: guideVoice, pronFile: path.resolve(root, expandHome(config.voice?.pronounce ?? 'pronounce.json')), ...(guide.run ? { run: guide.run } : {}), ...(ff ? { ff } : {}) })
+        const match = await matchGuide({ root, config }, { ...guide, python: guidePython })
+        Object.assign(voiceKey, guideTiming(match))
+        const got = await guideTts(slots, { cache, python: guidePython, voice: guideVoice, ...guideTiming(match), pronFile: path.resolve(root, expandHome(config.voice?.pronounce ?? 'pronounce.json')), ...(guide.run ? { run: guide.run } : {}), ...(ff ? { ff } : {}) })
         for (const [n, f] of got) files.set(n, f)
       } else {
         const todo = [...new Set(lines.map((x) => x.line))]

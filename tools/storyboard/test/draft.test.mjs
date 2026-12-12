@@ -352,6 +352,35 @@ test('engine guide reads the lines through the guide script, with the guide voic
   assert.ok(fs.readdirSync(path.join(p.out, 'v', 'previews', '.cache')).some((f) => /^tts-[0-9a-f]{12}\.wav$/.test(f)))
 })
 
+test('guide draft refreshes clone pace before cache lookup and reports a fixed-speed overrun', async (t) => {
+  const p = project()
+  t.after(() => fs.rmSync(p.dir, { recursive: true, force: true }))
+  const python = fakePython(p.dir)
+  const audio = path.join(p.config.paths.output, 'audio')
+  fs.mkdirSync(audio, { recursive: true })
+  const take = path.join(audio, 'one-pvc.words.json')
+  fs.writeFileSync(take, JSON.stringify([{ word: 'One', start: 0, end: 0.375 }]))
+  const calls = []
+  let transcriptions = 0
+  const opts = {
+    recording: () => false, ff: guideFf(), run: fakeRun(),
+    guide: { python, run: fakeGuide(calls), transcribe: async () => { transcriptions++; return [{ word: 'One', start: 0, end: 0.3 }] } },
+  }
+  const first = await makeDraft(withEngine(p, { engine: 'guide' }), opts)
+  assert.equal(first.sidecar.voiceKey.speed, 0.8)
+  assert.equal(first.sidecar.voiceKey.fit, false)
+  assert.ok(calls[1].args.includes('--no-fit'))
+  const ctx = withEngine(p, { engine: 'guide' })
+  ctx.raw.beats[0].dur = 0.5
+  fs.writeFileSync(take, JSON.stringify([{ word: 'One', start: 0, end: 1 / 3 }]))
+  const second = await makeDraft(ctx, opts)
+  assert.equal(second.sidecar.voiceKey.speed, 0.9)
+  assert.equal(transcriptions, 1)
+  assert.equal(calls.length, 3, 'one calibration and two line batches despite unchanged text')
+  assert.equal(calls[2].args[calls[2].args.indexOf('--speed') + 1], '0.9')
+  assert.ok(second.notes.some((note) => /runs .* past its slot/.test(note)))
+})
+
 test('the slot given to the guide is the beat length minus the lead', async () => {
   const p = project({ voiceAt: 0.5 })
   const python = fakePython(p.dir)

@@ -25,6 +25,7 @@ import { resetTakes, boothFile, dropOldTakes, readBooth, refreshLines, segmentOf
 import { ensureListener } from './lib/listener.mjs'
 import { assignTakes, voicedSpans, words as wordsOf } from './lib/lines.mjs'
 import { createTakeRecorder, decode } from './lib/take-recorder.mjs'
+import { guideTiming, matchGuide } from './lib/guide-match.mjs'
 import { guideCommand, startGuide } from './lib/guide-run.mjs'
 
 const HERE = path.dirname(new URL(import.meta.url).pathname)
@@ -243,26 +244,32 @@ export async function startBooth(ctx, opts = {}) {
   const indexFile = path.join(guideDir, 'guides.json')
   const guideIndex = () => (fs.existsSync(indexFile) ? JSON.parse(fs.readFileSync(indexFile, 'utf8')) : {})
   let guideJob = null
+  let guidePreparation = null
   let guideWordsJob = false
 
   /** Starts the guide readings. Returns { started, reason? }; refuses while OBS records (a heavy job on the capture machine). */
-  function makeGuides(voice) {
+  async function makeGuides(voice) {
     if (!guideOn) return { started: false, reason: 'the guide voice is not installed on this Mac (yt doctor says how)' }
-    if (guideJob) return { started: false, reason: 'guide readings are already being made' }
+    if (guideJob || guidePreparation) return { started: false, reason: 'guide readings are already being made' }
     if (recording()) return { started: false, reason: 'OBS is recording: guide readings are made when it stops' }
-    fs.mkdirSync(guideDir, { recursive: true })
-    const list = path.join(guideDir, 'lines.json')
-    fs.writeFileSync(list, JSON.stringify({ lines }))
-    guideJob = startGuide(guideCommand({ guidePython, list, outDir: guideDir, pronFile, voice: voice ?? b.guideVoice ?? 'am_liam' }))
-    jsonLines(guideJob.stdout, (m) => broadcast({ type: 'guide', ...m }))
-    guideJob.stderr.on('data', () => {})
-    guideJob.on('exit', (code) => {
-      guideJob = null
-      log(`guide readings: done (exit ${code})`)
-      broadcast({ type: 'guide', done: true })
-      transcribeGuides()
-    })
-    return { started: true }
+    guidePreparation = (async () => {
+      const match = await matchGuide({ root, config }, { ...opts.guide, python: guidePython })
+      if (recording()) return { started: false, reason: 'OBS is recording: guide readings are made when it stops' }
+      fs.mkdirSync(guideDir, { recursive: true })
+      const list = path.join(guideDir, 'lines.json')
+      fs.writeFileSync(list, JSON.stringify({ lines }))
+      guideJob = (opts.startGuide ?? startGuide)(guideCommand({ guidePython, list, outDir: guideDir, pronFile, voice: voice ?? b.guideVoice ?? 'am_liam', ...guideTiming(match) }))
+      jsonLines(guideJob.stdout, (m) => broadcast({ type: 'guide', ...m }))
+      guideJob.stderr.on('data', () => {})
+      guideJob.on('exit', (code) => {
+        guideJob = null
+        log(`guide readings: done (exit ${code})`)
+        broadcast({ type: 'guide', done: true })
+        transcribeGuides()
+      })
+      return { started: true }
+    })()
+    return guidePreparation.finally(() => { guidePreparation = null })
   }
 
   // each guide reading is transcribed like a take, so the words light up in time with the guide voice while it plays
@@ -312,7 +319,7 @@ export async function startBooth(ctx, opts = {}) {
       if (key === '') return send(res, 200, 'text/html; charset=utf-8', boothPage())
       if (key === 'lines.json') return json(res, 200, { cut: path.basename(cutFile), seconds, runUp: b.runUpSec ?? 2, lines: pageLines })
       if (key === 'state.json') return pageState(res)
-      if (key === 'guide.json') return json(res, 200, { on: guideOn, making: !!guideJob, voice: b.guideVoice ?? 'am_liam', lines: guidesByLine() })
+      if (key === 'guide.json') return json(res, 200, { on: guideOn, making: !!(guideJob || guidePreparation), voice: b.guideVoice ?? 'am_liam', lines: guidesByLine() })
       if (key === 'follow.mjs' || key === 'rules.mjs') return send(res, 200, 'text/javascript; charset=utf-8', asset(key === 'follow.mjs' ? 'follow.mjs' : 'booth-rules.mjs'))
       if (key === 'preview.mp4') return serveFile(req, res, previewFile, 'video/mp4')
       if (segs[0] === 'guide' && segs.length === 2) {
@@ -337,7 +344,7 @@ export async function startBooth(ctx, opts = {}) {
     if (m !== 'POST') return notFound(res)
     if (key === 'guide/make') {
       const v = query.get('voice') ?? ''
-      return json(res, 200, makeGuides(/^[a-z]{2}_[a-z]+$/.test(v) ? v : null))
+      return json(res, 200, await makeGuides(/^[a-z]{2}_[a-z]+$/.test(v) ? v : null))
     }
     if (key === 'listen/start') return json(res, 200, { id: startListen() })
     if (key === 'listen/audio' || key === 'listen/stop') {
@@ -438,12 +445,12 @@ export async function startBooth(ctx, opts = {}) {
     return notFound(res)
   }
 
-  const server = await startTokenServer({ port: opts.port ?? b.port ?? 0, idleMinutes: opts.idleMinutes ?? b.idleMinutes ?? 240, handle })
+  const server = await (opts.startServer ?? startTokenServer)({ port: opts.port ?? b.port ?? 0, idleMinutes: opts.idleMinutes ?? b.idleMinutes ?? 240, handle })
 
   // guide readings for lines that have none yet (or whose text changed) are made in the background, unless OBS records
   if (guideOn && opts.autoGuides !== false) {
     if (recording()) log('voice booth: OBS is recording, so guide readings wait (press Make guides after it stops)')
-    else makeGuides(null)
+    else makeGuides(null).catch((e) => log(`guide readings: ${e.message}`))
   }
 
   let closing = null
@@ -452,6 +459,7 @@ export async function startBooth(ctx, opts = {}) {
       clearInterval(sweep)
       await recorder.finishAll()
       for (const sess of sessions.values()) sess.proc.kill()
+      await guidePreparation?.catch(() => {})
       guideJob?.kill()
       for (const c of clients) c.end()
       await server.close()
