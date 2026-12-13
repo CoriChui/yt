@@ -6,7 +6,7 @@
 // yt audio calibrate <voice> <words.json>          whisper's word starts against the voice's own onsets: the offset to set in audio.wordTiming
 // yt audio loudness <file> [--fix]                 measure against audio.targetLufs / peakDbtp; --fix normalizes
 // yt audio clicks <voice> [words.json] [--fix]     short clicks alone in the silence, under no word; --fix writes <stem>.declick.wav
-// yt audio mixcheck <export.mp4|wav> [--json]     the finished export as a whole: loudness, true peak, range, loudest 3 s, long silences, clipping,
+// yt audio mixcheck <export.mp4|wav> [--json]     the finished export as a whole: loudness, true peak, range, loudest 3 s, long silences, dropouts, clipping,
 //                                                  and the cut's music: cues, cues under the voice, subscription tracks and their condition
 // yt audio transcribe <voice> [--glossary file] [--out folder]    words.json, srt and txt from whisper.cpp (audio.model)
 // yt audio script-check <words.json> [script.txt]  what was said against the script (default voiceover.txt)

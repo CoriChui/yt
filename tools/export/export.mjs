@@ -3,7 +3,7 @@
 //
 // Without a file it takes the newest .mp4 or .mov in the export folder (export.dir, default <output>/export/). In one pass
 // over the file (mixcheck's two ffmpeg scans, no third) it judges: loudness, true peak, range, the loudest 3 s, long
-// silences and clipping (as yt audio mixcheck), the video stream's length against the newest built timeline (more
+// silences, brief audio dropouts, and clipping (as yt audio mixcheck), the video stream's length against the newest built timeline (more
 // than export.lengthTolerance off fails), and the loudness steps between beats (loudness.maxStepLu; null warns on the largest). One ok/warn/fail line each,
 // timeline times only, then the summary. Any fail exits 1. The result goes to <output>/build/export-check.json, which
 // yt packaging check reads. It refuses while OBS records, for a file with no audio, and with no built timeline on record.
