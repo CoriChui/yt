@@ -50,6 +50,7 @@ Each check prints one line, `ok`, `warn` or `fail`, with its numbers. Times are 
 - range: the loudness range against `audio.lra` (11). Warn only. A wide range means quiet parts may vanish on a phone.
 - loudest 3 s: the loudest short-term window and where it sits. If it is more than `audio.mixcheck.maxJumpLu` (6) LU over the integrated loudness, it warns with the time. Integrated loudness is gated (quiet parts below the gate are left out), so the jump number is a little conservative.
 - silence: any gap over `audio.mixcheck.silenceSec` (3 s) below `audio.mixcheck.silenceDb` (-50 dB). Warn, with the times.
+- dropouts are stretches of 20 ms to 1 s at or below -80 dBFS with sound on both sides. The check warns at the timeline position. Listen there for a lost join or an intentional cut in the sound. Silent starts and tails are excluded.
 - clipping: any sample at 0 dBFS. Fail.
 - length: the export against the newest built timeline. `yt cut timeline` (and so `yt build`) writes `<output>/build/last-timeline.json` for the main cut: the timeline's name, its length in frames, each beat's place and the cut stamp. That record starts as pending, since Resolve does not have the timeline yet; `yt build --resolve` marks it after a clean import, and an import report for it from the menu script counts too. While it is pending the check stops and says so. It reads the video stream, not the file: an AAC track runs 20 to 50 ms past the picture from its encoder padding. Off by more than 2 frames or 50 ms, whichever is larger (`export.lengthTolerance`), fails and names both lengths. Usually it means an older timeline, or an in and out range on the Deliver page.
 - steps: the loudness step between neighbouring beats on the real mix, the same rule as QA's `loudness-step`. While `loudness.maxStepLu` is `null` the largest step is a warning; once a limit is set, every step over it fails.
@@ -75,7 +76,7 @@ Fix it in Resolve, export again and run `yt export check` again.
 
 ## Just measuring a file
 
-`yt audio mixcheck <file.mp4|wav> [--json]` stays as the plain measurement of any file: the same six mix lines, plus the cut's music lines (cues, cues under the voice, subscription tracks). It knows nothing of the timeline and writes no record, so it does not count for packaging.
+`yt audio mixcheck <file.mp4|wav> [--json]` prints the same mix checks, plus the cut's music lines (cues, cues under the voice, subscription tracks). Its times are relative to the file. Use `yt export check` to save the record that packaging reads.
 
 The numbers use `audio.mixcheck`, `loudness` and `export` in `config/defaults.json`; a video's `video.json` can override them.
 

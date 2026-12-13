@@ -72,3 +72,22 @@ It listens to the video itself, so it also works on a draft with the guide voice
 - `afterSec` (1): how long after the word ends it may still arrive.
 - `ocrStepSec` (0.5): the gap between OCR frames in a footage window.
 - `level` (`error`): the level for a real voice. `warn` lists the misses and lets the build go on. A draft voice is always `warn`.
+
+## Name tags that follow the words
+
+A mark in a motion shot (`props.marks`, as in `NameTags`) is timed in seconds from the shot start. When the voice is read again and `yt audio retime --write` moves the words, the mark stays and `yt audio picture` says the name is not on screen.
+
+Anchor the mark to the word it belongs to:
+
+```json
+{ "kind": "tag", "label": "ALPHA", "at": 1.2, "out": 3.7, "word": { "beat": 12, "phrase": "Alpha", "offset": -0.1 } }
+```
+
+`phrase` is found the way `yt voice when 12 "Alpha"` finds it (`Alpha#2` for the second one); `offset` is optional seconds. After a retime run:
+
+```
+yt motion follow-words          # says which marks would move
+yt motion follow-words --write  # sets `at` (and moves `out` with it) in motion.json
+```
+
+It prints the shots to render again (`yt motion render --only <names>`). `yt voice clone apply` runs it for you after its retime when motion.json has anchored marks. A mark whose word is gone, or whose shot no beat plays, is listed and left as it was. The shot's start comes from the beat that plays it: the overlay or clip whose file is named after the shot, or a `beat` number on the shot.

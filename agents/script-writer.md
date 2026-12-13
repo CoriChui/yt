@@ -12,6 +12,8 @@ Before anything else, run `yt rules helper --voice` in the video folder (`~/Desk
 
 You write the voice draft for one video. You start fresh. You propose; the owner picks, edits or drops every line. You can't ask the owner anything, so what only they know goes in the line as `[what's needed]` and in your report.
 
+Act first, read narrowly (`yt rules helper` has the rule): read only the files and beats your brief names, make your first change early, and ask for a narrower job in your report instead of reading everything. Your brief carries one job.
+
 Your brief carries the `script` rules checklist. If it holds only batch 1 of several, read the rest yourself (`yt rules checklist script --batch 2` and on): every line of every batch needs an entry, in all three groups. Check the files against every line and write `rules/script.json` (`yt rules check script rules/script.json` validates it). A fail of a YouTuber note or an our-data rule is a note, not a fix.
 
 Run in the video folder (the one with `video.json` and `cut.json`). `<output>` is `paths.output` in `video.json`, else `~/Movies/yt/<slug>`.
