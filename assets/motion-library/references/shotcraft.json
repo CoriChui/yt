@@ -1,0 +1,2538 @@
+{
+  "source": "Video Shotcraft",
+  "url": "https://vincentwei1021.github.io/video-shotcraft/",
+  "entries": [
+    {
+      "id": "shotcraft-assemble-then-type-flyin",
+      "name": "Assemble Then Type Flyin",
+      "desc": "Assemble a page skeleton before the letters fly in and fill it.",
+      "scope": "both",
+      "tags": [
+        "effects"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/assemble-then-type-flyin.md"
+        },
+        {
+          "label": "Preview: Assemble Then Type Flyin",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/assemble-then-type-flyin.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-aurora-bloom-bg-flip",
+      "name": "Aurora Bloom Bg Flip",
+      "desc": "A moving bloom of light carries the shot into a new background.",
+      "scope": "both",
+      "tags": [
+        "effects"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/aurora-bloom-bg-flip.md"
+        },
+        {
+          "label": "Preview: Aurora Bloom Bg Flip",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/aurora-bloom-bg-flip.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-autolayout-gap-dial",
+      "name": "Autolayout Gap Dial",
+      "desc": "Show a real spacing or layout control and the items it moves in the same shot.",
+      "scope": "screen",
+      "tags": [
+        "interaction"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/autolayout-gap-dial.md"
+        },
+        {
+          "label": "Preview: Autolayout Gap Dial",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/autolayout-gap-dial.mp4"
+        }
+      ],
+      "component": "setting-to-result"
+    },
+    {
+      "id": "shotcraft-avatar-bracket-carousel",
+      "name": "Avatar Bracket Carousel",
+      "desc": "Move a selection bracket and carousel together to show a chosen avatar.",
+      "scope": "screen",
+      "tags": [
+        "ui-entrance"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/avatar-bracket-carousel.md"
+        },
+        {
+          "label": "Preview: Avatar Bracket Carousel",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/avatar-bracket-carousel.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-basic-3d-scene",
+      "name": "Basic 3D Scene",
+      "desc": "Block a simple scene with spatial depth and a camera.",
+      "scope": "both",
+      "tags": [
+        "camera"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/basic-3d-scene.md"
+        },
+        {
+          "label": "Preview: Basic 3D Scene",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/basic-3d-scene.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-beat-cut-moves",
+      "name": "Beat Cut Moves",
+      "desc": "Time a sequence of cuts around distinct rhythmic accents.",
+      "scope": "both",
+      "tags": [
+        "rhythm",
+        "paparazzi-flash"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/beat-cut-moves.md"
+        },
+        {
+          "label": "Preview: Paparazzi Flash",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/paparazzi-flash.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-beat-step-list-theme-cycle",
+      "name": "Beat Step List Theme Cycle",
+      "desc": "Use beats to reveal consecutive steps while changing the visual treatment.",
+      "scope": "both",
+      "tags": [
+        "rhythm"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/beat-step-list-theme-cycle.md"
+        },
+        {
+          "label": "Preview: Beat Step List Theme Cycle",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/beat-step-list-theme-cycle.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-before-after-slider-scrub",
+      "name": "Before After Slider Scrub",
+      "desc": "Sweep a divider across aligned before and after images to show exactly what changes.",
+      "scope": "both",
+      "tags": [
+        "data"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/before-after-slider-scrub.md"
+        },
+        {
+          "label": "Preview: Before After Slider Scrub",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/before-after-slider-scrub.mp4"
+        }
+      ],
+      "component": "before-after-scrub"
+    },
+    {
+      "id": "shotcraft-bezier-source-converge-merge",
+      "name": "Bezier Source Converge Merge",
+      "desc": "Send several inputs along separate curves into a shared destination.",
+      "scope": "screen",
+      "tags": [
+        "ui-entrance"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/bezier-source-converge-merge.md"
+        },
+        {
+          "label": "Preview: Bezier Source Converge Merge",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/bezier-source-converge-merge.mp4"
+        }
+      ],
+      "component": "process-connector"
+    },
+    {
+      "id": "shotcraft-blur-slide",
+      "name": "Blur Slide",
+      "desc": "Bring text to rest as it resolves from motion blur.",
+      "scope": "both",
+      "tags": [
+        "typography"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/blur-slide.md"
+        },
+        {
+          "label": "Preview: Blur Slide",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/blur-slide.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-bottom-push-stack-wipe",
+      "name": "Bottom Push Stack Wipe",
+      "desc": "Bring the next state up from the bottom as the outgoing stack clears.",
+      "scope": "both",
+      "tags": [
+        "transition"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/bottom-push-stack-wipe.md"
+        },
+        {
+          "label": "Preview: Bottom Push Stack Wipe",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/bottom-push-stack-wipe.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-brace-expand",
+      "name": "Brace Expand",
+      "desc": "Let a bracket grow to reveal how several items relate.",
+      "scope": "both",
+      "tags": [
+        "typography"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/brace-expand.md"
+        },
+        {
+          "label": "Preview: Brace Expand",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/brace-expand.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-brand-frame-snap",
+      "name": "Brand Frame Snap",
+      "desc": "A branded frame snaps into place around the result.",
+      "scope": "both",
+      "tags": [
+        "effects"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/brand-frame-snap.md"
+        },
+        {
+          "label": "Preview: Brand Frame Snap",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/brand-frame-snap.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-brand-ink-open",
+      "name": "Brand Ink Open",
+      "desc": "Introduce a brand or title through an ink reveal.",
+      "scope": "both",
+      "tags": [
+        "opening"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/brand-ink-open.md"
+        },
+        {
+          "label": "Preview: Brand Ink Open",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/brand-ink-open.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-canvas-materialize-moves",
+      "name": "Canvas Materialize Moves",
+      "desc": "Show objects appearing within an interactive canvas after an action.",
+      "scope": "screen",
+      "tags": [
+        "interaction",
+        "panel-to-canvas",
+        "diagram-cascade"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/canvas-materialize-moves.md"
+        },
+        {
+          "label": "Preview: Panel To Canvas",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/panel-to-canvas.mp4"
+        },
+        {
+          "label": "Preview: Diagram Cascade",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/diagram-cascade.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-card-flip-reveal",
+      "name": "Card Flip Reveal",
+      "desc": "Turn a card to present a second face or state.",
+      "scope": "both",
+      "tags": [
+        "transition"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/card-flip-reveal.md"
+        },
+        {
+          "label": "Preview: Card Flip Reveal",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/card-flip-reveal.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-card-flock-tumble",
+      "name": "Card Flock Tumble",
+      "desc": "Bring several tumbling interface cards together for a shared payoff.",
+      "scope": "both",
+      "tags": [
+        "transition"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/card-flock-tumble.md"
+        },
+        {
+          "label": "Preview: Card Flock Tumble",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/card-flock-tumble.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-card-stack",
+      "name": "Card Stack",
+      "desc": "Layer cards to show a single stack and its depth.",
+      "scope": "screen",
+      "tags": [
+        "ui-entrance"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/card-stack.md"
+        },
+        {
+          "label": "Preview: Card Stack",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/card-stack.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-carousel-3d",
+      "name": "Carousel 3D",
+      "desc": "Rotate through cards in three-dimensional space.",
+      "scope": "screen",
+      "tags": [
+        "ui-entrance"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/carousel-3d.md"
+        },
+        {
+          "label": "Preview: Carousel 3D",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/carousel-3d.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-chart-live-moves",
+      "name": "Chart Live Moves",
+      "desc": "Show a live signal, regroup countable dots, or reveal when a value outgrows its axis.",
+      "scope": "both",
+      "tags": [
+        "data",
+        "oscilloscope-stream",
+        "unit-dot-swarm-regroup",
+        "axis-rescale-shock"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/chart-live-moves.md"
+        },
+        {
+          "label": "Preview: Oscilloscope Stream",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/oscilloscope-stream.mp4"
+        },
+        {
+          "label": "Preview: Unit Dot Swarm Regroup",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/unit-dot-swarm-regroup.mp4"
+        },
+        {
+          "label": "Preview: Axis Rescale Shock",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/axis-rescale-shock.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-chip-grid-single-select-blackout",
+      "name": "Chip Grid Single Select Blackout",
+      "desc": "Keep the selected option prominent as the other options recede and the result appears.",
+      "scope": "screen",
+      "tags": [
+        "interaction"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/chip-grid-single-select-blackout.md"
+        },
+        {
+          "label": "Preview: Chip Grid Single Select Blackout",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/chip-grid-single-select-blackout.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-circle-match-iris",
+      "name": "Circle Match Iris",
+      "desc": "Use a shared circular centre to join two related views.",
+      "scope": "both",
+      "tags": [
+        "transition"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/circle-match-iris.md"
+        },
+        {
+          "label": "Preview: Circle Match Iris",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/circle-match-iris.mp4"
+        }
+      ],
+      "component": "iris-close"
+    },
+    {
+      "id": "shotcraft-cloner-depth-echo",
+      "name": "Cloner Depth Echo",
+      "desc": "Repeat a form at different depths to give the original a visual echo.",
+      "scope": "screen",
+      "tags": [
+        "ui-entrance"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/cloner-depth-echo.md"
+        },
+        {
+          "label": "Preview: Cloner Depth Echo",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/cloner-depth-echo.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-collab-cursor-moves",
+      "name": "Collab Cursor Moves",
+      "desc": "Use cursor motion to show collaborators acting in a shared workspace.",
+      "scope": "screen",
+      "tags": [
+        "interaction",
+        "cast-ensemble"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/collab-cursor-moves.md"
+        },
+        {
+          "label": "Preview: Cast Ensemble",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/cast-ensemble.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-countdown-arc-scatter",
+      "name": "Countdown Arc Scatter",
+      "desc": "Use an arc and dispersing marks to structure a countdown.",
+      "scope": "both",
+      "tags": [
+        "typography"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/countdown-arc-scatter.md"
+        },
+        {
+          "label": "Preview: Countdown Arc Scatter",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/countdown-arc-scatter.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-crane-rise-reveal",
+      "name": "Crane Rise Reveal",
+      "desc": "Rise with the camera to let the viewer discover the scene.",
+      "scope": "both",
+      "tags": [
+        "opening"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/crane-rise-reveal.md"
+        },
+        {
+          "label": "Preview: Crane Rise Reveal",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/crane-rise-reveal.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-crash-zoom-punch",
+      "name": "Crash Zoom Punch",
+      "desc": "Punch in quickly when a particular detail needs immediate attention.",
+      "scope": "both",
+      "tags": [
+        "camera"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/crash-zoom-punch.md"
+        },
+        {
+          "label": "Preview: Crash Zoom Punch",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/crash-zoom-punch.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-cursor-flyover",
+      "name": "Cursor Flyover",
+      "desc": "Follow a cursor as it moves between active areas.",
+      "scope": "both",
+      "tags": [
+        "camera"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/cursor-flyover.md"
+        },
+        {
+          "label": "Preview: Cursor Flyover",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/cursor-flyover.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-dataviz-landscape-open",
+      "name": "Data visualization Landscape Open",
+      "desc": "Establish a data story through a landscape-like view of its marks.",
+      "scope": "both",
+      "tags": [
+        "opening"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/dataviz-landscape-open.md"
+        },
+        {
+          "label": "Preview: Data visualization Landscape Open",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/dataviz-landscape-open.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-deck-deal-flyin",
+      "name": "Deck Deal Flyin",
+      "desc": "Deal cards with staggered arrivals, like a deck being laid out.",
+      "scope": "screen",
+      "tags": [
+        "ui-entrance"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/deck-deal-flyin.md"
+        },
+        {
+          "label": "Preview: Deck Deal Flyin",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/deck-deal-flyin.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-depth-layer-moves",
+      "name": "Depth Layer Moves",
+      "desc": "Use foreground and background layers to give a camera move depth.",
+      "scope": "both",
+      "tags": [
+        "camera",
+        "multiplane"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/depth-layer-moves.md"
+        },
+        {
+          "label": "Preview: Multiplane",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/multiplane.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-doc-park-left-pill-deal",
+      "name": "Doc Park Left Pill Deal",
+      "desc": "Move a document aside to make room for related entries.",
+      "scope": "screen",
+      "tags": [
+        "ui-entrance"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/doc-park-left-pill-deal.md"
+        },
+        {
+          "label": "Preview: Doc Park Left Pill Deal",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/doc-park-left-pill-deal.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-document-typewriter-reveal",
+      "name": "Document Typewriter Reveal",
+      "desc": "Reveal real document text as it appears.",
+      "scope": "both",
+      "tags": [
+        "typography"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/document-typewriter-reveal.md"
+        },
+        {
+          "label": "Preview: Document Typewriter Reveal",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/document-typewriter-reveal.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-draw-svg-trace",
+      "name": "Draw SVG Trace",
+      "desc": "Draw an SVG outline on screen to show the shape taking form.",
+      "scope": "screen",
+      "tags": [
+        "ui-entrance"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/draw-svg-trace.md"
+        },
+        {
+          "label": "Preview: Draw SVG Trace",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/draw-svg-trace.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-element-body-moves",
+      "name": "Element Body Moves",
+      "desc": "Give interface objects weight through their own animated motion.",
+      "scope": "screen",
+      "tags": [
+        "ui-entrance",
+        "contact-shadow-lift"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/element-body-moves.md"
+        },
+        {
+          "label": "Preview: Contact Shadow Lift",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/contact-shadow-lift.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-flying-words",
+      "name": "Flying Words",
+      "desc": "Move words through the frame to show their order or relationship.",
+      "scope": "both",
+      "tags": [
+        "typography"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/flying-words.md"
+        },
+        {
+          "label": "Preview: Flying Words",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/flying-words.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-fracture",
+      "name": "Fracture",
+      "desc": "Assemble image fragments into a whole and then disperse them.",
+      "scope": "both",
+      "tags": [
+        "opening"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/fracture.md"
+        },
+        {
+          "label": "Preview: Fracture",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/fracture.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-fui-hud-moves",
+      "name": "FUI HUD Moves",
+      "desc": "Scan, load, or target something with futuristic interface graphics.",
+      "scope": "both",
+      "tags": [
+        "effects",
+        "reticle-lock-on"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/fui-hud-moves.md"
+        },
+        {
+          "label": "Preview: Reticle Lock On",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/reticle-lock-on.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-gauge-readout-moves",
+      "name": "Gauge Readout Moves",
+      "desc": "Make a gauge or meter respond to an observable value.",
+      "scope": "both",
+      "tags": [
+        "data",
+        "needle-sweep-selftest",
+        "tape-scroll-fixed-pointer"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/gauge-readout-moves.md"
+        },
+        {
+          "label": "Preview: Needle Sweep Selftest",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/needle-sweep-selftest.mp4"
+        },
+        {
+          "label": "Preview: Tape Scroll Fixed Pointer",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/tape-scroll-fixed-pointer.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-glass-pill-dictation-typing",
+      "name": "Glass Pill Dictation Typing",
+      "desc": "Show speech turning into text in a compact input area.",
+      "scope": "screen",
+      "tags": [
+        "interaction"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/glass-pill-dictation-typing.md"
+        },
+        {
+          "label": "Preview: Glass Pill Dictation Typing",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/glass-pill-dictation-typing.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-glitch-cycle",
+      "name": "Glitch Cycle",
+      "desc": "Cycle a text treatment through a short glitch effect.",
+      "scope": "both",
+      "tags": [
+        "typography"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/glitch-cycle.md"
+        },
+        {
+          "label": "Preview: Glitch Cycle",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/glitch-cycle.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-glow-flyline-moves",
+      "name": "Glow Flyline Moves",
+      "desc": "A bright line traces the route of an object or signal.",
+      "scope": "both",
+      "tags": [
+        "effects",
+        "glow-orb-ambient",
+        "flyline-arc",
+        "orb-flyline-relay"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/glow-flyline-moves.md"
+        },
+        {
+          "label": "Preview: Glow Orb Ambient",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/glow-orb-ambient.mp4"
+        },
+        {
+          "label": "Preview: Flyline Arc",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/flyline-arc.mp4"
+        },
+        {
+          "label": "Preview: Orb Flyline Relay",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/orb-flyline-relay.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-gradient-transition",
+      "name": "Gradient Transition",
+      "desc": "Carry the cut through a moving gradient.",
+      "scope": "both",
+      "tags": [
+        "transition"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/gradient-transition.md"
+        },
+        {
+          "label": "Preview: Gradient Transition",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/gradient-transition.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-gradient-word-sweep",
+      "name": "Gradient Word Sweep",
+      "desc": "Sweep colour through a word to draw attention to it.",
+      "scope": "both",
+      "tags": [
+        "typography"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/gradient-word-sweep.md"
+        },
+        {
+          "label": "Preview: Gradient Word Sweep",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/gradient-word-sweep.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-grain-dissolve",
+      "name": "Grain Dissolve",
+      "desc": "Dissolve a closing form through a grain texture.",
+      "scope": "both",
+      "tags": [
+        "outro"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/grain-dissolve.md"
+        },
+        {
+          "label": "Preview: Grain Dissolve",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/grain-dissolve.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-graze-face-tour",
+      "name": "Graze Face Tour",
+      "desc": "Fly a low camera across the surface of an interface.",
+      "scope": "both",
+      "tags": [
+        "camera"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/graze-face-tour.md"
+        },
+        {
+          "label": "Preview: Graze Face Tour",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/graze-face-tour.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-hashtag-to-pill-materialize",
+      "name": "Hashtag To Pill Materialize",
+      "desc": "Transform a typed tag into its applied filter or token.",
+      "scope": "screen",
+      "tags": [
+        "interaction"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/hashtag-to-pill-materialize.md"
+        },
+        {
+          "label": "Preview: Hashtag To Pill Materialize",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/hashtag-to-pill-materialize.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-icon-field-colorize",
+      "name": "Icon Field Colorize",
+      "desc": "Highlight part of a field of icons with a deliberate colour change.",
+      "scope": "both",
+      "tags": [
+        "opening"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/icon-field-colorize.md"
+        },
+        {
+          "label": "Preview: Icon Field Colorize",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/icon-field-colorize.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-icon-performance-moves",
+      "name": "Icon Performance Moves",
+      "desc": "Make one icon perform the action that expresses its meaning.",
+      "scope": "both",
+      "tags": [
+        "effects",
+        "attention-bounce"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/icon-performance-moves.md"
+        },
+        {
+          "label": "Preview: Attention Bounce",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/attention-bounce.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-impact-feedback",
+      "name": "Impact Feedback",
+      "desc": "Use a short impact accent or damage count to show a hit.",
+      "scope": "both",
+      "tags": [
+        "effects",
+        "hit-counter",
+        "anime-impact"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/impact-feedback.md"
+        },
+        {
+          "label": "Preview: Hit Counter",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/hit-counter.mp4"
+        },
+        {
+          "label": "Preview: Anime Impact",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/anime-impact.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-integration-hub-map",
+      "name": "Integration Hub Map",
+      "desc": "Show several integrations connecting into one hub.",
+      "scope": "screen",
+      "tags": [
+        "ui-entrance"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/integration-hub-map.md"
+        },
+        {
+          "label": "Preview: Integration Hub Map",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/integration-hub-map.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-lead-word-zoom-assemble",
+      "name": "Lead Word Zoom Assemble",
+      "desc": "Start close on the lead word, form the line, then push through to the next beat.",
+      "scope": "both",
+      "tags": [
+        "typography"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/lead-word-zoom-assemble.md"
+        },
+        {
+          "label": "Preview: Lead Word Zoom Assemble",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/lead-word-zoom-assemble.mp4"
+        }
+      ],
+      "component": "zoom-through"
+    },
+    {
+      "id": "shotcraft-letterspace-materialize",
+      "name": "Letterspace Materialize",
+      "desc": "Bring lettering into view as its spacing settles.",
+      "scope": "both",
+      "tags": [
+        "opening"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/letterspace-materialize.md"
+        },
+        {
+          "label": "Preview: Letterspace Materialize",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/letterspace-materialize.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-light-play-moves",
+      "name": "Light Play Moves",
+      "desc": "Shape the reveal with a sweep or a change in lighting.",
+      "scope": "both",
+      "tags": [
+        "effects",
+        "spotlight-sweep",
+        "sheen-sweep"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/light-play-moves.md"
+        },
+        {
+          "label": "Preview: Spotlight Sweep",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/spotlight-sweep.mp4"
+        },
+        {
+          "label": "Preview: Sheen Sweep",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/sheen-sweep.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-line-carry-transition",
+      "name": "Line Carry Transition",
+      "desc": "Let a line in one shot become a border, path, or axis in the next.",
+      "scope": "both",
+      "tags": [
+        "transition"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/line-carry-transition.md"
+        },
+        {
+          "label": "Preview: Line Carry Transition",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/line-carry-transition.mp4"
+        }
+      ],
+      "component": "object-carry"
+    },
+    {
+      "id": "shotcraft-list-reveal",
+      "name": "List Reveal",
+      "desc": "Bring a readable list in through a sequence of rows.",
+      "scope": "screen",
+      "tags": [
+        "ui-entrance"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/list-reveal.md"
+        },
+        {
+          "label": "Preview: List Reveal",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/list-reveal.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-list-stack-press",
+      "name": "List Stack Press",
+      "desc": "Compress a stack or list to show a press or active selection.",
+      "scope": "screen",
+      "tags": [
+        "ui-entrance"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/list-stack-press.md"
+        },
+        {
+          "label": "Preview: List Stack Press",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/list-stack-press.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-logo-shrink-wordmark-lockup",
+      "name": "Logo Shrink Wordmark Lockup",
+      "desc": "Shrink a logo into place beside its wordmark.",
+      "scope": "both",
+      "tags": [
+        "outro"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/logo-shrink-wordmark-lockup.md"
+        },
+        {
+          "label": "Preview: Logo Shrink Wordmark Lockup",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/logo-shrink-wordmark-lockup.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-magician-card-flourish",
+      "name": "Magician Card Flourish",
+      "desc": "Establish the hero through a card flourish.",
+      "scope": "both",
+      "tags": [
+        "opening"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/magician-card-flourish.md"
+        },
+        {
+          "label": "Preview: Magician Card Flourish",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/magician-card-flourish.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-marker-underline-title",
+      "name": "Marker Underline Title",
+      "desc": "Draw a marker underline to emphasize part of a title.",
+      "scope": "both",
+      "tags": [
+        "typography"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/marker-underline-title.md"
+        },
+        {
+          "label": "Preview: Marker Underline Title",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/marker-underline-title.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-mosaic-reframe",
+      "name": "Mosaic Reframe",
+      "desc": "Reframe a subject by regrouping tiles of the image.",
+      "scope": "both",
+      "tags": [
+        "transition"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/mosaic-reframe.md"
+        },
+        {
+          "label": "Preview: Mosaic Reframe",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/mosaic-reframe.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-neon-frame-forerun",
+      "name": "Neon Frame Forerun",
+      "desc": "Draw the bright outline before the panel settles inside it.",
+      "scope": "screen",
+      "tags": [
+        "ui-entrance"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/neon-frame-forerun.md"
+        },
+        {
+          "label": "Preview: Neon Frame Forerun",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/neon-frame-forerun.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-neon-frame-orbit-drop",
+      "name": "Neon Frame Orbit Drop",
+      "desc": "Move a bright frame around a panel before the panel lands.",
+      "scope": "screen",
+      "tags": [
+        "ui-entrance"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/neon-frame-orbit-drop.md"
+        },
+        {
+          "label": "Preview: Neon Frame Orbit Drop",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/neon-frame-orbit-drop.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-neon-triple-marquee",
+      "name": "Neon Triple Marquee",
+      "desc": "Close using a repeated neon marquee treatment.",
+      "scope": "both",
+      "tags": [
+        "outro"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/neon-triple-marquee.md"
+        },
+        {
+          "label": "Preview: Neon Triple Marquee",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/neon-triple-marquee.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-orbit-ring-title-open",
+      "name": "Orbit Ring Title Open",
+      "desc": "Use a ring orbit to carry attention into the title.",
+      "scope": "both",
+      "tags": [
+        "opening"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/orbit-ring-title-open.md"
+        },
+        {
+          "label": "Preview: Orbit Ring Title Open",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/orbit-ring-title-open.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-outline-word-fill",
+      "name": "Outline Word Fill",
+      "desc": "Show a word first as an outline and then as a filled form.",
+      "scope": "both",
+      "tags": [
+        "typography"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/outline-word-fill.md"
+        },
+        {
+          "label": "Preview: Outline Word Fill",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/outline-word-fill.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-outro-group-photo-launch",
+      "name": "Outro Group Photo Launch",
+      "desc": "Bring the closing elements together into a group image.",
+      "scope": "both",
+      "tags": [
+        "outro"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/outro-group-photo-launch.md"
+        },
+        {
+          "label": "Preview: Outro Group Photo Launch",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/outro-group-photo-launch.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-overhead-camera-moves",
+      "name": "Overhead Camera Moves",
+      "desc": "Use an overhead framing to keep several positions legible.",
+      "scope": "both",
+      "tags": [
+        "camera",
+        "tilt-reveal",
+        "overhead-tabletop-drop"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/overhead-camera-moves.md"
+        },
+        {
+          "label": "Preview: Tilt Reveal",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/tilt-reveal.mp4"
+        },
+        {
+          "label": "Preview: Overhead Tabletop Drop",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/overhead-tabletop-drop.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-page-turn-transitions",
+      "name": "Page Turn Transitions",
+      "desc": "Use a page edge and turn to move into the next view.",
+      "scope": "both",
+      "tags": [
+        "transition",
+        "barn-door-split"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/page-turn-transitions.md"
+        },
+        {
+          "label": "Preview: Barn Door Split",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/barn-door-split.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-page-waterfall-wall",
+      "name": "Page Waterfall Wall",
+      "desc": "Arrange many pages in a wall to show breadth or volume.",
+      "scope": "screen",
+      "tags": [
+        "ui-entrance"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/page-waterfall-wall.md"
+        },
+        {
+          "label": "Preview: Page Waterfall Wall",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/page-waterfall-wall.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-panel-grid-moves",
+      "name": "Panel Grid Moves",
+      "desc": "Use a grid of panels to show related moments or views.",
+      "scope": "both",
+      "tags": [
+        "rhythm",
+        "comic-panel-split"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/panel-grid-moves.md"
+        },
+        {
+          "label": "Preview: Comic Panel Split",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/comic-panel-split.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-paper-title-card",
+      "name": "Paper Title Card",
+      "desc": "Use paper texture and a simple title treatment for a physical look.",
+      "scope": "both",
+      "tags": [
+        "typography"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/paper-title-card.md"
+        },
+        {
+          "label": "Preview: Paper Title Card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/paper-title-card.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-picker-carousel-feature-cycle",
+      "name": "Picker Carousel Feature Cycle",
+      "desc": "Make selection in a carousel drive the visible feature preview.",
+      "scope": "screen",
+      "tags": [
+        "interaction"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/picker-carousel-feature-cycle.md"
+        },
+        {
+          "label": "Preview: Picker Carousel Feature Cycle",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/picker-carousel-feature-cycle.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-pill-chip-slot-cycle-handled",
+      "name": "Pill Chip Slot Cycle Handled",
+      "desc": "Cycle a visible selection through a compact slot with a handle.",
+      "scope": "both",
+      "tags": [
+        "typography"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/pill-chip-slot-cycle-handled.md"
+        },
+        {
+          "label": "Preview: Pill Chip Slot Cycle Handled",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/pill-chip-slot-cycle-handled.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-pill-slot-cycle",
+      "name": "Pill Slot Cycle",
+      "desc": "Replace items in the same slot while the container stays fixed.",
+      "scope": "both",
+      "tags": [
+        "typography"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/pill-slot-cycle.md"
+        },
+        {
+          "label": "Preview: Pill Slot Cycle",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/pill-slot-cycle.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-print-texture-transitions",
+      "name": "Print Texture Transitions",
+      "desc": "Use a paper or printing effect to carry a visible change.",
+      "scope": "both",
+      "tags": [
+        "transition",
+        "ink-bleed-reveal"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/print-texture-transitions.md"
+        },
+        {
+          "label": "Preview: Ink Bleed Reveal",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/ink-bleed-reveal.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-product-card-progressive-assemble",
+      "name": "Product Card Progressive Assemble",
+      "desc": "Build one product card in stages so its parts become legible in order.",
+      "scope": "screen",
+      "tags": [
+        "ui-entrance"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/product-card-progressive-assemble.md"
+        },
+        {
+          "label": "Preview: Product Card Progressive Assemble",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/product-card-progressive-assemble.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-quad-split-parallel-scenes",
+      "name": "Quad Split Parallel Scenes",
+      "desc": "Show four parallel scenes together to invite a comparison.",
+      "scope": "both",
+      "tags": [
+        "rhythm"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/quad-split-parallel-scenes.md"
+        },
+        {
+          "label": "Preview: Quad Split Parallel Scenes",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/quad-split-parallel-scenes.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-radial-ripple-phone-chips",
+      "name": "Radial Ripple Phone Chips",
+      "desc": "A ripple travels outward from the centre of a phone interface.",
+      "scope": "both",
+      "tags": [
+        "effects"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/radial-ripple-phone-chips.md"
+        },
+        {
+          "label": "Preview: Radial Ripple Phone Chips",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/radial-ripple-phone-chips.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-radial-wave",
+      "name": "Radial Wave",
+      "desc": "Send a timed wave of changes through a field of dots.",
+      "scope": "screen",
+      "tags": [
+        "ui-entrance"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/radial-wave.md"
+        },
+        {
+          "label": "Preview: Radial Wave",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/radial-wave.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-research-card-stack-scroll",
+      "name": "Research Card Stack Scroll",
+      "desc": "Scroll through stacked research cards to show a set of results.",
+      "scope": "screen",
+      "tags": [
+        "ui-entrance"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/research-card-stack-scroll.md"
+        },
+        {
+          "label": "Preview: Research Card Stack Scroll",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/research-card-stack-scroll.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-rhythm-interrupt-moves",
+      "name": "Rhythm Interrupt Moves",
+      "desc": "Use abrupt jump cuts and tighter framing to interrupt an established rhythm.",
+      "scope": "both",
+      "tags": [
+        "rhythm",
+        "jump-cut-punch-in"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/rhythm-interrupt-moves.md"
+        },
+        {
+          "label": "Preview: Jump Cut Punch In",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/jump-cut-punch-in.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-riso-print-hits",
+      "name": "Riso Print Hits",
+      "desc": "Use a rough printed texture or offset colour as an impact accent.",
+      "scope": "both",
+      "tags": [
+        "effects",
+        "misregistration-hit"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/riso-print-hits.md"
+        },
+        {
+          "label": "Preview: Misregistration Hit",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/misregistration-hit.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-row-embed",
+      "name": "Row Embed",
+      "desc": "Lower an item into a visible slot in a list.",
+      "scope": "screen",
+      "tags": [
+        "ui-entrance"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/row-embed.md"
+        },
+        {
+          "label": "Preview: Row Embed",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/row-embed.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-sakuga-timing-shift",
+      "name": "Sakuga Timing Shift",
+      "desc": "Make one action stand out with a deliberate change in animation timing.",
+      "scope": "both",
+      "tags": [
+        "rhythm"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/sakuga-timing-shift.md"
+        },
+        {
+          "label": "Preview: Sakuga Timing Shift",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/sakuga-timing-shift.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-scan-bracket-sweep",
+      "name": "Scan Bracket Sweep",
+      "desc": "Sweep across a subject and settle brackets around the area of interest.",
+      "scope": "both",
+      "tags": [
+        "effects"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/scan-bracket-sweep.md"
+        },
+        {
+          "label": "Preview: Scan Bracket Sweep",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/scan-bracket-sweep.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-scanline-annotate-focus",
+      "name": "Scanline Annotate Focus",
+      "desc": "A passing scan line triggers a highlight as it reaches each item.",
+      "scope": "both",
+      "tags": [
+        "effects"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/scanline-annotate-focus.md"
+        },
+        {
+          "label": "Preview: Scanline Annotate Focus",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/scanline-annotate-focus.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-scanline-assemble-flyin",
+      "name": "Scanline Assemble Flyin",
+      "desc": "Assemble interface parts as a scan line travels across the frame.",
+      "scope": "both",
+      "tags": [
+        "effects"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/scanline-assemble-flyin.md"
+        },
+        {
+          "label": "Preview: Scanline Assemble Flyin",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/scanline-assemble-flyin.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-scroll-brake-moves",
+      "name": "Scroll Brake Moves",
+      "desc": "Slow a long scroll at the one entry the viewer needs to inspect.",
+      "scope": "both",
+      "tags": [
+        "data",
+        "changelog-scroll-brake",
+        "brake-reticle-lock"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/scroll-brake-moves.md"
+        },
+        {
+          "label": "Preview: Changelog Scroll Brake",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/changelog-scroll-brake.mp4"
+        },
+        {
+          "label": "Preview: Brake Reticle Lock",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/brake-reticle-lock.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-segmented-thumb-hero",
+      "name": "Segmented Thumb Hero",
+      "desc": "Use thumbnail selection to direct attention to the chosen result.",
+      "scope": "screen",
+      "tags": [
+        "interaction"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/segmented-thumb-hero.md"
+        },
+        {
+          "label": "Preview: Segmented Thumb Hero",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/segmented-thumb-hero.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-shot-transitions",
+      "name": "Shot Transitions",
+      "desc": "Explore ways to connect two shots through matching image or motion.",
+      "scope": "both",
+      "tags": [
+        "transition",
+        "flash-cut",
+        "whip-pan",
+        "mask-wipe"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/shot-transitions.md"
+        },
+        {
+          "label": "Preview: Flash Cut",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/flash-cut.mp4"
+        },
+        {
+          "label": "Preview: Whip Pan",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/whip-pan.mp4"
+        },
+        {
+          "label": "Preview: Mask Wipe",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/mask-wipe.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-slam-entrance-moves",
+      "name": "Slam Entrance Moves",
+      "desc": "Give the hero a sharp entrance and a visible landing.",
+      "scope": "both",
+      "tags": [
+        "effects",
+        "kanada-perspective-snap",
+        "score-slam",
+        "impact-burst-kit"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/slam-entrance-moves.md"
+        },
+        {
+          "label": "Preview: Kanada Perspective Snap",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/kanada-perspective-snap.mp4"
+        },
+        {
+          "label": "Preview: Score Slam",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/score-slam.mp4"
+        },
+        {
+          "label": "Preview: Impact Burst Kit",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/impact-burst-kit.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-space-camera-moves",
+      "name": "Space Camera Moves",
+      "desc": "Move the camera through an environment with real spatial depth.",
+      "scope": "both",
+      "tags": [
+        "camera",
+        "exploded-view",
+        "drone-dive-landing"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/space-camera-moves.md"
+        },
+        {
+          "label": "Preview: Exploded View",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/exploded-view.mp4"
+        },
+        {
+          "label": "Preview: Drone Dive Landing",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/drone-dive-landing.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-speed-ramp-freeze",
+      "name": "Speed Ramp Freeze",
+      "desc": "Pause on the detail the viewer needs, then resume the motion.",
+      "scope": "both",
+      "tags": [
+        "rhythm",
+        "freeze-annotate"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/speed-ramp-freeze.md"
+        },
+        {
+          "label": "Preview: Freeze Annotate",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/freeze-annotate.mp4"
+        }
+      ],
+      "component": "freeze-frame-hold"
+    },
+    {
+      "id": "shotcraft-spotlight-hero-card",
+      "name": "Spotlight Hero Card",
+      "desc": "Establish one main card with a spotlight.",
+      "scope": "both",
+      "tags": [
+        "opening"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/spotlight-hero-card.md"
+        },
+        {
+          "label": "Preview: Spotlight Hero Card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/spotlight-hero-card.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-spotlight-sweep-moves",
+      "name": "Spotlight Sweep Moves",
+      "desc": "Carry attention from one area to another with a moving spotlight.",
+      "scope": "both",
+      "tags": [
+        "effects",
+        "glow-wake-sleep-panel",
+        "slide-spotlight-pan",
+        "corner-spotlight-reveal"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/spotlight-sweep-moves.md"
+        },
+        {
+          "label": "Preview: Glow Wake Sleep Panel",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/glow-wake-sleep-panel.mp4"
+        },
+        {
+          "label": "Preview: Slide Spotlight Pan",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/slide-spotlight-pan.mp4"
+        },
+        {
+          "label": "Preview: Corner Spotlight Reveal",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/corner-spotlight-reveal.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-steep-tilt-glide",
+      "name": "Steep Tilt Glide",
+      "desc": "Use a steep camera tilt and glide to reveal the layout of a scene.",
+      "scope": "both",
+      "tags": [
+        "camera"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/steep-tilt-glide.md"
+        },
+        {
+          "label": "Preview: Steep Tilt Glide",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/steep-tilt-glide.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-stroke-segment-build",
+      "name": "Stroke Segment Build",
+      "desc": "Assemble strokes and make the word readable at the result reveal.",
+      "scope": "both",
+      "tags": [
+        "opening"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/stroke-segment-build.md"
+        },
+        {
+          "label": "Preview: Stroke Segment Build",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/stroke-segment-build.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-tear-streak-transitions",
+      "name": "Tear Streak Transitions",
+      "desc": "Reveal the next shot through a tear or streak across the frame.",
+      "scope": "both",
+      "tags": [
+        "transition",
+        "glitch-displace"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/tear-streak-transitions.md"
+        },
+        {
+          "label": "Preview: Glitch Displace",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/glitch-displace.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-tension-camera-moves",
+      "name": "Tension Camera Moves",
+      "desc": "Make a camera approach or shift carry tension before a reveal.",
+      "scope": "both",
+      "tags": [
+        "camera",
+        "bullet-time-freeze-orbit",
+        "pull-back-isolation"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/tension-camera-moves.md"
+        },
+        {
+          "label": "Preview: Bullet Time Freeze Orbit",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/bullet-time-freeze-orbit.mp4"
+        },
+        {
+          "label": "Preview: Pull Back Isolation",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/pull-back-isolation.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-terminal-3d",
+      "name": "Terminal 3D",
+      "desc": "Give related terminal windows spatial separation and visit the commands in order.",
+      "scope": "both",
+      "tags": [
+        "camera"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/terminal-3d.md"
+        },
+        {
+          "label": "Preview: Terminal 3D",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/terminal-3d.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-text-as-mask",
+      "name": "Text As Mask",
+      "desc": "Use the text shape as a window onto the picture.",
+      "scope": "both",
+      "tags": [
+        "opening"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/text-as-mask.md"
+        },
+        {
+          "label": "Preview: Text As Mask",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/text-as-mask.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-text-column-converge",
+      "name": "Text Column Converge",
+      "desc": "Bring columns of type together to form one readable result.",
+      "scope": "both",
+      "tags": [
+        "typography"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/text-column-converge.md"
+        },
+        {
+          "label": "Preview: Text Column Converge",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/text-column-converge.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-theme-switch-moves",
+      "name": "Theme Switch Moves",
+      "desc": "Show an interface theme changing as a direct response to a switch.",
+      "scope": "screen",
+      "tags": [
+        "interaction",
+        "theme-sweep-toggle",
+        "palette-theme-ripple"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/theme-switch-moves.md"
+        },
+        {
+          "label": "Preview: Theme Sweep Toggle",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/theme-sweep-toggle.mp4"
+        },
+        {
+          "label": "Preview: Palette Theme Ripple",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/palette-theme-ripple.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-timeline-travel",
+      "name": "Timeline Travel",
+      "desc": "Follow dated milestones along a shared timeline.",
+      "scope": "both",
+      "tags": [
+        "data"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/timeline-travel.md"
+        },
+        {
+          "label": "Preview: Timeline Travel",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/timeline-travel.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-title-demote-to-label",
+      "name": "Title Demote To Label",
+      "desc": "Shrink the main title into a section label as the content arrives.",
+      "scope": "both",
+      "tags": [
+        "typography"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/title-demote-to-label.md"
+        },
+        {
+          "label": "Preview: Title Demote To Label",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/title-demote-to-label.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-trailer-grammar-moves",
+      "name": "Trailer Grammar Moves",
+      "desc": "Use trailer-style rhythmic contrast to build toward a reveal.",
+      "scope": "both",
+      "tags": [
+        "rhythm",
+        "trailer-bumper"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/trailer-grammar-moves.md"
+        },
+        {
+          "label": "Preview: Trailer Bumper",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/trailer-bumper.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-transition-hidden-cut",
+      "name": "Transition Hidden Cut",
+      "desc": "Hide a hard cut as a foreground object covers the frame.",
+      "scope": "both",
+      "tags": [
+        "transition",
+        "invisible-cut",
+        "versus-slam",
+        "light-leak-burn"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/transition-hidden-cut.md"
+        },
+        {
+          "label": "Preview: Invisible Cut",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/invisible-cut.mp4"
+        },
+        {
+          "label": "Preview: Versus Slam",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/versus-slam.mp4"
+        },
+        {
+          "label": "Preview: Light Leak Burn",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/light-leak-burn.mp4"
+        }
+      ],
+      "component": "shape-wipe"
+    },
+    {
+      "id": "shotcraft-transition-travel",
+      "name": "Transition Travel",
+      "desc": "Keep a travel direction consistent across a shot change.",
+      "scope": "both",
+      "tags": [
+        "transition",
+        "letterform-zoom"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/transition-travel.md"
+        },
+        {
+          "label": "Preview: Letterform Zoom",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/letterform-zoom.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-type-and-filter",
+      "name": "Type And Filter",
+      "desc": "Let a search query narrow the grid to the result and open its detail view.",
+      "scope": "screen",
+      "tags": [
+        "interaction"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/type-and-filter.md"
+        },
+        {
+          "label": "Preview: Type And Filter",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/type-and-filter.mp4"
+        }
+      ],
+      "component": "setting-to-result"
+    },
+    {
+      "id": "shotcraft-type-assembly-moves",
+      "name": "Type Assembly Moves",
+      "desc": "Assemble separate letters or word shapes into readable type.",
+      "scope": "both",
+      "tags": [
+        "typography",
+        "split-text-stagger",
+        "drift-assembly",
+        "text-on-path"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/type-assembly-moves.md"
+        },
+        {
+          "label": "Preview: Split Text Stagger",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/split-text-stagger.mp4"
+        },
+        {
+          "label": "Preview: Drift Assembly",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/drift-assembly.mp4"
+        },
+        {
+          "label": "Preview: Text On Path",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/text-on-path.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-type-entrance-moves",
+      "name": "Type Entrance Moves",
+      "desc": "Time the entrance of a word or line around its reading order.",
+      "scope": "both",
+      "tags": [
+        "typography",
+        "letter-drop-physics"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/type-entrance-moves.md"
+        },
+        {
+          "label": "Preview: Letter Drop Physics",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/letter-drop-physics.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-type-rhythm-sync",
+      "name": "Type Rhythm Sync",
+      "desc": "Time word changes around spoken or musical accents.",
+      "scope": "both",
+      "tags": [
+        "typography",
+        "font-weight-pump",
+        "karaoke-fill-sync"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/type-rhythm-sync.md"
+        },
+        {
+          "label": "Preview: Font Weight Pump",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/font-weight-pump.mp4"
+        },
+        {
+          "label": "Preview: Karaoke Fill Sync",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/karaoke-fill-sync.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-typewriter-moves",
+      "name": "Typewriter Moves",
+      "desc": "Reveal characters in order when typing is part of the action.",
+      "scope": "both",
+      "tags": [
+        "typography",
+        "error-retype"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/typewriter-moves.md"
+        },
+        {
+          "label": "Preview: Error Retype",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/error-retype.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-ui-strip-away-outro",
+      "name": "UI Strip Away Outro",
+      "desc": "Remove interface layers to leave the closing identity.",
+      "scope": "both",
+      "tags": [
+        "outro"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/ui-strip-away-outro.md"
+        },
+        {
+          "label": "Preview: UI Strip Away Outro",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/ui-strip-away-outro.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-ui-to-brand-morph",
+      "name": "UI To Brand Morph",
+      "desc": "Carry an interface shape into the brand mark for the sign-off.",
+      "scope": "both",
+      "tags": [
+        "outro",
+        "icon-flip-bloom",
+        "input-morph-assemble"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/ui-to-brand-morph.md"
+        },
+        {
+          "label": "Preview: Icon Flip Bloom",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/icon-flip-bloom.mp4"
+        },
+        {
+          "label": "Preview: Input Morph Assemble",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/input-morph-assemble.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-value-stagger-gradient",
+      "name": "Value Stagger Gradient",
+      "desc": "Use a staggered progression to reveal a sequence of values.",
+      "scope": "screen",
+      "tags": [
+        "ui-entrance"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/value-stagger-gradient.md"
+        },
+        {
+          "label": "Preview: Value Stagger Gradient",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/value-stagger-gradient.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-vertical-word-roll-blur-cycle",
+      "name": "Vertical Word Roll Blur Cycle",
+      "desc": "Roll words through one slot with a brief blur between states.",
+      "scope": "both",
+      "tags": [
+        "typography"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/vertical-word-roll-blur-cycle.md"
+        },
+        {
+          "label": "Preview: Vertical Word Roll Blur Cycle",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/vertical-word-roll-blur-cycle.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-voice-waveform-live",
+      "name": "Voice Waveform Live",
+      "desc": "Use a waveform to show when a voice input starts and responds.",
+      "scope": "screen",
+      "tags": [
+        "interaction"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/voice-waveform-live.md"
+        },
+        {
+          "label": "Preview: Voice Waveform Live",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/voice-waveform-live.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-wall-reveal-moves",
+      "name": "Wall Reveal Moves",
+      "desc": "Reveal a collection as a wall while establishing a main item.",
+      "scope": "screen",
+      "tags": [
+        "ui-entrance",
+        "bento-light-up",
+        "wireframe-draw-on"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/wall-reveal-moves.md"
+        },
+        {
+          "label": "Preview: Bento Light Up",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/bento-light-up.mp4"
+        },
+        {
+          "label": "Preview: Wireframe Draw On",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/wireframe-draw-on.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-white-flash-logo-simplify-cut",
+      "name": "White Flash Logo Simplify Cut",
+      "desc": "Use a flash to pass into a simplified version of a mark.",
+      "scope": "both",
+      "tags": [
+        "transition"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/white-flash-logo-simplify-cut.md"
+        },
+        {
+          "label": "Preview: White Flash Logo Simplify Cut",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/white-flash-logo-simplify-cut.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-wipe-transitions",
+      "name": "Wipe Transitions",
+      "desc": "Wipe across matched or contrasting views using a chosen boundary.",
+      "scope": "both",
+      "tags": [
+        "transition",
+        "blinds-slice"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/wipe-transitions.md"
+        },
+        {
+          "label": "Preview: Blinds Slice",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/blinds-slice.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-word-relay-filmstrip",
+      "name": "Word Relay Filmstrip",
+      "desc": "Pass attention between words as a continuous filmstrip.",
+      "scope": "both",
+      "tags": [
+        "typography"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/word-relay-filmstrip.md"
+        },
+        {
+          "label": "Preview: Word Relay Filmstrip",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/word-relay-filmstrip.mp4"
+        }
+      ]
+    },
+    {
+      "id": "shotcraft-word-relay-geometry",
+      "name": "Word Relay Geometry",
+      "desc": "Use geometric movement to carry attention between words.",
+      "scope": "both",
+      "tags": [
+        "typography"
+      ],
+      "examples": [
+        {
+          "label": "Recipe card",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/source/word-relay-geometry.md"
+        },
+        {
+          "label": "Preview: Word Relay Geometry",
+          "ref": "https://vincentwei1021.github.io/video-shotcraft/media/word-relay-geometry.mp4"
+        }
+      ]
+    }
+  ]
+}

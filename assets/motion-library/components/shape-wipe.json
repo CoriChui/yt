@@ -14,6 +14,14 @@
   ],
   "examples": [
     {
+      "label": "Motionmaxxing an effect becomes the next surface",
+      "ref": "https://github.com/Tejashmakwana/motionmaxxing/blob/8c8ec0f2a6f6c9a0da15cd24f7b1298ab298368c/references/transitions.md#t3-the-effect-becomes-the-next-scene"
+    },
+    {
+      "label": "Shotcraft foreground hides the cut",
+      "ref": "https://vincentwei1021.github.io/video-shotcraft/source/transition-hidden-cut.md"
+    },
+    {
       "label": "Shape and colour transitions",
       "ref": "research report, motion-design transitions"
     }

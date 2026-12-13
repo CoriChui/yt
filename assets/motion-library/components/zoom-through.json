@@ -19,6 +19,10 @@
   ],
   "examples": [
     {
+      "label": "Shotcraft zoom through a letterform",
+      "ref": "https://vincentwei1021.github.io/video-shotcraft/source/lead-word-zoom-assemble.md"
+    },
+    {
       "label": "Into the screen",
       "ref": "StudioBinder transitions"
     },

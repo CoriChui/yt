@@ -24,6 +24,10 @@
   ],
   "examples": [
     {
+      "label": "iArt slower line redraw cadence",
+      "ref": "https://github.com/iart-ai/motion-skills/blob/eaa73411fc299ef205c89ada88f0d74f018378d1/skills/javascript-animation/SKILL.md#rules-that-prevent-the-common-failures"
+    },
+    {
       "label": "Boiling line art",
       "ref": "Squigglevision (5 drawings)"
     },

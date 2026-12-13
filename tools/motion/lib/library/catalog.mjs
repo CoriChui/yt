@@ -1,6 +1,7 @@
 // The motion library on disk: component and recipe files, their checks, and saving a recipe.
 //   assets/motion-library/components/<id>.json   one file per component (schema/motion-component.schema.json)
 //   assets/motion-library/recipes/<id>.json      one file per saved recipe (schema/motion-recipe.schema.json)
+//   assets/motion-library/references/<source>.json   links and search terms for upstream examples
 //   assets/motion-library/previews.json          the preview kinds and their params
 // YT_MOTION_LIBRARY points at another library folder (tests use it).
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
@@ -165,6 +166,39 @@ export function loadCatalog(dir = libraryDir()) {
   const rank = (c) => CAT_ORDER.indexOf(c.cat)
   const components = loaded.filter((c) => c && typeof c === 'object' && typeof c.id === 'string').sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id))
   return { components, problems }
+}
+
+/** Load upstream links for reference searches. Recipe and preview callers use loadCatalog alone. */
+export function loadReferenceIndex(dir, components) {
+  const entries = []
+  const problems = []
+  const indexes = []
+  const ids = new Set(components.map((component) => component.id))
+  const referenceIds = new Set()
+  const folder = join(dir, 'references')
+  for (const file of jsonFiles(folder)) {
+    const label = `references/${file}`
+    let index
+    try {
+      index = readJson(join(folder, file))
+    } catch (error) {
+      problems.push(`${label}: ${error.message}`)
+      continue
+    }
+    const errors = validate('motion-reference-index', index)
+    if (errors.length) {
+      problems.push(...errors.map((message) => `${label}: ${message}`))
+      continue
+    }
+    indexes.push({ name: index.source, url: index.url, count: index.entries.length })
+    for (const entry of index.entries) {
+      if (ids.has(entry.id) || referenceIds.has(entry.id)) problems.push(`${label}: duplicate id "${entry.id}"`)
+      if (entry.component && !ids.has(entry.component)) problems.push(`${label}: unknown component "${entry.component}" for "${entry.id}"`)
+      referenceIds.add(entry.id)
+      entries.push({ ...entry, source: index.source })
+    }
+  }
+  return { entries, indexes, problems }
 }
 
 /** Problems in one recipe object: its schema, its component ids against the library, and the text rules on its strings. */

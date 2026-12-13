@@ -8,22 +8,36 @@
 // yt motion cause <mp4> --from S --to S [--crop x:y:w:h] [--step 0.05]   a tiled, timed strip of one moment, cropped to the action
 // yt motion proportion <mp4|png> [--at t...]   leg length against body height per frame; FLAG stilts and stretched legs
 // yt motion proportion --shot <shot.mjs>       the same from a traced shot's pose data at its framing (dark legs, dark plate)
+// yt motion compare <reference> <render> --out <sheet.png> [options]   aligned reference and render frames
 // yt motion continuity <a.mp4> <b.mp4>      a's last frame against b's first: side-by-side, difference, body position and size
+// yt motion overlap <index.html | motion.json --only shot> --hero selector --text selector [--timeline-start S]   check moving subject and text boxes
 // yt motion merge <side file> [--dry-run]   add a designer's side file of shots to motion.json and point their beats at them (the editor owns cut.json)
 // yt motion lock take|release|status|run [--who name] [-- <command...>]   the lock on motion.json: take it before you edit the file by hand, free it after
 // yt motion track <media> --from S --to S --seed x,y,w,h [--id name] [--out dir]   follow one object through a clip: a box per frame, a check sheet, a clear failure when it is lost
+// yt motion registry [words...]             search the offline curated HyperFrames reference index
 // yt motion starters                        list the starter scenes (working 3D, light and shader-transition scenes to copy), with their status
 // yt motion library [--port N]               open the motion library page: browse, stack components, save a recipe
 // yt motion recipes                          list the saved recipes
 // yt motion prompt <recipe> [--target video|hyperframes|still] [--length <sec>]   print the composed prompt
 // yt motion use <recipe>                     in a video folder: write the recipe and its prompt into motion.json ("recipe")
 // yt motion suggest "<shot>" [--screen] [--pick id,id,...]   propose a stack from the catalog, save it as a draft recipe
+// yt motion suggest ["<shot>"] --references [--screen]       list reference sources or find up to three matches
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { resolveProjectRoot } from '../core/lib/project.mjs'
 import { LIBRARY_COMMANDS, LIBRARY_USAGE, libraryMain } from './lib/library/cli.mjs'
 
-const USAGE = `usage: yt motion render|check [motion.json] [--only a,b] [--part name] [--chain [--full]] [--still] [--final]\n       yt motion scale-check <times> [--limit 0.002] -- <card command...>\n       yt motion merge <side file> [--dry-run] [--list motion.json]\n       yt motion lock take|release|status|run [--who name] [-- <command...>]\n       yt motion track <media> --from S --to S --seed x,y,w,h [--out dir]\n       yt motion measure <shot.mp4|shot> [--per-frame] [--json]\n       yt motion cause <mp4> --from S --to S [--crop x:y:w:h] [--step 0.05] | proportion <mp4|png> [--at t...] | proportion --shot <shot.mjs> | continuity <a.mp4> <b.mp4>\n${LIBRARY_USAGE}`
+const USAGE = `usage: yt motion render|check [motion.json] [--only a,b] [--part name] [--chain [--full]] [--still] [--final]
+       yt motion scale-check <times> [--limit 0.002] -- <card command...>
+       yt motion merge <side file> [--dry-run] [--list motion.json]
+       yt motion lock take|release|status|run [--who name] [-- <command...>]
+       yt motion track <media> --from S --to S --seed x,y,w,h [--out dir]
+       yt motion measure <shot.mp4|shot> [--per-frame] [--json]
+       yt motion registry [words...]
+       yt motion compare <reference> <render> --out <sheet.png> [--reference-start S] [--render-start S] [--duration S] [--samples N]
+       yt motion overlap <index.html | motion.json --only shot> --hero selector --text selector [--timeline-start S]
+       yt motion cause <mp4> --from S --to S [--crop x:y:w:h] [--step 0.05] | proportion <mp4|png> [--at t...] | proportion --shot <shot.mjs> | continuity <a.mp4> <b.mp4>
+${LIBRARY_USAGE}`
 const [sub, ...rest] = process.argv.slice(2)
 if (LIBRARY_COMMANDS.includes(sub)) {
   try {
@@ -80,6 +94,18 @@ if (sub === 'track') {
     process.exit(e.message.startsWith('usage:') ? 2 : 1)
   }
 }
+if (sub === 'registry') {
+  if (rest.some((s) => s.startsWith('--'))) {
+    console.error('usage: yt motion registry [words...]')
+    process.exit(2)
+  }
+  const { revision, searchReferences } = await import('./lib/registry/catalog.mjs')
+  const hits = searchReferences(rest.join(' '))
+  console.log(`HyperFrames registry references, revision ${revision.slice(0, 12)} (offline; adaptation required):`)
+  if (!hits.length) console.log('  No curated reference matches. Try fewer words.')
+  for (const hit of hits) console.log(`\n${hit.id}: ${hit.summary}\n  ${hit.caution}\n  ${hit.url}`)
+  process.exit(0)
+}
 if (sub === 'starters') {
   const { listStarters, startersText } = await import('./lib/starters.mjs')
   console.log(startersText(listStarters(join(import.meta.dirname, 'hf'))))
@@ -92,6 +118,24 @@ if (['cause', 'proportion', 'continuity'].includes(sub)) {
   } catch (e) {
     console.error(`yt motion ${sub}: ${e.message}`)
     process.exit(e.message.startsWith('usage:') ? 2 : 1)
+  }
+}
+if (sub === 'compare') {
+  try {
+    const { main } = await import('./compare.mjs')
+    process.exit(main(rest) ? 0 : 1)
+  } catch (e) {
+    console.error(`yt motion compare: ${e.message}`)
+    process.exit(e.message.startsWith('usage:') ? 2 : 1)
+  }
+}
+if (sub === 'overlap') {
+  try {
+    const { main } = await import('./overlap.mjs')
+    process.exit((await main(rest)) ? 0 : 1)
+  } catch (e) {
+    console.error(`yt motion overlap: ${e.message}`)
+    process.exit(2)
   }
 }
 if (sub === 'measure') {

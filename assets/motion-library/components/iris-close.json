@@ -14,6 +14,10 @@
   ],
   "examples": [
     {
+      "label": "Shotcraft iris with a shared centre in both shots",
+      "ref": "https://vincentwei1021.github.io/video-shotcraft/source/circle-match-iris.md"
+    },
+    {
       "label": "Silent-era iris",
       "ref": "StudioBinder transitions"
     },

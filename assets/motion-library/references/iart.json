@@ -1,0 +1,779 @@
+{
+  "source": "iArt Motion Skills",
+  "url": "https://github.com/iart-ai/motion-skills/blob/eaa73411fc299ef205c89ada88f0d74f018378d1/README.md",
+  "entries": [
+    {
+      "id": "iart-60fps-animation",
+      "name": "60 fps Animation",
+      "desc": "Design smooth browser motion and inspect dropped frames and layout work.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Web Animation pack",
+          "ref": "https://github.com/iart-ai/web-animation-skills/blob/4aeef54b92e68befcc13c78474921daffb879e81/skills/60fps-animation/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-accessible-animation",
+      "name": "Accessible Animation",
+      "desc": "Plan reduced-motion behavior and retain readable states.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Web Animation pack",
+          "ref": "https://github.com/iart-ai/web-animation-skills/blob/4aeef54b92e68befcc13c78474921daffb879e81/skills/accessible-animation/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-ad-creative-video",
+      "name": "Ad Creative Video",
+      "desc": "Build an ad around one demonstrable product benefit.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Ad Video pack",
+          "ref": "https://github.com/iart-ai/ad-video-skills/blob/b4375b43d573c0a93257bcfbcdd907ce7d83be1d/skills/ad-creative-video/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-after-effects",
+      "name": "After Effects",
+      "desc": "Find guidance for an After Effects motion project.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Motion Design pack",
+          "ref": "https://github.com/iart-ai/motion-design-skills/blob/1af52293e16d104cf95e2f56f8b13b73a1e5d476/skills/after-effects/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-animated-infographic",
+      "name": "Animated Infographic",
+      "desc": "Reveal icons, values and connectors in the order the process actually happens.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Core skill",
+          "ref": "https://github.com/iart-ai/motion-skills/blob/eaa73411fc299ef205c89ada88f0d74f018378d1/skills/animated-infographic/SKILL.md"
+        },
+        {
+          "label": "Data Animation pack",
+          "ref": "https://github.com/iart-ai/data-animation-skills/blob/49b0d47ab08621292daaf61ef4074f8532b5535f/skills/animated-infographic/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-animation-principles",
+      "name": "Animation Principles",
+      "desc": "Use spacing, anticipation and follow-through to communicate force and timing.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Core skill",
+          "ref": "https://github.com/iart-ai/motion-skills/blob/eaa73411fc299ef205c89ada88f0d74f018378d1/skills/animation-principles/SKILL.md"
+        },
+        {
+          "label": "Motion Design pack",
+          "ref": "https://github.com/iart-ai/motion-design-skills/blob/1af52293e16d104cf95e2f56f8b13b73a1e5d476/skills/animation-principles/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-ascii-animation",
+      "name": "ASCII Animation",
+      "desc": "Use a grid of text characters as the actual animation medium.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Web Animation pack",
+          "ref": "https://github.com/iart-ai/web-animation-skills/blob/4aeef54b92e68befcc13c78474921daffb879e81/skills/ascii-animation/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-audiogram",
+      "name": "Audiogram",
+      "desc": "Pair audio speech with a visible waveform and short captions.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Youtube Video pack",
+          "ref": "https://github.com/iart-ai/youtube-video-skills/blob/56115b5b31972e8cd63d9682ec90d7e06d991b86/skills/audiogram/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-beat-sync-editing",
+      "name": "Beat Sync Editing",
+      "desc": "Place edits and major motion beats around a timed audio structure.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Motion Design pack",
+          "ref": "https://github.com/iart-ai/motion-design-skills/blob/1af52293e16d104cf95e2f56f8b13b73a1e5d476/skills/beat-sync-editing/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-brand-motion-guidelines",
+      "name": "Brand Motion Guidelines",
+      "desc": "Define repeatable motion behavior across a brand system.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Freelance Motion pack",
+          "ref": "https://github.com/iart-ai/freelance-motion-skills/blob/fbee875e94fd2c8cbc499b7d259a1d228220516a/skills/brand-motion-guidelines/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-caption-animation",
+      "name": "Caption Animation",
+      "desc": "Animate spoken captions while protecting readability and safe areas.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Tiktok Video pack",
+          "ref": "https://github.com/iart-ai/tiktok-video-skills/blob/51e1a78c4b9dd268fd2415e83a6db6d1892807e5/skills/caption-animation/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-chart-animation",
+      "name": "Chart Animation",
+      "desc": "Build frame-based charts with data values and geometric scales tied together.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Core skill",
+          "ref": "https://github.com/iart-ai/motion-skills/blob/eaa73411fc299ef205c89ada88f0d74f018378d1/skills/chart-animation/SKILL.md"
+        },
+        {
+          "label": "Data Animation pack",
+          "ref": "https://github.com/iart-ai/data-animation-skills/blob/49b0d47ab08621292daaf61ef4074f8532b5535f/skills/chart-animation/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-client-revisions",
+      "name": "Client Revisions",
+      "desc": "Gather and apply revisions to a motion design deliverable.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Freelance Motion pack",
+          "ref": "https://github.com/iart-ai/freelance-motion-skills/blob/fbee875e94fd2c8cbc499b7d259a1d228220516a/skills/client-revisions/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-color-motion",
+      "name": "Color Motion",
+      "desc": "Use colour changes to guide attention during motion.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Motion Design pack",
+          "ref": "https://github.com/iart-ai/motion-design-skills/blob/1af52293e16d104cf95e2f56f8b13b73a1e5d476/skills/color-motion/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-countdown-video",
+      "name": "Countdown Video",
+      "desc": "Structure a short video around a timed countdown.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Tiktok Video pack",
+          "ref": "https://github.com/iart-ai/tiktok-video-skills/blob/51e1a78c4b9dd268fd2415e83a6db6d1892807e5/skills/countdown-video/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-creative-brief",
+      "name": "Creative Brief",
+      "desc": "Turn the audience, goal, and scope into a motion brief.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Freelance Motion pack",
+          "ref": "https://github.com/iart-ai/freelance-motion-skills/blob/fbee875e94fd2c8cbc499b7d259a1d228220516a/skills/creative-brief/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-diagram-animation",
+      "name": "Diagram Animation",
+      "desc": "Reveal flowcharts and diagrams as relationships become relevant.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Explainer Video pack",
+          "ref": "https://github.com/iart-ai/explainer-video-skills/blob/9daaea4699611882d85b250ac75a9ae28ffc399e/skills/diagram-animation/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-explainer-video",
+      "name": "Explainer Video",
+      "desc": "Plan visuals to carry a narrated explanation from question to result.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Core skill",
+          "ref": "https://github.com/iart-ai/motion-skills/blob/eaa73411fc299ef205c89ada88f0d74f018378d1/skills/explainer-video/SKILL.md"
+        },
+        {
+          "label": "Explainer Video pack",
+          "ref": "https://github.com/iart-ai/explainer-video-skills/blob/9daaea4699611882d85b250ac75a9ae28ffc399e/skills/explainer-video/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-generative-illustration",
+      "name": "Generative Illustration",
+      "desc": "Create illustrative shapes, patterns and scenes in code.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Generative Illustration pack",
+          "ref": "https://github.com/iart-ai/generative-illustration-skills/blob/0663e9c405ebb3d9f06bdfbe212ab977a096ddd5/skills/generative-illustration/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-glassmorphism",
+      "name": "Glassmorphism",
+      "desc": "Use translucent interface surfaces with controlled blur.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Web Animation pack",
+          "ref": "https://github.com/iart-ai/web-animation-skills/blob/4aeef54b92e68befcc13c78474921daffb879e81/skills/glassmorphism/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-gsap-web",
+      "name": "GSAP Web",
+      "desc": "Find patterns for GSAP animation on the web.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Web Animation pack",
+          "ref": "https://github.com/iart-ai/web-animation-skills/blob/4aeef54b92e68befcc13c78474921daffb879e81/skills/gsap-web/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-isometric-animation",
+      "name": "Isometric Animation",
+      "desc": "Show a system or object in an isometric layout.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Explainer Video pack",
+          "ref": "https://github.com/iart-ai/explainer-video-skills/blob/9daaea4699611882d85b250ac75a9ae28ffc399e/skills/isometric-animation/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-javascript-animation",
+      "name": "Javascript Animation",
+      "desc": "Render deterministic canvas scenes and vary line redraw in a hand-drawn look.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Core skill",
+          "ref": "https://github.com/iart-ai/motion-skills/blob/eaa73411fc299ef205c89ada88f0d74f018378d1/skills/javascript-animation/SKILL.md"
+        },
+        {
+          "label": "Javascript Animation pack",
+          "ref": "https://github.com/iart-ai/javascript-animation-skills/blob/096fc18e7db291ea4e00f124df5da370113156b6/skills/javascript-animation/SKILL.md"
+        }
+      ],
+      "component": "pencil-boil"
+    },
+    {
+      "id": "iart-kinetic-typography",
+      "name": "Kinetic Typography",
+      "desc": "Animate type so its movement reinforces the meaning or pace.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Kinetic Typography pack",
+          "ref": "https://github.com/iart-ai/kinetic-typography-skills/blob/d87bc83a5f143e6277738d6745b238aae408751d/skills/kinetic-typography/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-launch-video",
+      "name": "Launch Video",
+      "desc": "Create a launch film around the main product reveal.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Ad Video pack",
+          "ref": "https://github.com/iart-ai/ad-video-skills/blob/b4375b43d573c0a93257bcfbcdd907ce7d83be1d/skills/launch-video/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-logo-animation",
+      "name": "Logo Animation",
+      "desc": "Make a logo resolve into a recognizable final mark.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Motion Design pack",
+          "ref": "https://github.com/iart-ai/motion-design-skills/blob/1af52293e16d104cf95e2f56f8b13b73a1e5d476/skills/logo-animation/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-lottie-animation",
+      "name": "Lottie Animation",
+      "desc": "Find patterns for building and using Lottie animations.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Web Animation pack",
+          "ref": "https://github.com/iart-ai/web-animation-skills/blob/4aeef54b92e68befcc13c78474921daffb879e81/skills/lottie-animation/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-lower-thirds",
+      "name": "Lower Thirds",
+      "desc": "Build readable lower third overlays with transparent export.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Core skill",
+          "ref": "https://github.com/iart-ai/motion-skills/blob/eaa73411fc299ef205c89ada88f0d74f018378d1/skills/lower-thirds/SKILL.md"
+        },
+        {
+          "label": "Tiktok Video pack",
+          "ref": "https://github.com/iart-ai/tiktok-video-skills/blob/51e1a78c4b9dd268fd2415e83a6db6d1892807e5/skills/lower-thirds/SKILL.md"
+        },
+        {
+          "label": "Lower Thirds pack",
+          "ref": "https://github.com/iart-ai/lower-thirds-skills/blob/58d3623da95a2c97a4890a2d3f6d9d67e040b3d7/skills/lower-thirds/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-manim",
+      "name": "Manim",
+      "desc": "Animate equations, diagrams and data using mathematical scenes.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Manim pack",
+          "ref": "https://github.com/iart-ai/manim-skills/blob/94205f2533c999da05ea5061ca1eb14ad7e89179/skills/manim/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-map-animation",
+      "name": "Map Animation",
+      "desc": "Show routes and map changes with geographic continuity.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Map Animation pack",
+          "ref": "https://github.com/iart-ai/map-animation-skills/blob/b612231d0c3b084dca47cc244c6802728d68d4c1/skills/map-animation/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-micro-interaction",
+      "name": "Micro Interaction",
+      "desc": "Show feedback from a button, toggle or control through a small motion.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Web Animation pack",
+          "ref": "https://github.com/iart-ai/web-animation-skills/blob/4aeef54b92e68befcc13c78474921daffb879e81/skills/micro-interaction/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-motion-art-direction",
+      "name": "Motion Art Direction",
+      "desc": "Give a film a consistent motion language, hierarchy and pacing.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Core skill",
+          "ref": "https://github.com/iart-ai/motion-skills/blob/eaa73411fc299ef205c89ada88f0d74f018378d1/skills/motion-art-direction/SKILL.md"
+        },
+        {
+          "label": "Motion Design pack",
+          "ref": "https://github.com/iart-ai/motion-design-skills/blob/1af52293e16d104cf95e2f56f8b13b73a1e5d476/skills/motion-art-direction/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-motion-background",
+      "name": "Motion Background",
+      "desc": "Keep a moving background subordinate to the subject.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Motion Design pack",
+          "ref": "https://github.com/iart-ai/motion-design-skills/blob/1af52293e16d104cf95e2f56f8b13b73a1e5d476/skills/motion-background/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-motion-pricing",
+      "name": "Motion Pricing",
+      "desc": "Estimate or price a freelance motion design project.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Freelance Motion pack",
+          "ref": "https://github.com/iart-ai/freelance-motion-skills/blob/fbee875e94fd2c8cbc499b7d259a1d228220516a/skills/motion-pricing/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-page-transition-animation",
+      "name": "Page Transition Animation",
+      "desc": "Connect web page states with a transition.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Web Animation pack",
+          "ref": "https://github.com/iart-ai/web-animation-skills/blob/4aeef54b92e68befcc13c78474921daffb879e81/skills/page-transition-animation/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-particle-system",
+      "name": "Particle System",
+      "desc": "Use particles to show emission, attraction or a field.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "WebGL Animation pack",
+          "ref": "https://github.com/iart-ai/webgl-animation-skills/blob/e4430a8537dbc7427941ba717a6af4b5e9ca8d32/skills/particle-system/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-photo-slideshow",
+      "name": "Photo Slideshow",
+      "desc": "Sequence still photos into a paced video.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Ecommerce Video pack",
+          "ref": "https://github.com/iart-ai/ecommerce-video-skills/blob/18bdc66e5bceb440dfeb48a933de5bce1bb33312/skills/photo-slideshow/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-presentation-video",
+      "name": "Presentation Video",
+      "desc": "Turn presentation material into a visual narrative guided by evidence.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Data Animation pack",
+          "ref": "https://github.com/iart-ai/data-animation-skills/blob/49b0d47ab08621292daaf61ef4074f8532b5535f/skills/presentation-video/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-product-demo-video",
+      "name": "Product Demo Video",
+      "desc": "Show how a product works through an action and its outcome.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Ecommerce Video pack",
+          "ref": "https://github.com/iart-ai/ecommerce-video-skills/blob/18bdc66e5bceb440dfeb48a933de5bce1bb33312/skills/product-demo-video/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-promo-video",
+      "name": "Promo Video",
+      "desc": "Build a short product or service promo around one clear idea.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Ecommerce Video pack",
+          "ref": "https://github.com/iart-ai/ecommerce-video-skills/blob/18bdc66e5bceb440dfeb48a933de5bce1bb33312/skills/promo-video/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-remotion-video",
+      "name": "Remotion Video",
+      "desc": "Find frame-based React video techniques and rendering guidance.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Core skill",
+          "ref": "https://github.com/iart-ai/motion-skills/blob/eaa73411fc299ef205c89ada88f0d74f018378d1/skills/remotion-video/SKILL.md"
+        },
+        {
+          "label": "Motion Design pack",
+          "ref": "https://github.com/iart-ai/motion-design-skills/blob/1af52293e16d104cf95e2f56f8b13b73a1e5d476/skills/remotion-video/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-repo-launch-video",
+      "name": "Repo Launch Video",
+      "desc": "Connect a repo launch film to facts found in the actual source.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Core skill",
+          "ref": "https://github.com/iart-ai/motion-skills/blob/eaa73411fc299ef205c89ada88f0d74f018378d1/skills/repo-launch-video/SKILL.md"
+        },
+        {
+          "label": "Explainer Video pack",
+          "ref": "https://github.com/iart-ai/explainer-video-skills/blob/9daaea4699611882d85b250ac75a9ae28ffc399e/skills/repo-launch-video/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-shader-glsl",
+      "name": "Shader GLSL",
+      "desc": "Find shader techniques for animated surfaces and visual effects.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "WebGL Animation pack",
+          "ref": "https://github.com/iart-ai/webgl-animation-skills/blob/e4430a8537dbc7427941ba717a6af4b5e9ca8d32/skills/shader-glsl/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-short-form-video",
+      "name": "Short Form Video",
+      "desc": "Frame and pace a vertical short video.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Tiktok Video pack",
+          "ref": "https://github.com/iart-ai/tiktok-video-skills/blob/51e1a78c4b9dd268fd2415e83a6db6d1892807e5/skills/short-form-video/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-shot-composition",
+      "name": "Shot Composition",
+      "desc": "Choose framing, depth and emphasis for a motion scene.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Motion Design pack",
+          "ref": "https://github.com/iart-ai/motion-design-skills/blob/1af52293e16d104cf95e2f56f8b13b73a1e5d476/skills/shot-composition/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-soundtrack",
+      "name": "Soundtrack",
+      "desc": "Find reference patterns for making a soundtrack in code.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Javascript Animation pack",
+          "ref": "https://github.com/iart-ai/javascript-animation-skills/blob/096fc18e7db291ea4e00f124df5da370113156b6/skills/soundtrack/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-svg-animation",
+      "name": "SVG Animation",
+      "desc": "Animate paths and shape properties in an SVG scene.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Web Animation pack",
+          "ref": "https://github.com/iart-ai/web-animation-skills/blob/4aeef54b92e68befcc13c78474921daffb879e81/skills/svg-animation/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-talking-head",
+      "name": "Talking Head",
+      "desc": "Frame a presentation built around a talking subject.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Talking Head pack",
+          "ref": "https://github.com/iart-ai/talking-head-skills/blob/eac1f6b01467f6f95d8ab7602310ba0ff67ed91b/skills/talking-head/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-talking-head-b-roll",
+      "name": "Talking Head B Roll",
+      "desc": "Time supporting graphics or cutaways to spoken lines.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Core skill",
+          "ref": "https://github.com/iart-ai/motion-skills/blob/eaa73411fc299ef205c89ada88f0d74f018378d1/skills/talking-head-b-roll/SKILL.md"
+        },
+        {
+          "label": "B Roll pack",
+          "ref": "https://github.com/iart-ai/b-roll-skills/blob/bcd56742a8a99edaa699a6f7bc5a45922a8ec567/skills/talking-head-b-roll/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-testimonial-video",
+      "name": "Testimonial Video",
+      "desc": "Structure a testimonial around a demonstrated outcome.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Ad Video pack",
+          "ref": "https://github.com/iart-ai/ad-video-skills/blob/b4375b43d573c0a93257bcfbcdd907ce7d83be1d/skills/testimonial-video/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-text-message-animation",
+      "name": "Text Message Animation",
+      "desc": "Show a message conversation and its timing on screen.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Text Message Video pack",
+          "ref": "https://github.com/iart-ai/text-message-video-skills/blob/f19d6d8d0ed470e5e8a32764389f0784563fa319/skills/text-message-animation/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-threejs-animation",
+      "name": "Three.js Animation",
+      "desc": "Find browser 3D camera, lighting and object animation patterns.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "WebGL Animation pack",
+          "ref": "https://github.com/iart-ai/webgl-animation-skills/blob/e4430a8537dbc7427941ba717a6af4b5e9ca8d32/skills/threejs-animation/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-video-delivery-specs",
+      "name": "Video Delivery Specs",
+      "desc": "Check export format, dimensions and media handoff requirements.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Freelance Motion pack",
+          "ref": "https://github.com/iart-ai/freelance-motion-skills/blob/fbee875e94fd2c8cbc499b7d259a1d228220516a/skills/video-delivery-specs/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-whiteboard-animation",
+      "name": "Whiteboard Animation",
+      "desc": "Draw diagrams in the order the explanation introduces them.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Explainer Video pack",
+          "ref": "https://github.com/iart-ai/explainer-video-skills/blob/9daaea4699611882d85b250ac75a9ae28ffc399e/skills/whiteboard-animation/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-wrapped-video",
+      "name": "Wrapped Video",
+      "desc": "Show results or highlights as a sequence of animated recap moments.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Explainer Video pack",
+          "ref": "https://github.com/iart-ai/explainer-video-skills/blob/9daaea4699611882d85b250ac75a9ae28ffc399e/skills/wrapped-video/SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "iart-youtube-intro-outro",
+      "name": "Youtube Intro Outro",
+      "desc": "Design reusable opening and closing motion for a channel.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Youtube Video pack",
+          "ref": "https://github.com/iart-ai/youtube-video-skills/blob/56115b5b31972e8cd63d9682ec90d7e06d991b86/skills/youtube-intro-outro/SKILL.md"
+        }
+      ]
+    }
+  ]
+}

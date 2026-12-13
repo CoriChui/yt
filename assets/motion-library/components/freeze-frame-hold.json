@@ -19,6 +19,10 @@
   ],
   "examples": [
     {
+      "label": "Shotcraft pause on a detail, then resume motion",
+      "ref": "https://vincentwei1021.github.io/video-shotcraft/source/speed-ramp-freeze.md"
+    },
+    {
       "label": "Freeze frame",
       "ref": "ScreenFlow 10 User Guide"
     }

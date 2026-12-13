@@ -1,0 +1,28 @@
+{
+  "id": "process-connector",
+  "cat": "animation",
+  "scope": "scene",
+  "name": "Process connector reveal",
+  "desc": "Explain which process step leads to the next. A connecting path starts at a visible source and reaches the destination as the destination appears.",
+  "piece": "Place the source and destination at their final positions. Once the source has landed, draw its connecting path to the destination. Time the destination reveal to the moment the path reaches it. When several inputs really merge, send each along its own path to the shared result.",
+  "numbers": [],
+  "examples": [
+    {
+      "label": "iArt process connectors",
+      "ref": "https://github.com/iart-ai/motion-skills/blob/eaa73411fc299ef205c89ada88f0d74f018378d1/skills/animated-infographic/SKILL.md#connectors--flow"
+    },
+    {
+      "label": "Shotcraft sources converge into one result",
+      "ref": "https://vincentwei1021.github.io/video-shotcraft/source/bezier-source-converge-merge.md"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": { "kind": "draw", "ms": 500, "from": 0 }
+  },
+  "rule": "ok",
+  "ruleNote": "A connector shows a real relationship between the steps.",
+  "goes": [],
+  "clashes": {},
+  "tags": ["cause", "destination", "flow", "infographic", "merge", "path", "step"]
+}

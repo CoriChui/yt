@@ -7,7 +7,13 @@ description: The look of designed motion in numbers, the shared kit to build it 
 
 Load this before you touch a motion scene. The motion designer agent (`yt:motion-designer`) loads it first, and the lead sends that agent for any designed shot. The look is written in numbers (numbers.md), the pieces are in the kit (`tools/motion/hf/_shared/`), and the mistakes that have already happened are in known-mistakes.md. Build from those. Do not invent a scene alone from adjectives.
 
-If the video's `motion.json` has a `recipe`, read it first: the owner picked that look with `yt motion use`, and its prompt (style, grade, type, camera, lens, animation, transition, sound) is the brief. The numbers below fill the gaps it leaves. Browse and compose recipes with `yt motion library`. With no recipe, start from `yt motion suggest "<what the shot says>" [--screen]`: it saves a draft stack from the catalog and prints the `yt motion prompt` line to run next.
+If the video's `motion.json` has a `recipe`, read it first: the owner picked that look with `yt motion use`, and its prompt (style, grade, type, camera, lens, animation, transition, sound) is the brief. The numbers below fill the gaps it leaves. Browse and compose recipes with `yt motion library`. When you need to save a new draft stack, use `yt motion suggest "<what the shot says>" [--screen]`.
+
+When a shot needs a technique, name what the viewer should see before choosing the move. Use `yt motion suggest "<what the shot says>" --references` to find up to three matching library components or upstream examples without saving a recipe. Open the relevant examples and follow the channel rules. If it is unclear whether the technique improves the shot, compare a short draft against the current treatment with the same source, duration and audio.
+
+For an unfamiliar motion or transition, `yt motion registry <words>` finds reviewed HyperFrames examples. These are references, not yt scenes; check the source and adapt it to the shot and yt's pinned runtime as described in `docs/how-to/use-hyperframes-registry.md`.
+
+When a shot needs to follow a drawn route or carry visible details through a shape change, consult the relevant section of the official GSAP Plugins skill. Use the versions and local loading steps in [GSAP plugins in a scene](../../docs/how-to/make-a-motion-scene.md#gsap-plugins-in-a-scene).
 
 `motion.json` has one writer at a time. A designer edits it through a yt tool, or under its lock: `yt motion lock take --who <name>`, edit, `yt motion lock release --who <name>` (`docs/how-to/lock-motion-json.md`). A highlight over a moving object in footage follows a tracked box, not a hand-placed one: `yt motion track`, then `follow` on the Focus shot (`docs/how-to/track-an-object.md`).
 
@@ -32,7 +38,7 @@ A scene is a function of `t` (seconds since its shot started). No wall clock, no
 2. Land, then hold, then act. After a hero entrance settles, nothing big moves for 0.4 to 0.6 s.
 3. A duration follows the size of the move, not one number for everything. Use `durFor` or the kind table. Nothing in the references uses one time for all sizes.
 4. One curve per kind of move (numbers.md, "Easing"). Opacity is linear, never a spring. Only small tiles overshoot. Wipes, slides, morphs and text land flat.
-5. Stagger is not one number. Letters one frame apart. Words on the voice (`onVoice`). Three to five siblings 0.33 s apart. A crowd (over 20) all done in about a second (`crowd`).
+5. Stagger is not one number. Letters one frame apart. Words on the voice (`onVoice`). Three to five siblings 0.33 s apart. A crowd (over 20) all done in about a second (`crowd`). For joined scripts such as Arabic, Persian and Urdu, keep the letters of each word together so they shape correctly; animate words or the whole line instead.
 6. Text the viewer must read stays up for `holdFor(words)`. This is the framework's one reading-time number (`tools/core/lib/reading.mjs`, config `story.thresholds`). The 0.4 s plus 0.33 s a word you may see in the reference notes is how long text sits in fast showcase reels. Never use it as a hold.
 7. A hold stays still. There is no idle drift: `motion.drift` and `motion.peakDrift` are 0 by default, and nothing may ask for more than the cap a channel sets. A deliberate camera move between ideas is fine (a `camera` transition, with a cause, in the transition budget). A faint glow behind one hero object is fine.
 8. Dim-and-mark is for designed text holds only: the old line drops to about 30 percent while the new one lights, in the same frame. On footage a highlight stays an underline (docs/decisions/0003).
@@ -70,6 +76,16 @@ Reference strips come from the owner's chosen previews or from the owner's own r
 
 ## Checking your work
 
+If the sequence depends on one difficult transition, [prototype that handoff first](../../docs/how-to/design-a-motion-shot.md#prototype-the-hardest-handoff). Watch the action into the transition and out of it at speed before building the full sequence.
+
 Render stills at the start, middle and end of every move and look at them yourself. A still shows a half-dark frame, a clipped edge and a blur that never cleared. For a card drawn by a script, run `yt motion scale-check` over the frames where something lands or flashes. Run `npm test` in the repo; the kit's pure parts have tests in `tools/motion/test/kit.test.mjs`.
+
+When a moving subject passes near text, use [yt motion overlap](../../docs/how-to/check-moving-text-overlap.md) to find intervals worth inspecting. When you have an aligned reference clip, [yt motion compare](../../docs/how-to/compare-motion-with-a-reference.md) shows the same moments in both clips.
+
+Read the beat frames in order once as a stranger: name what each picture shows without the voice or labels. Where the picture itself must carry the idea, fix an object or change that cannot be recognized. Check the hero's whole path, not only its landing, and read needed text at phone size. For a transition, inspect frames on both sides and while the object changes: the subject must stay recognizable and an unintended swap or jump must not hide inside the move. These checks supplement the video's approved storyboard; they do not replace the owner's art pick.
+
+For new custom GSAP motion, seek the same times in a different order as well as forwards. The same time must draw the same picture, including after a backwards seek. Land a required end state on a visible frame before the shot ends, then inspect that last frame; the time exactly at the end may not be in the rendered shot. See `docs/how-to/make-a-motion-scene.md` for the kit's seek and tween rules.
+
+These review and text-shaping practices were checked against the official HyperFrames [motion](https://github.com/heygen-com/hyperframes/blob/84c0dcf1a348c9e8381a8791d46c6db3347890fd/skills/hyperframes/references/motion.md) and [review](https://github.com/heygen-com/hyperframes/blob/84c0dcf1a348c9e8381a8791d46c6db3347890fd/skills/hyperframes/references/review.md) guidance. Its newer CLI commands and numerical defaults do not change yt's pinned engine or the rules above.
 
 For a character shot traced from pose sheets: `yt prompt sheet <video> <shot>` writes the sheet's prompt, `yt trace run` fits the rig and `yt trace lint` checks every drawing (`docs/how-to/trace-a-pose-sheet.md`). Before the owner sees it, run `yt motion cause` on every prop state change, `yt motion proportion --shot <shot.mjs>` on the final framing (pixels miss dark legs on a dark plate) and `yt motion continuity` against the previous shot (`docs/how-to/check-a-shots-motion.md`).

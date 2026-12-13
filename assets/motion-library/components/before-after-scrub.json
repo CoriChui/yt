@@ -1,0 +1,34 @@
+{
+  "id": "before-after-scrub",
+  "cat": "transition",
+  "scope": "both",
+  "name": "Before and after scrub",
+  "desc": "Show exactly what changed between two aligned captures. A moving boundary reveals the after image in place while the unchanged parts of the frame stay registered.",
+  "piece": "Align the before and after captures at the same crop and scale. Hold the before image, advance one thin boundary across the frame to reveal the after image, then hold the result. In HyperFrames, overlay the after image at the same coordinates and animate an inset clip path and the boundary from the same progress value.",
+  "numbers": [
+    {
+      "v": "1.2 s reveal within a 4 s comparison at 30 fps",
+      "src": "yt blind A/B, option B, 2026-12-13",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Shotcraft before and after scrub",
+      "ref": "https://vincentwei1021.github.io/video-shotcraft/media/before-after-slider-scrub.mp4"
+    },
+    {
+      "label": "yt blind A/B, owner pick B",
+      "ref": "Local reports: shotcraft-scrub-ab.jtECzz/review/B.mp4"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": { "kind": "wipe", "frames": 29 }
+  },
+  "rule": "warn",
+  "ruleNote": "Use aligned real captures and a visible change. Count the wipe in the transition budget.",
+  "goes": ["crop-reframe"],
+  "clashes": {},
+  "tags": ["aligned", "capture", "compare", "comparison", "difference", "reveal", "wipe"]
+}

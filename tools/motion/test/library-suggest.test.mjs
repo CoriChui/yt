@@ -185,6 +185,44 @@ test('the command refuses bad input and writes nothing', async () => {
   assert.equal(after, before)
 })
 
+test('references return the winning scrub and source without saving a draft', async () => {
+  const w = world()
+  const video = mkdtempSync(join(tmpdir(), 'motion-references-video-'))
+  writeFileSync(join(video, 'video.json'), JSON.stringify({ slug: 's', title: 'T' }))
+  const before = loadRecipes(w.lib).recipes.map((recipe) => recipe.id)
+  const query = 'show what changed between two aligned before and after captures'
+  assert.equal(await w.run([query, '--references'], { cwd: video }), 0, w.errs.join('\n'))
+  assert.match(w.outs[1], /^  before-after-scrub:/)
+  assert.match(w.outs.join('\n'), /Rule warning:.*transition budget/)
+  assert.match(w.outs.join('\n'), /before-after-slider-scrub\.mp4/)
+  assert.ok(w.outs.filter((line) => /^  [a-z]/.test(line)).length <= 3)
+  assert.equal(existsSync(join(video, 'motion-drafts')), false)
+  assert.equal(existsSync(join(video, 'motion.json')), false)
+  assert.equal(await w.run([query, '--references']), 0)
+  assert.deepEqual(loadRecipes(w.lib).recipes.map((recipe) => recipe.id), before)
+  assert.equal(await w.run([query, '--references', '--pick', 'before-after-scrub']), 1)
+  assert.match(w.errs.at(-1), /--references and --pick/)
+})
+
+test('references list all approved index sources and search their examples', async () => {
+  const w = world()
+  assert.equal(await w.run(['--references']), 0, w.errs.join('\n'))
+  assert.match(w.outs.join('\n'), /196 upstream references/)
+  assert.match(w.outs.join('\n'), /Video Shotcraft \(124\)/)
+  assert.match(w.outs.join('\n'), /Motionmaxxing \(16\)/)
+  assert.match(w.outs.join('\n'), /iArt Motion Skills \(56\)/)
+  for (const [shot, expected] of [
+    ['scroll brake stops at a changelog entry', /Preview: Changelog Scroll Brake: https:\/\/vincentwei1021\.github\.io/],
+    ['compare two versions anonymously with synchronized playback', /scripts\/blind_review\.py/],
+    ['animate a map route with geographic continuity', /iart-ai\/map-animation-skills\/blob\//],
+  ]) {
+    w.outs.length = 0
+    assert.equal(await w.run([shot, '--references']), 0, w.errs.join('\n'))
+    assert.match(w.outs.join('\n'), expected)
+  }
+  assert.equal(loadRecipes(w.lib).recipes.length, 0)
+})
+
 test('in a video folder it reads the video channel, and an unknown channel is refused', async () => {
   const w = world()
   const video = mkdtempSync(join(tmpdir(), 'motion-suggest-video-'))

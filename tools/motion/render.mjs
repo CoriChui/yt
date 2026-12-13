@@ -192,7 +192,7 @@ function runChain({ picked, prepared, shotsDir, out, profile, label, config }) {
 }
 
 // hfVersions: the installed HyperFrames key versions (injected by tests)
-export async function main(args, { hfVersions = installedHfVersions } = {}) {
+export async function main(args, { hfVersions = installedHfVersions, inspect } = {}) {
   if (!args[0]) fail('usage: yt motion render <motion.json> [--only a,b] [--still] [--final]')
   const listFile = path.resolve(args[0])
   whyOf() // --why "text": what this run is for, kept in timings.jsonl
@@ -268,6 +268,12 @@ export async function main(args, { hfVersions = installedHfVersions } = {}) {
     const bad = sceneProblems(comp, props, { standin: isStandin(shot), engine })
     if (bad.length) fail(`${shot.name}: ${bad.join('; ')}`)
     return { shot, comp, props, engine }
+  }
+  if (inspect) {
+    const matches = list.shots.filter(shot => shot.name === args[oi + 1])
+    if (matches.length !== 1) fail('give one existing shot name with --only')
+    const t = prepare(matches[0], profile)
+    return renderHfShot({ t, profile: PROFILES[profile], hfDir: dirOf(t.comp), publicDir, inspect })
   }
   // what a key holds beside the scene and props: the scenes folder and the installed versions (read once; an install that
   // differs from the pins stops here)

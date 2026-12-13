@@ -146,7 +146,7 @@ const PASS4_BOTH = ['bar-chart-race', 'line-tip-tracer']
 const PASS5 = ['waveform-line', 'gradient-backdrop', 'dark-ui', '3d-icons', 'anamorphic-2x', 'split-flap', 'soft-shadow', 'callout', 'data-sonification']
 const PASS5_BOTH = ['soft-shadow', 'callout']
 const PASS5_SCENE = ['3d-icons', 'split-flap']
-const SCREEN_ALL = [...SCREEN_ONLY, ...NEW_SCREEN]
+const SCREEN_ALL = [...SCREEN_ONLY, ...NEW_SCREEN, 'setting-to-result']
 const BOTH_ALL = [...SCREEN_AND_SCENE, ...NEW_BOTH, ...CAMERA_2D, ...FINISHING_LAYER, ...ANIMATION_BOTH, ...PASS3_BOTH, ...PASS4_BOTH, ...PASS5_BOTH]
 const SCENE_ALL = [...TYPE_SCENE, ...TRANSITION_SCENE, ...PASS3_SCENE, ...PASS5_SCENE]
 const wantScope = (c) => (SCREEN_ALL.includes(c.id) ? 'screen' : BOTH_ALL.includes(c.id) ? 'both' : SCENE_ALL.includes(c.id) ? 'scene' : BOTH_CATS.has(c.cat) ? 'both' : 'scene')
@@ -160,14 +160,14 @@ test('scopes follow the category rule, with every exception named', () => {
   for (const id of named) assert.ok(components.some((c) => c.id === id), id)
 })
 
-test('the library counts: 470 components, and what each switch option shows', () => {
+test('the library counts: 474 components, and what each switch option shows', () => {
   const { components } = loadCatalog()
   const n = (s) => components.filter((c) => c.scope === s).length
-  assert.equal(components.length, 470)
-  assert.deepEqual({ screen: n('screen'), both: n('both'), scene: n('scene') }, { screen: 67, both: 253, scene: 150 })
+  assert.equal(components.length, 474)
+  assert.deepEqual({ screen: n('screen'), both: n('both'), scene: n('scene') }, { screen: 68, both: 254, scene: 152 })
   // the switch: Screen recording shows screen and both, Scene shows scene and both
-  assert.equal(n('screen') + n('both'), 320)
-  assert.equal(n('scene') + n('both'), 403)
+  assert.equal(n('screen') + n('both'), 322)
+  assert.equal(n('scene') + n('both'), 406)
 })
 
 test('pass 2 components: step-label is left out, weak evidence is marked, the 3D moves say hero or outro only', () => {

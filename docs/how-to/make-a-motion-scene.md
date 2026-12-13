@@ -60,7 +60,20 @@ Drawing rules (the engine renders frames out of order, in several browsers at on
 
 - Draw only from the seek time: `ThreeStage.onSeek(t => ...)`. No `requestAnimationFrame`, timers, clock reads or `Math.random`; seed anything random with `ThreeStage.seeded(n)`.
 - Put setup the engine must wait for (shader compiles, the first frame) in `ThreeStage.ready('root', promise)`.
+- In custom GSAP animation, give a tween an explicit start and end with `fromTo` where its initial state matters. If a later `fromTo` touches a property already animated on the same element, keep it from drawing early (`immediateRender: false`); `kit-browser.mjs` plans this for kit tweens. Check the same frame after seeking forwards and backwards. Do not mix a CSS transform with GSAP's transform on the same element: put one on an inner wrapper instead.
+- The last visible frame is before the shot's end time. Land any end state the viewer must see by that frame, and inspect it; do not assume a state reached exactly at `ctx.seconds` appears in the render.
 - Fonts: the render key covers only files the scene ships. A system font or a network font can change under the render without a re-render, and a network font breaks offline renders. Put the font files in `_shared/` (or the scene folder), return them in `files` and load them with `@font-face` from the project.
+
+### GSAP plugins in a scene
+
+Use the official GSAP Plugins skill as a reference when a shot calls for a plugin. yt pins GSAP 3.13.0 in `tools/motion/package.json`. Check examples against that version. For example, MorphSVG's `smooth` option requires 3.14 or later. [GSAP Plugins skill](https://github.com/greensock/gsap-skills/blob/aed9cfd3277740755f6bfc1155c7aa645403b760/skills/gsap-plugins/SKILL.md)
+
+Return the plugin's browser file from the pinned `gsap/dist/` package in the scene's `files`. Load it by relative path in `page`'s `head`, after GSAP core, and register it before adding tweens to the paused timeline. Include only the plugins the scene uses. Follow the video's approved ease and durations.
+
+- Use MotionPath when the viewer should see the subject follow a specific route. Draw the guide from the same path used for travel. Check the subject's anchor and heading at departure and arrival, and keep the whole subject in frame along the route.
+- Use MorphSVG when a visible object becomes another. Animate the folds, seams, or other details on their own paths if they need to stay visible through the change. Check the frames just before and after the morph as well as the middle, including after seeking backwards. [Local MorphSVG helper](morph-a-shape.md)
+
+### Check the scene
 
 Props are checked before a render: add the scene to `HF_CHECKS` in `tools/motion/lib/props.mjs`, so a missing or wrong prop stops with a sentence (`IntoTheScreen: needs clip`). Give a new scene its own name: `defaults` in `motion.json` are keyed by name.
 

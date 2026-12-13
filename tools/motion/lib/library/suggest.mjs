@@ -54,6 +54,24 @@ export function matchScore(c, shotWords) {
   return { score, hit }
 }
 
+/** The closest alternatives for a shot. They can share a category because they are reviewed separately. */
+export function findReferences({ components, entries, shotWords, screen }) {
+  const matches = [...components, ...entries].map((item) => {
+    const { score, hit } = matchScore(item, shotWords)
+    return { item, score, hit, rank: score + (screen && inScreen(item) ? SCREEN_BONUS : 0) }
+  }).filter(({ score }) => score >= MIN_SCORE)
+  const multiWordMatches = matches.filter(({ hit }) => hit.length > 1)
+  const ranked = (multiWordMatches.length ? multiWordMatches : matches).sort((a, b) => b.rank - a.rank)
+  const byId = new Map(components.map((item) => [item.id, item]))
+  const found = new Map()
+  for (const { item } of ranked) {
+    const displayed = byId.get(item.component) ?? item
+    found.set(displayed.id, displayed)
+    if (found.size === 3) break
+  }
+  return [...found.values()]
+}
+
 /**
  * Proposes a stack. input: { components, shot, screen?, pick?: [id] }. Returns { picks: [{ id, cat, why, source }], problems: [text] }.
  * Problems are refusals about --pick (an unknown id, a clash between picks); a rule warning on a pick is a note in its why, not a refusal.

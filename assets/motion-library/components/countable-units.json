@@ -1,0 +1,28 @@
+{
+  "id": "countable-units",
+  "cat": "animation",
+  "scope": "scene",
+  "name": "Countable units",
+  "desc": "Show a fraction or group change with repeated dots or icons. Each mark stands for one stated unit, so a viewer can read the quantity from the picture.",
+  "piece": "Use equal-size dots or icons for the units. For a fractional unit, clip the visible portion of the last icon at its original size. When quantities regroup, carry the same units into their new groups and keep the unit scale fixed.",
+  "numbers": [],
+  "examples": [
+    {
+      "label": "iArt partial pictogram fill",
+      "ref": "https://github.com/iart-ai/motion-skills/blob/eaa73411fc299ef205c89ada88f0d74f018378d1/skills/animated-infographic/SKILL.md"
+    },
+    {
+      "label": "Shotcraft unit dots regroup",
+      "ref": "https://vincentwei1021.github.io/video-shotcraft/source/chart-live-moves.md"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": { "kind": "stagger", "ms": 620, "from": 10, "count": 6 }
+  },
+  "rule": "ok",
+  "ruleNote": "Draw from real values. Keep the unit scale consistent through the shot.",
+  "goes": [],
+  "clashes": {},
+  "tags": ["chart", "data", "dot", "fraction", "icon", "pictogram", "quantity", "regroup", "unit"]
+}

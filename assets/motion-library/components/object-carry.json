@@ -19,6 +19,10 @@
   ],
   "examples": [
     {
+      "label": "Shotcraft line becomes structure in the next shot",
+      "ref": "https://vincentwei1021.github.io/video-shotcraft/source/line-carry-transition.md"
+    },
+    {
       "label": "Shared element",
       "ref": "Material 3 container transform"
     },

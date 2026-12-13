@@ -24,6 +24,10 @@
   ],
   "examples": [
     {
+      "label": "Motionmaxxing framing when the UI is the proof",
+      "ref": "https://github.com/Tejashmakwana/motionmaxxing/blob/8c8ec0f2a6f6c9a0da15cd24f7b1298ab298368c/references/ui-demo.md#1-framing-real-ui"
+    },
+    {
       "label": "Crop",
       "ref": "Tella"
     },

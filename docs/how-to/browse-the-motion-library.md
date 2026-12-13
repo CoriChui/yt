@@ -16,11 +16,21 @@ yt motion recipes
 yt motion prompt <recipe> [--target video|hyperframes|still] [--length <sec>]
 yt motion use <recipe>
 yt motion suggest "<what the shot says>" [--screen] [--pick id,id,...]
+yt motion suggest "<what the shot says>" --references [--screen]
+yt motion suggest --references
 ```
 
 - `recipes` lists what is saved.
 - `prompt` prints the composed text. The same recipe gives the same text in the terminal and on the page. A still target leaves out camera, transition, animation and sound pieces and says so in the text.
 - `use` runs in a video folder (one with `video.json`). It writes `recipe` (id, name, target, length and the composed prompt) into the folder's `motion.json`. If there is no `motion.json` it starts one from the project template. Outside a video folder it refuses. The motion-craft skill and the editor read `recipe` when it is set.
+
+## Find a reference for one shot
+
+Describe the change the viewer needs to see. For example, run `yt motion suggest "show what changed between two aligned before and after captures" --references`. It searches the local components and upstream indexes. It prints up to three matches, including any rule warnings and the first two examples for each. With no description, it lists the sources and their counts. This lookup only reads the catalogs.
+
+The indexes cover the Shotcraft gallery, Motionmaxxing's guides and review tools, and iArt's core and specialist packs. Shotcraft links include its recipe cards and every preview variant. A matched reference with an equivalent yt component points to that component. Upstream guidance is loaded only when you open one of the links. [Shotcraft index](../../assets/motion-library/references/shotcraft.json) · [Motionmaxxing index](../../assets/motion-library/references/motionmaxxing.json) · [iArt index](../../assets/motion-library/references/iart.json)
+
+Use a source preview to see how the move works. If the choice could change what the viewer understands, compare short drafts with matching material and timing. Keep reusable techniques in the library with the reason to use them and a source or working example. Add similar treatments as examples on the existing component.
 
 ## Start from a suggestion
 

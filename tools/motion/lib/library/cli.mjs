@@ -7,8 +7,8 @@ import { FOUNDATION_ROOT } from '../../../core/lib/foundation.mjs'
 import { withMotionLock } from '../../../core/lib/motion-lock.mjs'
 import { resolveProjectRoot } from '../../../core/lib/project.mjs'
 import { CAT_LABEL, TARGETS } from './compose.mjs'
-import { isSafeId, libraryDir, loadCatalog, loadRecipes, promptOf, recipeFromRequest, safeId, saveRecipe } from './catalog.mjs'
-import { matchScore, suggestStack, words } from './suggest.mjs'
+import { isSafeId, libraryDir, loadCatalog, loadRecipes, loadReferenceIndex, promptOf, recipeFromRequest, safeId, saveRecipe } from './catalog.mjs'
+import { findReferences, matchScore, suggestStack, words } from './suggest.mjs'
 
 export const LIBRARY_COMMANDS = ['library', 'recipes', 'prompt', 'use', 'suggest']
 export const LIBRARY_USAGE = [
@@ -17,6 +17,8 @@ export const LIBRARY_USAGE = [
   'yt motion prompt <recipe> [--target video|hyperframes|still] [--length <sec>]   print the composed prompt',
   'yt motion use <recipe>                            hand a recipe to the video in this folder (writes motion.json "recipe")',
   'yt motion suggest "<what the shot says>" [--screen] [--pick id,id,...]   propose a stack, save it as a draft recipe (in the video folder when run in one)',
+  'yt motion suggest "<what the shot says>" --references [--screen]       list up to three components and examples without saving a recipe',
+  'yt motion suggest --references                                        list the upstream catalogs indexed for lookup',
 ].join('\n')
 
 class Refusal extends Error {}
@@ -165,11 +167,33 @@ export async function libraryMain(sub, args, ctx = {}) {
       return 0
     }
     if (sub === 'suggest') {
-      const { pos, flags } = parse(args, ['pick'], ['screen'])
-      if (pos.length !== 1 || !pos[0].trim()) refuse('usage: yt motion suggest "<what the shot says>" [--screen] [--pick id,id,...]')
-      const shot = pos[0].trim().replace(/\s+/g, ' ')
+      const { pos, flags } = parse(args, ['pick'], ['screen', 'references'])
+      const shot = (pos[0] ?? '').trim().replace(/\s+/g, ' ')
+      if (pos.length > 1 || (!shot && (pos.length || !flags.references))) refuse('usage: yt motion suggest "<what the shot says>" [--screen] [--references | --pick id,id,...]')
       if (shot.length > 300) refuse('the shot sentence is longer than 300 characters; say it in one sentence')
-      if (!words(shot).length) refuse('the shot sentence has no words to match on; say what the shot shows')
+      const shotWords = words(shot)
+      if (shot && !shotWords.length) refuse('the shot sentence has no words to match on; say what the shot shows')
+      if (flags.references) {
+        if (flags.pick !== undefined) refuse('--references and --pick are separate modes')
+        const components = openLibrary(dir)
+        const { entries, indexes, problems } = loadReferenceIndex(dir, components)
+        if (problems.length) refuse(`the reference index has problems:\n  ${problems.slice(0, 10).join('\n  ')}`)
+        if (!shot) {
+          out(`yt motion library: ${components.length} local components, ${entries.length} upstream references`)
+          for (const index of indexes) out(`  ${index.name} (${index.count}): ${index.url}`)
+          return 0
+        }
+        const references = findReferences({ components, entries, shotWords, screen: flags.screen })
+        out(`Shot: ${shot}`)
+        if (!references.length) out('No matching references. Try naming the action or change the viewer should see.')
+        for (const component of references) {
+          const source = component.source ? ` (${component.source})` : ''
+          out(`  ${component.id}${source}: ${component.desc}`)
+          if (component.rule === 'warn') out(`    Rule warning: ${component.ruleNote}`)
+          for (const example of component.examples.slice(0, 2)) out(`    ${example.label}: ${example.ref}`)
+        }
+        return 0
+      }
       const pick = flags.pick === undefined ? [] : flags.pick.split(',').map((x) => x.trim()).filter(Boolean)
       if (flags.pick !== undefined && !pick.length) refuse('--pick needs component ids, separated by commas')
       // the channel: the video's own when run in a video folder, else the default one
@@ -215,7 +239,7 @@ export async function libraryMain(sub, args, ctx = {}) {
       out(`Stack, ${picks.length} ${picks.length === 1 ? 'component' : 'components'}:`)
       for (const p of picks) out(`  ${(CAT_LABEL[p.cat] ?? p.cat).padEnd(15)} ${p.id}: ${p.why}`)
       const skipped = components.filter((c) => c.rule === 'warn' && !picks.some((p) => p.id === c.id))
-        .map((c) => ({ c, ...matchScore(c, words(shot)) })).filter((x) => x.score >= 2).sort((a, b) => b.score - a.score).slice(0, 3)
+        .map((c) => ({ c, ...matchScore(c, shotWords) })).filter((x) => x.score >= 2).sort((a, b) => b.score - a.score).slice(0, 3)
       if (skipped.length) out(`Left out for a rule warning (add with --pick to use anyway): ${skipped.map((x) => x.c.id).join(', ')}`)
       out(`Saved as draft recipe "${saved.id}" in ${root ? draftsDir(root) : join(dir, 'recipes')}.${root ? '' : ' It opens in yt motion library.'}`)
       out(`Next: yt motion prompt ${saved.id}`)

@@ -1,0 +1,247 @@
+{
+  "source": "Motionmaxxing",
+  "url": "https://github.com/Tejashmakwana/motionmaxxing/blob/8c8ec0f2a6f6c9a0da15cd24f7b1298ab298368c/SKILL.md",
+  "entries": [
+    {
+      "id": "motionmaxxing-blind-review",
+      "name": "Blind Review",
+      "desc": "Compare two versions anonymously with synchronized playback, matched formats and timecoded notes.",
+      "scope": "both",
+      "tags": [
+        "ab",
+        "bakeoff",
+        "matched",
+        "comparison",
+        "side-by-side"
+      ],
+      "examples": [
+        {
+          "label": "Script source",
+          "ref": "https://github.com/Tejashmakwana/motionmaxxing/blob/8c8ec0f2a6f6c9a0da15cd24f7b1298ab298368c/scripts/blind_review.py"
+        }
+      ]
+    },
+    {
+      "id": "motionmaxxing-brand",
+      "name": "Brand",
+      "desc": "Gather a brand's actual type, colours, interface and hero object before designing a product film.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Guide",
+          "ref": "https://github.com/Tejashmakwana/motionmaxxing/blob/8c8ec0f2a6f6c9a0da15cd24f7b1298ab298368c/references/brand.md"
+        }
+      ]
+    },
+    {
+      "id": "motionmaxxing-close",
+      "name": "Close",
+      "desc": "End on a real result, logo, wordmark, or call to action with a clear closing beat.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Guide",
+          "ref": "https://github.com/Tejashmakwana/motionmaxxing/blob/8c8ec0f2a6f6c9a0da15cd24f7b1298ab298368c/references/close.md"
+        }
+      ]
+    },
+    {
+      "id": "motionmaxxing-director",
+      "name": "Director",
+      "desc": "Choose visual proof, allocate emphasis across beats and plan the shot sequence.",
+      "scope": "both",
+      "tags": [
+        "storyboard",
+        "structure",
+        "peak",
+        "emphasis"
+      ],
+      "examples": [
+        {
+          "label": "Guide",
+          "ref": "https://github.com/Tejashmakwana/motionmaxxing/blob/8c8ec0f2a6f6c9a0da15cd24f7b1298ab298368c/references/director.md"
+        }
+      ]
+    },
+    {
+      "id": "motionmaxxing-idea",
+      "name": "Idea",
+      "desc": "Use the actual subject to develop different visual concepts and find a useful metaphor.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Guide",
+          "ref": "https://github.com/Tejashmakwana/motionmaxxing/blob/8c8ec0f2a6f6c9a0da15cd24f7b1298ab298368c/references/idea.md"
+        }
+      ]
+    },
+    {
+      "id": "motionmaxxing-judgment",
+      "name": "Judgment",
+      "desc": "Check if the picture shows the consequence and whether a viewer can recognize it.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Guide",
+          "ref": "https://github.com/Tejashmakwana/motionmaxxing/blob/8c8ec0f2a6f6c9a0da15cd24f7b1298ab298368c/references/judgment.md"
+        }
+      ]
+    },
+    {
+      "id": "motionmaxxing-layout",
+      "name": "Layout",
+      "desc": "Frame a subject clearly and choose scale, spacing and type hierarchy.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Guide",
+          "ref": "https://github.com/Tejashmakwana/motionmaxxing/blob/8c8ec0f2a6f6c9a0da15cd24f7b1298ab298368c/references/layout.md"
+        }
+      ]
+    },
+    {
+      "id": "motionmaxxing-motion",
+      "name": "Motion",
+      "desc": "Compare timing, ease, stagger and overlap in measured examples.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Guide",
+          "ref": "https://github.com/Tejashmakwana/motionmaxxing/blob/8c8ec0f2a6f6c9a0da15cd24f7b1298ab298368c/references/motion.md"
+        }
+      ]
+    },
+    {
+      "id": "motionmaxxing-precedent-search",
+      "name": "Precedent Search",
+      "desc": "Look up motion precedents by beat role, subject and technique, then check the cited example.",
+      "scope": "both",
+      "tags": [
+        "reference",
+        "precedent",
+        "technique",
+        "evidence"
+      ],
+      "examples": [
+        {
+          "label": "Script source",
+          "ref": "https://github.com/Tejashmakwana/motionmaxxing/blob/8c8ec0f2a6f6c9a0da15cd24f7b1298ab298368c/scripts/precedent.py"
+        },
+        {
+          "label": "Upstream index of 716 precedents",
+          "ref": "https://github.com/Tejashmakwana/motionmaxxing/blob/8c8ec0f2a6f6c9a0da15cd24f7b1298ab298368c/library/moments.jsonl"
+        }
+      ]
+    },
+    {
+      "id": "motionmaxxing-slop",
+      "name": "Slop",
+      "desc": "Spot generic choices such as default cards, ornamental motion and page chrome.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Guide",
+          "ref": "https://github.com/Tejashmakwana/motionmaxxing/blob/8c8ec0f2a6f6c9a0da15cd24f7b1298ab298368c/references/slop.md"
+        }
+      ]
+    },
+    {
+      "id": "motionmaxxing-sound-sync",
+      "name": "Sound Sync",
+      "desc": "Study how motion timing relates to words, music and sound cues.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Guide",
+          "ref": "https://github.com/Tejashmakwana/motionmaxxing/blob/8c8ec0f2a6f6c9a0da15cd24f7b1298ab298368c/references/sound-sync.md"
+        }
+      ]
+    },
+    {
+      "id": "motionmaxxing-tools",
+      "name": "Tools",
+      "desc": "Find the repository's reference search and review tools.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Guide",
+          "ref": "https://github.com/Tejashmakwana/motionmaxxing/blob/8c8ec0f2a6f6c9a0da15cd24f7b1298ab298368c/references/tools.md"
+        }
+      ]
+    },
+    {
+      "id": "motionmaxxing-transitions",
+      "name": "Transitions",
+      "desc": "Use a carried object, occlusion or effect to connect two beats.",
+      "scope": "both",
+      "tags": [
+        "match-cut",
+        "carry",
+        "wipe",
+        "hidden-cut"
+      ],
+      "examples": [
+        {
+          "label": "Guide",
+          "ref": "https://github.com/Tejashmakwana/motionmaxxing/blob/8c8ec0f2a6f6c9a0da15cd24f7b1298ab298368c/references/transitions.md"
+        }
+      ]
+    },
+    {
+      "id": "motionmaxxing-type",
+      "name": "Type",
+      "desc": "Make words express their meaning through kinetic typography and readable timing.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Guide",
+          "ref": "https://github.com/Tejashmakwana/motionmaxxing/blob/8c8ec0f2a6f6c9a0da15cd24f7b1298ab298368c/references/type.md"
+        }
+      ]
+    },
+    {
+      "id": "motionmaxxing-ui-demo",
+      "name": "UI Demo",
+      "desc": "Crop real UI so its action and result can be read in the frame.",
+      "scope": "screen",
+      "tags": [
+        "screen",
+        "crop",
+        "proof",
+        "cursor",
+        "input",
+        "result"
+      ],
+      "examples": [
+        {
+          "label": "Guide",
+          "ref": "https://github.com/Tejashmakwana/motionmaxxing/blob/8c8ec0f2a6f6c9a0da15cd24f7b1298ab298368c/references/ui-demo.md"
+        }
+      ],
+      "component": "crop-reframe"
+    },
+    {
+      "id": "motionmaxxing-world",
+      "name": "World",
+      "desc": "Give a shot consistent lighting, material and depth.",
+      "scope": "both",
+      "tags": [],
+      "examples": [
+        {
+          "label": "Guide",
+          "ref": "https://github.com/Tejashmakwana/motionmaxxing/blob/8c8ec0f2a6f6c9a0da15cd24f7b1298ab298368c/references/world.md"
+        }
+      ]
+    }
+  ]
+}

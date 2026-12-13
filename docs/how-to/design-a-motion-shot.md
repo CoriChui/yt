@@ -32,6 +32,12 @@ If the video already has a locked style frame, skip the three ideas. Step 2 says
 - Craft is in `skills/motion-craft/`: settles without bounce, overlapping moves, one hero move at a time, a sound on each real visual event (see [add-sound-cues.md](add-sound-cues.md)).
 - Use kit pieces only when this idea needs them. Do not carry over devices from other shots by default.
 
+### Prototype the hardest handoff
+
+Once the story and look are approved, test the transition the sequence depends on before building the rest. In one sentence, say what the eye follows into the transition, what visibly changes, and what the viewer sees on the other side. Use an action from the real material when it can cause the change.
+
+Build just enough of the two beats to see the lead-in, the change, and the landing. Render a short chain with `yt motion render --part <name> --chain` and watch it once at speed, muted. Scrub the middle as well as the join frames. Check that the object stays recognizable and whole, and that the next idea is apparent. If the picture reads as a swap, fix the action or framing before building the rest of the sequence. Follow the usual art and cut approvals. [Chain preview guide](test-the-motion-of-one-part.md) · [Motionmaxxing prototype workflow](https://github.com/Tejashmakwana/motionmaxxing/blob/8c8ec0f2a6f6c9a0da15cd24f7b1298ab298368c/SKILL.md)
+
 ## 6. Cut
 
 - Remove every label, panel, line, glow and UI element that does not serve the idea. One faint glow behind the hero is the most a shot needs.

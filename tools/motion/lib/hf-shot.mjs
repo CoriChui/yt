@@ -162,27 +162,27 @@ export function wholeFrameSec(seconds, fps) {
  * ({ shot, comp, props, file, frame }). Throws a MotionError that starts with the shot's name. `run` stands in for
  * spawnSync in the engine calls (tests).
  */
-export async function renderHfShot({ t, still, profile, hfDir, publicDir, workers = null, run = spawnSync }) {
+export async function renderHfShot({ t, still, profile, hfDir, publicDir, workers = null, run = spawnSync, inspect }) {
   const fps = t.props.format.fps
   const frame = { ...hfFrame(t.props.format, profile), fps }
   const seconds = wholeFrameSec(t.props.seconds, fps)
   guard()
   // a video job holds the shared render lock from here: a scene's build may decode footage (ffmpeg), which is as heavy as the render.
   // renderProject takes it again below and finds it held. A still is one frame and takes none.
-  const release = still ? () => {} : acquireRenderLock(`a render of ${t.file}`)
+  const release = still ? () => {} : acquireRenderLock(inspect ? `a scene check of ${t.shot.name}` : `a render of ${t.file}`)
   try {
-    await renderHfJob({ t, still, profile, hfDir, publicDir, workers, run, frame, fps, seconds })
+    return await renderHfJob({ t, still, profile, hfDir, publicDir, workers, run, frame, fps, seconds, inspect })
   } finally {
     release()
   }
 }
 
-async function renderHfJob({ t, still, profile, hfDir, publicDir, workers, run, frame, fps, seconds }) {
+async function renderHfJob({ t, still, profile, hfDir, publicDir, workers, run, frame, fps, seconds, inspect }) {
   const project = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-motion-hf-'))
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-motion-hf-scratch-'))
-  const ext = path.extname(t.file)
-  const part = `${t.file}.part${ext}`
-  const mine = [part, project, scratch]
+  const ext = inspect ? '' : path.extname(t.file)
+  const part = inspect ? null : `${t.file}.part${ext}`
+  const mine = inspect ? [project, scratch] : [part, project, scratch]
   for (const p of mine) live.add(p)
   try {
     // the media go in first, as copies, so build can read them (a clip's length, a picture's size)
@@ -207,6 +207,7 @@ async function renderHfJob({ t, still, profile, hfDir, publicDir, workers, run, 
     }
     for (const w of tweenStyleWarnings(files['index.html'].toString(), t.props.motionStyle, t.shot.name)) console.warn(`  warning: ${w}`)
     writeProject(project, files)
+    if (inspect) return await inspect(path.join(project, 'index.html'))
     needEngine(run)
     renderProject({ dir: project, out: part, ...frame, seconds, quality: profile.hfQuality ?? 'high', still: still ? t.frame / fps : null, workers, run })
     const bad = renderMismatch(probeRender(part), { ...frame, frames: Math.round(seconds * fps), profile: profile.name }, still)

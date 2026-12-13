@@ -1,0 +1,28 @@
+{
+  "id": "setting-to-result",
+  "cat": "animation",
+  "scope": "screen",
+  "name": "Setting to result",
+  "desc": "Show how one real input, setting, or filter changes the layout or result. Keep the affected item and the control in the same readable crop.",
+  "piece": "Show the control just before it changes. Keep it and the affected object in the same crop while the real result updates. Let the viewer see the amount or direction of the change in the object itself.",
+  "numbers": [],
+  "examples": [
+    {
+      "label": "Shotcraft spacing changes with the dial",
+      "ref": "https://vincentwei1021.github.io/video-shotcraft/source/autolayout-gap-dial.md"
+    },
+    {
+      "label": "Shotcraft search narrows to the result",
+      "ref": "https://vincentwei1021.github.io/video-shotcraft/source/type-and-filter.md"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": { "scene": "ripple", "ms": 450 }
+  },
+  "rule": "ok",
+  "ruleNote": "The input and the result must agree with the actual action.",
+  "goes": ["crop-reframe"],
+  "clashes": {},
+  "tags": ["dial", "filter", "input", "layout", "parameter", "spacing", "ui"]
+}

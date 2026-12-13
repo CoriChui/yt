@@ -13,6 +13,10 @@ export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<':
 /** The library files the page loads, as project files (the pinned GSAP). */
 export const vendor = () => ({ 'vendor/gsap.min.js': fs.readFileSync(require.resolve('gsap/dist/gsap.min.js')) })
 
+/** Local GSAP MorphSVG plugin, added only to scenes that use it. */
+export const morphVendor = () => ({ 'vendor/MorphSVGPlugin.min.js': fs.readFileSync(require.resolve('gsap/dist/MorphSVGPlugin.min.js')) })
+export const morphHead = '<script src="./vendor/MorphSVGPlugin.min.js"></script>'
+
 /**
  * CSS for the backdrop: the look's centre colour fading out to its edge colour (defaults from lib/backdrop.mjs). A flat
  * stage is a look whose centre and edge are the same colour.
