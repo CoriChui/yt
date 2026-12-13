@@ -5,8 +5,11 @@
 //   at URGENT_AT it says so again, now;
 //   at NO_OUTPUT_AT, once, if the agent has written nothing yet: write the first change now or split the task (reading is where helpers burn the cap);
 //   after a compaction (the agents' autoCompactWindow, CAP) it tells the agent to re-read its handoff first.
+// The editor reads cut.json, so it gets more room (owner, 2026-12-14): handoff at 200k, compaction at 250k (CAPS, capsFor).
 // A main session (no agent_id) is never capped or compacted here: at MAIN_WARN_AT and every MAIN_STEP after it, it is
 // nudged once to offer the owner a handoff and a clear at its next stop (owner, 2026-12-08: "add warning").
+// From MAIN_URGENT_AT the nudge says to start nothing new and hand off now, and the Stop hook (mainStopLine) tells the
+// owner in one line at every stop (owner, 2026-12-14: a session ran to 360k because "at the next stop" never came).
 // It works in any folder, video or not, and never blocks: any error says nothing.
 import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -19,6 +22,10 @@ export const URGENT_AT = 180_000
 export const NO_OUTPUT_AT = 90_000 // 60% of WARN_AT: reading with nothing written yet
 export const MAIN_WARN_AT = 150_000
 export const MAIN_STEP = 50_000
+export const MAIN_URGENT_AT = 250_000
+// Per agent type (the name after "yt:"); a type not listed here has the helper default above. The agent's autoCompactWindow matches its cap.
+const CAPS = { editor: { warn: 200_000, urgent: 230_000, cap: 250_000 } }
+export const capsFor = (type = '') => ({ ...(CAPS[String(type ?? '').replace(/^.*:/, '')] ?? { warn: WARN_AT, urgent: URGENT_AT, cap: CAP }) })
 const TAIL = 4 * 1024 * 1024
 
 /** The helper agent's own transcript: <session folder>/subagents/agent-<id>.jsonl next to the session's transcript. */
@@ -96,7 +103,8 @@ export function wroteSomething(file, cwd) {
 const k = (n) => `${Math.round(n / 1000)}k`
 
 /** What to tell the agent now, given its state and what it was told before. Returns { text, state }; text '' says nothing. */
-export function decide({ context, compactions, wrote }, before = {}, path) {
+export function decide({ context, compactions, wrote }, before = {}, path, caps = capsFor()) {
+  const { warn: warnAt, urgent: urgentAt, cap } = caps
   const state = { warned: before.warned ?? 0, compactions: before.compactions ?? 0 }
   if (before.noOutput) state.noOutput = true
   if (compactions > state.compactions) {
@@ -105,19 +113,19 @@ export function decide({ context, compactions, wrote }, before = {}, path) {
     delete state.noOutput
     return { state, text: `yt: your context was compacted. Read your handoff ${path} before anything else (if you did not write one, write it now from the summary), then go on from its next steps.` }
   }
-  if (wrote === false && !state.noOutput && context >= NO_OUTPUT_AT && context < WARN_AT) {
+  if (wrote === false && !state.noOutput && context >= NO_OUTPUT_AT && context < warnAt) {
     state.noOutput = true
     return { state, text: `yt: context ${k(context)} and no output yet (nothing written under the video folder): write the first change now or split the task (by beat range: \`yt cut digest --range 20-40\`) and report what is done. Read digests, not whole files: \`yt cut digest\`, \`yt moments digest --ids a,b\`, \`yt cut notes --last 2\`.` }
   }
-  const mark = context >= URGENT_AT ? 2 : context >= WARN_AT ? 1 : 0
+  const mark = context >= urgentAt ? 2 : context >= warnAt ? 1 : 0
   if (mark <= state.warned) return { state, text: '' }
   state.warned = mark
   const write = `write your handoff to ${path} (under 60 lines, first line "changed so far: <files or none>", then the task, done, not done, files changed, frames already judged, next steps), send your final report with that path in it, and end. The lead starts a fresh agent from the handoff`
   return {
     state,
     text: mark === 2
-      ? `yt: context ${k(context)}, near the ${k(CAP)} cap. Stop after this step: ${write}. At ${k(CAP)} the context is compacted.`
-      : `yt: context ${k(context)} of the ${k(CAP)} cap (every message re-reads all of it). Finish the step you are on, then ${write}. Read no more images than the step needs.`,
+      ? `yt: context ${k(context)}, near the ${k(cap)} cap. Stop after this step: ${write}. At ${k(cap)} the context is compacted.`
+      : `yt: context ${k(context)} of the ${k(cap)} cap (every message re-reads all of it). Finish the step you are on, then ${write}. Read no more images than the step needs.`,
   }
 }
 
@@ -134,10 +142,23 @@ export function decideMain({ context }, before = {}, dir) {
   const mark = 1 + Math.floor((context - MAIN_WARN_AT) / MAIN_STEP)
   if (mark <= state.warned) return { state, text: '' }
   state.warned = mark
+  const handoff = `write a handoff to ${dir}/<topic>.md (under 60 lines, first line "changed so far: <files or none>", then the task, done, not done, files, next steps)`
   return {
     state,
-    text: `yt: this main session is at ${k(context)} context, and every message re-reads all of it. Do not stop the task for this. At the next stop (the task done, or a phase boundary), tell the owner in one line, write a handoff to ${dir}/<topic>.md (under 60 lines, first line "changed so far: <files or none>", then the task, done, not done, files, next steps), and suggest they /clear and say "Read <handoff> and continue".`,
+    text: context >= MAIN_URGENT_AT
+      ? `yt: this main session is at ${k(context)} context, past the ${k(MAIN_URGENT_AT)} line, and every message re-reads all of it. Start no new agent and no new task. Finish the step you are on, ${handoff}, tell the owner in one line, and ask them to /clear and say "Read <handoff> and continue".`
+      : `yt: this main session is at ${k(context)} context, and every message re-reads all of it. Plan to hand off at the next stop (the task done, or a phase boundary): tell the owner in one line, ${handoff}, and suggest they /clear and say "Read <handoff> and continue". Before ${k(MAIN_URGENT_AT)}, start no agent that needs a long brief.`,
   }
+}
+
+/** The Stop hook's line for the owner: a main session at MAIN_URGENT_AT or more says so at every stop. '' for an agent or a smaller session. */
+export function mainStopLine(input, { home = homedir() } = {}) {
+  if (!input || input.agent_id) return ''
+  const file = input.transcript_path
+  if (!file || !existsSync(file)) return ''
+  const { context } = readAgent(file)
+  if (context < MAIN_URGENT_AT) return ''
+  return `yt: this main session is at ${k(context)} context. Handoff to ${mainHandoffDir(input, home)}/<topic>.md, then /clear and say "Read <handoff> and continue".`
 }
 
 function mainContextNote(input, { home, stateDir }) {
@@ -166,8 +187,9 @@ export function agentContextNote(input, { home = homedir(), stateDir } = {}) {
   try { before = JSON.parse(readFileSync(stateFile, 'utf8')) } catch {}
   const path = handoffPath(input, home)
   const read = readAgent(file)
-  if (read.context >= NO_OUTPUT_AT && read.context < WARN_AT && !before.noOutput) read.wrote = wroteSomething(file, input.cwd)
-  const { text, state } = decide(read, before, path)
+  if (read.context >= NO_OUTPUT_AT && read.context < capsFor(input.agent_type).warn && !before.noOutput) read.wrote = wroteSomething(file, input.cwd)
+  const caps = capsFor(input.agent_type)
+  const { text, state } = decide(read, before, path, caps)
   if (text) {
     mkdirSync(dir, { recursive: true })
     writeFileSync(stateFile, JSON.stringify(state))
