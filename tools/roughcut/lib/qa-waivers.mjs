@@ -40,7 +40,7 @@ export const RULES = [
   // look of designed scenes (provisional)
   'frame-height', 'overlay-covers-footage', 'backdrop-mismatch', 'heading-overlap', 'one-stagger', 'linear-move', 'reference-distance',
   // sound cues (provisional)
-  'sound-off',
+  'sound-off', 'artifact-silent',
   // repeated footage
   'replayed-footage', 'same-moment-zoom',
   // a whole-frame flash, the picture looping back inside a beat, held frames in slow-mo

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// yt audio artifact build|wire|verify [cut.json] [--json]   rebuild, wire and check source-time artifact sound
 // yt audio cleanup <in> [--deess]                  the gentle voice chain (config audio.cleanup)
 // yt audio shape <file> [--tempo X] [--lift Y] [--pace pace.json]   Praat: tempo (0.85 to 1.15), pace per line, intonation lift (1 to 1.5), one piece at a time; writes <stem>.shape.wav
 // yt audio level <file>                            every line within audio.level.toleranceDb of the median line (at most maxDb), ramps in the silence; writes <stem>.level.wav
@@ -70,6 +71,7 @@ import { beatWhere, fmtTimeline, timelineStarts } from '../roughcut/lib/timeline
 import { verticalRender } from '../roughcut/lib/render-text.mjs';
 import { sfx, RECORDING } from './sfx.mjs';
 import { music } from './music.mjs';
+import { artifact } from './artifact.mjs';
 import { isRecording } from '../../hooks/lib/context.mjs';
 import { judgeMix, measureMix, musicChecks, musicIndexNote, musicRoots, unindexedMusic } from './lib/mixcheck.mjs';
 import { loadMusicIndex, musicLibrary, musicSettings } from './lib/music-library.mjs';
@@ -81,7 +83,7 @@ import { shotView } from '../roughcut/lib/shot-view.mjs';
 import { ocrCache } from '../roughcut/lib/ocr.mjs';
 import { sampleText } from '../roughcut/verify.mjs';
 
-const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | shape <file> [--tempo X] [--lift Y] [--pace pace.json] | level <file> | calibrate <voice> <words.json> | loudness <file> [--fix] | clicks <voice> [words.json] [--fix] | mixcheck <export> [--json] | transcribe <voice> [--glossary file] [--out folder] | script-check <words.json> [script.txt] | said <words.json> [cut.json] | retime <words.json> [cut.json] [--write] | tighten [cut.json] [--write] | captions [words.json] [cut.json] | picture [cut.json] [--draft] | times [cut.json] [--draft] | sfx list|check [cut.json]|index|inbox [<zip|folder>]|gen "<prompt>"|find <words...> [--limit N]|apply [cut.json] [--write]|studio [cut.json] [--port N] | music add|inbox|index|find|spots [cut.json] [--json]|apply [cut.json] [--write]|stems <id> [--from <bundle>] [--keep a,b]|extend <id> --sec S';
+const USAGE = 'usage: yt audio artifact build|wire|verify [cut.json] [--json] | script [cut.json] | cleanup <in> [--deess] | shape <file> [--tempo X] [--lift Y] [--pace pace.json] | level <file> | calibrate <voice> <words.json> | loudness <file> [--fix] | clicks <voice> [words.json] [--fix] | mixcheck <export> [--json] | transcribe <voice> [--glossary file] [--out folder] | script-check <words.json> [script.txt] | said <words.json> [cut.json] | retime <words.json> [cut.json] [--write] | tighten [cut.json] [--write] | captions [words.json] [cut.json] | picture [cut.json] [--draft] | times [cut.json] [--draft] | sfx list|check [cut.json]|index|inbox [<zip|folder>]|gen "<prompt>"|find <words...> [--limit N]|apply [cut.json] [--write]|studio [cut.json] [--port N] | music add|inbox|index|find|spots [cut.json] [--json]|apply [cut.json] [--write]|stems <id> [--from <bundle>] [--keep a,b]|extend <id> --sec S';
 
 function fail(msg) {
   console.error(`yt audio: ${msg}`);
@@ -963,11 +965,15 @@ function said(ctx, argv) {
   if (bad) fail(`${bad} line${bad === 1 ? '' : 's'} to look at in ${file}`);
 }
 
-const COMMANDS = { shape, level, calibrate, tighten, times, sfx: (ctx, argv) => sfx(ctx, argv, { fail, readCutFile, voiceFile }), music: (ctx, argv) => music(ctx, argv, { fail, readCutFile }), picture, script, retime, captions, cleanup, loudness, clicks, mixcheck, transcribe, 'script-check': scriptCheck, said };
+const COMMANDS = { artifact, shape, level, calibrate, tighten, times, sfx: (ctx, argv) => sfx(ctx, argv, { fail, readCutFile, voiceFile }), music: (ctx, argv) => music(ctx, argv, { fail, readCutFile }), picture, script, retime, captions, cleanup, loudness, clicks, mixcheck, transcribe, 'script-check': scriptCheck, said };
 
 const [cmd, ...rest] = process.argv.slice(2);
 if (!Object.hasOwn(COMMANDS, cmd ?? '')) {
   console.error(USAGE);
   process.exit(cmd ? 1 : 0);
 }
-await COMMANDS[cmd](project(), rest);
+try {
+  await COMMANDS[cmd](project(), rest);
+} catch (e) {
+  fail(e.message);
+}

@@ -27,6 +27,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { artifactFlags, artifactRows } from '../audio/lib/artifact.mjs';
 import { draftVoiceProblems } from '../core/lib/draft-voice.mjs';
 import { musicSettings } from '../audio/lib/music-library.mjs';
 import { expandHome } from '../core/lib/project.mjs';
@@ -259,7 +260,7 @@ export function bandOnScreen(samples, t, { th, frame } = {}) {
 }
 
 /** Rules whose flags belong to the cut as a whole; a --changed run works them out again instead of carrying them over. */
-const GLOBAL_RULES = new Set(['raw-id-on-screen', 'highlight-off-object', 'camera-reversal', 'camera-no-cause', 'camera-budget', 'loss-mark-pile', 'loss-mark-on-building', 'video-rule', 'stale-preview', 'voice-cut', 'voice-overlap', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'unexplained-code', 'one-stagger', 'illustration-label', 'replayed-footage', 'same-moment-zoom', 'chapter-ahead', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'draft-speech-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
+const GLOBAL_RULES = new Set(['artifact-silent', 'raw-id-on-screen', 'highlight-off-object', 'camera-reversal', 'camera-no-cause', 'camera-budget', 'loss-mark-pile', 'loss-mark-on-building', 'video-rule', 'stale-preview', 'voice-cut', 'voice-overlap', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'unexplained-code', 'one-stagger', 'illustration-label', 'replayed-footage', 'same-moment-zoom', 'chapter-ahead', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'draft-speech-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
 
 /**
  * The key of what a beat shows: the render's key, or for raw footage the clip, its cut and the recording
@@ -1245,6 +1246,7 @@ export async function check(I) {
   const flag = Object.assign(flagInto(flags), { into: flagInto, list: flags });
   const byN = new Map(beats.map((b) => [b.n, b]));
   const meta = { cut: path.basename(I.file), beats: beats.length, timelineSec: Number(I.tlTotal.toFixed(3)), fps: I.th.pixels.qaFps, mode: opts.changed ? (I.last ? `changed: ${I.changed.length} of ${beats.length} beats${I.rulesChanged ? ' (QA rules changed)' : ''}` : 'changed: no earlier run, all beats') : I.only ? `beats ${[...I.only].join(',')}` : 'full' };
+  for (const f of artifactFlags(artifactRows(I))) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   cutChecks(I, flag, byN);
   voiceCutChecks(I, flag, byN);
   staggerChecks(I, flag);

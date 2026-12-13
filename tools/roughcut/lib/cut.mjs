@@ -102,6 +102,11 @@ export function readCut(cut, { config = null, root = configRoot(config) } = {}) 
       if (!(typeof b.voiceAt === 'number' && b.voiceAt >= 0 && b.voiceAt <= 600)) problems.push(`${where}: voiceAt must be seconds from the beat start (0 or more)`);
       else base.voiceAt = b.voiceAt;
     }
+    if (b?.artifactSound !== undefined) {
+      const a = b.artifactSound;
+      if (a === true || (a && typeof a === 'object' && !Array.isArray(a) && typeof a.silent === 'string' && a.silent.trim() && Object.keys(a).length === 1)) base.artifactSound = a;
+      else problems.push(`${where}: artifactSound must be true or { "silent": "reason" }`);
+    }
     // ownSound: the beat's own sound is the point (a game's tune): no voice over it, no trim, no speed change (yt audio tighten and retime leave it)
     if (b?.ownSound !== undefined) {
       if (typeof b.ownSound !== 'boolean') problems.push(`${where}: ownSound must be true or false`);

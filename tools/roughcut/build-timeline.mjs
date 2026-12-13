@@ -13,6 +13,7 @@ import { isRecording } from '../../hooks/lib/context.mjs'
 import { draftVoiceProblems } from '../core/lib/draft-voice.mjs'
 import { expandHome } from '../core/lib/project.mjs'
 import { outputProblem } from '../audio/lib/args.mjs'
+import { assertArtifactSound } from '../audio/lib/artifact.mjs'
 import { loadMusicIndex, measureLufs, musicLibrary, musicSettings } from '../audio/lib/music-library.mjs'
 import { limitedSfx, renderCueFiles, voicePeakFor } from '../audio/lib/sfx.mjs'
 import { draftSpeechLine, musicSpeech } from '../audio/lib/speech.mjs'
@@ -243,6 +244,7 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   const out = config.paths.output
   const outFile = path.join(out, path.basename(file).replace(/\.json$/i, '') + '.fcpxml')
   let cut = readCut(raw, { config })
+  assertArtifactSound({ root, config, raw }, { cut })
   // the voice is placed on the beats as written (speed, focus renders and slates keep each beat's frames)
   const voice = voiceTrack({ root, config, raw, now }, cut)
   // the recordings as written: readable, and no clip runs past its file (named by its source time)

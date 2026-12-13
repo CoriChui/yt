@@ -476,6 +476,13 @@
             "minimum": 0,
             "maximum": 600
           },
+          "artifactSound": {
+            "description": "Require audible artifact sound, or record why this beat is intentionally silent",
+            "oneOf": [
+              { "const": true },
+              { "type": "object", "additionalProperties": false, "required": ["silent"], "properties": {"silent": {"type": "string", "pattern": "\\S"}} }
+            ]
+          },
           "ownSound": {
             "type": "boolean"
           },
