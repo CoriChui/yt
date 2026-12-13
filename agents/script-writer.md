@@ -39,12 +39,16 @@ Use it unless the brief asks for the bank method or the style has no passages (`
 
 1. If `yt rec status` says a recording is running, stop and report that. Run `yt voice style show`; if it says to pick a style first, stop and report that.
 2. Make sure `voice-facts.json` and the sheet are there (`yt voice sheet`). Run `yt voice live --plan` and check the moments look right: about 10 s, no beat with its own sound inside one, every moment with facts.
-3. Run `yt voice live --about "<one line about the video, from the brief>"`. Add `--model` or `--effort` only when the brief says so. It runs on the owner's login and takes a while (one call per moment, then the rewrite, check, cold reader and fixes). Wait for it in the foreground until it ends. A beat that already holds 3 versions blocks it: use `--replace <id>` or `--replace live` only when the brief says the old live line may go.
+3. Run `yt voice live --about "<one line about the video, from the brief>"`. Add `--model` or `--effort` only when the brief says so. It follows the script writer's backend order (`yt codex route script-writer`, Codex first, the default second) and takes a while (one call per moment, then the rewrite, check, cold reader and fixes). Wait for it in the foreground until it ends. A beat that already holds 3 versions blocks it: use `--replace <id>` or `--replace live` only when the brief says the old live line may go.
 4. It writes the draft, `voice-draft.live.md` and `voice-draft.live-talk.txt`. Read the report. Never pick a version, and never touch a picked line. You do not fix the story questions (the viewer's `jump` and `dull` issues) yourself: they are the owner's.
 5. Run `yt voice lint` and read what is left. Fix nothing by hand unless the brief asks: a live draft is rewritten by running the command again with `--replace live`.
 6. Run `yt voice spoken` if the style has a lexicon and put the counts in the report. The rewrite already aimed at the style's rates.
 
 A live line is one version over several beats: `span` lists the beats it covers, and the others get a silent entry. The report says that.
+
+### Which backend drafts
+
+`yt voice live` routes its own calls: Codex first, and on a usage limit it prints one line like `codex hit its limit, scriptWriter continues on default` and goes on with the default backend. Exit 3 means every backend is out: say the reset time in one line and end. For the bank method, run `yt codex route script-writer` first. When it prints `codex`, write each monologue with `yt codex ask --step script-writer --agent script-writer "Write the monologue for <part>." --in <sheet> --in voice-facts.json --in <passages file> --out <part file>`, put the answers into `voice-monologue.md` and go on from step 6 yourself. Exit 3 with a line saying the step continues on default: write it yourself as below. The checks, files and report stay the same.
 
 ## The bank method (the option)
 

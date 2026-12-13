@@ -111,7 +111,7 @@ const hookIds = () => run(['checklist', 'hook'], inVideo).stdout.split('\n').fil
 
 test('yt rules check on a judge file (an object with options) says it is not a rules file and names rules/<step>.json', () => {
   const f = join(mkdtempSync(join(tmpdir(), 'rules-check-')), 'music.json')
-  writeFileSync(f, JSON.stringify({ step: 'music', judge: { model: 'm', at: 'now' }, options: [] }))
+  writeFileSync(f, JSON.stringify({ step: 'music', judge: { model: 'm', at: 'now' }, options: [{ id: 'x-1', score: 5, verdict: 'keep', fails: [], notes: [], why: 'w' }] }))
   const r = run(['check', 'hook', f], inVideo)
   assert.equal(r.status, 1)
   assert.match(r.stdout + r.stderr, /judge\/hook\.json|judge file/)

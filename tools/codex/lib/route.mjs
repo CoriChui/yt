@@ -1,5 +1,6 @@
 // The order of backends per model step, and the switch between them when one runs out.
 // config models.<step> is a string ("default", "codex", "codex:<model id>") or a list of them in the order to try.
+// A step with no entry runs codex first and the default backend second (the built-in order, DEFAULT_ORDER).
 // A call tries the first backend that is not out. On a usage limit it marks that backend out until its reset time
 // (a small state file), prints one line and goes on with the next. Other errors don't fall back. When every backend
 // is out it throws AllOutError (exit 3) with the reset time when known.
@@ -24,7 +25,14 @@ export const STEPS = {
   beatChecker: 'the beat checker (agents/beat-checker.md)',
   agePanel: 'the age panel (agents/age-panel.md)',
   factcheck: 'yt voice factcheck',
+  scriptWriter: 'the script writer (agents/script-writer.md, yt voice live)',
 }
+
+/** The order of a step that has no models entry: Codex first, the default backend as the fallback. */
+export const DEFAULT_ORDER = ['codex', 'default']
+
+/** A step name as the config key: script-writer and scriptWriter are the same step. */
+export const stepKey = (step) => String(step).replace(/-([a-z])/g, (_, c) => c.toUpperCase())
 
 /** The judge-type steps: auto sends them to Codex first. */
 export const JUDGE_STEPS = ['judge', 'spokenJudge', 'critic', 'beatChecker', 'agePanel']
@@ -66,10 +74,10 @@ export function specOf(config, v) {
   return { backend: 'codex', model: pinned ?? config?.codex?.model ?? null, effort: config?.codex?.effort ?? null }
 }
 
-/** The order of one step as specs. Missing means ["default"], so nothing changes until a step is set. */
+/** The order of one step as specs. Missing means DEFAULT_ORDER: Codex first, then the default backend. */
 export function orderFor(config, step, { now = new Date(), file = statePath(), usage = null } = {}) {
-  const v = config?.models?.[step]
-  const list = Array.isArray(v) ? v : typeof v === 'string' ? [v] : []
+  const v = config?.models?.[stepKey(step)] ?? config?.models?.[step]
+  const list = Array.isArray(v) ? v : typeof v === 'string' ? [v] : DEFAULT_ORDER
   const specs = list.flatMap((x) => (x === 'balance' ? balanceSpecs(config, step, { now, file, usage }) : [specOf(config, x)]))
   const seen = new Set()
   const out = specs.filter((s) => !seen.has(s.backend) && seen.add(s.backend))
@@ -78,12 +86,12 @@ export function orderFor(config, step, { now = new Date(), file = statePath(), u
 
 /** True when a step's order has the balance entry. */
 export const usesBalance = (config, step) => {
-  const v = config?.models?.[step]
+  const v = config?.models?.[stepKey(step)] ?? config?.models?.[step]
   return Array.isArray(v) ? v.includes('balance') : v === 'balance'
 }
 
 /** The order of fallback `balance` keeps on a tie: Codex first for the judge-type steps, default first for the rest. */
-export const tieOrder = (step) => (JUDGE_STEPS.includes(step) ? ['codex', 'default'] : ['default', 'codex'])
+export const tieOrder = (step) => (JUDGE_STEPS.includes(stepKey(step)) ? ['codex', 'default'] : ['default', 'codex'])
 
 /** The pick `balance` makes for a step now: { order, why, paces } (see usage.mjs). */
 export function balancePick(config, step, { now = new Date(), file = statePath(), usage = null } = {}) {

@@ -20,7 +20,7 @@
 //   of its limit, or exits 3 with the reset time when all are out.
 // Exit 3 on a Codex usage limit. See docs/how-to/use-codex.md.
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -106,16 +106,25 @@ export async function ask(argv, { cwd = process.cwd(), out = console.log } = {})
       throw new StepLimit(`codex is out of its limit until ${clock(mine.out.until)}, ${step} continues on ${next.backend}`)
     }
   }
-  const words = o._.filter((x) => x !== '-').join(' ').trim()
+  // A shell glob (`--in packet/*`) or a list (`--in a b c`) leaves the extra files as loose words. A loose word that is a
+  // file is read like an --in file, so its content reaches Codex and not just its name. A path-like word with no file is an error.
+  const loose = o._.filter((x) => x !== '-')
+  const asFile = (w) => !/\s/.test(w) && existsSync(resolve(cwd, w)) && statSync(resolve(cwd, w)).isFile()
+  const looksLikePath = (w) => !/\s/.test(w) && /^(\.{0,2}\/|[\w.-]+\/)\S*$|^[\w.-]+\.(md|json|txt|png|jpg)$/.test(w)
+  const strays = loose.filter((w) => !asFile(w) && looksLikePath(w))
+  if (strays.length) throw new Usage(`no file ${strays[0]} (a path in the prompt is not read: give files with --in)`)
+  const words = loose.filter((w) => !asFile(w)).join(' ').trim()
+  const files = [...o.in, ...loose.filter(asFile)]
   const parts = []
   if (words) parts.push(words)
-  for (const f of o.in) {
+  for (const f of files) {
     const p = resolve(cwd, f)
     if (!existsSync(p)) throw new Usage(`no file ${f}`)
+    if (!statSync(p).size) throw new Usage(`${f} is empty: nothing to send`)
     parts.push(`=== ${f} ===\n${readFileSync(p, 'utf8').trimEnd()}\n=== end of ${f} ===`)
   }
-  const piped = o._.includes('-') || (!words && !o.in.length) ? readStdin() : ''
-  if (piped.trim()) parts.push(piped.trim())
+  const piped = o._.includes('-') || (!words && !files.length) ? readStdin() : ''
+  if (piped.trim()) parts.push(`=== stdin ===\n${piped.trim()}\n=== end of stdin ===`)
   if (!parts.length) throw new Usage('nothing to ask: give the prompt, --in files or stdin')
 
   let system = ''
@@ -169,7 +178,7 @@ export async function ask(argv, { cwd = process.cwd(), out = console.log } = {})
       bad = [e.message]
     }
     if (bad.length) {
-      r = await askOnce(`${user}\n\nYour last answer was:\n${r.text}\n\nIt had these problems:\n${bad.slice(0, 20).join('\n')}\nAnswer again with the whole JSON, fixed.`)
+      r = await askOnce(`${user}\n\nYour last answer was:\n${r.text}\n\nIt had these problems:\n${bad.slice(0, 20).join('\n')}\nThe material is in the message above, pasted under its file names. Answer again with the whole JSON, filled in from it, fixed.`)
       value = jsonOf(r.text)
       bad = schemaProblems(schema, value)
       if (bad.length) throw new Error(`the answer does not match the schema after one retry: ${bad.slice(0, 6).join('; ')}`)

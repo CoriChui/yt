@@ -79,8 +79,9 @@ test('limitLines names the windows by length and says when there is no 5-hour on
   assert.match(limitLines(null)[0], /--refresh/)
 })
 
-test('backendFor: missing or default stays default, codex and codex:<id> go to codex', () => {
-  assert.deepEqual(backendFor({}, 'judge'), { backend: 'default' })
+test('backendFor: missing goes to codex, default stays default, codex and codex:<id> go to codex', () => {
+  assert.deepEqual(backendFor({}, 'judge'), { backend: 'codex', model: null, effort: null })
+  assert.deepEqual(backendFor({}, 'script-writer'), { backend: 'codex', model: null, effort: null })
   assert.deepEqual(backendFor({ models: { judge: 'default' } }, 'judge'), { backend: 'default' })
   assert.deepEqual(backendFor({ models: { judge: 'codex' }, codex: { model: 'm1', effort: 'high' } }, 'judge'), { backend: 'codex', model: 'm1', effort: 'high' })
   assert.deepEqual(backendFor({ models: { critic: 'codex:m2' }, codex: { model: 'm1' } }, 'critic'), { backend: 'codex', model: 'm2', effort: null })
@@ -96,6 +97,26 @@ test('askArgs: read-only, the instructions file, the shell off, the default mode
   assert.ok(a.includes('project_doc_max_bytes=0') && a.includes('web_search=disabled'))
   assert.equal(a[a.indexOf('shell_tool') - 1], '--disable')
   assert.ok(!a.includes('--output-schema'))
+})
+
+test('yt codex ask: files left loose by a glob or a list reach Codex as content, a missing path is an error, an empty file is refused', () => {
+  const b = box()
+  b.put('a.txt', 'first file body')
+  b.put('b.txt', 'second file body')
+  b.put('empty.txt', '')
+  b.reply(1, 'ok')
+  const r = b.run(['ask', 'Judge it.', '--in', 'a.txt', 'b.txt'])
+  assert.equal(r.code, 0, r.err)
+  const u = b.calls()[0].user
+  assert.match(u, /=== a\.txt ===\nfirst file body/)
+  assert.match(u, /=== b\.txt ===\nsecond file body/)
+  assert.match(u, /^Judge it\./)
+  const gone = b.run(['ask', 'Judge it.', '--in', 'a.txt', 'packet/missing.txt'])
+  assert.equal(gone.code, 2)
+  assert.match(gone.err, /no file packet\/missing\.txt/)
+  const empty = b.run(['ask', 'Judge it.', '--in', 'empty.txt'])
+  assert.equal(empty.code, 2)
+  assert.match(empty.err, /empty\.txt is empty/)
 })
 
 test('yt codex ask: the prompt and the --in files on stdin, the answer printed', () => {
@@ -155,6 +176,33 @@ test('yt codex ask --schema: still wrong after the retry is refused', () => {
   assert.match(r.err, /does not match the schema after one retry/)
 })
 
+test('yt codex ask with the judgment schema: an empty options list is a problem, sent back once, then refused', () => {
+  const j = (options) => ({ step: 'hook', judge: { model: '?', at: 'unavailable' }, options })
+  const one = [{ id: 'h1', score: 7, verdict: 'keep', fails: [], notes: [], why: 'clear' }]
+  const args = ['ask', '--agent', 'judge', 'material', '--schema', `judge=${path.join(ROOT, 'schema/judgment.schema.json')}`, '--schema', `rules=${path.join(ROOT, 'schema/rules-check.schema.json')}`, '--out', 'judge=judge/hook.json', '--out', 'rules=rules/hook.json']
+  const b = box()
+  b.reply(1, { judge: j([]), rules: [] })
+  b.reply(2, { judge: j(one), rules: [{ id: 'HK1', verdict: 'pass', why: 'ok' }] })
+  const r = b.run(args)
+  assert.equal(r.code, 0, r.err)
+  assert.equal(b.calls().length, 2)
+  assert.match(b.calls()[1].user, /judge\/options must NOT have fewer than 1 items/)
+  assert.equal(b.read('judge/hook.json').options.length, 1)
+  const c = box()
+  c.reply(1, { judge: j([]), rules: [] })
+  const bad = c.run(args)
+  assert.equal(bad.code, 1)
+  assert.match(bad.err, /does not match the schema after one retry/)
+})
+
+test('yt codex ask: text piped on stdin is sent under a name, like a file', () => {
+  const b = box()
+  b.reply(1, 'ok')
+  const r = b.run(['ask', 'Judge it.', '-'], { input: 'the packet text' })
+  assert.equal(r.code, 0, r.err)
+  assert.match(b.calls()[0].user, /=== stdin ===\nthe packet text\n=== end of stdin ===/)
+})
+
 test('yt codex ask with named parts: one answer split into the judge and rules files, judge.model set', () => {
   const b = box()
   const judge = { step: 'hook', judge: { model: '?', at: '2026-12-12T10:00:00Z' }, options: [{ id: 'h1', score: 7, verdict: 'keep', fails: [], notes: [], why: 'clear' }] }
@@ -208,13 +256,17 @@ test('yt codex status --refresh makes one tiny call', () => {
   assert.match(r.out, /weekly window: 12% used/)
 })
 
-test('yt codex route: default until a step is set', () => {
-  const b = box({ models: { judge: 'codex', critic: 'codex:gpt-x' } })
-  assert.equal(b.run(['route', 'judge']).out.trim(), 'codex')
-  assert.equal(b.run(['route', 'spokenJudge']).out.trim(), 'default')
+test('yt codex route: codex unless a step says otherwise', () => {
+  const b = box({ models: { judge: 'default', critic: 'codex:gpt-x' } })
+  assert.equal(b.run(['route', 'judge']).out.trim(), 'default')
+  assert.equal(b.run(['route', 'spokenJudge']).out.trim(), 'codex')
+  assert.equal(b.run(['route', 'script-writer']).out.trim(), 'codex')
+  assert.equal(b.run(['route', 'scriptWriter']).out.trim(), 'codex')
   const all = b.run(['route']).out
   assert.match(all, /critic: codex \(gpt-x\)/)
-  assert.match(all, /factcheck: default/)
+  assert.match(all, /factcheck: codex > default/)
+  assert.match(all, /scriptWriter: codex > default/)
+  assert.match(all, /judge: default/)
 })
 
 test('yt codex task: refuses a folder that is not a linked worktree', () => {
@@ -284,7 +336,9 @@ const MODEL_FAKE = fileURLToPath(new URL('../../voice/test/fixtures/fake-model.m
 const RESET_ISO = new Date(1797697786 * 1000).toISOString()
 
 test('orderFor: a string, a list, nothing; a repeated backend counts once', () => {
-  assert.deepEqual(orderFor({}, 'judge'), [{ backend: 'default' }])
+  assert.deepEqual(orderFor({}, 'judge').map((x) => x.backend), ['codex', 'default'])
+  assert.deepEqual(orderFor({ models: { factcheck: 'default' } }, 'factcheck'), [{ backend: 'default' }])
+  assert.deepEqual(orderFor({ models: { scriptWriter: 'default' } }, 'script-writer'), [{ backend: 'default' }])
   assert.deepEqual(orderFor({ models: { judge: 'codex:m2' } }, 'judge'), [{ backend: 'codex', model: 'm2', effort: null }])
   assert.deepEqual(orderFor({ models: { judge: ['codex', 'default', 'codex:x'] }, codex: { model: 'm1' } }, 'judge').map((x) => [x.backend, x.model ?? null]), [['codex', 'm1'], ['default', null]])
 })
@@ -410,7 +464,7 @@ test('yt voice factcheck: the default backend hits its limit, the check goes on 
 })
 
 test('yt voice factcheck: with every backend out it exits 3 with the reset time', () => {
-  const b = box({ voice: { mode: 'lines', style: 'building-games' } })
+  const b = box({ voice: { mode: 'lines', style: 'building-games' }, models: { factcheck: 'default' } })
   b.put('voice-facts.json', { fall: [{ id: 'f1', text: 'the hero fell through the floor', source: 's' }] })
   b.put('voice-draft.json', { version: 1, bankRead: [], beats: [{ label: 'fall', versions: ['1a', '1b'].map((id) => ({ id, text: 'The hero fell through the floor.', template: 't', bank: 'monologue', facts: ['f1'] })) }] })
   const env = { ...b.env, YT_MODEL_BIN: MODEL_FAKE, FAKE_ERROR: 'AI usage limit reached|1797697786' }

@@ -1,6 +1,6 @@
 {
   "models": {},
-  "codex": { "model": null, "effort": null, "timeoutMin": 15, "why": { "models": "per step: \"default\" (the runtime login), \"codex\" or \"codex:<model id>\", or a list of them in the order to try (yt models use codex|default|auto); steps judge, spokenJudge, critic, beatChecker, agePanel, factcheck (docs/how-to/use-codex.md)", "model": "null: Codex's own default model", "effort": "null: Codex's own default effort" } },
+  "codex": { "model": null, "effort": null, "timeoutMin": 15, "why": { "models": "per step: \"default\" (the runtime login), \"codex\" or \"codex:<model id>\", or a list of them in the order to try (yt models use codex|default|auto); steps judge, spokenJudge, critic, beatChecker, agePanel, factcheck, scriptWriter; a step with no entry runs codex then default (docs/how-to/use-codex.md)", "model": "null: Codex's own default model", "effort": "null: Codex's own default effort" } },
   "paths": { "outputBase": "~/Movies/yt", "cacheDir": "~/Library/Caches/yt", "raw": ["raw", "casts", "voice"] },
   "scout": { "root": "scout", "db": "data/scout.db", "fixture": null },
   "youtube": { "projectQuota": 10000, "why": { "projectQuota": "the daily Data API units of one Google Cloud project; each project is counted on its own, and a channel's API key item names its project" } },

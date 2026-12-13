@@ -17,7 +17,7 @@ function folder() {
   fs.mkdirSync(root)
   fs.mkdirSync(fake)
   const put = (f, x) => fs.writeFileSync(path.join(root, f), typeof x === 'string' ? x : JSON.stringify(x))
-  put('video.json', { slug: 'v', title: 'V', pitch: { id: 'p1' }, paths: { outputBase: path.join(dir, 'Movies') }, voice: { mode: 'lines', style: 'building-games' } })
+  put('video.json', { slug: 'v', title: 'V', pitch: { id: 'p1' }, paths: { outputBase: path.join(dir, 'Movies') }, voice: { mode: 'lines', style: 'building-games' }, models: { factcheck: 'default' } })
   put('voice-facts.json', { fall: [{ id: 'f1', text: 'the hero fell through the floor', source: 's' }], win: [{ id: 'f1', text: 'we won', source: 's' }] })
   const v = (id, text) => ({ id, text, template: 't', bank: 'monologue', facts: ['f1'] })
   put('voice-draft.json', { version: 1, bankRead: [], beats: [
