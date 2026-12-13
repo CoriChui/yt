@@ -111,3 +111,16 @@ test('a draft that cannot be read stops a final build and only warns otherwise',
   assert.equal(r.value, false)
   assert.match(r.text, /could not be checked: .*voice-draft\.json/)
 })
+
+test('a night pick is a source for a final build and is named; the owner\'s pick on the beat wins over it', (t) => {
+  const v = (id, text) => ({ id, text, template: 't', bank: 'b', facts: [] })
+  const draft = { beats: [DRAFT.beats[0], { label: 'two', versions: [v('2a', 'Then it broke.'), v('2b', 'It broke.')], night: { picked: '2a', words: 'w', night: '/n', at: 'x' } }] }
+  const f = video(t, { files: { 'voice-draft.json': draft } })
+  const gate = () => voiceSourceGate(f.root, CUT, { config: f.config, final: true })
+  assert.equal(gate().ok, true)
+  assert.match(gate().message, /1 voice line is a night pick/)
+  draft.beats[1].picked = '2b'
+  draft.beats[1].words = 'this one'
+  f.put('voice-draft.json', draft)
+  assert.equal(gate().ok, false, 'the owner picked another version: the night line has no source now')
+})

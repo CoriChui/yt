@@ -63,6 +63,10 @@ There are two methods. The live method is the default. The bank method is an opt
 5. The passes over the whole script and the read aloud: `hold-the-script-together.md`.
 6. A fresh editor puts the picked lines in `cut.json`. `yt voice picks` prints them as the cut needs them: the label, the line as picked or edited, and `voiceSpan` on a live line that covers more beats (the number of beats after its own). The beats it runs over keep no voice line. Then `yt voice approve`, `yt voice claims`, and the recording: the booth (`record-the-voice.md`) or the clone (`clone-the-voice.md`).
 
+### Night picks
+
+An overnight build picks lines on its own (owner, 2026-12-13: "make overnight include voice music and sound, I want the completed ready to publish video"). After the judge scores the draft, the night runs `yt voice night-pick <beat> <version> --night <night folder> --words "<the owner's words>" --score N` for each beat the owner hasn't picked. It is stored as `night` on the beat in `voice-draft.json`, never as `picked`. It works only while that night runs (its folder has `state.json` and is not finished), and it refuses a beat the owner picked, the owner's own line, a silent beat, an open `[...]` and a span over a picked beat. `yt voice picks --night` adds those lines, each with `night: true`. Any answer of the owner's on `yt voice pick` replaces the night's. With `flow` on, a final build counts a night pick as a source and says how many there are, and the flow still lists those beats as open for the owner.
+
 ## The live method
 
 The writer talks over the cut as if it watched it live, one stretch at a time, and a second pass roughens the whole talk the way off-the-cuff speech runs. Every call goes to the owner's runtime login through `tools/voice/lib/model-call.mjs`, with no tools, no settings and no API key. `yt voice live [--style <id>] [--model <id>] [--effort <e>] [--about "<one line>"] [--replace <id> | live] [--plan]`.

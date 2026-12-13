@@ -26,15 +26,17 @@ function entries(root) {
   })
 }
 
-/** The newest approval no clear voided, or null. */
-export function liveApproval(root) {
+function liveApprovals(root) {
   const live = []
   for (const e of entries(root)) {
     if (e.cleared) live.pop()
     else if (e.hash) live.push(e)
   }
-  return live.at(-1) ?? null
+  return live
 }
+
+/** The newest approval no clear voided, or null. */
+export const liveApproval = (root) => liveApprovals(root).at(-1) ?? null
 
 const append = (root, e) => {
   mkdirSync(join(root, 'storyboard'), { recursive: true })
@@ -71,15 +73,19 @@ function cutProblem(cut, config) {
 
 /**
  * Records the owner's yes. record: the storyboard sidecar ({ hash }) the owner was shown. Throws when the cut
- * has no beats or problems, or when no storyboard was made for the cut as it is now.
+ * has no beats or problems, or when no storyboard was made for the cut as it is now. night: the night folder, for an
+ * overnight build's approval of the cut it finished under the owner's standing words; it needs a live approval of the
+ * owner's own before it, and the owner's next approval replaces it.
  */
-export function approve(root, cut, words, { config, motion = null, record = null, now = () => new Date() }) {
+export function approve(root, cut, words, { config, motion = null, record = null, night = null, now = () => new Date() }) {
   const problem = cutProblem(cut, config)
   if (problem) throw new Error(problem)
+  // a night approval finishes a story the owner already approved: it is never the first yes (owner, 2026-12-13)
+  if (night && !liveApprovals(root).some((e) => !e.night)) throw new Error('a night approval needs the owner\'s own storyboard approval first: the story is theirs to approve')
   const fps = config?.timeline?.fps ?? null
   const hash = cutHash(cut, { motion, fps })
   if (record?.hash !== hash) throw new Error('the storyboard on disk is not for the cut as it is now: make the storyboard with yt storyboard and show it first')
-  const e = { at: now().toISOString(), hash, beats: beatHashes(cut, { motion }), music: musicHash(cut, { fps }), words }
+  const e = { at: now().toISOString(), hash, beats: beatHashes(cut, { motion }), music: musicHash(cut, { fps }), words, ...(night ? { night: String(night) } : {}) }
   append(root, e)
   return e
 }
@@ -125,6 +131,7 @@ export function approvalStatus(root, cut, { config, motion = null }) {
 export function storyboardGate(root, cut, { config, final, motion = null }) {
   const s = approvalStatus(root, cut, { config, motion })
   // lint, the build's first step, names the problems and stops the build before anything renders
+  if (s.state === 'approved' && s.approval.night) return { ok: true, message: `the storyboard was approved by an overnight build (${s.approval.night}) under the owner's standing words, not by the owner looking: show them the storyboard in the morning` }
   if (s.state === 'approved' || s.state === 'broken') return { ok: true, message: null }
   const message = s.state === 'none'
     ? 'the storyboard is not approved: run yt storyboard, show it to the owner, and record their yes with yt storyboard approve --words "<their words>"'

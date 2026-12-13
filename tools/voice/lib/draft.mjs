@@ -58,6 +58,7 @@ export function draftProblems(draft) {
     for (const v of b.versions) if (v.bank === OWN && !b.none?.comment) out.push(`beat "${b.label}": version "${v.id}" says it is the owner's own draft, and the beat has no comment from the owner`)
     if (b.suggest !== undefined && !b.versions.some((v) => v.id === b.suggest)) out.push(`beat "${b.label}": suggest "${b.suggest}" is not one of its versions`)
     if (b.picked === NOW ? b.edited === undefined : b.picked !== undefined && !b.versions.some((v) => v.id === b.picked)) out.push(`beat "${b.label}": picked "${b.picked}" is not one of its versions`)
+    if (b.night && !b.versions.some((v) => v.id === b.night.picked)) out.push(`beat "${b.label}": the night pick "${b.night.picked}" is not one of its versions`)
   }
   return out
 }
@@ -122,6 +123,9 @@ function passageRuns(passages) {
 
 /** The line the owner picked for a drafted beat, as edited, or undefined. */
 export const saidIn = (d) => (d.picked === undefined ? undefined : d.edited ?? d.versions.find((v) => v.id === d.picked)?.text)
+
+/** The line an overnight build took for a beat the owner had not picked (its night pick), or undefined. The owner's pick wins. */
+export const nightSaidIn = (d) => (d.picked === undefined && d.night ? d.versions.find((v) => v.id === d.night.picked)?.text : undefined)
 
 /**
  * The beats a picked live line covers beyond its own: Map of label -> the label of the beat that holds the picked line. Those

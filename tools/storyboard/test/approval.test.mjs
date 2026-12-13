@@ -200,3 +200,21 @@ test('an approval made on the current engine stays current for a shot with no en
   assert.equal(approvalStatus(r, sample, { config, motion: hf }).state, 'approved', 'writing the default out changes nothing')
   assert.equal(approvalStatus(r, sample, { config, motion: onRemotion() }).state, 'approved', 'a shot that says remotion is drawn the same way')
 })
+
+test('a night approval needs the owner\'s own first, passes a final with a note, and the owner\'s next one replaces it', () => {
+  const r = root()
+  const changed = structuredClone(sample)
+  changed.beats[1].voice = 'A night line.'
+  assert.throws(() => approve(r, changed, 'standing words', { config, record: shown(changed), night: '/n', now }), /owner's own storyboard approval first/)
+  approve(r, sample, 'looks right', { config, record: shown(sample), now })
+  assert.equal(storyboardGate(r, changed, { config, final: true }).ok, false)
+  approve(r, changed, 'standing words', { config, record: shown(changed), night: '/n', now })
+  const g = storyboardGate(r, changed, { config, final: true })
+  assert.equal(g.ok, true)
+  assert.match(g.message, /overnight build/)
+  approve(r, changed, 'yes', { config, record: shown(changed), now })
+  assert.deepEqual(storyboardGate(r, changed, { config, final: true }), { ok: true, message: null })
+  clearApproval(r)
+  clearApproval(r)
+  assert.equal(approvalStatus(r, sample, { config }).state, 'approved', 'clearing the night one goes back to the owner\'s')
+})

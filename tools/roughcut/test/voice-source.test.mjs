@@ -46,3 +46,13 @@ test('owner lines come from facts of kind owner and the words in the voice chang
   writeFileSync(join(root, 'voice-draft.json'), '{')
   assert.throws(() => unsourcedIn({ root, config: {}, raw: cut('x') }), /voice-draft\.json/)
 })
+
+test('a night pick counts only when asked for, and never over the owner\'s pick', () => {
+  const v = (id, text) => ({ id, text })
+  const raw = { beats: [{ label: 'a', voice: 'It broke.' }] }
+  const draft = { beats: [{ label: 'a', versions: [v('1a', 'It broke.'), v('1b', 'It fell.')], night: { picked: '1a' } }] }
+  assert.equal(unsourcedLines({ raw, draft }).length, 1)
+  assert.deepEqual(unsourcedLines({ raw, draft, night: true }), [])
+  draft.beats[0].picked = '1b'
+  assert.equal(unsourcedLines({ raw, draft, night: true }).length, 1)
+})

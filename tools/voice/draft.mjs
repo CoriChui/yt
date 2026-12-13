@@ -3,7 +3,7 @@
 // yt voice bank [--part N | --situation <name>] | sheet [cut.json] | lint [voice-draft.json] | spoken [voice-draft.json] | pick [voice-draft.json] [--port N] | talk | pass | swap
 // The steps before a recording: the phrase bank, the sheet (the writer's in lines mode, a talking sheet in free mode), the
 // warnings about a draft and the page the owner picks on (pick.mjs). None of them touches cut.json. See docs/how-to/draft-the-voice.md.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 import { FOUNDATION_ROOT } from '../core/lib/foundation.mjs'
@@ -15,7 +15,7 @@ import { bankFile, bankText, loadBank } from './lib/bank.mjs'
 import { draftProblems, lintDraft, lintLines } from './lib/draft.mjs'
 import { factProblems, sampleFrom, sheetBeats, sheetText } from './lib/sheet.mjs'
 import { shortRefusal } from './lib/short-guard.mjs'
-import { pickedCutLines } from './lib/pick.mjs'
+import { pickedCutLines, withNightPick } from './lib/pick.mjs'
 import { loadPassages, passagesText } from './lib/passages.mjs'
 import { spokenReport, spokenTargets, trackLines } from './lib/spoken.mjs'
 import { styleFiles, videoStyle } from './lib/styles.mjs'
@@ -190,9 +190,11 @@ export async function runPick(args) {
   await (await import('./pick.mjs')).runPickPage(args, { fail, project, loadBeats, styleFor, roomOf })
 }
 
-/** yt voice picks: the picked lines as the cut needs them (a live line over several beats is a voiceSpan on its first beat). */
+/** yt voice picks: the picked lines as the cut needs them (a live line over several beats is a voiceSpan on its first beat). --night: an overnight build's night picks too, each marked night: true. */
 export function runPicks(args) {
-  if (args.length > 1 || args[0]?.startsWith('--')) fail('usage: yt voice picks [voice-draft.json]')
+  const night = args.includes('--night')
+  args = args.filter((a) => a !== '--night')
+  if (args.length > 1 || args[0]?.startsWith('--')) fail('usage: yt voice picks [voice-draft.json] [--night]')
   const p = project()
   const { draft } = loadDraft(p, args)
   const bad = validate('voice-draft', draft)
@@ -200,9 +202,50 @@ export function runPicks(args) {
   const wrong = draftProblems(draft)
   if (wrong.length) fail(wrong.join('\n'))
   const { beats } = loadBeats(p, join(p.root, 'cut.json'), 'picks')
-  const { lines, problems } = pickedCutLines(draft, beats)
+  const { lines, problems } = pickedCutLines(draft, beats, { night })
   console.log(JSON.stringify({ lines }, null, 2))
   for (const w of problems) console.error(`warning: ${w}`)
+}
+
+const NIGHT_USAGE = 'usage: yt voice night-pick <beat label> <version id> --night <night folder> --words "<the owner\'s standing words>" [--score N] [voice-draft.json]'
+
+/**
+ * yt voice night-pick: an overnight build takes the top-scored version for a beat the owner has not picked, under the owner's
+ * standing words (owner, 2026-12-13). Only from a running night (its folder has state.json and is not finished). The owner's
+ * pick, or any answer of theirs on yt voice pick, replaces it.
+ */
+export function runNightPick(args) {
+  const opt = (name) => {
+    const i = args.indexOf(name)
+    if (i < 0) return undefined
+    const v = args[i + 1]
+    if (v === undefined || v.startsWith('--')) fail(NIGHT_USAGE)
+    args = args.filter((_, k) => k !== i && k !== i + 1)
+    return v
+  }
+  const nightDir = opt('--night')
+  const words = opt('--words')
+  const score = opt('--score')
+  if (!nightDir || !words || args.length < 2 || args.length > 3 || args.some((a) => a.startsWith('--'))) fail(NIGHT_USAGE)
+  if (score !== undefined && !Number.isFinite(Number(score))) fail('--score needs a number')
+  const stateFile = join(resolve(expandHome(nightDir)), 'state.json')
+  const state = existsSync(stateFile) ? orFail(() => JSON.parse(readFileSync(stateFile, 'utf8'))) : null
+  if (!state) fail(`${nightDir} is not a night folder (no state.json): a night pick is made only during an overnight build`)
+  if (state.finished) fail(`the night in ${nightDir} is finished: picks after it are the owner's`)
+  const p = project()
+  if (isFree(p.config)) fail('night-pick is for lines mode; in free mode the owner talks over the picture')
+  const [label, picked, file] = args
+  const { draft, file: draftFile } = loadDraft(p, file ? [file] : [])
+  const bad = validate('voice-draft', draft)
+  if (bad.length) fail(bad.slice(0, 8).join('\n'))
+  const { beats } = loadBeats(p, join(p.root, 'cut.json'), 'picks')
+  const out = orFail(() => withNightPick(draft, { label, picked, words, night: resolve(expandHome(nightDir)), score: score === undefined ? undefined : Number(score), at: new Date().toISOString() }, beats))
+  const after = validate('voice-draft', out)
+  if (after.length) fail(after[0])
+  const part = `${draftFile}.part-${process.pid}`
+  writeFileSync(part, `${JSON.stringify(out, null, 2)}\n`)
+  renameSync(part, draftFile)
+  console.log(`night pick: "${label}" takes ${picked} under the owner's words "${words.replace(/\s+/g, ' ').trim()}"; the owner can swap it with yt voice pick`)
 }
 
 const helpers = { fail, project, loadBeats }

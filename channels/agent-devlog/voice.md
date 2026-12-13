@@ -26,7 +26,7 @@ A new rule from 2026-11-30, for lines mode only. The owner read scripts built fo
 - A draft line from the owner, left as a comment, is rephrased with templates. With "keep my words" it only gets its grammar and syntax fixed.
 - A thing gets its plain name first, and keeps it.
 - The owner reads the whole talk aloud before a line counts as final.
-- No line reaches the cut without the owner's pick, in their words. After that, an agent doesn't rewrite it.
+- No line reaches the cut without the owner's pick, in their words. After that, an agent doesn't rewrite it. The one exception is an overnight build (owner, 2026-12-13: "make overnight include voice music and sound, I want the completed ready to publish video"): it takes the top-scored line as a night pick (`yt voice night-pick`) for a beat the owner hasn't picked, the clone reads it, and the owner sees and can swap every one in the morning.
 - The owner reads the lines in the booth, or the clone reads them. A cloned line is marked `synthetic`.
 
 ## The model
