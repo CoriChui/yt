@@ -524,7 +524,7 @@ test('voice style: the owner picks from the list before the voice draft', (t) =>
   const s = f.stage('style')
   assert.deepEqual([s.title, s.state, s.by], ['voice style', 'owner', 'owner'])
   assert.match(s.why, /the owner picks a voice style/)
-  assert.match(s.how, /agent-devlog, building-games(, [a-z-]+)*: show yt voice style list in full, then yt voice style pick <id> --words/)
+  assert.match(s.how, /agent-devlog(, [a-z-]+)*, building-games(, [a-z-]+)*: show yt voice style list in full, then yt voice style pick <id> --words/)
   f.put('video.json', { slug: 'x', voice: { style: 'building-games' } })
   assert.deepEqual([f.stage('style').state, f.stage('style').why], ['done', 'picked: building-games'])
   f.put('video.json', { slug: 'x', voice: { style: 'gone' } })
