@@ -36,13 +36,13 @@ function itemOf({ lines, beat, cfg, voiceId, pron }) {
 }
 
 /** The take file the saved reading plays for a beat, or null. */
-function savedFile(outDir, beat, text, file) {
+function savedFile(outDir, it) {
   try {
     const side = JSON.parse(fs.readFileSync(path.join(outDir, 'voice-clone.json'), 'utf8'))
-    const l = side.mode === 'read' && side.lines.find((x) => x.beat === beat)
-    if (l && oneLine(l.line) === oneLine(text) && fs.existsSync(l.file)) return l.file
+    const l = side.mode === 'read' && side.lines.find((x) => x.beat === it.line.beat)
+    if (l && oneLine(l.line) === oneLine(it.line.text) && (l.delivery ?? null) === it.delivery && fs.existsSync(l.file)) return l.file
   } catch { /* no reading yet */ }
-  return fs.existsSync(file) ? file : null
+  return fs.existsSync(it.file) ? it.file : null
 }
 
 /** A copy of a take's bytes in the cache under its own name, so a pick that moves the line's file never loses it. */
@@ -75,7 +75,7 @@ export async function makeTakes({ lines, beat, n, cfg, voiceId, pron = {}, outDi
     writeState(dir, state)
     return num
   }
-  const now = savedFile(outDir, beat, it.line.text, it.file)
+  const now = savedFile(outDir, it)
   if (now) {
     const bytes = fs.readFileSync(now)
     if (!state.takes.some((t) => t.say === say && fs.existsSync(t.file) && fs.readFileSync(t.file).equals(bytes))) log(`take ${add(bytes, null)}: the line as the reading has it`)

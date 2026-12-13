@@ -471,6 +471,10 @@
           "voice": {
             "type": "string"
           },
+          "voiceTag": {
+            "type": "string",
+            "description": "Delivery tag for this beat's clone request, such as [deadpan]. Overrides voice.clone.read.deliveryTag; an empty string turns it off. Never part of the voice text."
+          },
           "voiceAt": {
             "type": "number",
             "minimum": 0,

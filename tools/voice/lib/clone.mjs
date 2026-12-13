@@ -54,13 +54,20 @@ export const sidecarFor = (voiceFile) => path.join(path.dirname(voiceFile), `${p
  */
 export function readItems({ lines, cfg, voiceId, pron = {} }) {
   return lines.map((line, i) => {
-    const body = { text: spokenText(line.text, pron), model_id: cfg.read.model, voice_settings: cfg.read.settings }
+    const spoken = spokenText(line.text, pron)
+    const tag = (line.voiceTag ?? cfg.read.deliveryTag ?? '').trim()
+    const flatEnds = cfg.read.flatEnds ?? false
+    const text = flatEnds ? spoken.replace(/[?!]+(\s*)$/, '.$1') : spoken
+    const body = { text: tag ? `${tag} ${text}` : text, model_id: cfg.read.model, voice_settings: cfg.read.settings }
     if (i > 0) body.previous_text = spokenText(lines[i - 1].text, pron)
     if (i + 1 < lines.length) body.next_text = spokenText(lines[i + 1].text, pron)
     // a line that uses a listed word also hashes the rules it uses; every other line keeps the key it always had
-    const rules = lineRulesHash(body.text, cfg.pronunciation ?? [])
+    const rules = lineRulesHash(spoken, cfg.pronunciation ?? [])
     const key = sha16(JSON.stringify(rules ? [voiceId, body, rules] : [voiceId, body]))
-    return { line, body, key, rules, file: path.join(cfg.cache, `${key}.wav`) }
+    // Keep only a delivery hash beside the original words, so partial reads can detect a changed delivery.
+    // No hash for the defaults lets readings saved before delivery settings keep their takes.
+    const delivery = tag || flatEnds ? sha16(JSON.stringify([tag, flatEnds])) : null
+    return { line, body, key, rules, delivery, file: path.join(cfg.cache, `${key}.wav`) }
   })
 }
 
@@ -299,7 +306,7 @@ export async function runRead({ lines, cfg, voiceId, pron = {}, only = null, rec
   if (splice) {
     items = items.map((it) => {
       const e = splice.byBeat.get(it.line.beat)
-      const same = e && fs.existsSync(e.file) && spokenText(e.line, pron) === it.body.text && (e.rules ?? null) === it.rules
+      const same = e && fs.existsSync(e.file) && spokenText(e.line, pron) === spokenText(it.line.text, pron) && (e.rules ?? null) === it.rules && (e.delivery ?? null) === it.delivery
       if (only.has(it.line.beat) && (!same || recut?.has(it.line.beat))) return it
       return { ...it, file: e.file, kept: true, savedText: e.line }
     })
@@ -344,8 +351,9 @@ export async function runRead({ lines, cfg, voiceId, pron = {}, only = null, rec
     const seg = e && splice.old && b > a ? splice.old.subarray(a, b) : null
     const x = seg ?? cleanReadLine(decode(it.file))
     const rules = it.kept ? e?.rules : it.rules
+    const delivery = it.kept ? e?.delivery : it.delivery
     if (k) { parts.push(gap); t += gap.length }
-    side.push({ n: it.line.n, beat: it.line.beat, label: it.line.label, line: it.kept ? it.savedText : it.line.text, ...(rules ? { rules } : {}), file: it.file, start: r3(t / RATE), end: r3((t + x.length) / RATE), samples: [t, t + x.length] })
+    side.push({ n: it.line.n, beat: it.line.beat, label: it.line.label, line: it.kept ? it.savedText : it.line.text, ...(rules ? { rules } : {}), ...(delivery ? { delivery } : {}), file: it.file, start: r3(t / RATE), end: r3((t + x.length) / RATE), samples: [t, t + x.length] })
     parts.push(x)
     t += x.length
   })
