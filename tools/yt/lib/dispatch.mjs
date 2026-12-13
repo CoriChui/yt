@@ -50,6 +50,7 @@ export const TOOLS = {
   qa: 'qa/qa.mjs',
   rea: 'rea/rea.mjs',
   rec: 'rec/rec.mjs',
+  rife: 'rife/rife.mjs',
   reels: 'reels/reels.mjs',
   replay: 'capture/replay.mjs',
   root: 'core/root.mjs',

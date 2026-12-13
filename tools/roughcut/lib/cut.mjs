@@ -92,6 +92,11 @@ export function readCut(cut, { config = null, root = configRoot(config) } = {}) 
       if (!(typeof b.speed === 'number' && b.speed > 0 && b.speed <= 30)) problems.push(`${where}: speed must be a number above 0, up to 30`);
       else base.speed = b.speed;
     }
+    // rife: false keeps a slowed beat's repeated frames (no model frames in between, yt rife)
+    if (b?.rife !== undefined) {
+      if (typeof b.rife !== 'boolean') problems.push(`${where}: rife must be true or false`);
+      else if (!b.rife) base.rife = false;
+    }
     // where the voice line starts, in timeline seconds from the beat start (yt audio retime sets it)
     if (b?.voiceAt !== undefined) {
       if (!(typeof b.voiceAt === 'number' && b.voiceAt >= 0 && b.voiceAt <= 600)) problems.push(`${where}: voiceAt must be seconds from the beat start (0 or more)`);

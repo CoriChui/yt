@@ -552,3 +552,11 @@ test('checkVideoRules: ok with none, warns with the manual count, fails on a bro
   assert.match(w.detail, /1 enforced by yt cut qa, 2 manual and not enforced \(v2, v3\)/)
   assert.equal(checkVideoRules({ rules: [], problems: ['bad'] }).level, 'fail')
 })
+
+test('checkRife warns with the install command when the pinned program is missing', async () => {
+  const { checkRife } = await import('../lib/checks.mjs')
+  assert.equal(checkRife([], '/x/rife-ncnn-vulkan').level, 'ok')
+  const c = checkRife(['/x/rife-ncnn-vulkan is missing (yt rife install)'], '/x/rife-ncnn-vulkan')
+  assert.equal(c.level, 'warn')
+  assert.equal(c.fix, 'yt rife install')
+})

@@ -33,7 +33,8 @@ import { readCut } from './lib/cut.mjs';
 import { focusDir, pickFocus } from './focus.mjs';
 import { memeBeatGains } from './lib/meme-levels.mjs';
 import { musicBed } from './lib/music.mjs';
-import { atempo } from './lib/retime.mjs';
+import { atempo, wantsRife } from './lib/retime.mjs';
+import { cachedPath } from '../rife/lib/run.mjs';
 import { backdropOf, edgeHex } from '../motion/lib/backdrop.mjs';
 import { shortCaptionOpts, shortCaptionOverlay } from './lib/captions.mjs';
 import { shortRender } from './lib/short-render.mjs';
@@ -94,6 +95,16 @@ export const drawtextEscape = (s) => s.replace(/\\/g, '\\\\\\\\').replace(/:/g, 
  * retimed, so it is read from 0 for the beat's timeline length; reading it for the source length (durSec)
  * cut slowed-down beats short and pushed every later beat early.
  */
+/** The RIFE clip yt build made for a slowed beat, or null when there is none yet (the preview never makes one). */
+export function smoothClip(b, src, config) {
+  try {
+    const f = cachedPath({ src, dir: path.join(config.paths.output, 'rife'), inSec: b.inSec, durSec: b.durSec, speed: b.speed, model: config.rife?.model });
+    return fs.existsSync(f) ? f : null;
+  } catch {
+    return null;
+  }
+}
+
 export function previewInput(b, focused) {
   const len = b.durSec / (b.speed ?? 1);
   return focused ? { inSec: 0, readSec: len, speed: 1 } : { inSec: b.inSec, readSec: b.durSec, speed: b.speed ?? 1 };
@@ -150,8 +161,10 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
     const slate = !picture && b.kind === 'placeholder' ? slateFile(path.join(config.paths.output, 'slates'), b, cut, config.look.motion?.backdrop ?? {}) : null;
     if (slate && !fs.existsSync(slate)) throw new Error(`${beatWhere(cut, i, starts)} is a placeholder and its slate is not made yet; run yt cut timeline first`);
     const pick = !picture && useFocus && b.fx && !slate ? pickFocus(focusDir(config), b) : null;
-    const focused = !!pick || !!slate || !!picture;
-    const src = picture ? picture.file : slate ?? (pick ? pick.file : cut.media[b.src]);
+    // a slowed footage beat plays the RIFE clip yt build made for it (yt rife), as the timeline does
+    const smooth = !picture && !pick && !slate && wantsRife(b, config.rife) ? smoothClip(b, cut.media[b.src], config) : null;
+    const focused = !!pick || !!slate || !!picture || !!smooth;
+    const src = picture ? picture.file : slate ?? (pick ? pick.file : smooth ?? cut.media[b.src]);
     // a picture shorter than its beat (a short render, footage that ends early) holds its last frame to the full beat length (tpad, then trim),
     // so the part is always exactly its frames long, in picture and in sound, and the beats after it never move
     // a still holds for the whole beat; read once it would be one frame and the part would come out about 1 s

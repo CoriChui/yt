@@ -369,6 +369,13 @@ export function checkWhisperModel(file, exists) {
   return fail('whisper model', `missing at ${file}`, `mkdir -p ${dirname(file)} && curl -L -o ${file} https://huggingface.co/ggerganov/whisper.cpp/resolve/main/${name}   (or set audio.model in video.json to a model file you have)`)
 }
 
+// RIFE frame interpolation for slowed footage (yt rife). problems: pinProblems() of tools/rife/lib/run.mjs.
+// A warning, not a fail: without it yt build repeats frames on slowed beats as before.
+export function checkRife(problems, bin) {
+  if (!problems.length) return ok('rife', bin)
+  return warn('rife', `slowed footage repeats frames: ${problems[0]}`, 'yt rife install')
+}
+
 // The scout's analytics state for the video's channel, read only: { analytics_status, reach_job_id }, or null without a
 // database. The db is found by the scout's own data rule (scoutDataFor), so a migrated channel is read from its own folder.
 export function scoutState(config, { exists = existsSync, run = execFileSync } = {}) {

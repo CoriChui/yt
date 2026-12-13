@@ -73,13 +73,14 @@ export function heldFrames(g, k0, k1, cfg = DEFAULT_QA.slowHold) {
   let dup = 0;
   let moving = 0;
   let runs = 0;
+  let first = -1;
   let inRun = false;
   for (let k = lo; k < hi; k++) {
     const same = changedShare(g, k - 1, k, cfg.level) <= cfg.dupShare;
-    if (same) { dup++; if (!inRun) runs++; inRun = true; } else { moving++; inRun = false; }
+    if (same) { dup++; if (!inRun) { runs++; if (first < 0) first = k; } inRun = true; } else { moving++; inRun = false; }
   }
   const total = hi - lo;
-  return { share: total > 0 ? dup / total : 0, moving, total, runs };
+  return { share: total > 0 ? dup / total : 0, moving, total, runs, first };
 }
 
 export function checkSlowHold(g, { start, end, n, slowmo = false, speed = 1 }, cfg = DEFAULT_QA.slowHold) {
@@ -89,5 +90,22 @@ export function checkSlowHold(g, { start, end, n, slowmo = false, speed = 1 }, c
   const h = heldFrames(g, k0, k1, cfg);
   // mostly still all through is a held picture, named by still-picture; here the picture moves and some frames repeat
   if (h.total < cfg.minFrames || h.moving < h.total * cfg.minMovingShare || h.share < cfg.minShare) return [];
-  return [{ beat: n, rule: 'slow-mo-held-frames', severity: 'error', t: start, evidence: `this slow-mo beat repeats frames: ${Math.round(h.share * 100)}% of its frames are the same as the one before, in ${h.runs} short holds. Slow-mo is the recording played at speed 1 (record the game slowed down), never frames held or duplicated` }];
+  const t = h.first >= 0 ? h.first / g.fps : start;
+  return [{ beat: n, rule: 'slow-mo-held-frames', severity: 'error', t, evidence: `this slow-mo beat repeats frames: ${Math.round(h.share * 100)}% of its frames are the same as the one before, in ${h.runs} short holds, the first at ${t.toFixed(2)} s on the timeline. Slow-mo is the recording played at speed 1 (record the game slowed down), never frames held or duplicated. Rebuild (yt build makes a RIFE clip for a speed under 1 unless the beat has "rife": false) or run yt rife fill on the source` }];
+}
+
+/**
+ * Footage at speed 1 or more with more repeated frames than its source frame rate explains (a 30 fps source on a 60 fps timeline
+ * repeats half; anything above that is a stutter). Warn only, while the picture moves.
+ */
+export function checkRepeatedFrames(g, { start, end, n, speed = 1, slowmo = false, srcFps = 0 }, cfg = DEFAULT_QA.repeatFrames) {
+  if (slowmo || speed < 1 || !(srcFps > 0)) return [];
+  const k0 = Math.ceil((start + cfg.skipStart) * g.fps);
+  const k1 = Math.floor((end - cfg.skipEnd) * g.fps);
+  const h = heldFrames(g, k0, k1, cfg);
+  if (h.total < cfg.minFrames || h.moving < h.total * cfg.minMovingShare) return [];
+  const expected = Math.max(0, 1 - srcFps / g.fps);
+  if (h.share - expected < cfg.margin) return [];
+  const t = h.first >= 0 ? h.first / g.fps : start;
+  return [{ beat: n, rule: 'footage-repeated-frames', severity: 'warn', t, evidence: `this footage repeats frames: ${Math.round(h.share * 100)}% of its frames are the same as the one before (a ${srcFps} fps source explains ${Math.round(expected * 100)}%), the first at ${t.toFixed(2)} s on the timeline. Run yt rife fill on the source, or rebuild with RIFE on` }];
 }

@@ -48,7 +48,7 @@ export async function build(props, ctx) {
  * All rects stay in frame pixels, so a panel's fit and samples are planned on the whole frame (yt cut focus).
  */
 export function focusLayers(props, ctx, { prefix = '', box = null, track = 0 } = {}) {
-  const { video, fit, rate = 1, mute = false, stage = false, sharp = false, spot, kind, fade, topBand, pop } = props
+  const { video, fit, rate = 1, videoRate = rate, mute = false, stage = false, sharp = false, spot, kind, fade, topBand, pop } = props
   const look = lookOf(ctx.look)
   const file = ctx.media?.[video]
   if (!file) throw new Error(`Focus: video "${video}" is not a clip the shot carries (video: "file:~/clip.mp4")`)
@@ -97,7 +97,7 @@ export function focusLayers(props, ctx, { prefix = '', box = null, track = 0 } =
   // the clip sits in a window box at the fit: the engine draws each decoded frame as a picture beside the <video>, and copies
   // only some of the video's styles to it, so the corners, the shadow and the pixel-art scaling are the window's (its rule
   // covers whatever picture the engine puts in it)
-  const clip = `<div id="${prefix}window" style="${pos};left:${fit.x}px;top:${fit.y}px;width:${fit.w}px;height:${fit.h}px;overflow:hidden${stage ? `;border-radius:${b.radius * k}px` : ''}${shadow}"><video id="${prefix}clip" src="./${esc(video)}" muted playsinline data-start="0" data-duration="${ctx.seconds}" data-track-index="${track}" data-playback-rate="${rate}" style="${pos};width:${fit.w}px;height:${fit.h}px;object-fit:fill"></video></div>`
+  const clip = `<div id="${prefix}window" style="${pos};left:${fit.x}px;top:${fit.y}px;width:${fit.w}px;height:${fit.h}px;overflow:hidden${stage ? `;border-radius:${b.radius * k}px` : ''}${shadow}"><video id="${prefix}clip" src="./${esc(video)}" muted playsinline data-start="0" data-duration="${ctx.seconds}" data-track-index="${track}" data-playback-rate="${videoRate}" style="${pos};width:${fit.w}px;height:${fit.h}px;object-fit:fill"></video></div>`
   const slots = (name, count, style) => Array.from({ length: count }, (_, i) => `<div id="${prefix}${name}${i}" style="${pos};${style}"${tr.attrOf(`${name}${i}`)}></div>`).join('')
   const inCam = [
     clip,
@@ -122,6 +122,6 @@ export function focusLayers(props, ctx, { prefix = '', box = null, track = 0 } =
   return {
     html,
     css: sharp ? `#${prefix}window video,#${prefix}window img{image-rendering:pixelated}` : '',
-    sound: mute ? null : { media: video, rate },
+    sound: mute ? null : { media: video, rate: videoRate },
   }
 }

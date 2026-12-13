@@ -23,6 +23,7 @@ import { main as renderShots } from '../motion/render.mjs';
 import { lookFor } from '../motion/lib/shots.mjs';
 
 import { readCut } from './lib/cut.mjs';
+import { rifeSpeed, wantsRife } from './lib/retime.mjs';
 import { cropFilter, cropStamp } from './lib/screen.mjs';
 import { anchorOf, bandBox, cropProblems, fillFit, fitProblems, followPath, panCams, scaleOf, toClip, upscaleOf, viewBoxes, windowSize } from './lib/reframe.mjs';
 import { fillCam, fitRect, namesRetiredEngine, plan, readFx, rowGrid, snapCam } from './lib/focus.mjs';
@@ -536,6 +537,12 @@ export async function focus({ root, config, file: listFile, raw }, { only = null
     // fx.lit: the spotlight's fade (0.4 s in the Focus scene) is over before the first frame
     if (fx.lit && fx.isolate) props.spotAt = -0.4;
     props.video = `file:${clip}`;
+    // a slowed beat plays a RIFE clip of its cut (model frames in between, yt rife) at its own rate; rate stays the
+    // source's for the samples and tracks, videoRate is how fast the file plays
+    if (wantsRife(b, config.rife)) {
+      const smooth = rifeSpeed({ src: clip, inSec: 0, durSec: b.durSec, speed, dir: path.join(work, 'rife'), settings: config.rife, what: `beat ${i + 1}${b.label ? ` "${b.label}"` : ''}` });
+      if (smooth) Object.assign(props, { video: `file:${smooth}`, videoRate: 1 });
+    }
     if (b.mute) props.mute = true;
     if ((fx.stage || screen) && !rf) props.stage = true;
     if (screen?.sharp) props.sharp = true;

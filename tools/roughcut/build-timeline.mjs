@@ -31,7 +31,7 @@ import { memeBeatGains } from './lib/meme-levels.mjs'
 import { beatTags, belowVoiceNotes, fileSeconds, musicClips, placeMusic } from './lib/music.mjs'
 import { beatMarkers, importFile, importFileName } from './lib/resolve.mjs'
 import { probePaths } from './lib/probe-music.mjs'
-import { renderSpeed } from './lib/retime.mjs'
+import { renderSpeed, rifeSpeed, wantsRife } from './lib/retime.mjs'
 import { backdropFile, slateArgs, slateFile, slateText } from './lib/slate.mjs'
 import { buildClipDir, contentName, silentCopy } from './lib/stable.mjs'
 import { cutStampOf } from './lib/stamp.mjs'
@@ -276,7 +276,9 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
       return { ...b, kind: 'clip', src: `focus-${i}`, inSec: typeof f === 'string' ? 0 : f.inSec, durSec: b.durSec / (b.speed ?? 1), speed: 1, ...ownClip }
     }
     if (b.kind !== 'clip' || (b.speed ?? 1) === 1) return b
-    media[`speed-${i}`] = renderSpeed(b, cut.media[b.src], path.join(out, 'retimed'))
+    // slowed footage gets model frames in between (yt rife); a missing program falls back to repeated frames
+    const smooth = wantsRife(b, config.rife) ? rifeSpeed({ src: cut.media[b.src], inSec: b.inSec, durSec: b.durSec, speed: b.speed, dir: path.join(out, 'rife'), settings: config.rife, what: `beat ${i + 1}${b.label ? ` "${b.label}"` : ''}` }) : null
+    media[`speed-${i}`] = smooth ?? renderSpeed(b, cut.media[b.src], path.join(out, 'retimed'))
     sped++
     return { ...b, src: `speed-${i}`, inSec: 0, durSec: b.durSec / b.speed, speed: 1 }
   })

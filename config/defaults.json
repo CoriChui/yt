@@ -184,6 +184,7 @@
     "speedNote": { "below": 0.9, "above": 1.1 },
     "flash": { "fps": 30, "w": 32, "h": 18, "window": 31, "minDelta": 0.12, "maxFrames": 6, "skipStart": 0.1, "skipEnd": 0.1 },
     "loopBack": { "minGapSec": 0.5, "jumpShare": 0.1, "sameShare": 0.01, "sigLevel": 3, "awayShare": 0.05, "settleFrames": 6, "skipStart": 0.1, "skipEnd": 0.1 },
+    "repeatFrames": { "level": 4, "dupShare": 0.0005, "margin": 0.08, "minMovingShare": 0.3, "minFrames": 20, "skipStart": 0.35, "skipEnd": 0.2 },
     "slowHold": { "level": 4, "dupShare": 0.0005, "minShare": 0.2, "minMovingShare": 0.3, "minFrames": 20, "skipStart": 0.35, "skipEnd": 0.2 },
     "chapterAhead": { "spans": {} },
     "cutNames": [],
@@ -450,5 +451,6 @@
       "prompt": "files (relative to the video folder) attached to every pose-sheet prompt, after the channel's canonical character art"
     }
   },
+  "rife": { "enabled": true, "model": "rife-v4.6", "jumpDiff": 5, "workers": 4, "repeatLevel": 6, "repeatPx": 3, "maxGapFrames": 6 },
   "doctor": { "binaries": ["ffmpeg", "ffprobe", "yt-dlp", "whisper-cli", "asciinema", "agg", "zellij", "just", "sqlite3", "xmllint", "swiftc", "deno"] }
 }
