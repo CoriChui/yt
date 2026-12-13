@@ -123,7 +123,8 @@ function readSetup(opt, named) {
   let lines
   try {
     if (opt['--beats']) only = parseBeats(opt['--beats'])
-    lines = boothLines(readJson(cutFile, 'the cut list'), { config: lc })
+    const raw = readJson(cutFile, 'the cut list')
+    lines = boothLines(raw, { config: lc }).map((l) => ({ ...l, voiceTag: raw.beats[l.beat - 1].voiceTag }))
   } catch (e) {
     fail(e.message)
   }

@@ -1,7 +1,7 @@
 # Clone the voice
 
 The owner's own cloned voice may reach a final cut (decision D1, 2026-11-14). Only the owner's clone: never a stock voice
-or anyone else's, and the text is never changed. There are two ways in, both under `yt voice clone`
+or anyone else's. The cut's voice text is never changed. There are two ways in, both under `yt voice clone`
 (`tools/voice/clone.mjs`, spec in `workspace/features/voice-clone/spec.md`):
 
 - `read`: the clone reads the script (text to speech).
@@ -52,12 +52,35 @@ One request per voice line, with the lines before and after it sent as context s
 `pronounce.json` said the way it says. Each reply is cached in `voice.clone.cache` by its text, voice, model and
 settings, so a second run sends nothing. `--beats` makes only those beats' lines. With no saved reading yet, the reading is written once every line
 is cached. With a saved reading in the same voice (`voice-clone.json`), `--beats 20` edits it: a line you name is made again only
-if its text changed (or it has no take), every other line keeps the take it has (its neighbours are not re-read, whatever they now
+if its text, pronunciation rules or delivery changed (or it has no take), every other line keeps the take it has (its neighbours are not re-read, whatever they now
 say), and the new line is spliced in with the later lines shifted. The reading and `voice-clone.json` are written at once, so a
 one-line edit costs one line. A line you did not name keeps its old text in the sidecar even if the cut's text changed. Kept lines are cut from the saved `voice-clone.wav` itself (by the exact sample positions the sidecar records), so they stay as they are; the new line gets the usual 10 ms edge fades. The sidecar gets a `splice` note naming the beats made.
 
 It writes `<output>/audio/voice-clone.wav`: the lines in script order, the model's own silence trimmed, `voice.assemble.gapSec`
 between lines. `voice-clone.json` next to it says which beat, line and cached file each stretch is.
+
+### A flat delivery
+
+Owner, 2026-12-13: "you do the over emotional intonation. the jokes usually pronounced with flat voice".
+After listening, the owner picked B: the same model with a delivery tag and a full stop at the end.
+Set this in `video.json`:
+
+```json
+{ "voice": { "clone": { "read": {
+  "model": "eleven_v4",
+  "settings": { "stability": 0.7, "style": 0 },
+  "deliveryTag": "[deadpan]",
+  "flatEnds": true
+} } } }
+```
+
+`deliveryTag` defaults to no tag. `flatEnds` defaults to false. A beat's `voiceTag` in `cut.json` overrides the tag;
+`"voiceTag": "[flatly]"` picks another delivery and `"voiceTag": ""` turns the tag off for that beat.
+
+Read, takes and apply prepend the tag only to the text sent to the service, after pronunciation replacements.
+`flatEnds` changes final `?` or `!` marks to `.` in that request only. The neighbouring lines stay plain context.
+The cut's voice text, script, captions, transcripts, script-check and honesty checks keep the original words and punctuation.
+The cache includes the sent text, so a changed tag makes a new read. Old takes with another delivery are refused.
 
 The service sometimes ends a line with a pop: its last 10 to 70 ms, about 0.4 s after the last word (15 of 58 lines on
 gta6). The reading drops a short sound that far from the speech at either end of a line, then fades each line in and
@@ -145,7 +168,7 @@ yt voice clone takes --beat 13 --use 2
 The first makes three more takes of beat 13's line with other seeds (each one is paid for) and puts them in
 `<output>/audio/takes/beat-13/` to listen to. Take 0 is the line as the reading has it. The second puts take 2 in the
 reading, cutting only that line again; the rest stays as it was. Then run `yt voice clone apply --beats 13`. Takes are
-only added, never deleted, so `--use 0` goes back. A take of an older text of the line is refused. The seed is best
+only added, never deleted, so `--use 0` goes back. A take of an older text or another delivery is refused. The seed is best
 effort at the service: the same seed can still read differently.
 
 ## Fix how a word is said
