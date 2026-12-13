@@ -22,12 +22,26 @@ A new rule from 2026-11-30, for lines mode only. The owner read scripts built fo
 - The sample below still sets the rhythm and the words. A template bends to it.
 - Only listed facts. "I" needs the owner's own message. What only the owner knows stays in brackets until they answer.
 - Lines join by what happens. Not by a link word ("so now", "let's", "now that", "step two", "done", "turns out") and not by a wrap-up at the end. `speech.scripted` in `config.json` has the list lint marks.
-- A joke in about one beat in four, on a real failure only. The other lines plainly say what is next or what came of it.
+- A joke in about one beat in four, from a real failure or a funny observation of the picture. Keep it true. Other lines say what is happening, what is next or what came of it.
 - A draft line from the owner, left as a comment, is rephrased with templates. With "keep my words" it only gets its grammar and syntax fixed.
 - A thing gets its plain name first, and keeps it.
 - The owner reads the whole talk aloud before a line counts as final.
 - No line reaches the cut without the owner's pick, in their words. After that, an agent doesn't rewrite it. The one exception is an overnight build (owner, 2026-12-13: "make overnight include voice music and sound, I want the completed ready to publish video"): it takes the top-scored line as a night pick (`yt voice night-pick`) for a beat the owner hasn't picked, the clone reads it, and the owner sees and can swap every one in the morning.
 - The owner reads the lines in the booth, or the clone reads them. A cloned line is marked `synthetic`.
+
+## Say what is on screen
+
+Owner, 2026-12-13: "the simpler, in place funnier the lines, the more interesting it is to watch. Use day to day english, with more phrasal verbs" and "we need more lines more about funny observation, instead of technical explanation".
+
+Use everyday English. Let the picture give you the funny observation. Explain the workings only when the viewer needs them to follow it. A reaction to the picture is fine; never invent the owner's feelings or an event.
+
+In 13 outlier videos, about 46,000 caption words: about 2.4 on-screen lines and 1.9 reaction words per 100 words, at most 0.56 technical words, and about 1.2 phrasal verbs. Sentences average about 10 words; half have 8 or fewer. Our first draft had 0.7 on-screen lines, no reaction words and 0.93 technical words per 100. These are style hints from captions, not proof of what keeps viewers watching. `yt voice lint` counts wording cues; the judge checks the actual picture and gives a true, funny observation more credit than a dry explanation.
+
+## Report speech in your own words
+
+Owner, 2026-12-13: "add as a rule never do a direct speech".
+
+Report what a model, a card or the rules sheet said in your own words. Never quote it after a colon or in quote marks in the voice. Cards on screen keep the real words. `yt voice lint` warns on direct speech; a colon used as an aside is fine.
 
 ## The model
 

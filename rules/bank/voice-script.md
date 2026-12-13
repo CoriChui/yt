@@ -713,3 +713,15 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Format character: yes
 - Our data: contradicted, Round 3 (fresh sample, 789 videos, pre-registered): fewer long words than the channel median 0.81x (324 of 615 videos, p 0.97), below 1 in all three groups. Round 2 lean of 1.2 to 1.3x did not hold. (2026-12-08-success-formula.md, 2026-12-10)
 
+## VS57: Prefer true, funny observations of the picture in everyday English over dry explanations.
+
+- Rule: Score true, funny observations of the picture above a dry technical explanation. Use everyday English and phrasal verbs.
+- Why (ourData): The owner wants more funny observations of what viewers can see. The outlier captions provide a provisional style comparison.
+- Detail: For Agent Devlog scripts. Owner, 2026-12-13: "the simpler, in place funnier the lines, the more interesting it is to watch. Use day to day english, with more phrasal verbs" and "we need more lines more about funny observation, instead of technical explanation". A joke in about one beat in four can come from a real failure or a funny observation of the picture. Never invent an event or the owner's feelings. Our first draft had 0.7 on-screen lines, no reaction words and 0.93 technical words per 100. Score the fit to the actual picture, truth, humour and plain wording together, not added cue words or a forced joke. The caption counts are style hints, not retention results. Sentences average about 10 words, half 8 or fewer, in about 46,000 caption words across 13 videos. Explain the workings only when needed to follow the picture.
+- From: our data, 13 outliers, 46,000 words; per 100: on-screen 2.4, reactions 1.9, technical at most 0.56, phrasal verbs 1.2
+- Status: active, grade D, ADOPT, stage Script, checkable judge
+- Format build: adapt, Agent Devlog: judge true, funny observations against the current picture and the picked style.
+- Format commentary: no
+- Format character: no
+- Our data: untested, Owner direction and descriptive caption counts, not a tested retention effect. The lint uses wording cues; the judge must check the picture and facts. (channels/agent-devlog/voice.md, 2026-12-13)
+

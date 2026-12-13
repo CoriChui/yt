@@ -67,6 +67,20 @@ There are two methods. The live method is the default. The bank method is an opt
 
 An overnight build picks lines on its own (owner, 2026-12-13: "make overnight include voice music and sound, I want the completed ready to publish video"). After the judge scores the draft, the night runs `yt voice night-pick <beat> <version> --night <night folder> --words "<the owner's words>" --score N` for each beat the owner hasn't picked. It is stored as `night` on the beat in `voice-draft.json`, never as `picked`. It works only while that night runs (its folder has `state.json` and is not finished), and it refuses a beat the owner picked, the owner's own line, a silent beat, an open `[...]` and a span over a picked beat. `yt voice picks --night` adds those lines, each with `night: true`. Any answer of the owner's on `yt voice pick` replaces the night's. With `flow` on, a final build counts a night pick as a source and says how many there are, and the flow still lists those beats as open for the owner.
 
+## Funny observations of the picture
+
+For Agent Devlog, read `channels/agent-devlog/voice.md`: the owner's 2026-12-13 rule asks for simple everyday English, more phrasal verbs and funny observations of what is on screen. A joke can come from the picture as well as a real failure. Keep it true. Explain the workings only when the viewer needs them to follow the picture. Never invent the owner's feelings.
+
+The 13 outlier videos (about 46,000 caption words) suggest about 2.4 on-screen lines, 1.9 reaction words, at most 0.56 technical words and about 1.2 phrasal verbs per 100 words. Sentences average about 10 words, half 8 or fewer. The first draft had 0.7 on-screen lines, no reactions and 0.93 technical words per 100. These are style hints, not retention results.
+
+Run `yt voice lint` on the draft or guide lines. It prints on-screen line, reaction word and technical word counts and rates per 100 words over the picked or suggested track, using the owner's edited text where picked. Alternatives are not added together. Each sentence, or an unpunctuated line, counts once at most as an on-screen line when it has a pointing cue ("look", "here") or present action ("they're running"). Reaction and technical words use the word lists in `tools/voice/lib/picture.mjs`, adapted from the outlier measuring script. They can misread context, and they cannot tell whether a line matches the picture or is funny.
+
+The style's optional `picture` block in `style.json` sets `onScreen`, `reaction` and `technical` targets per 100 words. Without it the counts still print, but no rate warning is added. At 100 words or more, under half the on-screen or reaction target, or over 1.5 times the technical target, warns when the difference is at least one count. `minWords`, `low` and `high` can change those thresholds. Short drafts still print their counts. Warnings never block or rewrite a pick.
+
+The script judge scores VS57 in the Our data group of `yt rules checklist script --format build`. Give a true, funny observation tied to the current picture more credit than a dry explanation. Check the line against the picture and facts; adding "look" or "wow" to meet a rate earns no credit.
+
+`yt voice lint` also warns with `direct-speech` when a voice line quotes words in quote marks or after a reporting verb and a colon. For Agent Devlog, report what a model, a card or the rules sheet said in your own words, under the owner's 2026-12-13 rule in `channels/agent-devlog/voice.md`. Cards on screen keep the real words. An aside such as "Quick thing about the dogs round:" is fine. The warning checks draft versions, owner edits and guide lines without changing them.
+
 ## The live method
 
 The writer talks over the cut as if it watched it live, one stretch at a time, and a second pass roughens the whole talk the way off-the-cuff speech runs. Every call goes to the owner's runtime login through `tools/voice/lib/model-call.mjs`, with no tools, no settings and no API key. `yt voice live [--style <id>] [--model <id>] [--effort <e>] [--about "<one line>"] [--replace <id> | live] [--plan]`.

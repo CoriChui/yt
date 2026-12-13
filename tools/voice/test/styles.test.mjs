@@ -29,6 +29,15 @@ function video(dir, own = {}, files = {}) {
 
 const config = (own = {}) => ({ channel: { id: 'agent-devlog' }, paths: { outputBase: '/out', output: '/out/v' }, voice: { mode: 'lines' }, ...own })
 
+test('picture targets are optional style data and invalid rates or thresholds fail validation', () => {
+  const picture = { onScreen: 2.4, reaction: 1.9, technical: 0.56 }
+  assert.deepEqual(validate('voice-style', STYLE('a', { picture })), [])
+  assert.deepEqual(readStyle('agent-devlog').picture, picture)
+  for (const bad of [{ reaction: -1 }, { technical: '0.56' }, { low: 0 }, { low: 2 }, { high: 0.5 }, { minWords: 0 }, { minWords: 1.5 }, { other: 1 }]) {
+    assert.ok(validate('voice-style', STYLE('a', { picture: bad })).length, JSON.stringify(bad))
+  }
+})
+
 test('the list reads every style, sorted, and names a broken one', () => {
   const root = foundation({ zeta: STYLE('zeta'), alpha: STYLE('alpha'), bad: '{nope', wrong: STYLE('other') })
   const list = listStyles({ foundationRoot: root })
