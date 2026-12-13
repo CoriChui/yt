@@ -436,3 +436,23 @@ test('two shots in one list: --only renders just the named one, then both render
   assert.equal(fs.readFileSync(path.join(out, 't.draft.mp4.key'), 'utf8').trim(), k.t.draft)
   assert.equal(probe(path.join(out, 'c.draft.mp4'), 'width,height'), '1280,720')
 })
+
+test('a video\'s own pieces/hf scene is found with no env, and wins over a kit scene of the same name', () => {
+  const v = video([{ name: 'p', composition: 'MyPiece', engine: 'hyperframes', props: { seconds: 1 } }, { name: 'c', composition: 'TestCard', engine: 'hyperframes', props: { seconds: 1, heading: 'Hi' } }])
+  const before = keysOf(v.list)
+  assert.match(before.p.refused, /no HyperFrames scene MyPiece/)
+  write(path.join(v.dir, 'pieces', 'hf', 'MyPiece', 'scene.mjs'), scene())
+  const a = keysOf(v.list)
+  assert.match(a.p.draft, /^[0-9a-f]{40}$/)
+  assert.deepEqual(a.c, before.c, 'a kit scene is still found and keeps its key')
+  write(path.join(v.dir, 'pieces', 'hf', 'TestCard', 'scene.mjs'), scene({ color: "'#00ff00'" }))
+  assert.notEqual(keysOf(v.list).c.draft, before.c.draft, 'the video\'s scene is used before the kit\'s')
+})
+
+test('with YT_MOTION_HF_DIR set, a scene only the kit has is still found', () => {
+  const hf = scenes({ Other: scene() })
+  const v = video([{ name: 'o', composition: 'Other', engine: 'hyperframes', props: { seconds: 1 } }, { name: 'c', composition: 'TestCard', engine: 'hyperframes', props: { seconds: 1, heading: 'Hi' } }])
+  const k = keysOf(v.list, { YT_MOTION_HF_DIR: hf })
+  assert.match(k.o.draft, /^[0-9a-f]{40}$/)
+  assert.match(k.c.draft, /^[0-9a-f]{40}$/)
+})

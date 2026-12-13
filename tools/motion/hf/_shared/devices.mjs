@@ -22,15 +22,19 @@ export const RULES_MIN_SHOT = 1.4
  * The pair of rules of a section's first shot: printed left to right from RULES.at, held, then retracted (the left end
  * leaves first) so they are gone RULES.clear before the shot ends. Nothing on a shot shorter than RULES_MIN_SHOT.
  */
-export function rulesHtml(seconds) {
-  const R = RULES
-  if (!(seconds >= RULES_MIN_SHOT)) return ''
+export function rulesHtml(seconds, style = null) {
+  const near = (want) => (style?.durations?.length ? style.durations.reduce((a, d) => (Math.abs(d - want) < Math.abs(a - want) ? d : a)) : want)
+  // with the video's motionStyle the rules take its ease and the nearest of its durations; without one they keep their own
+  const R = style ? { ...RULES, print: near(RULES.print), retract: near(RULES.retract) } : RULES
+  const easeIn = style?.ease ?? 'linear'
+  const easeOut = style?.ease ?? 'wipe'
+  if (!(seconds >= RULES_MIN_SHOT) || !(seconds >= r3(R.at + R.print + 0.5 + R.retract + R.clear))) return ''
   const out = r3(seconds - R.clear - R.retract)
   const dashes = `repeating-linear-gradient(90deg, var(--c-dim) 0 ${R.dash}px, transparent ${R.dash}px ${R.dash + R.space}px)`
   const background = `${dashes} 0 0 / 100% ${R.line}px no-repeat, ${dashes} 0 ${R.line + R.gap}px / 100% ${R.line}px no-repeat`
   const tween = attr([
-    { at: R.at, dur: R.print, ease: 'linear', from: { clipPath: 'inset(0 100% 0 0)' }, to: { clipPath: 'inset(0 0% 0 0)' } },
-    { at: out, dur: R.retract, ease: 'wipe', from: { clipPath: 'inset(0 0% 0 0)' }, to: { clipPath: 'inset(0 0% 0 100%)' } },
+    { at: R.at, dur: R.print, ease: easeIn, from: { clipPath: 'inset(0 100% 0 0)' }, to: { clipPath: 'inset(0 0% 0 0)' } },
+    { at: out, dur: R.retract, ease: easeOut, from: { clipPath: 'inset(0 0% 0 0)' }, to: { clipPath: 'inset(0 0% 0 100%)' } },
   ])
   const rule = top => `<div class="tr-rule" data-tween="${tween}" style="position:absolute;left:${R.left}px;top:${top}px;width:${R.width}px;height:${2 * R.line + R.gap}px;background:${background};clip-path:inset(0 100% 0 0);pointer-events:none;z-index:60"></div>`
   return rule(R.top) + rule(R.bottom)

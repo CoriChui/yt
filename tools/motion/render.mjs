@@ -37,7 +37,7 @@ import { MotionError } from './lib/errors.mjs'
 import { QUICK_FPS, joinClips, joinWarnings, backdropSig, partProblems, selectShots } from './lib/chain.mjs'
 import { PROFILES, assetSignature, changedParts, keyFile, keyParts, partsFile, profileFile, readKey, renderKey } from './lib/cache.mjs'
 import { hfVersions as installedHfVersions } from './lib/hf.mjs'
-import { hfSceneFile, renderHfShot } from './lib/hf-shot.mjs'
+import { hfSceneDir, hfSceneFile, renderHfShot } from './lib/hf-shot.mjs'
 import { sceneProblems } from './lib/props.mjs'
 import { lengthOf, rulesPropProblem, shotProps } from './lib/shots.mjs'
 import { isStandin, standinFlagProblem } from './lib/standin.mjs'
@@ -54,7 +54,8 @@ const CONCURRENCY = 6
 // A draft is a third size, so a video wider than this is swapped for a third-size copy (same picture, same
 // sound). Frame extraction costs about as much as the pixels it hands over.
 const PROXY_OVER = 2200
-const hfDir = process.env.YT_MOTION_HF_DIR ? path.resolve(process.env.YT_MOTION_HF_DIR) : path.join(here, 'hf')
+const kitDir = path.join(here, 'hf')
+const hfDir = process.env.YT_MOTION_HF_DIR ? path.resolve(process.env.YT_MOTION_HF_DIR) : kitDir
 const publicDir = path.join(here, 'public')
 
 const fail = m => { throw new MotionError(m) }
@@ -228,12 +229,15 @@ export async function main(args, { hfVersions = installedHfVersions } = {}) {
   const atSecs = ai >= 0 ? args[ai + 1].split(',').map(Number) : null
   fs.mkdirSync(path.join(publicDir, '_assets'), { recursive: true })
   const resolveMedia = makeMedia(rel)
+  // a scene is found in the video's own pieces/hf first, then the scenes folder in use, then the kit's
+  const sceneDirs = [path.join(root, 'pieces', 'hf'), hfDir, kitDir]
+  const dirOf = comp => hfSceneDir(sceneDirs, comp)
 
   const prepare = (shot, prof) => {
     const comp = shot.composition ?? 'Card'
     const engine = shotEngine(shot)
     if (engine !== 'hyperframes') fail(`${shot.name}: engine is "hyperframes", not "${engine}"`)
-    if (!hfSceneFile(hfDir, comp)) fail(`${shot.name}: no HyperFrames scene ${comp} (looked for ${path.join(hfDir, String(comp), 'scene.mjs')})`)
+    if (!hfSceneFile(dirOf(comp), comp)) fail(`${shot.name}: no HyperFrames scene ${comp} (looked for ${sceneDirs.map(d => path.join(d, String(comp), 'scene.mjs')).join(', ')})`)
     const flag = standinFlagProblem(shot) ?? rulesPropProblem(shot, list)
     if (flag) fail(flag)
     const raw = shotProps(list, shot, { config, cut })
@@ -268,8 +272,8 @@ export async function main(args, { hfVersions = installedHfVersions } = {}) {
   // what a key holds beside the scene and props: the scenes folder and the installed versions (read once; an install that
   // differs from the pins stops here)
   let hfv = null
-  const engineKey = () => ({ hfDir, versions: (hfv ??= hfVersions()) })
-  const keyOf = (p, prof, still = null) => renderKey({ comp: p.comp, props: p.props, profile: prof, media: assetSignature(p.props, publicDir), still, ...engineKey() })
+  const engineKey = comp => ({ hfDir: dirOf(comp), versions: (hfv ??= hfVersions()) })
+  const keyOf = (p, prof, still = null) => renderKey({ comp: p.comp, props: p.props, profile: prof, media: assetSignature(p.props, publicDir), still, ...engineKey(p.comp) })
   // the plain still (no --at) is the last frame; its key lets a reader tell a stale still from a current one
   const lastFrame = p => Math.round(p.props.seconds * p.props.format.fps) - 1
 
@@ -306,7 +310,7 @@ export async function main(args, { hfVersions = installedHfVersions } = {}) {
     const last = Math.round(p.props.seconds * fps) - 1
     const jobs = still
       ? (atSecs ?? [null]).map(sec => ({ file: profileFile(path.join(shotsDir, sec === null ? `${shot.name}.png` : `${shot.name}@${sec}.png`), profile), frame: sec === null ? last : Math.min(last, Math.round(sec * fps)), ...(sec === null ? { key: keyOf(p, profile, last) } : {}) }))
-      : [{ file: profileFile(path.join(shotsDir, `${shot.name}.mp4`), profile), key: keyOf(p, profile), parts: keyParts({ comp: p.comp, props: p.props, profile, media: assetSignature(p.props, publicDir), ...engineKey() }) }]
+      : [{ file: profileFile(path.join(shotsDir, `${shot.name}.mp4`), profile), key: keyOf(p, profile), parts: keyParts({ comp: p.comp, props: p.props, profile, media: assetSignature(p.props, publicDir), ...engineKey(p.comp) }) }]
     for (const job of jobs) {
       if (!still && !force && fs.existsSync(job.file) && readKey(job.file) === job.key) {
         console.log(`  ${shot.name}: current, kept ${job.file}`)
@@ -337,7 +341,7 @@ export async function main(args, { hfVersions = installedHfVersions } = {}) {
   try {
     for (const t of todo) {
       const t1 = Date.now()
-      await renderHfShot({ t, still, profile: PROFILES[profile], hfDir, publicDir, workers: hfWorkers })
+      await renderHfShot({ t, still, profile: PROFILES[profile], hfDir: dirOf(t.comp), publicDir, workers: hfWorkers })
       finish(t, t1)
     }
   } finally {

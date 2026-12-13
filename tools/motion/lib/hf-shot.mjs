@@ -37,6 +37,15 @@ export function hfSceneFile(hfDir, comp) {
 }
 
 /**
+ * The folder that holds scene `comp`: the first of `dirs` (the video's own pieces/hf, the scenes folder in use, the kit's)
+ * with a scene.mjs for it; the last one when none has it, so the error names a real folder.
+ */
+export function hfSceneDir(dirs, comp) {
+  const list = dirs.filter(Boolean)
+  return list.find(d => hfSceneFile(d, comp)) ?? list[list.length - 1]
+}
+
+/**
  * The frame a profile renders: the cut list's format at the profile's scale. A portrait draft (a Short) is half size,
  * 540x960, since a third of 1080x1920 is too small to judge type and pixel footage by.
  */
@@ -184,7 +193,7 @@ async function renderHfJob({ t, still, profile, hfDir, publicDir, workers, run, 
     if (typeof mod.build !== 'function') fail(`scene ${t.comp} has no build(props, ctx) export`)
     let built
     try {
-      built = await mod.build(t.props, { ...frame, seconds, look: t.props.theme, media, scratch, ...(t.props.rules === true ? { rules: true } : {}) })
+      built = await mod.build(t.props, { ...frame, seconds, look: t.props.theme, media, scratch, ...(t.props.rules === true ? { rules: true } : {}), ...(t.props.motionStyle ? { motionStyle: t.props.motionStyle } : {}) })
     } catch (e) {
       fail(`scene ${t.comp} could not build: ${firstLines(e?.message ?? e)}`)
     }
