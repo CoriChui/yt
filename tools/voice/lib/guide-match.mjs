@@ -49,10 +49,58 @@ export async function liamRate(ctx, { python = guidePythonOf(ctx.config), run = 
   return rate
 }
 
+const cloneRate = (found) => median(found.map(({ file, bytes }) => {
+  try { const value = JSON.parse(bytes); return inlineWpm(Array.isArray(value) ? value : value.words) }
+  catch (e) { throw new Error(`${file}: ${e.message}`) }
+}))
+
+/** Write one value into the video's own video.json and the loaded config, never the expanded defaults. */
+function writeLocal(ctx, keys, value) {
+  const set = (obj) => {
+    let at = obj
+    for (const key of keys.slice(0, -1)) at = (at[key] ??= {})
+    at[keys.at(-1)] = value
+  }
+  const file = path.join(ctx.root, 'video.json')
+  const local = read(file)
+  set(local)
+  save(file, local)
+  set(ctx.config)
+}
+
+const round3 = (x) => Math.round(x * 1000) / 1000
+
+/** voice.pace.wpm set: the guide reads at that speed and never follows the clone. Clone takes are brought to the
+ * same speed with the shape tempo (audio.shape.tempo), clamped to the range Praat keeps natural.
+ */
+async function matchPace(ctx, wpm, { write, force, log, guide }) {
+  const liamWpm = await liamRate(ctx, guide)
+  const match = { speed: matchedSpeed(wpm, liamWpm), wpm, liamWpm }
+  const found = cloneWordFiles(ctx.config)
+  if (!found.length) return match
+  const cloneWpm = cloneRate(found)
+  const shape = ctx.config.audio?.shape ?? {}
+  const min = shape.tempoMin ?? 0.85
+  const max = shape.tempoMax ?? 1.15
+  const want = wpm / cloneWpm
+  const tempo = round3(Math.max(min, Math.min(max, want)))
+  const clamped = tempo !== round3(want)
+  const changed = shape.tempo !== tempo
+  if (write && changed) writeLocal(ctx, ['audio', 'shape', 'tempo'], tempo)
+  if (force || (write && changed)) {
+    log(`${cloneWpm.toFixed(1)} clone wpm against the fixed ${wpm} wpm: shape tempo ${tempo}${write && changed ? ' written to video.json (audio.shape.tempo)' : ''}`)
+    if (clamped) log(`warning: the clone needs tempo ${round3(want)}, past the natural range ${min} to ${max}; re-read the takes ${want < 1 ? 'slower' : 'faster'}`)
+  }
+  return { ...match, cloneWpm, tempo, clamped }
+}
+
 /** With no takes yet, legacy fitting remains. Once takes exist, matching starts automatically.
+ * With voice.pace.wpm set, the guide keeps that speed and the clone is brought to it instead (matchPace).
  * Write only the video's own config, never the expanded defaults or channel layer.
  */
-export async function matchGuide(ctx, { write = true, force = false, now = () => new Date(), ...guide } = {}) {
+export async function matchGuide(ctx, { write = true, force = false, now = () => new Date(), log = console.log, ...guide } = {}) {
+  const wpm = ctx.config.voice?.pace?.wpm
+  if (wpm != null) return matchPace(ctx, wpm, { write, force, log, guide })
   const found = cloneWordFiles(ctx.config)
   const takes = found.map(({ file, hash }) => ({ file, hash }))
   const old = ctx.config.voice?.guide?.matchClone
@@ -61,25 +109,12 @@ export async function matchGuide(ctx, { write = true, force = false, now = () =>
     return old ?? null
   }
   if (!force && old && JSON.stringify(old.takes) === JSON.stringify(takes)) return old
-  const rates = found.map(({ file, bytes }) => {
-    try { const value = JSON.parse(bytes); return inlineWpm(Array.isArray(value) ? value : value.words) }
-    catch (e) { throw new Error(`${file}: ${e.message}`) }
-  })
-  const cloneWpm = median(rates)
+  const cloneWpm = cloneRate(found)
   const liamWpm = await liamRate(ctx, guide)
   const match = { speed: matchedSpeed(cloneWpm, liamWpm), cloneWpm, liamWpm, takes, at: now().toISOString() }
-  if (write) {
-    const file = path.join(ctx.root, 'video.json')
-    const local = read(file)
-    local.voice ??= {}
-    local.voice.guide ??= {}
-    local.voice.guide.matchClone = match
-    save(file, local)
-    ctx.config.voice ??= {}
-    ctx.config.voice.guide ??= {}
-    ctx.config.voice.guide.matchClone = match
-  }
+  if (write) writeLocal(ctx, ['voice', 'guide', 'matchClone'], match)
   return match
 }
 
+/** A match (clone or fixed pace) reads at its speed with no fitting; no match fits each line to its slot. */
 export const guideTiming = (match) => ({ speed: match?.speed ?? 1, fit: !match })

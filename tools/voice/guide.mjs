@@ -70,7 +70,15 @@ export async function runGuideMix(args) {
     const { config } = loadConfigOrExit(root, 'yt voice')
     if (isRecording(config, root)) fail('OBS is recording: wait for it to stop')
     try {
-      const match = await matchGuide({ root, config }, { write: args.includes('--write'), force: true })
+      const said = []
+      const match = await matchGuide({ root, config }, { write: args.includes('--write'), force: true, log: (l) => said.push(l) })
+      if (match.wpm != null) {
+        console.log(`yt voice guide match: fixed pace ${match.wpm} wpm / ${match.liamWpm.toFixed(1)} Liam wpm = guide speed ${match.speed.toFixed(4)} (voice.pace.wpm)`)
+        for (const l of said) console.log(l)
+        if (match.tempo == null) console.log('no clone word timings yet: the clone tempo is set once the clone reading is transcribed')
+        else if (!args.includes('--write')) console.log('preview only; --write stores audio.shape.tempo in video.json')
+        return
+      }
       console.log(`yt voice guide match: ${match.cloneWpm.toFixed(1)} clone wpm / ${match.liamWpm.toFixed(1)} Liam wpm = speed ${match.speed.toFixed(4)} (${match.takes.length} takes)`)
       console.log(args.includes('--write') ? 'stored voice.guide.matchClone in video.json' : 'preview only; --write stores voice.guide.matchClone in video.json')
     } catch (e) { fail(e.message) }

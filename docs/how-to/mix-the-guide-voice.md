@@ -23,6 +23,22 @@ Liam reads a fixed calibration text at speed 1.0. The same local word transcribe
 
 Every guide mix, booth guide, guide storyboard draft and guide pace reading checks the clone word file hashes before using its cache. The first clone timings start matching automatically; new, changed or removed word files refresh and save the match. Readings are cached by speed as well as voice, text, slot, fitting mode and pronunciations, so a speed change reads the lines again. Without any clone timings or a saved match, fitting works as before. If all clone timings are removed after matching, the last saved speed stays in use.
 
+## A fixed speed for both
+
+Set a speed for the whole video in its own `video.json`:
+
+```
+"voice": { "pace": { "wpm": 140 } }
+```
+
+The guide then reads at that speed. Its Kokoro speed is the wpm divided by Liam's measured rate (the same cached calibration as above). Lines are never sped up to fit. A line too long for its slot is reported as an overrun, as with a clone match.
+
+The guide no longer follows the clone. Once clone word timings exist, the clone is brought to the guide instead. The same median clone rate is measured, and `audio.shape.tempo` becomes the wpm divided by it, so `yt audio shape` slows or speeds the read to match. The tempo is held to `audio.shape.tempoMin` and `tempoMax` (0.85 to 1.15), where Praat still sounds natural. When it hits a limit, the command warns that the takes need re-reading slower or faster.
+
+The tempo is written to the video's own `video.json` when it changes, and the command prints what it set. `voice.guide.matchClone` is left alone. `yt voice guide match` shows the guide speed and the tempo, and `--write` stores the tempo.
+
+Without `voice.pace.wpm` (the default is `null`) everything works as described above.
+
 ## Where each line goes
 
 The rule is in `tools/voice/lib/guide-place.mjs`, shared with `yt storyboard --draft`:
