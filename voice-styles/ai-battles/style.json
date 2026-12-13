@@ -1,0 +1,125 @@
+{
+  "id": "ai-battles",
+  "title": "AI battles",
+  "about": "A calm, plain voice for model battles, with short game calls and dry jokes about what is on screen.",
+  "wpm": {
+    "min": 170,
+    "max": 170,
+    "why": "owner, 2026-12-13: \"we need more voice 170wpm\"; field median 178 wpm (65 to 198) over 10 channels, 25 videos"
+  },
+  "source": {
+    "made": "2026-12-13",
+    "category": "AI vs AI game battles and RTS match commentary (owner 2026-12-13: go with your picks)",
+    "videos": 25,
+    "channels": 10,
+    "words": 101094,
+    "notes": "Research used en-orig captions from 25 videos on 10 channels, measured with `yt voice measure pace` and `yt voice measure lexicon`. Excerpts were read for voice patterns; the bank was mined from excerpts and counted by script. Auto-caption counts are plus or minus 10 percent, many videos are jump-cut so wpm is the speed of the edit, and `yt study` was not run.",
+    "measured": [
+      {
+        "channel": "Bears Gaming Den",
+        "videos": 2,
+        "wpm": 65,
+        "wordsPerSentence": 9.8,
+        "firstPerson": 6.9,
+        "energy": "calm"
+      },
+      {
+        "channel": "Emergent Garden",
+        "videos": 2,
+        "wpm": 110,
+        "wordsPerSentence": 16,
+        "firstPerson": 28.9,
+        "energy": "calm"
+      },
+      {
+        "channel": "Harstem",
+        "videos": 2,
+        "wpm": 198,
+        "wordsPerSentence": 12.5,
+        "firstPerson": 37.9,
+        "energy": "deadpan"
+      },
+      {
+        "channel": "LaughNgamez",
+        "videos": 3,
+        "wpm": 178,
+        "wordsPerSentence": 12.5,
+        "firstPerson": 16.2,
+        "energy": "mixed"
+      },
+      {
+        "channel": "LowkoTV",
+        "videos": 3,
+        "wpm": 191,
+        "wordsPerSentence": null,
+        "firstPerson": 27.2,
+        "energy": "mixed"
+      },
+      {
+        "channel": "MCAceOfSpades",
+        "videos": 2,
+        "wpm": 173,
+        "wordsPerSentence": 7.1,
+        "firstPerson": 38.4,
+        "energy": "hyped"
+      },
+      {
+        "channel": "Nugy",
+        "videos": 2,
+        "wpm": 178,
+        "wordsPerSentence": 10.2,
+        "firstPerson": 16,
+        "energy": "hyped"
+      },
+      {
+        "channel": "Poepeo",
+        "videos": 2,
+        "wpm": 198,
+        "wordsPerSentence": 9.6,
+        "firstPerson": 10,
+        "energy": "mixed"
+      },
+      {
+        "channel": "Spirit Of The Law",
+        "videos": 3,
+        "wpm": 191,
+        "wordsPerSentence": null,
+        "firstPerson": 26.5,
+        "energy": "calm"
+      },
+      {
+        "channel": "Turing Games",
+        "videos": 4,
+        "wpm": 145,
+        "wordsPerSentence": 8.8,
+        "firstPerson": 54.7,
+        "energy": "mixed"
+      }
+    ]
+  },
+  "situations": [
+    "set_goal",
+    "rules_of_match",
+    "round_marker",
+    "point_at_screen",
+    "funny_observation",
+    "roast_model",
+    "deadpan_joke",
+    "model_blunder",
+    "why_it_failed",
+    "surprise",
+    "expect_vs_got",
+    "close_fight",
+    "comeback",
+    "big_swing",
+    "tension",
+    "progress_marker",
+    "unsure",
+    "small_win",
+    "admit_truth",
+    "compare",
+    "explain_simply",
+    "verdict",
+    "ending"
+  ]
+}
