@@ -61,3 +61,52 @@ test('spoken with no draft is one clear line and exit 1', () => {
   assert.equal(r.code, 1)
   assert.match(r.err, /no voice draft at/)
 })
+
+test('lint reports picture rates and style warnings over one draft track', () => {
+  const text = 'The bot sends a command. ' + 'The tank rolls past the wall. '.repeat(20)
+  const f = folder({ style: 'agent-devlog', texts: { a: text } })
+  const r = f.run('lint')
+  assert.equal(r.code, 0, r.err)
+  assert.match(r.out, /picture wording cues: 125 words/)
+  assert.match(r.out, /on-screen lines 0 \(0 per 100, style 2.4\)/)
+  assert.match(r.out, /reaction words 0 \(0 per 100, style 1.9\)/)
+  assert.match(r.out, /technical words 2 \(1.6 per 100, style 0.56\)/)
+  for (const id of ['on-screen-low', 'reaction-low', 'technical-high']) assert.match(r.out, new RegExp(id + ':'))
+  assert.equal(JSON.parse(fs.readFileSync(path.join(f.root, 'voice-draft.json'))).beats[0].versions[0].text, text)
+  const other = folder({ style: 'building-games', texts: { a: text } }).run('lint')
+  assert.equal(other.code, 0, other.err)
+  assert.match(other.out, /picture wording cues: 125 words/)
+  assert.doesNotMatch(other.out, /on-screen-low|reaction-low|technical-high/)
+})
+
+test('guide lint prints picture counts and applies only its style targets', () => {
+  const f = folder({ style: 'agent-devlog' })
+  f.put('lines.json', { lines: [{ n: 1, text: 'The bot sends a command. ' + 'The tank rolls past the wall. '.repeat(20), slotStart: 0, slotEnd: 100 }] })
+  const r = f.run('lint', 'lines.json')
+  assert.equal(r.code, 0, r.err)
+  assert.match(r.out, /picture wording cues: 125 words/)
+  for (const id of ['on-screen-low', 'reaction-low', 'technical-high']) assert.match(r.out, new RegExp(id + ':'))
+})
+
+test('lint warns on quoted speech with a timeline time, leaving the draft unchanged', () => {
+  const f = folder({ style: 'agent-devlog', texts: { a: 'It just says: win.', b: 'It says "go".', c: 'Quick thing about the dogs round: they ran away.' } })
+  const before = fs.readFileSync(path.join(f.root, 'voice-draft.json'), 'utf8')
+  const r = f.run('lint')
+  assert.equal(r.code, 0, r.err)
+  assert.match(r.out, /0:00\.0 1a direct-speech:/)
+  assert.match(r.out, /0:10\.0 2a direct-speech:/)
+  assert.equal((r.out.match(/direct-speech:/g) ?? []).length, 2)
+  assert.equal(fs.readFileSync(path.join(f.root, 'voice-draft.json'), 'utf8'), before)
+})
+
+test('guide lint warns on quoted speech and accepts an aside colon', () => {
+  const f = folder({ style: 'agent-devlog' })
+  f.put('lines.json', { lines: [
+    { n: 1, slug: 'quote', text: 'It says "go".', slotStart: 0, slotEnd: 10 },
+    { n: 2, slug: 'aside', text: 'Quick thing about the dogs round:', slotStart: 10, slotEnd: 20 },
+  ] })
+  const r = f.run('lint', 'lines.json')
+  assert.equal(r.code, 0, r.err)
+  assert.match(r.out, /quote direct-speech:/)
+  assert.equal((r.out.match(/direct-speech:/g) ?? []).length, 1)
+})

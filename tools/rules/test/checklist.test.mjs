@@ -4,11 +4,23 @@ import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { loadBank } from '../lib/bank.mjs'
+import { loadBank, RULES_DIR } from '../lib/bank.mjs'
 import { checklist } from '../lib/checklist.mjs'
 
 const FIX = join(dirname(fileURLToPath(import.meta.url)), 'fixtures')
 const bank = loadBank(FIX)
+
+test('script checklist scores funny picture observations in Our data, even with a picked style', () => {
+  const real = loadBank(RULES_DIR)
+  assert.deepEqual(real.problems, [])
+  const r = checklist(real, 'script', { format: 'build', voiceStyle: 'agent-devlog', cap: Infinity })
+  assert.equal(r.studyLines.filter((l) => l.startsWith('VS57 ')).length, 1)
+  assert.ok(!r.strictLines.some((l) => l.startsWith('VS57 ')))
+  assert.match(r.studyLines.find((l) => l.startsWith('VS57 ')), /funny observations.*13 outliers.*2.4.*1.9.*0.56.*1.2/)
+  assert.match(real.principles.get('VS57').detail, /Owner, 2026-12-13:.*funny observation/)
+  assert.match(real.principles.get('VS57').rule, /above a dry technical explanation/)
+  for (const format of ['commentary', 'character']) assert.ok(!checklist(real, 'script', { format }).lines.some((l) => l.startsWith('VS57 ')))
+})
 
 const make = (id, concept, speaker, evidence, extra = {}) => ({
   id, concept, rule: `Rule ${id}.`, short: `Short ${id} ${'word '.repeat(10)}`.trim(), detail: 'd', evidence, status: 'active',

@@ -64,6 +64,18 @@
         "minWords": {"type": "integer", "minimum": 1, "description": "a draft shorter than this gets no rate warning; default 100"}
       }
     },
+    "picture": {
+      "type": "object", "additionalProperties": false,
+      "description": "wording cue targets per 100 words for yt voice lint, not proof of picture fit or humour; absent means no rate warnings",
+      "properties": {
+        "onScreen": {"type": "number", "minimum": 0},
+        "reaction": {"type": "number", "minimum": 0},
+        "technical": {"type": "number", "minimum": 0},
+        "low": {"type": "number", "exclusiveMinimum": 0, "maximum": 1, "description": "warn below this share of on-screen or reaction targets; default 0.5"},
+        "high": {"type": "number", "minimum": 1, "description": "warn above this multiple of the technical target; default 1.5"},
+        "minWords": {"type": "integer", "minimum": 1, "description": "no rate warnings below this length; default 100"}
+      }
+    },
     "passages": {"type": "string", "minLength": 1, "description": "the passage bank's path under <outputBase>; default voice-styles/<id>/passages.json"},
     "bank": {"type": "string", "minLength": 1, "description": "the bank's path under <outputBase>; default voice-styles/<id>/bank.json"},
     "situations": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"}, "description": "the situations this style's bank sorts its lines by; one with no entries yet is listed with 0, and the writer takes the nearest one"}

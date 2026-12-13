@@ -18,6 +18,7 @@ import { shortRefusal } from './lib/short-guard.mjs'
 import { pickedCutLines, withNightPick } from './lib/pick.mjs'
 import { loadPassages, passagesText } from './lib/passages.mjs'
 import { spokenReport, spokenTargets, trackLines } from './lib/spoken.mjs'
+import { pictureReport } from './lib/picture.mjs'
 import { styleFiles, videoStyle } from './lib/styles.mjs'
 
 function fail(msg) {
@@ -164,9 +165,10 @@ export function runLint(args) {
   const p = project()
   const { draft } = loadDraft(p, args)
   const s = styleFor(p)
-  // a guide lines file (the guide voice's input): only the by-ear and pace checks apply
+  // A guide lines file: by-ear, pace and the style's picture wording checks.
   if (Array.isArray(draft?.lines) && !draft.beats) {
-    const found = lintLines(draft.lines, { ear: p.config.story?.thresholds, maxWpm: s.source === 'picked' ? s.style.wpm.max : p.config.audio?.maxWpm })
+    const found = lintLines(draft.lines, { ear: p.config.story?.thresholds, maxWpm: s.source === 'picked' ? s.style.wpm.max : p.config.audio?.maxWpm, picture: s.style?.picture })
+    console.log(pictureReport(draft.lines, s.style?.picture))
     for (const w of found) console.log([w.slug ?? (w.n != null ? `line ${w.n}` : null), `${w.id}: ${w.detail}`].filter(Boolean).join(' '))
     console.log(`${found.length} warning${found.length === 1 ? '' : 's'} on ${draft.lines.length} line${draft.lines.length === 1 ? '' : 's'}`)
     return
@@ -178,7 +180,8 @@ export function runLint(args) {
   const { beats, problems } = loadBeats(p, join(p.root, 'cut.json'), 'lint', { wordsPerSec: roomOf(s) })
   const f = bankFile(p.config)
   const bank = existsSync(f) ? orFail(() => loadBank(f)) : null
-  const found = lintDraft({ draft, beats, bank, opening: p.config.speech?.opening, ear: p.config.story?.thresholds, speech: p.config.speech, terms: p.config.voice?.terms, spoken: spokenFor(p, s), passages: passagesFor(p, s) })
+  const found = lintDraft({ draft, beats, bank, opening: p.config.speech?.opening, ear: p.config.story?.thresholds, speech: p.config.speech, terms: p.config.voice?.terms, spoken: spokenFor(p, s), passages: passagesFor(p, s), picture: s.style?.picture })
+  console.log(pictureReport(trackLines(draft, beats), s.style?.picture))
   for (const w of problems) console.log(`warning: ${w}`)
   const at = new Map(beats.map((b) => [b.label, fmtTimeline(b.start)]))
   for (const w of found) console.log([w.beat ? at.get(w.beat) ?? `"${w.beat}"` : null, w.version, `${w.id}: ${w.detail}`].filter(Boolean).join(' '))

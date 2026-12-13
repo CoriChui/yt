@@ -170,3 +170,4 @@ Hints from our own view studies, not from the YouTubers. None passed correction,
 - TI52 (build, commentary, character; 1.2x, p 0.05, fresh sample): Try a question in the title.
 - VS55 (commentary, character; no effect on a fresh sample (1.01x, 1.11x)): In commentary and character videos, lean away from talking to the viewer as "you".
 - VS56 (build, commentary, character; went the wrong way on a fresh sample (0.81x)): Use plain, short words in the voice.
+- VS57 (build; 13 outliers, 46,000 words; per 100: on-screen 2.4, reactions 1.9, technical at most 0.56, phrasal verbs 1.2): Score true, funny observations of the picture above a dry technical explanation. Use everyday English and phrasal verbs.

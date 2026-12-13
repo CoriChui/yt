@@ -2231,5 +2231,43 @@
       "source": "2026-12-08-success-formula.md",
       "date": "2026-12-10"
     }
+  },
+  {
+    "id": "VS57",
+    "concept": "voice-script",
+    "origin": "study",
+    "stat": "13 outliers, 46,000 words; per 100: on-screen 2.4, reactions 1.9, technical at most 0.56, phrasal verbs 1.2",
+    "rule": "Score true, funny observations of the picture above a dry technical explanation. Use everyday English and phrasal verbs.",
+    "short": "Prefer true, funny observations of the picture in everyday English over dry explanations.",
+    "detail": "For Agent Devlog scripts. Owner, 2026-12-13: \"the simpler, in place funnier the lines, the more interesting it is to watch. Use day to day english, with more phrasal verbs\" and \"we need more lines more about funny observation, instead of technical explanation\". A joke in about one beat in four can come from a real failure or a funny observation of the picture. Never invent an event or the owner's feelings. Our first draft had 0.7 on-screen lines, no reaction words and 0.93 technical words per 100. Score the fit to the actual picture, truth, humour and plain wording together, not added cue words or a forced joke. The caption counts are style hints, not retention results. Sentences average about 10 words, half 8 or fewer, in about 46,000 caption words across 13 videos. Explain the workings only when needed to follow the picture.",
+    "why": {
+      "text": "The owner wants more funny observations of what viewers can see. The outlier captions provide a provisional style comparison.",
+      "basis": "ourData"
+    },
+    "sources": [],
+    "evidence": "D",
+    "formats": {
+      "build": {
+        "fit": "adapt",
+        "how": "Agent Devlog: judge true, funny observations against the current picture and the picked style."
+      },
+      "commentary": {
+        "fit": "no"
+      },
+      "character": {
+        "fit": "no"
+      }
+    },
+    "status": "active",
+    "related": [],
+    "checkable": "judge",
+    "stage": "Script",
+    "verdict": "ADOPT",
+    "ourData": {
+      "verdict": "untested",
+      "note": "Owner direction and descriptive caption counts, not a tested retention effect. The lint uses wording cues; the judge must check the picture and facts.",
+      "source": "channels/agent-devlog/voice.md",
+      "date": "2026-12-13"
+    }
   }
 ]

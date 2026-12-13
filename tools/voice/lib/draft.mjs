@@ -15,6 +15,7 @@ import { silentOf } from './sheet.mjs'
 import { talkShape } from './talk-shape.mjs'
 import { codeContext, wordFindings } from './wordlint.mjs'
 import { fillerIn, spokenFindings, trackLines } from './spoken.mjs'
+import { pictureFindings } from './picture.mjs'
 
 /** `picked` when the owner kept the line the cut has; the line itself is in `edited`, so the pick never means an older wording. */
 export const NOW = 'now'
@@ -32,6 +33,14 @@ const WINDOW = 10 // beats
 const OPENER_MAX = 2
 const TIME = /\b(?:days?|weeks?|months?|hours?|minutes?|evenings?|mornings?|nights?|yesterday|tomorrow)\b|\bo['’]clock\b|\b\d{1,2}:\d{2}\b|\b\d{1,2}\s?[ap]m\b/i
 const PLACEHOLDER = /\[[^\]]+\]/
+const QUOTED_SPEECH = /["“][^"“”\r\n]+["”]|(?<![\p{L}\p{N}])['‘](?=\S)[^\r\n]+?['’](?![\p{L}\p{N}])/u
+const SPEECH_COLON = /\b(?:says?|said|reads?|writes?|wrote|repl(?:y|ies|ied)|responds?|responded|tells?|told|prints?|printed|announces?|announced|states?|stated)(?:\s+(?:me|us|this|that|the following|these words))*\s*:\s*\S/i
+
+// Apostrophes inside words are not quote marks. A colon needs a reporting verb and words after it.
+function directSpeech(text) {
+  if (!QUOTED_SPEECH.test(text) && !SPEECH_COLON.test(text)) return null
+  return { id: 'direct-speech', detail: 'report what was said in your own words; cards on screen keep the real words' }
+}
 
 const words = (t) => String(t ?? '').toLowerCase().replace(/['’]/g, '').match(/[a-z0-9]+/g) ?? []
 const split = (t, at) => String(t ?? '').split(at).map((s) => words(s)).filter((w) => w.length)
@@ -82,7 +91,7 @@ export function earLine(text, ear = {}) {
  * to the by-ear checks as one track, and each line's pace over its slot against maxWpm (audio.maxWpm, as yt audio script).
  * Returns [{ id, n, slug, detail }].
  */
-export function lintLines(lines, { ear = {}, maxWpm = 180 } = {}) {
+export function lintLines(lines, { ear = {}, maxWpm = 180, picture = null } = {}) {
   const out = []
   const sorted = [...lines].sort((a, b) => a.n - b.n)
   const { problems } = earProblems(trackSentences(sorted.map((l) => ({ text: l.text, at: l }))), ear)
@@ -91,11 +100,14 @@ export function lintLines(lines, { ear = {}, maxWpm = 180 } = {}) {
     else out.push({ id: p.id, n: p.at.n, slug: p.at.slug, detail: `"${p.text}": ${p.detail}` })
   }
   for (const l of sorted) {
+    const speech = directSpeech(l.text)
+    if (speech) out.push({ ...speech, n: l.n, slug: l.slug })
     const sec = l.slotEnd - l.slotStart
     const n = countWords(l.text)
     const wpm = sec > 0 ? Math.round((n * 60) / sec) : null
     if (wpm !== null && wpm > maxWpm) out.push({ id: 'squeeze', n: l.n, slug: l.slug, detail: `${n} words in ${sec.toFixed(1)} s is ${wpm} words a minute, over ${maxWpm}; give the line a longer slot or cut words` })
   }
+  for (const w of pictureFindings(sorted, picture)) out.push({ id: w.id, n: null, slug: null, detail: w.detail })
   return out
 }
 
@@ -185,7 +197,7 @@ export function lineWarnings(text, { speech, terms, picture = '' } = {}) {
 const openers = (text) => sentences(text).map((s) => (LEAD_INS.has(s[0]) ? s[1] : s[0])).filter((w) => OPENERS.has(w)).length
 
 /** [{ id, beat, version, detail }]. bank null skips the bank checks and says so once. beats: sheetBeats. */
-export function lintDraft({ draft, beats, bank, opening, ear = {}, speech, terms, spoken = null, passages = null }) {
+export function lintDraft({ draft, beats, bank, opening, ear = {}, speech, terms, spoken = null, passages = null, picture = null }) {
   const out = []
   const add = (id, beat, version, detail) => out.push({ id, beat, version, detail })
   const byLabel = new Map(beats.map((b) => [b.label, b]))
@@ -211,6 +223,8 @@ export function lintDraft({ draft, beats, bank, opening, ear = {}, speech, terms
     if (findEmDashes(t).length) add('em-dash', b.label, id, 'has an em-dash')
     const um = fillerIn(t)
     if (um) add('filler', b.label, id, `"${um}" is never scripted; the creators cut most of them, so say it without`)
+    const quoted = directSpeech(t)
+    if (quoted) add(quoted.id, b.label, id, quoted.detail)
     for (const n of numberFindings(t)) add(n.id, b.label, id, n.detail)
     for (const w of wordFindings(t, { codes })) add(w.id, b.label, id, w.detail)
     for (const p of earLine(t, ear)) add(p.id, b.label, id, p.detail)
@@ -300,6 +314,7 @@ export function lintDraft({ draft, beats, bank, opening, ear = {}, speech, terms
     })
   }
   if (spoken) for (const w of spokenFindings(trackLines(draft, beats), spoken)) add(w.id, w.beat, w.version, w.detail)
+  for (const w of pictureFindings(trackLines(draft, beats), picture)) add(w.id, w.beat, w.version, w.detail)
   for (const w of talkShape({ draft, beats }, ear)) add(w.id, w.beat, w.version, w.detail)
   return out
 }
