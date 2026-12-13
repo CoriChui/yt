@@ -37,6 +37,18 @@ const SPLITS = [
 
 // Bullets the owner added after the split, word for word. A new rule goes here on purpose, never by accident.
 const ADDED = [
+  // 2026-12-14, owner: the calls on labels, reply cards, music, framing, voice and previews
+  "- A line and its picture match at the word. When the voice names a thing, that thing is on screen at that word (owner, 2026-12-14: \"look at them scattered into the trees - you don't show it, instead show apocalypse tanks\").",
+  "- Never show the same moment from two cameras back to back (owner, 2026-12-14: \"it seems you show almost the same shot at around 10:19 and 10:22\"). Angles in a row must show different moments.",
+  "- After a voice change (a regenerated or replaced line), swap it in and show the owner a preview first. The rechecks run after the owner has seen it (owner, 2026-12-14: \"don't recheck after regenerating voice just replace it and show the preview to me first\").",
+  "- Punch in on the detail and go back wide as a rhythm, not only when a line names a thing. Show one result from 2 to 4 angles in a row, each a different moment (never the same moment from two cameras back to back, see AGENTS.md). Cut away quickly to the doc, the code, the prompt or a reaction.",
+  "- Labels on game footage only when it isn't clear what or whose a thing is. A unit or a side plainly in frame needs no tag (owner, 2026-12-14: \"we have too much unnecessary labels, show only when it's not clear\").",
+  "- Reply cards are small: a lower third or a side panel. The footage stays visible and the real text stays (owner, 2026-12-14: \"i don't like these bigass cards\").",
+  "- No music on rule cards (owner, 2026-12-14: \"there is unnecessary music like sound at 4:29 at the start of engineer round\", then \"should go too\").",
+  "- Every game shot fills the frame width the same way: crop each one to the full width (owner, 2026-12-14, picked \"crop every game shot to fill the full width\"). This sets how \"cropped to its picture\" above is done for game footage.",
+  "- No camera pushes or kicks on footage, and none on reveals (owner, 2026-12-14: \"again these camera push in jerks in the ending, remove them\"). The slow push above stays for stills and designed holds only.",
+  // 2026-12-14, owner: helpers load the video's own rule files
+  "- A helper gets the video's own rule files without the brief naming them: `yt rules helper` prints, after the channel rules, the video's `AGENTS.md`, `shot-requirements.md`, the standing section of `editor-notes.md` and the files in `rules.files` of `video.json` (owner, 2026-12-14: \"i asked a few times to make pointing to all config files programmatic\"). [yt rules helper]",
   // 2026-12-14, owner: helpers hit the handoff with nothing built; one job per brief, act first and read narrowly
   "- One job per helper agent (owner, 2026-12-14: five helpers stopped at the 150k handoff with nothing built, given four to six items each, and every relay re-reads about 50k of setup). A brief carries one job, like \"fix the 52 joins\" or \"build shot 14\", never six things, and names the exact files and beats to read. More jobs mean more agents, one after another.",
   "- Act first, read narrowly (owner, 2026-12-14: five helpers read rules, skills, the handoff, the scratchpad, `cut.json` and frames, and handed over at 150k with nothing built). Read only the files and beats your brief names, make your first change early (before about 90k), and read more only when a change needs it. A helper that has built nothing by 90k has read too much.",
