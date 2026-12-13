@@ -37,6 +37,8 @@ const SPLITS = [
 
 // Bullets the owner added after the split, word for word. A new rule goes here on purpose, never by accident.
 const ADDED = [
+  // 2026-12-14, owner: helpers load the video's own rule files
+  "- A helper gets the video's own rule files without the brief naming them: `yt rules helper` prints, after the channel rules, the video's `AGENTS.md`, `shot-requirements.md`, the standing section of `editor-notes.md` and the files in `rules.files` of `video.json` (owner, 2026-12-14: \"i asked a few times to make pointing to all config files programmatic\"). [yt rules helper]",
   // 2026-12-13, owner: the overnight build picks voice, music and effects and makes the final
   "- One exception, for an overnight build only (owner, 2026-12-13: \"make overnight include voice music and sound, I want the completed ready to publish video\"). The night takes the top-scored voice line, music track and effect per spot as night picks, approves its own finished cut with `yt storyboard approve --night`, and makes the final. It never replaces a pick or approval of the owner's, every night pick is listed in the morning report and swappable, and the upload stays the owner's. See `skills/overnight/SKILL.md`. [yt voice night-pick, yt storyboard]",
   // 2026-12-12, owner: the pace is picked per video, not fixed by the channel (commit 898e054b)
