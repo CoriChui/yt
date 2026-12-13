@@ -74,9 +74,10 @@ export function askArgs({ dir, instructions, model, effort, schemaFile }) {
   return a
 }
 
-/** The arguments of a code task in one worktree: its tools on, writes only inside the worktree. */
-export function taskArgs({ dir, model, effort }) {
+/** The arguments of a code task in one worktree: its tools on, writes only inside the worktree (and the addDirs, e.g. the git folders of a task that may commit). */
+export function taskArgs({ dir, model, effort, addDirs = [] }) {
   const a = ['exec', '--json', '-s', 'workspace-write', '-C', dir]
+  for (const d of addDirs) a.push('--add-dir', d)
   a.push('-c', `model_reasoning_effort=${pickEffort(effort)}`)
   a.push('-m', pickModel(model))
   return a

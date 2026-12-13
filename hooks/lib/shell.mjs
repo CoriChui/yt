@@ -234,7 +234,7 @@ export function unwrap(words) {
   }
 }
 
-function redirectTargets(words) {
+export function redirectTargets(words) {
   const out = []
   words.forEach((x, i) => {
     if (REDIRECTS.has(x) || /^\d+>{1,2}$/.test(x)) {

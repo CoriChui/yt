@@ -8,9 +8,9 @@
 //   with the problems when it fails, and refused when it fails again. Several --schema <part>=<file> ask for one object with
 //   one key per part, each written to its own --out <part>=<file>. --model-field puts the model Codex served at that dot path
 //   (judge.model, model). With no --out the answer is printed.
-// yt codex task --dir <worktree> [--model <id>] [--effort <e>] [--timeout-min N] "<task>"
+// yt codex task --dir <worktree> [--model <id>] [--effort <e>] [--timeout-min N] [--commit] "<task>"
 //   A code task in a workspace-write sandbox in one linked git worktree (never a main checkout). Prints Codex's short report,
-//   the files changed and the session id to resume with `codex exec resume <id>`. It never commits.
+//   the files changed and the session id to resume with `codex exec resume <id>`. It does not commit unless --commit is given: then the git folders of the worktree (and the foundation repo) are writable so the task can commit (no push).
 // yt codex status [--refresh]
 //   The plan's windows (5-hour, weekly) as used percent, from the newest Codex session on disk. --refresh makes one tiny call first.
 //   --step <step> follows that step's order (config models.<step>): when Codex is out, or hits its limit now, it prints one
@@ -30,7 +30,7 @@ import { LIMIT_EXIT, AllOutError, activeBackend, clock, markOut, noteUsed, route
 import { show as showModels } from './models.mjs'
 import { CodexLimitError, NO_TOOLS, agentBody, codexAsk, codexHome, inlineRefs, jsonOf, limitLines, newestLimits, runCodex, schemaProblems, taskArgs } from './lib/codex.mjs'
 
-const USAGE = 'usage: yt codex ask ["<prompt>"] [--in <file>]... [--agent <name>] [--schema [<part>=]<file>]... [--out [<part>=]<file>]... [--model-field [<part>:]<path>]\n       yt codex task --dir <worktree> "<task>"\n       yt codex status [--refresh]\n       yt codex route [<step>]\n       (ask --step <step> follows the order of that step)'
+const USAGE = 'usage: yt codex ask ["<prompt>"] [--in <file>]... [--agent <name>] [--schema [<part>=]<file>]... [--out [<part>=]<file>]... [--model-field [<part>:]<path>]\n       yt codex task --dir <worktree> [--commit] "<task>"\n       yt codex status [--refresh]\n       yt codex route [<step>]\n       (ask --step <step> follows the order of that step)'
 
 class Usage extends Error {}
 /** The step's Codex part is out; the message names the backend it continues on. Exit 3. */
@@ -42,6 +42,7 @@ export function parseArgs(argv, multi = []) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a === '--refresh') o.flags.add('refresh')
+    else if (a === '--commit') o.flags.add('commit')
     else if (a.startsWith('--')) {
       if (i + 1 >= argv.length) throw new Usage(`${a} needs a value`)
       const k = a.slice(2)
@@ -217,6 +218,19 @@ export function linkedWorktree(dir) {
   }
 }
 
+/**
+ * The git folders a task that may commit must write: the common git dir of the worktree (it holds the worktree's own git
+ * dir, the index.lock and the refs), and the foundation repo's when that is another repo. Only existing folders.
+ */
+export function gitWriteDirs(dir, { foundation = FOUNDATION_ROOT } = {}) {
+  const common = (d) => {
+    try { return resolve(d, execFileSync('git', ['-C', d, 'rev-parse', '--git-common-dir'], { encoding: 'utf8' }).trim()) } catch { return null }
+  }
+  return [...new Set([common(dir), common(foundation)].filter((d) => d && existsSync(d)))]
+}
+
+export const TASK_TAIL_COMMIT = 'Work only inside this worktree. Run the related tests. You may commit on this worktree\'s branch with a plain message (no attribution lines); never push or merge. End with a report under 10 lines in plain short sentences, no em-dashes: what changed (files), the commit hashes, the tests run and their results, what is not done.'
+
 export const TASK_TAIL = 'Work only inside this worktree. Run the related tests. Do not commit, push or merge. End with a report under 10 lines in plain short sentences, no em-dashes: what changed (files), the tests run and their results, what is not done.'
 
 export async function task(argv, { out = console.log } = {}) {
@@ -227,9 +241,10 @@ export async function task(argv, { out = console.log } = {}) {
   if (!existsSync(dir)) throw new Usage(`no folder ${o.dir}`)
   if (!linkedWorktree(dir)) throw new Usage(`${o.dir} is not a linked git worktree: yt codex task runs only in one (git worktree add ...), never in a main checkout`)
   const { config: cfg } = config(dir)
+  const commit = o.flags.has('commit')
   const r = await runCodex({
-    args: taskArgs({ dir, model: o.model ?? cfg.codex?.model ?? null, effort: o.effort ?? cfg.codex?.effort ?? null }),
-    user: `${text}\n\n${TASK_TAIL}`, cwd: dir, tools: true, timeoutMs: Number(o['timeout-min'] ?? 60) * 60_000,
+    args: taskArgs({ dir, model: o.model ?? cfg.codex?.model ?? null, effort: o.effort ?? cfg.codex?.effort ?? null, addDirs: commit ? gitWriteDirs(dir) : [] }),
+    user: `${text}\n\n${commit ? TASK_TAIL_COMMIT : TASK_TAIL}`, cwd: dir, tools: true, timeoutMs: Number(o['timeout-min'] ?? 60) * 60_000,
   })
   let changed = ''
   try {

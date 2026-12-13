@@ -302,6 +302,29 @@ test('yt codex task: workspace-write in the worktree, the report, the files chan
   assert.match(c.user, /^add b\n\nWork only inside this worktree\..*Do not commit/s)
 })
 
+test('yt codex task --commit: the common git dir is writable and the prompt allows a commit; without it, nothing extra', () => {
+  const b = box()
+  const repo = path.join(b.dir, 'repo')
+  const wt = path.join(b.dir, 'wt')
+  const git = (...a) => execFileSync('git', a, { cwd: repo, encoding: 'utf8' })
+  fs.mkdirSync(repo)
+  git('init', '-q')
+  fs.writeFileSync(path.join(repo, 'a.txt'), 'a')
+  git('add', '.')
+  git('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'one')
+  git('worktree', 'add', '-q', '-b', 'feature/y', wt)
+  b.reply(2, 'Done.')
+  let r = b.run(['task', '--dir', wt, 'plain'], { extra: { FAKE_MODE: 'tool' } })
+  assert.equal(r.code, 0, r.err)
+  assert.equal(b.calls()[0].args.includes('--add-dir'), false)
+  r = b.run(['task', '--dir', wt, '--commit', 'do and commit'], { extra: { FAKE_MODE: 'tool' } })
+  assert.equal(r.code, 0, r.err)
+  const c = b.calls()[1]
+  const dirs = c.args.flatMap((a, i) => (a === '--add-dir' ? [fs.realpathSync(c.args[i + 1])] : []))
+  assert.ok(dirs.includes(fs.realpathSync(path.join(repo, '.git'))), dirs.join(','))
+  assert.match(c.user, /You may commit/)
+})
+
 test('modelCall with the codex backend goes to Codex; modelCallFull names the served model', async () => {
   const b = box()
   b.reply(1, 'from codex')

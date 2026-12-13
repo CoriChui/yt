@@ -29,6 +29,7 @@ import { ConfigError, expandHome, loadConfig, resolveProjectRoot } from '../core
 import { defaultList, listConfig, listDir, shortOf } from '../core/lib/short.mjs'
 import { logRun, readStepStats, whyOf } from '../core/lib/timings.mjs'
 import { machine, runResolve } from './lib/resolve-click.mjs'
+import { acquireBuildLock } from './lib/build-lock.mjs'
 import { pruneAfterImport } from './prune-resolve.mjs'
 import { ONCE_IMPORT, importFileName } from './lib/resolve.mjs'
 import { installedScriptText, scriptStateOf } from './lib/resolve-task.mjs'
@@ -365,7 +366,13 @@ export async function main(args) {
   // a Short (shorts/<name>/cut.json) builds in its own context: its own output folder, size and voice
   let listCfg
   try { listCfg = listConfig(config, { root, file }) } catch (e) { console.error(`yt build: ${e.message}`); return false }
-  return build({ root, config: listCfg, file }, { final: args.includes('--final'), draft: args.includes('--draft'), all: args.includes('--all'), resolve: args.includes('--resolve'), verify: !args.includes('--no-verify') })
+  const lock = acquireBuildLock(config, { wait: !args.includes('--no-wait') })
+  if (lock.busy) { console.error(`yt build: another build is running on this video (${lock.busy}). Wait for it to end, or run again without --no-wait to queue.`); return false }
+  try {
+    return await build({ root, config: listCfg, file }, { final: args.includes('--final'), draft: args.includes('--draft'), all: args.includes('--all'), resolve: args.includes('--resolve'), verify: !args.includes('--no-verify') })
+  } finally {
+    lock.release()
+  }
 }
 
 /** The list yt build works on: the one named, else the Short whose folder this runs in, else the long cut. */

@@ -7,7 +7,8 @@ import { homedir, tmpdir } from 'node:os'
 import { isFoundation } from '../../tools/core/lib/foundation.mjs'
 import { findProjectRoot } from '../../tools/core/lib/project.mjs'
 import { findBannedWord, findEmDashes } from '../../tools/core/lib/text-rules.mjs'
-import { CODE_LIMIT, commitSpec, expandPath, gitCall, isInside, realish, targetHits, touchedPaths, unwrap, walk, withoutInputs } from './shell.mjs'
+import { CODE_LIMIT, commitSpec, expandPath, gitCall, isInside, redirectTargets, realish, targetHits, touchedPaths, unwrap, walk, withoutInputs } from './shell.mjs'
+import { outputRefusal } from '../../tools/core/lib/output-guard.mjs'
 import { codeHit, expandCode, interpreterCode, interpreterFor, peelRunner } from './code.mjs'
 
 export { shellParts } from './shell.mjs'
@@ -376,7 +377,33 @@ export function decidePreBash(command, ctx, staged) {
   const { hit, why, push } = rawScan(command, cwd, rawDirs(ctx), g)
   if (hit) return withWarning({ decision: 'deny', reason: `${hit} is or holds raw footage; it is never deleted, moved or overwritten by an agent${why ? ` (${why})` : ''}` }, ctx)
   if (push) return withWarning({ decision: 'ask', reason: 'pushing needs the owner\'s yes every time' }, ctx)
+  const stray = strayOutScan(command, cwd, ctx)
+  if (stray) return withWarning({ decision: 'deny', reason: stray }, ctx)
   return ALLOW
+}
+
+// Commands that only read, list or remove: naming the stray out folder is fine for them (the doctor tells you to clean it).
+const OUT_OK = new Set(['ls', 'cat', 'head', 'tail', 'less', 'rg', 'grep', 'find', 'stat', 'du', 'file', 'wc', 'ffprobe', 'tree', 'open', 'rm', 'rmdir', 'test', '[', 'git'])
+
+// A command that writes under <video>/out while video.json points the output elsewhere: the refusal text, else null.
+function strayOutScan(command, cwd, ctx) {
+  let msg = null
+  const visit = (inv, words, here) => {
+    if (msg || !words.length) return
+    for (const r of redirectTargets(words)) {
+      const m = outputRefusal(resolve(here, expandPath(r)), ctx.config, ctx.root)
+      if (m) { msg = m; return }
+    }
+    const verb = basename(inv?.verb ?? words[0])
+    if (OUT_OK.has(verb)) return
+    for (const w of words.slice(1)) {
+      if (!w || w.startsWith('-') && !w.includes('/')) continue
+      const m = outputRefusal(resolve(here, expandPath(w.replace(/^[A-Za-z-]+=/, ''))), ctx.config, ctx.root)
+      if (m) { msg = m; return }
+    }
+  }
+  try { walk(command, cwd, visit) } catch { return null }
+  return msg
 }
 
 // Whether a command runs yt youtube upload-private for real (not its --preview). Asked in any folder, since the command
@@ -514,6 +541,8 @@ export function decidePreWrite(filePath, ctx, toolInput) {
   if (ctx.kind !== 'video' || !filePath) return ALLOW
   const target = realish(resolve(ctx.cwd ?? ctx.root, expandPath(filePath)))
   if (rawDirs(ctx).some(d => isInside(target, d))) return withWarning({ decision: 'deny', reason: `${target} is in a raw footage folder; agents never write there` }, ctx)
+  const stray = outputRefusal(target, ctx.config, ctx.root)
+  if (stray) return withWarning({ decision: 'deny', reason: stray }, ctx)
   return ALLOW
 }
 
