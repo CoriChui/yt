@@ -8,7 +8,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import { validate } from '../../core/lib/validate.mjs'
-import { PICKED_ON_PAGE, pickCount, pickView, withPick } from '../lib/pick.mjs'
+import { PICKED_ON_PAGE, pickCount, pickView, pickedCutLines, withNightPick, withPick } from '../lib/pick.mjs'
 import { draftProblems } from '../lib/draft.mjs'
 import { startPick } from '../pick.mjs'
 
@@ -72,7 +72,7 @@ test('keep the cut\'s line: the full text goes in the draft, so a later change o
 test('none: the comment and the exact switch are kept, a pick goes, and it is the writer\'s turn', () => {
   const d = withPick(withPick(draft(), pick()), { label: 'a', none: true, comment: ' I\'d say\n it broke ', exact: true })
   assert.deepEqual([d.beats[0].none, 'picked' in d.beats[0]], [{ comment: 'I\'d say it broke', exact: true }, false])
-  assert.deepEqual(pickCount(d), { picked: 0, silent: 1, open: 1, none: 1 })
+  assert.deepEqual(pickCount(d), { picked: 0, silent: 1, open: 1, none: 1, night: 0 })
   d.beats[0].versions = [{ ...v('1c', 'I\'d say it broke.'), bank: 'owner', template: 'owner' }]
   d.beats[0].none.answered = true
   assert.deepEqual([validate('voice-draft', d), draftProblems(d)], [[], []])
@@ -90,7 +90,7 @@ test('the view marks the scripted words, the suggestion and a version\'s own war
   assert.deepEqual([got.suggest, got.versions[0].note, got.nowMarks, got.versions[1].marks], ['1b', 'Names the net.', ['now'], ['again']])
 })
 
-test('the count', () => assert.deepEqual(pickCount(withPick(draft(), pick())), { picked: 1, silent: 1, open: 1, none: 0 }))
+test('the count', () => assert.deepEqual(pickCount(withPick(draft(), pick())), { picked: 1, silent: 1, open: 1, none: 0, night: 0 }))
 
 const folder = () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-pick-'))
@@ -143,4 +143,54 @@ test('the command refuses free mode, a missing draft and a bad port', () => {
   assert.match(run('lines'), /no voice draft at/)
   assert.match(run('lines', '--port', 'x'), /--port needs/)
   assert.match(run('lines', 'a', 'b'), /usage/)
+})
+
+const night = (over = {}) => ({ label: 'a', picked: '1b', words: 'make overnight include voice', night: '/n', at: 'x', ...over })
+
+test('a night pick takes a version for a beat the owner has not answered, and any answer of the owner\'s ends it', () => {
+  const d = withNightPick(draft(), night({ score: 8.5 }))
+  assert.deepEqual(d.beats[0].night, { picked: '1b', words: 'make overnight include voice', night: '/n', score: 8.5, at: 'x' })
+  assert.deepEqual(validate('voice-draft', d), [])
+  assert.deepEqual(draftProblems(d), [])
+  assert.equal(pickCount(d).night, 1)
+  assert.equal(pickCount(d).picked, 0, 'a night pick is not the owner\'s pick')
+  assert.deepEqual(pickedCutLines(d, beats).lines, [], 'left out unless asked for')
+  assert.deepEqual(pickedCutLines(d, beats, { night: true }).lines, [{ label: 'a', voice: 'It broke, again.', night: true }])
+  const owner = withPick(d, pick({ picked: '1a', seen: 'It broke.', line: 'It broke.' }))
+  assert.equal(owner.beats[0].night, undefined)
+  assert.deepEqual(pickedCutLines(owner, beats, { night: true }).lines, [{ label: 'a', voice: 'It broke.' }])
+})
+
+test('a night pick never replaces the owner: their pick, their own line, a silent beat, an open [...], no words', () => {
+  assert.throws(() => withNightPick(withPick(draft(), pick()), night()), /owner's pick/)
+  const own = draft()
+  own.beats[0].none = { comment: 'say it my way', exact: true }
+  assert.throws(() => withNightPick(own, night()), /owner's own line/)
+  assert.throws(() => withNightPick(draft(), night(), [{ label: 'a', silent: 'the game talks' }]), /silent on purpose/)
+  assert.throws(() => withNightPick(draft(), night({ label: 'old', picked: '3a' })), /open \[\.\.\.\]/)
+  assert.throws(() => withNightPick(draft(), night({ words: ' ' })), /standing words/)
+  assert.throws(() => withNightPick(draft(), night({ picked: '1c' })), /no version/)
+})
+
+test('night-pick on the command line needs a running night folder', () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-night-')))
+  const root = path.join(dir, 'video')
+  fs.mkdirSync(root)
+  const put = (f, x) => fs.writeFileSync(path.join(root, f), JSON.stringify(x))
+  put('video.json', { slug: 'v', title: 'V', pitch: { id: 'p1' }, paths: { outputBase: path.join(dir, 'Movies') }, voice: { mode: 'lines' } })
+  put('cut.json', { name: 'T', fps: 60, width: 1920, height: 1080, beats: [{ scene: 'S01', label: 'a', placeholder: 10 }] })
+  put('voice-draft.json', draft())
+  const run = (...a) => spawnSync(process.execPath, [VOICE, 'night-pick', ...a], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '' } })
+  const n = path.join(dir, 'night')
+  assert.match(run('a', '1b', '--night', n, '--words', 'w').stderr, /not a night folder/)
+  fs.mkdirSync(n)
+  fs.writeFileSync(path.join(n, 'state.json'), JSON.stringify({ finished: true }))
+  assert.match(run('a', '1b', '--night', n, '--words', 'w').stderr, /finished/)
+  fs.writeFileSync(path.join(n, 'state.json'), JSON.stringify({ finished: false }))
+  const ok = run('a', '1b', '--night', n, '--words', 'make overnight include voice', '--score', '9')
+  assert.equal(ok.status, 0, ok.stderr)
+  const after = JSON.parse(fs.readFileSync(path.join(root, 'voice-draft.json'), 'utf8')).beats[0].night
+  assert.equal(after.picked, '1b')
+  assert.equal(after.score, 9)
+  assert.equal(after.night, n)
 })

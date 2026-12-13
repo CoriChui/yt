@@ -18,18 +18,22 @@ export function storyboardInputsGate(root, config) {
   return { ok: false, message: open.map((s) => `${s.title}: ${s.why}${s.how ? ` (${s.how})` : ''}`).join('; ') }
 }
 
-/** { ok, message }: no voice line an agent wrote outside the draft. A final build refuses, any other build only says so. */
+/** { ok, message }: no voice line an agent wrote outside the draft. A final build refuses, any other build only says so. Night picks pass, with a note naming how many. */
 export function voiceSourceGate(root, raw, { config, final = false }) {
   if (!flowOf(config)) return { ok: true, message: null }
   // the lines from before the flow count only once the owner has seen them
-  const open = unsourcedIn({ root, config, raw, baseline: readState(root).baselineOpen ? [] : readBaseline(root)?.lines })
-  if (!open.length) return { ok: true, message: null }
+  const baseline = readState(root).baselineOpen ? [] : readBaseline(root)?.lines
+  // a night pick (an overnight build's top-scored line under the owner's standing words) is a source; it is named every time
+  const open = unsourcedIn({ root, config, raw, baseline, night: true })
+  const night = unsourcedIn({ root, config, raw, baseline }).length - open.length
+  const nightNote = night ? `${night} voice line${night > 1 ? 's are night picks' : ' is a night pick'}, not the owner's pick: they can swap any of them with yt voice pick` : null
+  if (!open.length) return { ok: true, message: nightNote }
   let starts = []
   try { starts = timelineStarts(readCut(raw, { config })) } catch { /* lint names a cut that does not read */ }
   const where = (u) => (starts[u.beat] ? `${fmtTimeline(starts[u.beat].start)} "${u.label || `beat ${u.beat + 1}`}"` : `beat ${u.beat + 1} "${u.label}"`)
   const n = open.length
   return {
     ok: !final,
-    message: `${n} voice line${n > 1 ? 's have' : ' has'} no source: ${open.map((u) => `${where(u)}: "${u.line}"`).join('; ')}. A line is one the owner picked or edited in voice-draft.json, or their own words (docs/how-to/follow-the-flow.md)`,
+    message: `${n} voice line${n > 1 ? 's have' : ' has'} no source: ${open.map((u) => `${where(u)}: "${u.line}"`).join('; ')}. A line is one the owner picked or edited in voice-draft.json, their own words, or an overnight build's night pick (docs/how-to/follow-the-flow.md)${nightNote ? `. ${nightNote}` : ''}`,
   }
 }

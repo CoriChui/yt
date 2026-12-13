@@ -37,6 +37,8 @@ const SPLITS = [
 
 // Bullets the owner added after the split, word for word. A new rule goes here on purpose, never by accident.
 const ADDED = [
+  // 2026-12-13, owner: the overnight build picks voice, music and effects and makes the final
+  "- One exception, for an overnight build only (owner, 2026-12-13: \"make overnight include voice music and sound, I want the completed ready to publish video\"). The night takes the top-scored voice line, music track and effect per spot as night picks, approves its own finished cut with `yt storyboard approve --night`, and makes the final. It never replaces a pick or approval of the owner's, every night pick is listed in the morning report and swappable, and the upload stays the owner's. See `skills/overnight/SKILL.md`. [yt voice night-pick, yt storyboard]",
   // 2026-12-12, owner: the pace is picked per video, not fixed by the channel (commit 898e054b)
   "- How fast the video cuts is picked per video, not fixed by the channel (owner, 2026-12-12). The owner picks fast, medium or slow at the storyboard stop with the lead's pick beside it, and `yt cut story` reads the shot lengths from it. See `docs/how-to/pick-the-pace.md`. [yt cut story]",
   // a helper's report with no frames behind it was taken as a check

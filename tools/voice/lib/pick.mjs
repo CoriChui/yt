@@ -1,6 +1,6 @@
 // The owner's picks in voice-draft.json, as plain data: what the pick page shows per beat, and one answer put into a draft.
 import { scriptedIn } from '../../core/lib/speech.mjs'
-import { NOW, coveredBy, draftSilent, lineWarnings, saidIn } from './draft.mjs'
+import { NOW, coveredBy, draftSilent, lineWarnings, nightSaidIn, saidIn } from './draft.mjs'
 import { ownWords } from './sheet.mjs'
 
 /** What goes in `words` when the owner picked on the page and typed nothing. It is not a quote. */
@@ -44,6 +44,8 @@ export function withPick(draft, pick, beats = []) {
   const out = structuredClone(draft)
   const d = out.beats.find((b) => b.label === pick?.label)
   if (!d) throw new Error(`no beat "${pick?.label}" in the draft; reload the page`)
+  // any answer of the owner's ends the night pick on the beat
+  delete d.night
   if (pick.picked === null || pick.none === true) {
     for (const k of ['picked', 'edited', 'words', 'none']) delete d[k]
     if (pick.none === true) d.none = { comment: clean(pick.comment), exact: pick.exact === true }
@@ -72,29 +74,61 @@ export function withPick(draft, pick, beats = []) {
   return out
 }
 
-/** How many beats have an answer: { picked, silent, open, none } (none: no version taken, the writer's turn). */
+/** How many beats have an answer: { picked, silent, open, none, night } (none: no version taken, the writer's turn; night: open beats an overnight build took a line for). */
 export function pickCount(draft) {
   const silent = draft.beats.filter((b) => !b.versions.length).length
   const picked = draft.beats.filter((b) => b.picked !== undefined).length
   const none = draft.beats.filter((b) => b.versions.length && b.picked === undefined && b.none && !b.none.answered).length
-  return { picked, silent, open: draft.beats.length - silent - picked - none, none }
+  const night = draft.beats.filter((b) => b.versions.length && b.picked === undefined && b.night).length
+  return { picked, silent, open: draft.beats.length - silent - picked - none, none, night }
+}
+
+/**
+ * A copy of the draft with an overnight build's pick on one beat (owner, 2026-12-13: "make overnight include voice music and
+ * sound, I want the completed ready to publish video"). pick: { label, picked, words, night, score?, at }. It never touches a
+ * beat the owner answered (a pick, or their own line), a beat silent on purpose, or a beat another picked line runs over.
+ * beats: the cut's beats (sheetBeats). Throws one line for a pick that can't be written.
+ */
+export function withNightPick(draft, pick, beats = []) {
+  const out = structuredClone(draft)
+  const d = out.beats.find((b) => b.label === pick?.label)
+  if (!d) throw new Error(`no beat "${pick?.label}" in the draft`)
+  if (d.picked !== undefined) throw new Error(`"${d.label}" has the owner's pick; a night pick never replaces it`)
+  if (d.none?.exact === true) throw new Error(`"${d.label}" has the owner's own line to keep; a night pick never replaces it`)
+  const own = beats.find((b) => b.label === d.label)
+  if (own?.silent) throw new Error(`"${d.label}" is silent on purpose (${own.silent})`)
+  const v = d.versions.find((x) => x.id === pick.picked)
+  if (!v) throw new Error(`"${d.label}" has no version "${pick.picked}"`)
+  if (/\[[^\]]+\]/.test(v.text)) throw new Error(`"${d.label}" version "${v.id}" still has an open [...] only the owner can fill`)
+  const words = clean(pick.words)
+  if (!words) throw new Error('a night pick needs the owner\'s standing words (--words)')
+  const under = coveredBy(draft).get(d.label)
+  if (under) throw new Error(`"${d.label}" is covered by the picked line on "${under}"`)
+  for (const l of v.span?.slice(1) ?? []) {
+    const o = out.beats.find((b) => b.label === l)
+    if (o?.picked !== undefined || o?.night) throw new Error(`"${l}" has a pick of its own, and this line covers it`)
+  }
+  d.night = { picked: v.id, words, night: String(pick.night), ...(Number.isFinite(pick.score) ? { score: pick.score } : {}), at: pick.at }
+  return out
 }
 
 /**
  * The picked lines as the cut needs them: { lines: [{ label, voice, voiceSpan? }], problems }. A picked live line over several
  * beats is a voiceSpan over the beats after its own (the editor puts both in the cut): they must follow each other in the cut, at most
  * 8 of them, and none may have a voice line, its own sound or be silent on purpose. A beat silent on purpose needs no pick, and a pick
- * on one is a problem. beats: sheetBeats (their silent comes from voice-facts.json).
+ * on one is a problem. beats: sheetBeats (their silent comes from voice-facts.json). night: an overnight build's night picks count
+ * on beats the owner has not picked, each line marked night: true.
  */
-export function pickedCutLines(draft, beats) {
+export function pickedCutLines(draft, beats, { night = false } = {}) {
   const at = new Map(beats.map((b, i) => [b.label, i]))
   const lines = []
   const problems = []
   for (const d of draft.beats) {
-    const text = saidIn(d)
+    const fromNight = night && d.picked === undefined && nightSaidIn(d) !== undefined
+    const text = fromNight ? nightSaidIn(d) : saidIn(d)
     if (text === undefined) continue
-    const v = d.versions.find((x) => x.id === d.picked)
-    const line = { label: d.label, voice: clean(text) }
+    const v = d.versions.find((x) => x.id === (fromNight ? d.night.picked : d.picked))
+    const line = { label: d.label, voice: clean(text), ...(fromNight ? { night: true } : {}) }
     const own = beats[at.get(d.label)]
     if (own?.silent) problems.push(`"${d.label}" is silent on purpose (${own.silent}), and it has a picked line`)
     if (v?.span?.length > 1) {

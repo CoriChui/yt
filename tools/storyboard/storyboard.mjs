@@ -14,6 +14,8 @@
 //                            run never makes a draft; it only shows the last one if it still matches the cut.
 // yt storyboard approve --words "<the owner's words>"   record the owner's yes for the cut as it is now,
 //                                                        once its storyboard was made and shown
+// yt storyboard approve --night <night folder> --words "<the owner's standing words>"   an overnight build's approval of the
+//                                                        cut it finished, only after an approval of the owner's own; theirs replaces it
 // yt storyboard approve --clear                          void the newest approval (the undo)
 // yt storyboard status                                   approved, stale (with the beats that changed), or not
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -48,10 +50,23 @@ const fail = (msg, code = 1) => {
   console.error(`yt storyboard: ${msg}`);
   process.exit(code);
 };
-const USAGE = 'usage: yt storyboard [--built | --draft] [cut.json] | approve [cut.json] --words "<the owner\'s words>" | approve --clear | status [cut.json]';
+const USAGE = 'usage: yt storyboard [--built | --draft] [cut.json] | approve [cut.json] --words "<the owner\'s words>" [--night <night folder>] | approve --clear | status [cut.json]';
 let words = null;
 let clear = false;
+let night = null;
 if (sub === 'approve') {
+  const n = args.indexOf('--night');
+  if (n >= 0) {
+    night = String(args[n + 1] ?? '').trim();
+    if (!night || night.startsWith('--')) fail(USAGE, 2);
+    args = args.filter((_, i) => i !== n && i !== n + 1);
+    const state = join(resolve(night), 'state.json');
+    let s = null;
+    try { s = JSON.parse(readFileSync(state, 'utf8')); } catch { /* named below */ }
+    if (!s) fail(`${night} is not a night folder (no state.json): a night approval is made only during an overnight build`);
+    if (s.finished) fail(`the night in ${night} is finished: approvals after it are the owner's`);
+    night = resolve(night);
+  }
   const w = args.indexOf('--words');
   clear = args.includes('--clear');
   if (w >= 0) words = String(args[w + 1] ?? '').trim();
@@ -100,8 +115,8 @@ if (sub === 'approve') {
       const gate = storyboardInputsGate(root, videoConfig);
       if (!gate.ok) fail(`not approved yet. ${gate.message}`);
     }
-    const a = approve(approvals, raw, words, { config, motion: motion?.list ?? null, record: readSheetRecord(sheetRecordFile(config, file)) });
-    console.log(`storyboard: approved cut ${a.hash.slice(0, 8)} with the owner's words "${words}"`);
+    const a = approve(approvals, raw, words, { config, motion: motion?.list ?? null, record: readSheetRecord(sheetRecordFile(config, file)), night });
+    console.log(night ? `storyboard: night approval of cut ${a.hash.slice(0, 8)} under the owner's standing words "${words}"; the owner's next approval replaces it` : `storyboard: approved cut ${a.hash.slice(0, 8)} with the owner's words "${words}"`);
     console.log('undo: yt storyboard approve --clear');
     if (!shortOf(file, root) && !resolvePace(videoConfig).set) console.log('pace: not picked yet; the shot check uses medium. Ask the owner (yt pace --pick <fast|medium|slow> --because "<why>")');
     process.exit(0);
@@ -117,7 +132,7 @@ if (sub === 'status') {
     fail(`${join(approvals, 'storyboard', 'approvals.jsonl')} could not be read (${String(e?.message ?? e).split('\n')[0]})`);
   }
   if (s.state === 'broken') fail(s.message);
-  if (s.state === 'approved') console.log(`storyboard: approved ${s.approval.at}, "${s.approval.words}"`);
+  if (s.state === 'approved') console.log(`storyboard: approved ${s.approval.at}, "${s.approval.words}"${s.approval.night ? ` (a night approval by ${s.approval.night}, not the owner's look)` : ''}`);
   else if (s.state === 'stale') console.log(`storyboard: not approved any more; changed since ${s.approval.at}: ${s.changed.join(', ')}`);
   else console.log('storyboard: not approved yet');
   process.exit(0);

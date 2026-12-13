@@ -35,9 +35,13 @@ export function ownerLines(root, config) {
 export const pickedLines = (draft) =>
   arr(draft?.beats).map((b) => b?.edited ?? arr(b?.versions).find((v) => v?.id === b?.picked)?.text).filter((t) => typeof t === 'string' && t.trim())
 
-/** The beats of a cut whose line has no source: [{ label, line, beat }] (beat is the index). baseline: lines already there when the flow was switched on. */
-export function unsourcedLines({ raw, draft = null, owner = [], baseline = [] }) {
-  const exact = new Set([...pickedLines(draft), ...arr(baseline).map((b) => b?.line ?? b)].map(words))
+/** The lines an overnight build took for beats the owner had not picked (a beat's `night`). An owner pick on the beat wins. */
+export const nightLines = (draft) =>
+  arr(draft?.beats).filter((b) => b?.picked === undefined && b?.night).map((b) => arr(b?.versions).find((v) => v?.id === b.night.picked)?.text).filter((t) => typeof t === 'string' && t.trim())
+
+/** The beats of a cut whose line has no source: [{ label, line, beat }] (beat is the index). baseline: lines already there when the flow was switched on. night: the night picks count too. */
+export function unsourcedLines({ raw, draft = null, owner = [], baseline = [], night = false }) {
+  const exact = new Set([...pickedLines(draft), ...(night ? nightLines(draft) : []), ...arr(baseline).map((b) => b?.line ?? b)].map(words))
   const said = owner.map((t) => ` ${words(t)} `)
   return arr(raw?.beats).flatMap((b, i) => {
     const w = words(b?.voice)
@@ -49,5 +53,5 @@ export function unsourcedLines({ raw, draft = null, owner = [], baseline = [] })
 const hookLine = (root) => [json(join(root, 'hook', 'pick.json'))?.sentence].filter((t) => typeof t === 'string' && t.trim())
 
 /** unsourcedLines for a video folder, with its draft and its owner lines read from disk. */
-export const unsourcedIn = ({ root, config, raw, baseline }) =>
-  unsourcedLines({ raw, draft: json(join(root, 'voice-draft.json')), owner: [...ownerLines(root, config), ...hookLine(root)], baseline })
+export const unsourcedIn = ({ root, config, raw, baseline, night = false }) =>
+  unsourcedLines({ raw, draft: json(join(root, 'voice-draft.json')), owner: [...ownerLines(root, config), ...hookLine(root)], baseline, night })

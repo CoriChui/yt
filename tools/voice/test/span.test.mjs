@@ -98,7 +98,7 @@ test('the pick page shows "covers 3 beats", offers the silent beats and marks th
   assert.deepEqual([...coveredBy(out)], [['b', 'a'], ['c', 'a']])
   view = pickView(out, beats())
   assert.deepEqual(view.map((t) => [t.label, t.coveredBy]), [['a', null], ['b', 'a'], ['c', 'a'], ['d', null]])
-  assert.deepEqual(pickCount(out), { picked: 1, silent: 3, open: 0, none: 0 })
+  assert.deepEqual(pickCount(out), { picked: 1, silent: 3, open: 0, none: 0, night: 0 })
 })
 
 test('picking a spanning line is refused when a beat it covers has a pick, and a beat under a picked line cannot be picked', () => {
