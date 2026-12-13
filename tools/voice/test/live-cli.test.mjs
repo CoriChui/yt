@@ -18,6 +18,24 @@ const FACTS = {
   e: ['Rex won the round'],
 }
 
+test('live plans count picture facts by beat label and live checks read their frames', () => {
+  const f = folder()
+  for (const name of ['start.jpg', 'middle.jpg', 'end.jpg']) f.put(name, 'image evidence')
+  f.put('voice-facts.json', { a: [{ id: 'picture1', kind: 'picture', text: 'A red tower stands.', source: ['start.jpg', 'middle.jpg', 'end.jpg'] }] })
+  const plan = f.run('live', '--plan')
+  assert.equal(plan.code, 0, plan.err)
+  assert.match(plan.out, /a: .*1 fact/)
+  fs.writeFileSync(path.join(f.fake, 'cold-1.json'), JSON.stringify({ issues: [{ label: 'a', kind: 'confusing', text: 'live line 1', why: 'say what stands there' }] }))
+  fs.writeFileSync(path.join(f.fake, 'fix.txt'), 'The tower stands.')
+  const r = f.run('live')
+  assert.equal(r.code, 0, r.err)
+  const visual = f.calls().filter((c) => c.args[c.args.indexOf('--tools') + 1] === 'Read')
+  assert.ok(visual.length >= 2, 'both live fact checks inspect frames')
+  assert.ok(visual.every((c) => /picture1: start = image 1/.test(c.user)))
+  const writer = f.calls().find((c) => f.system(c).startsWith('You are the narrator'))
+  assert.match(writer.user, /visible in sampled frames, no cause or intent implied/)
+})
+
 function folder({ draft = null, mustSay = null, facts = FACTS } = {}) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-live-')))
   const root = path.join(dir, 'video')

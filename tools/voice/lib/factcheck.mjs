@@ -9,6 +9,7 @@ import { saidIn } from './draft.mjs'
 import { fillerIn } from './spoken.mjs'
 import { termsIn } from '../../core/lib/speech.mjs'
 import { codeContext, metaIn, wordFindings } from './wordlint.mjs'
+import { pictureEvidence } from './picture-facts.mjs'
 
 export const MAX_FIX_ROUNDS = 3
 export const CHECK_MODEL = `${runtimeName()}-opus-5-5`
@@ -23,7 +24,7 @@ export const FIX_SYSTEM = `You fix flagged problems in one piece of a voice-over
 /** What a live line over several beats adds to the check prompt. */
 export const LIVE_CHECK_EXTRA = ' Also flag a score said more than once a minute, a count of units or turns above five said as a number, and the same event told twice as if new.'
 
-const factLine = (f) => (f.kind === OWN ? `(the narrator's own message) ${f.text}` : f.text)
+const factLine = (f) => (f.kind === OWN ? `(the narrator's own message) ${f.text}` : f.kind === 'picture' ? `(picture ${f.id}, verify against its frames) ${f.text}` : f.text)
 
 /** What is checked: [{ label, id, text, picked, own }] in draft order. A picked and edited line is checked as edited, too. */
 export function piecesOf(draft) {
@@ -32,7 +33,7 @@ export function piecesOf(draft) {
     const pick = d.picked !== undefined
     for (const v of d.versions) {
       const own = v.bank === OWN
-      out.push({ label: d.label, id: v.id, text: v.text, picked: pick && v.id === d.picked, beatPicked: pick, own, span: v.span?.length > 1 ? v.span : null })
+      out.push({ label: d.label, id: v.id, text: v.text, picked: pick && v.id === d.picked, beatPicked: pick, own, facts: v.facts ?? [], span: v.span?.length > 1 ? v.span : null })
     }
     if (pick && d.edited !== undefined) out.push({ label: d.label, id: `${d.picked}-edited`, text: saidIn(d), picked: true, beatPicked: true, own: false, span: d.versions.find((v) => v.id === d.picked)?.span?.length > 1 ? d.versions.find((v) => v.id === d.picked).span : null })
   }
@@ -75,10 +76,19 @@ export const lintProblems = (pieces, { terms = [], codes = codeContext([], terms
  * One check of a draft: { problems: [{ label, id, text, why, by, picked, own, beatPicked }], unmatched: [problem the model named that is not a piece] }.
  * call: async ({ system, user, model, effort }) => text.
  */
-export async function checkDraft({ draft, facts, call, model = CHECK_MODEL, effort = CHECK_EFFORT, system = CHECK_SYSTEM, terms = [] }) {
+export async function checkDraft({ draft, facts, call, model = CHECK_MODEL, effort = CHECK_EFFORT, system = CHECK_SYSTEM, terms = [], root = process.cwd() }) {
   const pieces = piecesOf(draft)
-  const sent = pieces.filter((p) => !p.own)
-  const reply = sent.length ? jsonIn(await call({ system, user: checkPrompt(sent, facts), model, effort })) : { problems: [] }
+  const sent = pieces.filter((p) => !p.own || spanFacts(p.span ?? [p.label], facts).some((f) => f.kind === 'picture' && p.facts.includes(f.id)))
+  // Keep text-only checks batched. Picture pieces get their own images, without flooding one call with the whole cut.
+  const visual = sent.filter((p) => spanFacts(p.span ?? [p.label], facts).some((f) => f.kind === 'picture'))
+  const plain = sent.filter((p) => !visual.includes(p))
+  const batches = [...(plain.length ? [plain] : []), ...visual.map((p) => [p])]
+  const replies = []
+  for (const batch of batches) {
+    const evidence = pictureEvidence(batch.flatMap((p) => spanFacts(p.span ?? [p.label], facts)), root)
+    replies.push(jsonIn(await call({ system: system + (evidence.images.length ? ' Inspect the images yourself. A picture description is a claim, not proof. Flag anything the frames do not show, including inferred motion, intent or cause between sampled frames.' : ''), user: checkPrompt(batch, facts) + evidence.note, model, effort, ...(evidence.images.length ? { images: evidence.images } : {}) })))
+  }
+  const reply = { problems: replies.flatMap((r) => Array.isArray(r.problems) ? r.problems : []) }
   const byId = new Map(sent.map((p) => [`${p.label}\u0000${p.id}`, p]))
   const loose = new Map(sent.map((p) => [p.id, p]))
   const unmatched = []
@@ -115,9 +125,8 @@ const clean = (t) => t.trim().replace(/^["“]|["”]$/g, '').replace(/[’‘]/
  * A fix reply that holds a note or other meta text (metaIn) is thrown out and the old text stays: it is listed in `rejected`.
  * Returns { rounds, first, last, fixed: [{ label, id, was, now }], rejected: [{ label, id, text, why }], left: problems still open, unmatched, versions }.
  */
-export async function factcheck({ draft, facts, fix = false, call, today, model = CHECK_MODEL, effort = CHECK_EFFORT, system = CHECK_SYSTEM, onFix = () => {}, keep = new Map(), terms = [] }) {
-  const ask = (system, user, e) => call({ system, user, model, effort: e })
-  let res = await checkDraft({ draft, facts, call, model, effort, system, terms })
+export async function factcheck({ draft, facts, fix = false, call, today, model = CHECK_MODEL, effort = CHECK_EFFORT, system = CHECK_SYSTEM, onFix = () => {}, keep = new Map(), terms = [], root = process.cwd() }) {
+  let res = await checkDraft({ draft, facts, call, model, effort, system, terms, root })
   const first = res.problems
   const fixed = []
   const rejected = []
@@ -130,7 +139,9 @@ export async function factcheck({ draft, facts, fix = false, call, today, model 
     const jobs = [...todo.values()].map((ps) => async () => {
       const d = draft.beats.find((b) => b.label === ps[0].label)
       const v = d.versions.find((x) => x.id === ps[0].id)
-      const now = clean(await ask(FIX_SYSTEM, fixPrompt({ facts: spanFacts(v.span ?? [d.label], facts), text: v.text, problems: ps, keep: (v.span ?? [d.label]).flatMap((l) => keep.get(l) ?? []) }), FIX_EFFORT))
+      const fs = spanFacts(v.span ?? [d.label], facts)
+      const evidence = pictureEvidence(fs, root)
+      const now = clean(await call({ system: FIX_SYSTEM, user: fixPrompt({ facts: fs, text: v.text, problems: ps, keep: (v.span ?? [d.label]).flatMap((l) => keep.get(l) ?? []) }) + evidence.note, model, effort: FIX_EFFORT, ...(evidence.images.length ? { images: evidence.images } : {}) }))
       if (!now || now === v.text) return
       const meta = metaIn(now)
       if (meta) return rejected.push({ label: d.label, id: v.id, text: now, why: `the fix reply holds "${meta}", not only spoken words` })
@@ -145,7 +156,7 @@ export async function factcheck({ draft, facts, fix = false, call, today, model 
     })
     for (let i = 0; i < jobs.length; i += 4) await Promise.all(jobs.slice(i, i + 4).map((j) => j()))
     onFix(draft)
-    res = await checkDraft({ draft, facts, call, model, effort, system, terms })
+    res = await checkDraft({ draft, facts, call, model, effort, system, terms, root })
   }
   return { rounds, first, last: res.problems, fixed, rejected, unmatched: res.unmatched, versions: res.versions }
 }

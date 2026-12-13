@@ -114,7 +114,7 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
   }
   let r
   try {
-    r = await liveRun({ beats, facts, style: s.style, call, today, about: about ?? `"${title}"`, sample, passages, rules, lexicon, picked, silent, model, effort, terms: p.config.voice?.terms ?? [], log: (m) => console.log(m) })
+    r = await liveRun({ beats, facts, style: s.style, call, today, about: about ?? `"${title}"`, sample, passages, rules, lexicon, picked, silent, model, effort, root: p.root, terms: p.config.voice?.terms ?? [], log: (m) => console.log(m) })
   } catch (e) {
     if (e instanceof AllOutError) {
       console.error(`yt voice live: ${e.message}`)

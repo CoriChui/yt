@@ -67,6 +67,26 @@ test('the call is headless model call with no tools and no settings, the prompt 
   assert.equal(f.calls()[1].args[f.calls()[1].args.indexOf('--model') + 1], 'other-model-id')
 })
 
+test('picture facts reach the default image reader in an isolated folder; missing frames stop the check', () => {
+  const f = folder()
+  const source = ['start.jpg', 'middle.jpg', 'end.jpg']
+  for (const name of source) f.put(name, 'image evidence')
+  f.put('voice-facts.json', { fall: [{ id: 'p1', kind: 'picture', text: 'The hero is on the floor.', source }] })
+  const r = f.run('factcheck')
+  assert.equal(r.code, 0, r.err)
+  const visual = f.calls().find((c) => c.args[c.args.indexOf('--tools') + 1] === 'Read')
+  assert.ok(visual)
+  assert.match(visual.user, /Read every image/)
+  assert.match(visual.user, /p1: start = image 1, middle = image 2, end = image 3/)
+  const dir = visual.args[visual.args.indexOf('--add-dir') + 1]
+  assert.ok(!fs.existsSync(dir), 'temporary image copies removed after the call')
+  assert.equal(visual.args[visual.args.indexOf('--allowedTools') + 1], 'Read')
+  fs.unlinkSync(path.join(f.root, 'end.jpg'))
+  const missing = f.run('factcheck')
+  assert.equal(missing.code, 1)
+  assert.match(missing.err, /missing frame/)
+})
+
 test('--fix rewrites the unpicked flagged line, notes the old text, leaves the picked one, and checks again', () => {
   const f = folder()
   fs.writeFileSync(path.join(f.fake, 'check-1.json'), JSON.stringify(problem))

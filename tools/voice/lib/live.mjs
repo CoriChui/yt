@@ -41,7 +41,7 @@ const MIN_FIELD_WORDS = 500
 
 const clean = (s) => String(s ?? '').replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim()
 const unquote = (t) => clean(t).replace(/^["“]+|["”]+$/g, '').trim()
-const factText = (f) => (f.kind === 'owner' ? `(your own message) ${f.text}` : f.text)
+const factText = (f) => (f.kind === 'owner' ? `(your own message) ${f.text}` : f.kind === 'picture' ? `(visible in sampled frames, no cause or intent implied) ${f.text}` : f.text)
 
 /** A talking moment shorter than this, next to a silent beat, is merged into the moment before it or reported. */
 export const MIN_MOMENT_SEC = 3
@@ -359,7 +359,7 @@ export function placeMustSay(must, items) {
  * rejected: [{ label, stage, text, why }], the model replies thrown out for meta text. names: { pairs, fixed, left } (left: the
  * pairs whose two names are both still in the final talk). lintFixed: [{ label, was, now }] from the fix loop after the trim.
  */
-export async function liveRun({ beats, facts: allFacts, style, call, today, about, sample = null, passages = [], rules = '', lexicon = null, picked = new Map(), silent = new Map(), model = LIVE_MODEL, effort = LIVE_EFFORT, log = () => {}, momentSec = MOMENT_SEC, terms = [] }) {
+export async function liveRun({ beats, facts: allFacts, style, call, today, about, sample = null, passages = [], rules = '', lexicon = null, picked = new Map(), silent = new Map(), model = LIVE_MODEL, effort = LIVE_EFFORT, log = () => {}, momentSec = MOMENT_SEC, terms = [], root = process.cwd() }) {
   const items = momentsOf(beats, { picked, silent, sec: momentSec })
   const moments = momentList(items)
   if (!moments.length) throw new Error('nothing to write: every beat has a line, plays its own sound, is silent on purpose or is covered by a line that runs on')
@@ -466,7 +466,7 @@ export async function liveRun({ beats, facts: allFacts, style, call, today, abou
   const fixChecked = async (what) => {
     log(`fact check${what}`)
     const draft = checkDraftOf(pieces)
-    const r = await factcheck({ draft, facts: checkFacts, fix: true, call: (x) => (calls++, call(x)), today, model, effort, system: checkSystem, keep: keepByBeat, terms })
+    const r = await factcheck({ draft, facts: checkFacts, fix: true, call: (x) => (calls++, call(x)), today, model, effort, system: checkSystem, keep: keepByBeat, terms, root })
     for (const p of pieces) p.text = p.version.text
     for (const x of r.rejected ?? []) rejected.push({ label: x.label, stage: `fact check${what}`, text: x.text, why: x.why.replace(/^the fix reply /, '') })
     return r

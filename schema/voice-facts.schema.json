@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "voice-facts.json",
-  "description": "What a voice line may say, per beat label, under mustSay the lines it must say, and under silent the beats that get no words. A fact has a source. kind owner is the owner's own message, word for word, and the only ground for an \"I\" in the voice.",
+  "description": "What a voice line may say, per beat label, under mustSay the lines it must say, and under silent the beats that get no words. A fact has a source. kind picture uses three frame paths in start, middle, end order. kind owner is the owner's own message, word for word, and the only ground for an \"I\" in the voice.",
   "type": "object",
   "properties": {
     "mustSay": {
@@ -42,9 +42,12 @@
       "properties": {
         "id": { "type": "string", "minLength": 1 },
         "text": { "type": "string", "minLength": 1 },
-        "source": { "type": "string", "minLength": 1 },
-        "kind": { "enum": ["fact", "owner"] }
-      }
+        "source": { "oneOf": [{ "type": "string", "minLength": 1 }, { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "string", "minLength": 1 } }] },
+        "kind": { "enum": ["fact", "owner", "picture"] }
+      },
+      "if": { "required": ["kind"], "properties": { "kind": { "const": "picture" } } },
+      "then": { "properties": { "source": { "type": "array" } } },
+      "else": { "properties": { "source": { "type": "string" } } }
     }
   }
 }
