@@ -82,12 +82,15 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 - Colours keep one meaning across the whole video. One backdrop for every shot in the video. A change of backdrop is a story beat the owner approved.
 - One ease and one set of durations for every designed shot in a video (`motionStyle` in video.json, set by the owner). A designed shot whose tweens use another ease or a duration outside the set gets a warning. [yt motion render]
 - Test cuts are real-time screen captures of the real run where a shot can be captured that way, judged on the Resolve timeline. Frame-exact 4K renders are for shots the owner has locked. Motion drafts of shots that can't be captured still render at 720p and previews at 1080p until the cut is locked. Push-ins only on about three peaks, unless the channel's rules set a faster pace.
+- A line and its picture match at the word. When the voice names a thing, that thing is on screen at that word (owner, 2026-12-14: "look at them scattered into the trees - you don't show it, instead show apocalypse tanks").
+- Never show the same moment from two cameras back to back (owner, 2026-12-14: "it seems you show almost the same shot at around 10:19 and 10:22"). Angles in a row must show different moments.
 - Quality first. Variety (memes, other footage) only when it is crisp; low-quality stickers are out.
 
 ## Talking to the owner
 
 - Answer first, in plain short sentences. Status updates: done, next, blocked, under 10 lines. One or two bold phrases at most.
 - A report after edit work says what changed, the timeline name, time, tokens, error and warning counts, and what the owner must decide. No mechanics unless asked.
+- After a voice change (a regenerated or replaced line), swap it in and show the owner a preview first. The rechecks run after the owner has seen it (owner, 2026-12-14: "don't recheck after regenerating voice just replace it and show the preview to me first").
 - Before building an ambiguous creative ask, restate it in one line or a quick sketch.
 - Give timeline times, never source times. The owner reads every time as a timeline position. [yt build: lint]
 - The owner judges a cut on the Resolve timeline, not in an mp4. After every build, say plainly whether the newest cut is in Resolve, and name the exact timeline to open. Each import makes a new timeline named with its time. [yt build: resolve]
