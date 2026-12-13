@@ -5,6 +5,7 @@
   "scout": { "root": "scout", "db": "data/scout.db", "fixture": null },
   "youtube": { "projectQuota": 10000, "why": { "projectQuota": "the daily Data API units of one Google Cloud project; each project is counted on its own, and a channel's API key item names its project" } },
   "outliers": { "perQuery": 20, "channelSample": 30, "skipNewest": 5, "minViews": 20000, "minDurationSec": 180, "maxFollowers": 5000000, "top": 40, "thumbs": true },
+  "rea": { "sheetMinutes": 4, "tileCols": 6, "tileRows": 4, "tileWidth": 320, "changeShare": 0.5, "minTileGapSec": 1.5, "afterCutSec": 0.3, "font": "/System/Library/Fonts/Supplemental/Arial Unicode.ttf", "hints": { "windowSec": 10, "stepSec": 0.1, "burstRiseDb": 9, "burstMinDb": -40, "burstMinSec": 0.3, "burstMergeSec": 1, "silenceDb": -55, "silenceMinSec": 2.5, "holdSec": 20 }, "check": { "firstBeatBySec": 30, "overlapSec": 1, "endSlackSec": 0.5 }, "why": { "hints": "provisional, set by eye on a few videos (2026-12-13): a burst is a 100 ms level this many dB over the rolling median of the surrounding window; hints point a reader at moments, they are never beats", "sheetMinutes": "about one overview sheet per this many minutes; half its tiles are evenly spaced, half sit just after the biggest changes" } },
   "hook": {
     "provisional": true,
     "source": "310 outlier videos, 301 channels, 25 searches, 2026-11-07; comments from 15 videos; replay peaks from 25 videos. One rater. Replace with the channel's own data.",

@@ -48,6 +48,7 @@ export const TOOLS = {
   pitch: 'init/pitch.mjs',
   prompt: 'prompt/prompt.mjs',
   qa: 'qa/qa.mjs',
+  rea: 'rea/rea.mjs',
   rec: 'rec/rec.mjs',
   reels: 'reels/reels.mjs',
   replay: 'capture/replay.mjs',
