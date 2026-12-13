@@ -1,6 +1,6 @@
 // yt voice live [--style <id>] [--model <id>] [--effort <e>] [--about "<one line>"] [--replace <id>[,<id>] | live] [--plan]
 // The default way to draft the voice in lines mode (docs/how-to/draft-the-voice.md, "Lines mode: the live method"; lib/live.mjs).
-// Every call goes to the owner's runtime login (lib/model-call.mjs). Writes one version per moment into voice-draft.json, on the
+// Every call follows the order of the scriptWriter step, Codex first and the runtime login second (lib/model-call.mjs). Writes one version per moment into voice-draft.json, on the
 // moment's first beat, with the labels of the beats it covers in `span`; keeps the bank versions already there; never touches a
 // pick. A beat silent on purpose (voice-facts.json "silent", or a beat the draft leaves with no version that no span runs over)
 // ends the moment before it, gets no words and is in no span. Writes <draft>.live.md (the report, with the story questions for the owner) and <draft>.live-talk.txt (the talk, for the
@@ -13,7 +13,8 @@ import { validate } from '../core/lib/validate.mjs'
 import { draftProblems, silentLabels } from './lib/draft.mjs'
 import { LIVE_EFFORT, LIVE_MODEL, MIN_MOMENT_SEC, capFor, liveReport, liveRun, momentList, momentsOf, placeMustSay, planSlots, silentList, silentProblems, talkFile, withLive, wordsFor, wordsPerSec } from './lib/live.mjs'
 import { mustSayOf, silentErrors } from './lib/sheet.mjs'
-import { modelCall } from './lib/model-call.mjs'
+import { AllOutError, LIMIT_EXIT } from '../codex/lib/route.mjs'
+import { modelCall, modelCallStep } from './lib/model-call.mjs'
 import { readStyle, styleFiles } from './lib/styles.mjs'
 import { fmtTimeline } from '../roughcut/lib/timeline.mjs'
 import { localDate } from '../core/lib/local-date.mjs'
@@ -107,10 +108,18 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
   const lexicon = existsSync(files.lexicon) ? read(files.lexicon, 'the lexicon') : null
   const title = read(join(p.root, 'video.json'), 'video.json').title
   const today = localDate()
+  // config models.scriptWriter gives the backends in order (codex, then default); a usage limit moves the run to the next
+  if (call === modelCall) {
+    call = (o) => modelCallStep({ ...o, config: p.config, step: 'scriptWriter', root: p.root }).then((x) => x.text)
+  }
   let r
   try {
     r = await liveRun({ beats, facts, style: s.style, call, today, about: about ?? `"${title}"`, sample, passages, rules, lexicon, picked, silent, model, effort, terms: p.config.voice?.terms ?? [], log: (m) => console.log(m) })
   } catch (e) {
+    if (e instanceof AllOutError) {
+      console.error(`yt voice live: ${e.message}`)
+      process.exit(LIMIT_EXIT)
+    }
     return fail(e.message)
   }
   const { draft: out, put } = withLive(draft, r, slots, { clear })

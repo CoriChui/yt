@@ -191,7 +191,7 @@ function folder({ silent = [{ beat: 'c', source: 'D34' }], mustSay = null, draft
   fs.mkdirSync(fake)
   const put = (f, x) => fs.writeFileSync(path.join(root, f), typeof x === 'string' ? x : JSON.stringify(x))
   const labels = Object.keys(FACTS)
-  put('video.json', { slug: 'v', title: 'Rex vs Max', pitch: { id: 'p1' }, paths: { outputBase: path.join(dir, 'Movies') }, voice: { mode: 'lines', style: 'building-games' } })
+  put('video.json', { slug: 'v', title: 'Rex vs Max', pitch: { id: 'p1' }, paths: { outputBase: path.join(dir, 'Movies') }, voice: { mode: 'lines', style: 'building-games' }, models: { scriptWriter: 'default', factcheck: 'default' } })
   put('cut.json', { name: 'T', fps: 60, width: 1920, height: 1080, beats: labels.map((label) => ({ scene: 'S01', label, note: `${label} is on screen`, placeholder: 5 })) })
   put('voice-facts.json', { ...Object.fromEntries(labels.filter((l) => FACTS[l].length).map((l) => [l, FACTS[l].map((text, i) => ({ id: `${l}${i + 1}`, text, source: 'log' }))])), ...(silent ? { silent } : {}), ...(mustSay ? { mustSay } : {}) })
   if (draft) put('voice-draft.json', draft)

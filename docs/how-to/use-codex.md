@@ -1,10 +1,10 @@
 # Use Codex for judges, cold reads and code tasks
 
-Codex runs on the owner's ChatGPT plan. The lead session drives it through `yt codex`, never by hand. It takes the judges and cold reads (option judge, spoken judge, critic, beat checker, age panel), bulk reading like fact checks, and foundation code tasks. The lead, the editor, the motion designer, the script writer, QA and builds stay on the default backend.
+Codex runs on the owner's ChatGPT plan. The lead session drives it through `yt codex`, never by hand. Codex is the first choice for every model step: the judges and cold reads (option judge, spoken judge, critic, beat checker, age panel), bulk reading like fact checks, the script writer's drafting, and foundation code tasks. The default backend is the fallback. The lead, the editor, the motion designer, QA and builds stay on the default backend, since they need tools.
 
 ## Send a step to Codex
 
-Add `models` to `video.json` (or to a channel's config). A step not named stays on the default backend, so nothing changes until you set one.
+With no `models` block, every step runs Codex first and the default backend second. Add `models` to `video.json` (or to a channel's config) to change one step. `"default"` alone keeps a step off Codex.
 
 ```json
 {
@@ -15,16 +15,16 @@ Add `models` to `video.json` (or to a channel's config). A step not named stays 
 
 - A step's value is `default`, `codex`, `codex:<model id>` to pin one model, or a list of them in the order to try.
 - `codex.model` null means Codex's own default model. The model that really answered goes in the output file's model field.
-- Steps: `judge`, `spokenJudge`, `critic`, `beatChecker`, `agePanel`, `factcheck`.
+- Steps: `judge`, `spokenJudge`, `critic`, `beatChecker`, `agePanel`, `factcheck`, `scriptWriter` (`script-writer` works as a name too).
 
-`yt voice factcheck` follows the order on its own. The judge, critic and spoken judge run `yt codex route <step>` and follow the Codex part of their own agent file (`agents/judge.md`, `agents/critic.md`, `agents/spoken-judge.md`). The files they write stay the same.
+`yt voice factcheck` follows the order on its own. `yt voice live` follows `scriptWriter` the same way. The judge, critic and spoken judge run `yt codex route <step>` and follow the Codex part of their own agent file (`agents/judge.md`, `agents/critic.md`, `agents/spoken-judge.md`). The files they write stay the same.
 
 ## Switch between Codex and the default backend
 
 When a backend hits its usage limit, the step goes on with the next one in its order and prints one line, like `codex hit its limit, judge continues on default`. Any other error stops the step as before. When every backend in the order is out, the step exits 3 and names the reset time when it is known.
 
 - `yt models` shows each step's order, the backend it used last in this video, and any backend that is out until its reset time.
-- `yt models use codex` puts Codex first and the default second for every step. `yt models use default` is the other way round. `yt models use auto` puts Codex first for the judge-type steps (judge, spoken judge, critic, beat checker, age panel) and the default first for the fact check. It writes the `models` block in `video.json`.
+- `yt models use codex` writes the built-in order (Codex first, default second) into `video.json` for every step. `yt models use default` is the other way round. `yt models use auto` puts Codex first for the judge-type steps (judge, spoken judge, critic, beat checker, age panel) and the default first for the fact check and the script writer. It is no longer the built-in order, only a choice. It writes the `models` block in `video.json`.
 - `yt models use balance` sends each call to the plan that is furthest behind on its week. See `docs/how-to/balance-usage.md`.
 - `yt models out default --until 18:00` marks a backend out by hand, say when the lead session itself hit its limit. Without `--until` it is out for 30 minutes. `yt models back codex` clears the mark.
 - `yt codex route` is the same list. `yt codex route judge` prints the backend the step uses now (`codex` or `default`), skipping one that is out, or exits 3 when all are out.

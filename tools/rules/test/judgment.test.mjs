@@ -114,11 +114,11 @@ test('missing, fresh, stale with the changed ids named, a new option, and an uns
   f.put('packaging/candidates.json', { ...CANDS, titles: [...CANDS.titles, { text: 'Three', angle: 'c', facts: [] }] })
   assert.match(f.status('packaging').problems[0], /not judged: title-3/)
   assert.equal(scoreText(f.status('packaging'), 'title-3'), '[not judged]')
-  f.put('judge/packaging.json', { step: 'packaging', judge: { model: 'm', at: 'x' }, options: [] })
+  f.put('judge/packaging.json', { step: 'packaging', judge: { model: 'm', at: 'x' }, options: [{ id: 'title-1', score: 5, verdict: 'keep', fails: [], notes: [], why: 'w' }] })
   assert.match(f.status('packaging').problems[0], /not stamped/)
   f.put('judge/packaging.json', '{')
   assert.equal(f.status('packaging').state, 'broken')
-  f.put('judge/packaging.json', { step: 'hook', judge: { model: 'm', at: 'x' }, options: [] })
+  f.put('judge/packaging.json', { step: 'hook', judge: { model: 'm', at: 'x' }, options: [{ id: 'x-1', score: 5, verdict: 'keep', fails: [], notes: [], why: 'w' }] })
   assert.match(f.status('packaging').problems[0], /is for the hook step/)
 })
 
