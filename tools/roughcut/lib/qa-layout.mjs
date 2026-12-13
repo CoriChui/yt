@@ -6,6 +6,42 @@
 //   real-footage-count  at most qa.realFootage.max beats play raw recordings of the sources in qa.realFootage.srcs, so the
 //                       video stays designed; qa.realFootage.skipLabels (regular expressions) names beats that do not count
 import { DEFAULT_QA } from './qa-config.mjs';
+import fs from 'node:fs';
+import { fmtTimeline } from './timeline.mjs';
+
+/** Missing or stale measurements are visible, so an old render never silently passes the rule. */
+export function designLayoutFlags(file, { beat, name, start = 0 }) {
+  let report;
+  try {
+    report = JSON.parse(fs.readFileSync(`${file}.layout.json`, 'utf8'));
+    const st = fs.statSync(file);
+    if (report.source?.size !== st.size || report.source?.mtimeMs !== st.mtimeMs) throw new Error('layout measurement is stale');
+    if (report.error) throw new Error(report.error);
+    if (!Array.isArray(report.samples)) throw new Error('no measured boxes');
+  } catch (e) {
+    return [{ beat, rule: 'design-overflow', severity: 'warn', evidence: `${name}: layout not checked (${e.code === 'ENOENT' ? 'no layout measurement' : e.message}); render the shot again, then run yt motion check` }];
+  }
+  return checkDesignOverflow([{ beat, name, start, samples: report.samples }]);
+}
+
+/** Rendered scene layout boxes, in one coordinate system, from the layout measurement sidecar. */
+export function checkDesignOverflow(items) {
+  const flags = [];
+  for (const { beat, name, start = 0, samples } of items) {
+    const seen = new Set();
+    for (const s of samples ?? []) {
+      if (![s.box, s.bounds].every(b => Array.isArray(b) && b.length === 4 && b.every(Number.isFinite))) continue;
+      const [x, y, w, h] = s.box, [bx, by, bw, bh] = s.bounds;
+      const spill = Math.max(bx - x, by - y, x + w - bx - bw, y + h - by - bh);
+      const key = `${s.what}:${s.container}`;
+      if (spill <= 1 || seen.has(key)) continue;
+      seen.add(key);
+      flags.push({ beat, rule: 'design-overflow', severity: 'warn', t: start + s.t,
+        evidence: `${name}: ${s.what} spills past ${s.container} by ${Math.round(spill)} px at ${fmtTimeline(start + s.t)}; fit it inside its box and the frame` });
+    }
+  }
+  return flags;
+}
 
 /** The problems with a row of n cards on a canvas of width W: [string]. scene: { cardWidth, gap }. */
 export function cardRowProblems(n, scene, W, th = DEFAULT_QA.cardRow) {

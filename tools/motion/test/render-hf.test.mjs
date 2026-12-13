@@ -352,7 +352,9 @@ test('a HyperFrames shot renders to <name>.draft.mp4 with its key, parts and pro
   assert.equal(fs.readFileSync(`${mp4}.key`, 'utf8').trim(), keysOf(list).t.draft)
   assert.equal(JSON.parse(fs.readFileSync(`${mp4}.parts.json`, 'utf8')).engine, 'hyperframes')
   assert.equal(JSON.parse(fs.readFileSync(`${mp4}.props.json`, 'utf8')).heading, 'Hello')
-  assert.deepEqual(ls(out), ['t.draft.mp4', 't.draft.mp4.key', 't.draft.mp4.parts.json', 't.draft.mp4.props.json'])
+  // the measured layout boxes QA reads sit beside the render
+  assert.ok(Array.isArray(JSON.parse(fs.readFileSync(`${mp4}.layout.json`, 'utf8')).samples), 'layout boxes measured')
+  assert.deepEqual(ls(out), ['t.draft.mp4', 't.draft.mp4.key', 't.draft.mp4.layout.json', 't.draft.mp4.parts.json', 't.draft.mp4.props.json'])
   const t0 = fs.statSync(mp4).mtimeMs
   const again = run(list)
   assert.equal(again.status, 0, again.stderr)

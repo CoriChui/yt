@@ -8,6 +8,23 @@
 //                the beat, so the viewer sees an empty frame before the cut. Thresholds: qa.emptyEnd (provisional).
 import { DEFAULT_QA } from './qa-config.mjs';
 import { ffmpeg } from './ffpool.mjs';
+import { fmtTimeline } from './timeline.mjs';
+
+/** Timed words, not the audio tail. Motion shots count even when the beat has no graphic type. */
+export function checkDesignedVoice(beats, lines, shotFor, fps) {
+  const flags = [];
+  for (const b of beats) {
+    if (b.type !== 'graphic' && !shotFor.has(b.n)) continue;
+    for (const line of lines) {
+      // A run-on line can start on an earlier beat. Check the designed shot it is still spoken over.
+      if (line.wordsFrom >= b.tlEnd || line.wordsTo <= b.tlStart) continue;
+      if (line.wordsTo - b.tlEnd <= 1 / fps + 1e-6) continue;
+      flags.push({ beat: b.n, rule: 'design-voice-end', severity: 'warn', t: b.end,
+        evidence: `beat ${b.n}: designed shot ends at ${fmtTimeline(b.tlEnd)}, line ends at ${fmtTimeline(line.wordsTo)} (${(line.wordsTo - b.tlEnd).toFixed(2)} s later, line from beat ${line.beat}); hold the design through the last word` });
+    }
+  }
+  return flags;
+}
 
 const luma = (rgb, i) => 0.299 * rgb[i] + 0.587 * rgb[i + 1] + 0.114 * rgb[i + 2];
 const median = (a) => {

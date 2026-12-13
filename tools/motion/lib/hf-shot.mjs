@@ -202,6 +202,16 @@ async function renderHfJob({ t, still, profile, hfDir, publicDir, workers, run, 
     renderProject({ dir: project, out: part, ...frame, seconds, quality: profile.hfQuality ?? 'high', still: still ? t.frame / fps : null, workers, run })
     const bad = renderMismatch(probeRender(part), { ...frame, frames: Math.round(seconds * fps), profile: profile.name }, still)
     if (bad) fail(bad)
+    // Use the same built page and copied assets as the render, before the temp project goes away.
+    let layout
+    if (!still) {
+      const measured = run(process.execPath, [new URL('./layout-measure.mjs', import.meta.url).pathname, project, JSON.stringify({ ...frame, seconds })], { encoding: 'utf8', timeout: 60000, maxBuffer: 8 * 1024 * 1024 })
+      try {
+        if (measured.status !== 0) throw new Error(firstLines(measured.stderr || measured.error?.message))
+        layout = JSON.parse(measured.stdout)
+        if (!Array.isArray(layout.samples)) throw new Error('no measured boxes')
+      } catch (e) { layout = { error: firstLines(e.message) } }
+    }
     const sound = built.sound
     if (sound && !still) {
       if (!media[sound.media]) fail(`scene ${t.comp} asked for the sound of ${sound.media}, which the shot does not carry`)
@@ -211,6 +221,10 @@ async function renderHfJob({ t, still, profile, hfDir, publicDir, workers, run, 
       if (muxSound({ video: part, media: media[sound.media], rate: sound.rate ?? 1, seconds, out: withSound, run })) fs.renameSync(withSound, part)
     }
     fs.renameSync(part, t.file)
+    if (layout) {
+      const { size, mtimeMs } = fs.statSync(t.file)
+      fs.writeFileSync(`${t.file}.layout.json`, JSON.stringify({ ...layout, source: { size, mtimeMs } }))
+    }
   } catch (e) {
     // a scene module that does not load (a syntax error) or a file that cannot be written also names the shot
     fail(`${t.shot.name}: ${e instanceof MotionError ? e.message : firstLines(e?.message ?? e)}`)
