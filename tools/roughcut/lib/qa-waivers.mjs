@@ -34,7 +34,7 @@ export const RULES = [
   // raw ids and highlights that miss their object
   'raw-id-on-screen', 'highlight-off-object',
   // layout
-  'card-row', 'real-footage-count',
+  'card-row', 'real-footage-count', 'design-overflow', 'design-voice-end', 'repeated-picture',
   // designed beats
   'camera-move', 'camera-reversal', 'camera-no-cause', 'camera-budget', 'loss-mark-pile', 'loss-mark-on-building', 'mark-off-sprite', 'caption-overlap', 'edge-text', 'empty-start', 'empty-end',
   // look of designed scenes (provisional)

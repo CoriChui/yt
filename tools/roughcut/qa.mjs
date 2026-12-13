@@ -70,11 +70,11 @@ import { measureStill } from './lib/still.mjs';
 import { checkSound, cuesOnPreview, soundRows } from './lib/qa-sound.mjs';
 import { checkCamera, checkCaptionZone, declaresCamera, fitMove, grayOfFile, linesInCaptionZone } from './lib/qa-camera.mjs';
 import { hasWordSlotPieces } from '../motion/lib/short-style.mjs';
-import { checkEdgeRows, checkEmptyEnd, checkEmptyStart, contentShare, edgeInk, rgbFrame } from './lib/qa-designed.mjs';
-import { checkCardRows, checkRealFootage } from './lib/qa-layout.mjs';
+import { checkDesignedVoice, checkEdgeRows, checkEmptyEnd, checkEmptyStart, contentShare, edgeInk, rgbFrame } from './lib/qa-designed.mjs';
+import { checkCardRows, checkRealFootage, designLayoutFlags } from './lib/qa-layout.mjs';
 import { checkOverlay, sampleOverlay } from './lib/qa-overlay.mjs';
 import { checkHeadingOverlap } from './lib/qa-heading.mjs';
-import { checkReplay } from './lib/qa-replay.mjs';
+import { checkReplay, checkRepeatedPictures } from './lib/qa-replay.mjs';
 import { checkSameMoment } from './lib/qa-same-moment.mjs';
 import { checkSpeedNotes } from './lib/qa-speed.mjs';
 import { checkFlash, colourMeans } from './lib/qa-flash.mjs';
@@ -260,7 +260,7 @@ export function bandOnScreen(samples, t, { th, frame } = {}) {
 }
 
 /** Rules whose flags belong to the cut as a whole; a --changed run works them out again instead of carrying them over. */
-const GLOBAL_RULES = new Set(['artifact-silent', 'raw-id-on-screen', 'highlight-off-object', 'camera-reversal', 'camera-no-cause', 'camera-budget', 'loss-mark-pile', 'loss-mark-on-building', 'video-rule', 'stale-preview', 'voice-cut', 'voice-overlap', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'unexplained-code', 'one-stagger', 'illustration-label', 'replayed-footage', 'same-moment-zoom', 'chapter-ahead', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'draft-speech-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
+const GLOBAL_RULES = new Set(['artifact-silent', 'design-voice-end', 'design-overflow', 'raw-id-on-screen', 'highlight-off-object', 'camera-reversal', 'camera-no-cause', 'camera-budget', 'loss-mark-pile', 'loss-mark-on-building', 'video-rule', 'stale-preview', 'voice-cut', 'voice-overlap', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'unexplained-code', 'one-stagger', 'illustration-label', 'replayed-footage', 'same-moment-zoom', 'chapter-ahead', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'draft-speech-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
 
 /**
  * The key of what a beat shows: the render's key, or for raw footage the clip, its cut and the recording
@@ -600,6 +600,7 @@ function voiceCutChecks(I, flag, byN) {
   const fps = I.cut.fps;
   // two lines over each other, or with no air between them (20261123-223536-7fdb)
   const onTimeline = plan.pieces.map((p) => ({ beat: p.beat, start: p.startFrame / fps, end: (p.startFrame + p.durFrames) / fps, wordsFrom: p.toTimeline(p.from), wordsTo: p.toTimeline(p.to) }));
+  for (const f of checkDesignedVoice(I.beats, onTimeline, I.shotFor, fps)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   const runs = voiceRuns(I.raw.beats);
   const minGapSec = I.config.audio?.joinGapSec ?? JOIN_GAP_SEC;
   for (const x of voiceSpacing(onTimeline, { minGapSec, joined: (a, b) => runs.continues[b - 1] === a - 1, frameSec: 1.5 / fps })) {
@@ -656,6 +657,14 @@ function cutChecks(I, flag, byN) {
   });
   for (const f of [...checkCardRows(shotItems, I.frame.width, I.th.cardRow), ...checkRealFootage(beats, I.th.realFootage)]) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   for (const f of checkHeadingOverlap(shotItems)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+  for (const b of beats) {
+    if (b.type !== 'graphic' && !I.shotFor.has(b.n)) continue;
+    const file = I.picks.get(b.n)?.file ?? cut.media[b.src];
+    if (!file || !fs.existsSync(file)) continue;
+    for (const f of designLayoutFlags(file, { beat: b.n, name: I.shotFor.get(b.n)?.name ?? b.label, start: b.start })) {
+      flag(b, f.rule, f.severity, f.evidence, f.t ?? b.start);
+    }
+  }
   overlayChecks(I, flag);
   // the video's own rules (rules/video-rules.json, yt rules add-video): the owner's complaints as checks
   for (const f of videoRuleFlags(I)) flag(byN.get(f.beat) ?? beats[0], f.rule, f.severity, f.evidence);
@@ -804,6 +813,18 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
     const frameFiles = gray.files;
     out.frameFiles = frameFiles;
     const small = { w: gray.w, h: gray.h, frames: frameFiles.map((_, i) => xt.grayAt(gray, i / P.qaFps)) };
+    // Read the first and last second at 10 Hz, including the frames that the OCR cut margins skip.
+    const joins = beats.map(b => {
+      const ts = new Set();
+      for (const from of [b.start, Math.max(b.start, b.end - 1)]) {
+        for (let t = Math.ceil(from * gray.fps) / gray.fps; t < Math.min(from + 1, b.end); t += 0.1) ts.add(t);
+      }
+      return { ...b, frames: [...ts].sort((a, b) => a - b).map(t => ({ t, gray: xt.grayAt(gray, t) })) };
+    });
+    for (const f of checkRepeatedPictures(joins, gray.w, gray.h, P)) {
+      const index = beats.findIndex(b => b.n === f.beat);
+      if (I.sel(beats[index]) || I.sel(beats[index - 1])) flag(beats[index], f.rule, f.severity, f.evidence, f.t);
+    }
     const { freeze, black } = gray;
     // the mean colour of every frame, for the whole-frame flash rule (a few bytes a frame; a read that fails only drops that rule)
     let colours = null;
@@ -1323,6 +1344,7 @@ export function report(I, { flags, meta, pixels }) {
       let carried = 0;
       for (const f of [...prev.flags, ...prev.waived]) {
         if (I.only.has(f.beat) || GLOBAL_RULES.has(f.rule) || labelOf.get(f.beat) !== f.label) continue;
+        if (f.rule === 'repeated-picture' && (I.only.has(f.beat - 1) || I.beats[f.beat - 1]?.refrain)) continue;
         const { why, at, timeline, ...rest } = f;
         flags.push(rest);
         carried++;

@@ -21,6 +21,7 @@ import { DEFAULT_QA } from '../roughcut/lib/qa-config.mjs'
 import { checkCameraMoves } from '../roughcut/lib/qa-camera-moves.mjs'
 import { checkMarksFootage } from '../roughcut/lib/qa-marks-footage.mjs'
 import { checkLossMarks } from '../roughcut/lib/qa-loss-marks.mjs'
+import { designLayoutFlags } from '../roughcut/lib/qa-layout.mjs'
 
 export { shownTexts }
 
@@ -68,6 +69,10 @@ export async function main(args) {
       if (!fs.existsSync(file)) {
         console.log(`  ${shot.name}: no render`)
         continue
+      }
+      for (const f of designLayoutFlags(file, { beat: shot.beat ?? shot.name, name: shot.name })) {
+        bad++
+        console.log(`  ${shot.name}: ${f.rule}: ${f.evidence}`)
       }
       const props = { ...(list.defaults?.[shot.composition ?? 'Card'] ?? {}), ...shot.props }
       const texts = shownTexts(props)

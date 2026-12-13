@@ -9,6 +9,7 @@
     "hyperframes": "0.9.40",
     "n8ao": "2.0.2",
     "postprocessing": "6.39.6",
+    "puppeteer-core": "25.17.0",
     "three": "0.186.0"
   }
 }
