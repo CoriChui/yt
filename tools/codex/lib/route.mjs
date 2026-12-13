@@ -24,10 +24,11 @@ export const STEPS = {
   beatChecker: 'the beat checker (agents/beat-checker.md)',
   agePanel: 'the age panel (agents/age-panel.md)',
   factcheck: 'yt voice factcheck',
+  pictureFacts: 'yt voice facts picture',
 }
 
 /** The judge-type steps: auto sends them to Codex first. */
-export const JUDGE_STEPS = ['judge', 'spokenJudge', 'critic', 'beatChecker', 'agePanel']
+export const JUDGE_STEPS = ['judge', 'spokenJudge', 'critic', 'beatChecker', 'agePanel', 'pictureFacts']
 
 /** A usage limit from one backend. resetAt: an ISO time, or null when the refusal gave none. */
 export class LimitError extends Error {
@@ -66,10 +67,10 @@ export function specOf(config, v) {
   return { backend: 'codex', model: pinned ?? config?.codex?.model ?? null, effort: config?.codex?.effort ?? null }
 }
 
-/** The order of one step as specs. Missing means ["default"], so nothing changes until a step is set. */
+/** The order of one step as specs. Missing means default, except the picture describer which tries Codex first. */
 export function orderFor(config, step, { now = new Date(), file = statePath(), usage = null } = {}) {
   const v = config?.models?.[step]
-  const list = Array.isArray(v) ? v : typeof v === 'string' ? [v] : []
+  const list = Array.isArray(v) ? v : typeof v === 'string' ? [v] : step === 'pictureFacts' ? ['codex', 'default'] : []
   const specs = list.flatMap((x) => (x === 'balance' ? balanceSpecs(config, step, { now, file, usage }) : [specOf(config, x)]))
   const seen = new Set()
   const out = specs.filter((s) => !seen.has(s.backend) && seen.add(s.backend))

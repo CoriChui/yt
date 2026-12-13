@@ -65,7 +65,7 @@ export async function runFactcheck(args, { fail, project, call = modelCall }) {
   try {
     const keep = new Map()
     for (const m of mustSayOf(facts)) keep.set(m.beat, [...(keep.get(m.beat) ?? []), m])
-    r = await factcheck({ draft, facts: beatFacts(facts), fix, call, today, model, keep, terms: p.config.voice?.terms ?? [], onFix: (d) => writeFileSync(file, `${JSON.stringify(d, null, 2)}\n`) })
+    r = await factcheck({ draft, facts: beatFacts(facts), fix, call, today, model, keep, root: p.root, terms: p.config.voice?.terms ?? [], onFix: (d) => writeFileSync(file, `${JSON.stringify(d, null, 2)}\n`) })
   } catch (e) {
     if (e instanceof AllOutError) {
       console.error(`yt voice factcheck: ${e.message}`)

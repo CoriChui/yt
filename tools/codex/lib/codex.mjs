@@ -59,7 +59,7 @@ export const pickModel = (model, env = process.env) => model || env.YT_CODEX_MOD
 export const pickEffort = (effort, env = process.env) => effort || env.YT_CODEX_EFFORT || DEFAULT_EFFORT
 
 /** The arguments of one locked-down ask. `instructions` is the file that replaces Codex's own instructions. */
-export function askArgs({ dir, instructions, model, effort, schemaFile }) {
+export function askArgs({ dir, instructions, model, effort, schemaFile, images = [] }) {
   const a = ['exec', '--json', '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules', '-s', 'read-only', '-C', dir,
     '-c', `model_instructions_file=${instructions}`,
     '-c', 'include_permissions_instructions=false', '-c', 'include_apps_instructions=false',
@@ -70,6 +70,7 @@ export function askArgs({ dir, instructions, model, effort, schemaFile }) {
   a.push('-c', `model_reasoning_effort=${pickEffort(effort)}`)
   a.push('-m', pickModel(model))
   if (schemaFile) a.push('--output-schema', schemaFile)
+  for (const file of images) a.push('--image', file)
   for (const f of OFF_FEATURES) a.push('--disable', f)
   return a
 }
@@ -165,7 +166,7 @@ export function runCodex({ args, user, cwd, tools = false, bin = codexBin(), tim
  * --output-schema when it is strict-safe, and into the prompt always. Resolves { text, model, threadId, usage, rateLimits }.
  * model: the one Codex served, else the one asked for, else "codex".
  */
-export async function codexAsk({ system, user, model = null, effort = null, schema = null, bin, timeoutMs, env }) {
+export async function codexAsk({ system, user, model = null, effort = null, schema = null, images = [], bin, timeoutMs, env }) {
   const dir = mkdtempSync(join(tmpdir(), 'yt-codex-'))
   const instructions = join(dir, 'instructions.md')
   writeFileSync(instructions, system)
@@ -174,7 +175,7 @@ export async function codexAsk({ system, user, model = null, effort = null, sche
     schemaFile = join(dir, 'schema.json')
     writeFileSync(schemaFile, JSON.stringify(schema))
   }
-  const r = await runCodex({ args: askArgs({ dir, instructions, model, effort, schemaFile }), user, cwd: dir, bin, timeoutMs, env })
+  const r = await runCodex({ args: askArgs({ dir, instructions, model, effort, schemaFile, images }), user, cwd: dir, bin, timeoutMs, env })
   return { ...r, model: r.model ?? model ?? 'codex' }
 }
 

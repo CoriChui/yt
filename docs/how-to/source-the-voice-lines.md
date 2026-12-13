@@ -1,5 +1,7 @@
 # Source the voice lines
 
+Before drafting, put what the picture shows in `voice-facts.json` with `yt voice facts picture`. This is the writer's evidence file. It is separate from `voice-claims.json`, which checks claims in the finished cut. See [Add picture facts](picture-facts.md).
+
 Every fact in a voice line should point at where it came from, once. Then no one checks it by hand each round. The facts go in `voice-claims.json` in the video folder. `yt voice claims` and the `honesty` step of `yt build` check them. The format is in [voice-claims.md](../reference/voice-claims.md).
 
 ## Write a claim

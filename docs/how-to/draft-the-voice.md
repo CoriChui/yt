@@ -110,11 +110,15 @@ Lines written one beat at a time from phrase templates read as written text howe
 
 ## The fact check
 
+A footage beat can supply facts from its picture. Run `yt voice facts picture` before drafting, or `yt voice facts picture --beats 3,5` for selected beat numbers. It saves start, middle and end frames, a frame sheet and `kind: "picture"` facts under each beat's exact label in `voice-facts.json`. The live writer gets those descriptions alongside the log facts. See [Add picture facts](picture-facts.md).
+
+Every check of a piece with picture facts inspects its frames again, including a live line over several beats and checks after a fix. A missing frame stops the check. Descriptions alone cannot prove a claim, and three samples do not prove events between them.
+
 A script can't tell whether a line is true. `yt voice factcheck [voice-draft.json] [--fix]` holds every version of every beat against that beat's facts in `voice-facts.json`. `yt voice live` runs the same check on its own lines.
 
 - One model call lists the claims the facts don't support: an event, a number, a name, an order, a cause, a comparison, anything about the narrator. A reaction or an opinion about what is on screen is fine. A guess about why an AI did something is fine only when it is said as a guess. A fact of `kind: owner` backs what the narrator says about themselves.
 - The number lint, um and uh, `name-repeat`, `edit-talk`, `game-code` and the video's `voice.terms` (see "What lint looks for") run in the same pass. `--fix` fixes them like the model's problems.
-- The call is the runtime's headless mode (`-p`) on the owner's runtime login, with no tools and no settings (`tools/voice/lib/model-call.mjs`). No API key. `--model <id>` changes the model.
+- The call follows `models.factcheck` (`tools/voice/lib/model-call.mjs`). Codex receives image attachments. The default backend uses its image reader in a temporary folder for frame evidence; text-only checks have no tools. No API key. `--model <id>` changes the default backend's model.
 - It writes `voice-draft.factcheck.md` next to the draft and prints a short summary. It exits 0 whatever is left: it is a warning, not a gate.
 - With `--fix`, each flagged version the owner hasn't picked is rewritten by one more call: the same loose style and about the same length, saying only what the facts support or cutting it, big numbers rounded with "about" or "like" or dropped, no new claims. The old text goes into that version's `note` ("Fact check <date>: was ..."), and the draft is checked again, at most 3 rounds.
 - It never touches a picked line, any version of a beat with a pick, or a version that is the owner's own draft. Problems on those are in the report for the lead to tell the owner.

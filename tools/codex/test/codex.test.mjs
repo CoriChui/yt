@@ -257,14 +257,26 @@ test('modelCall with the codex backend goes to Codex; modelCallFull names the se
   Object.assign(process.env, { YT_CODEX_BIN: FAKE, FAKE_DIR: b.fake, CODEX_HOME: b.home, YT_MODELS_STATE: b.env.YT_MODELS_STATE })
   try {
     assert.equal(await modelCall({ backend: 'codex', system: 's', user: 'u', model: 'ignored' }), 'from codex')
-    const r = await modelCallFull({ backend: 'codex', codexModel: 'gpt-pin', system: 's', user: 'u', model: 'ignored' })
+    b.put('frame.jpg', 'image bytes')
+    const image = path.join(b.cwd, 'frame.jpg')
+    const r = await modelCallFull({ backend: 'codex', codexModel: 'gpt-pin', system: 's', user: 'u', model: 'ignored', images: [image] })
     assert.equal(r.model, 'gpt-fake-1')
     const c = b.calls()[1]
     assert.equal(c.args[c.args.indexOf('-m') + 1], 'gpt-pin')
+    assert.equal(c.args[c.args.indexOf('--image') + 1], image)
   } finally {
     for (const k of ['YT_CODEX_BIN', 'FAKE_DIR', 'CODEX_HOME', 'YT_MODELS_STATE']) if (saved[k] === undefined) delete process.env[k]
     else process.env[k] = saved[k]
   }
+})
+
+test('pictureFacts routes Codex first without config, honors overrides and auto mode, and is listed by route', () => {
+  assert.deepEqual(orderFor({}, 'pictureFacts').map((s) => s.backend), ['codex', 'default'])
+  assert.deepEqual(orderFor({ models: { pictureFacts: 'default' } }, 'pictureFacts').map((s) => s.backend), ['default'])
+  assert.deepEqual(orderForMode('auto').pictureFacts, ['codex', 'default'])
+  const b = box({})
+  assert.equal(b.run(['route', 'pictureFacts']).out.trim(), 'codex')
+  assert.match(b.run(['route']).out, /pictureFacts: codex > default/)
 })
 
 test('yt voice factcheck with models.factcheck codex: the check goes to Codex and the report names its model', () => {
