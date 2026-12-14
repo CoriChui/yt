@@ -507,3 +507,26 @@ test('yt audio sfx check and moments on a Short read the Short\'s own plan folde
   const j = JSON.parse(spawnSync('node', [AUDIO, 'sfx', 'moments', 'shorts/s1/cut.json', '--json'], { cwd: s.dir, encoding: 'utf8' }).stdout);
   assert.equal(j.proposed, 1);
 });
+
+test('picks survive a retime: a cue keeps its beat and offset, and apply works without the studio', () => {
+  const s = setup();
+  // the studio saw beats at 0 and 10; a cue sits 2 s into beat 2 and one 3 s into beat 1
+  const picks = s.picks([{ at: 3, file: 'tick.wav', gain: -6, pitch: 0 }, { at: 12, id: 'c3', gain: -6, pitch: 0 }, { at: 7.5, file: 'tick.wav', gain: -9, pitch: 0, base: 0 }], { version: 2, beatStarts: [0, 10], updated: '2026-11-13T00:00:00Z' });
+  // a retime made beat 1 five seconds longer, and moved the cut's own cue the same way (it sits in beat 1, so it stays)
+  const raw = { ...s.raw, beats: [{ scene: 'S1', label: 'A', placeholder: 15 }, { scene: 'S2', label: 'B', placeholder: 20 }] };
+  fs.writeFileSync(s.cutFile, `${JSON.stringify(raw, null, 2)}\n`);
+  const r = applyPicks({ config: s.config, root: s.dir, cutFile: s.cutFile, raw, picks, index: s.index, write: true, now: new Date(2026, 10, 13) });
+  assert.deepEqual(r.lines, ['0:03.0 added: tick.wav', '0:17.0 added: kenney-pack-click3.wav']);
+  const after = JSON.parse(fs.readFileSync(s.cutFile, 'utf8')).sfx;
+  assert.deepEqual(after.map((c) => c.at), ['0:03', '0:17', '0:07.5']);
+});
+
+test('picks after a retime are refused when a beat is gone, or the picks do not record the beats', () => {
+  const s = setup();
+  const raw = { ...s.raw, beats: [{ scene: 'S1', label: 'A', placeholder: 15 }] };
+  fs.writeFileSync(s.cutFile, `${JSON.stringify(raw, null, 2)}\n`);
+  const p = s.picks([{ at: 12, id: 'c3', gain: -6, pitch: 0 }], { version: 2, beatStarts: [0, 10] });
+  assert.throws(() => applyPicks({ config: s.config, root: s.dir, cutFile: s.cutFile, raw, picks: p, index: s.index }), /beat is gone or new/);
+  const q = s.picks([{ at: 12, id: 'c3', gain: -6, pitch: 0 }], { version: 2 });
+  assert.throws(() => applyPicks({ config: s.config, root: s.dir, cutFile: s.cutFile, raw, picks: q, index: s.index }), /do not record where the beats were/);
+});

@@ -21,7 +21,7 @@ import { cutStampOf } from '../../roughcut/lib/stamp.mjs';
 import { fmtTimeline, timelineStarts } from '../../roughcut/lib/timeline.mjs';
 import { loadMusicIndex, musicLibrary, musicSourceLine, musicSources } from './music-library.mjs';
 import { recordAnchors } from './music-follow.mjs';
-import { addSourceLines, localDate } from './sfx-picks.mjs';
+import { addSourceLines, localDate, retimedSince } from './sfx-picks.mjs';
 
 export const MUSIC_PICKS_VERSION = 1;
 export const musicPicksPath = (config) => path.join(config.paths.output, 'audio', 'music-picks.json');
@@ -46,7 +46,7 @@ export function writeMusicPicks(config, picks) {
 }
 
 /** The picks as the studio starts them: every cut cue as it is, with its media key and its index. */
-export function seedMusicPicks(raw, { cut, stamp, now = new Date() }) {
+export function seedMusicPicks(raw, { cut, stamp, now = new Date(), beatCount }) {
   const base = raw.music ?? [];
   const baseMedia = {};
   for (const c of base) if (c && typeof c.src === 'string' && raw.media && c.src in raw.media) baseMedia[c.src] = raw.media[c.src];
@@ -54,6 +54,8 @@ export function seedMusicPicks(raw, { cut, stamp, now = new Date() }) {
     version: MUSIC_PICKS_VERSION,
     cut,
     stamp,
+    // music cues sit over beats by number, so they follow a retime: apply only needs the beat count to be the same
+    ...(Number.isInteger(beatCount) ? { beatCount } : {}),
     base,
     baseMedia,
     proposed: base.map((c, i) => ({ ...c, src: c.src, base: i })),
@@ -180,12 +182,6 @@ export function applyMusicPicks({ config, root, cutFile, raw, picks, index = loa
   // Every cue the picks did see must still be there unchanged.
   const extras = unseenCues(picks.base ?? [], raw.music ?? []);
   const seenRaw = extras.length ? { ...raw, music: (raw.music ?? []).filter((c) => !extras.includes(c)) } : raw;
-  if (cutStampOf({ raw: seenRaw, file: cutFile, root }) !== picks.stamp) throw new Error('the cut changed since the studio opened; open the studio again');
-  if (!isDeepStrictEqual(picks.base ?? [], seenRaw.music ?? [])) throw new Error('the music cues in cut.json changed since the studio opened; open the studio again');
-  for (const [k, v] of Object.entries(picks.baseMedia ?? {})) {
-    if (raw.media?.[k] !== v) throw new Error(`media "${k}" in cut.json changed since the studio opened; open the studio again`);
-  }
-  if (!Array.isArray(picks.proposed)) throw new Error('the picks file has no list of proposed music cues');
   let cut;
   try {
     // the current music is not checked here, so apply can repair a broken list; the proposed list is checked below
@@ -193,6 +189,20 @@ export function applyMusicPicks({ config, root, cutFile, raw, picks, index = loa
   } catch (e) {
     throw new Error(`cut.json does not pass its own checks: ${e.message}`);
   }
+  if (cutStampOf({ raw: seenRaw, file: cutFile, root }) !== picks.stamp) {
+    // a retime moves the beats, not the music cues: they name beats by number, so the picks still land on the same beats
+    // while the beat count is the one the studio saw (picks from before beatCount: only after a retime --write)
+    const known = Number.isInteger(picks.beatCount);
+    const same = known ? picks.beatCount === cut.beats.length : retimedSince(config, picks.updated);
+    if (!same) throw new Error(known ? 'beats were added or removed since the studio opened; open the studio again' : 'the cut changed since the studio opened; open the studio again');
+    const gone = (picks.proposed ?? []).find((p) => [p?.from, p?.to].some((n) => Number.isInteger(n) && n >= cut.beats.length));
+    if (gone) throw new Error(`a music cue names beat ${Math.max(gone.from ?? 0, gone.to ?? 0) + 1}, which is gone from the cut; open the studio again`);
+  }
+  if (!isDeepStrictEqual(picks.base ?? [], seenRaw.music ?? [])) throw new Error('the music cues in cut.json changed since the studio opened; open the studio again');
+  for (const [k, v] of Object.entries(picks.baseMedia ?? {})) {
+    if (raw.media?.[k] !== v) throw new Error(`media "${k}" in cut.json changed since the studio opened; open the studio again`);
+  }
+  if (!Array.isArray(picks.proposed)) throw new Error('the picks file has no list of proposed music cues');
   const starts = timelineStarts(cut);
   const library = musicLibrary(config);
   const entries = new Map((index?.entries ?? []).map((e) => [e.id, e]));

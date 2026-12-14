@@ -153,7 +153,7 @@ function musicWasApplied(picks, raw, readyOf, cutAbs) {
  * still point where they did. Otherwise seeded fresh from the cut. Old picks that still hold changes not applied, or that
  * cannot be read, are first moved to a music-picks.old-<time>.json file, with one line, as the sound picks are.
  */
-function openMusicPicks({ config, cutAbs, stamp, raw, readyOf, log, now = new Date() }) {
+function openMusicPicks({ config, cutAbs, stamp, raw, readyOf, log, now = new Date(), beatCount }) {
   const file = musicPicksPath(config);
   let had = null;
   let why = null;
@@ -183,7 +183,7 @@ function openMusicPicks({ config, cutAbs, stamp, raw, readyOf, log, now = new Da
     fs.renameSync(file, old);
     log(`yt audio sfx studio: the saved music picks ${why}; moved them to ${old} and started fresh from cut.json`);
   }
-  const picks = seedMusicPicks(raw, { cut: cutAbs, stamp, now });
+  const picks = seedMusicPicks(raw, { cut: cutAbs, stamp, now, beatCount });
   writeMusicPicks(config, picks);
   return picks;
 }
@@ -570,7 +570,7 @@ export async function startStudio(ctx, opts = {}) {
     log(`yt audio sfx studio: ${e.message}; the music does not duck in the studio until then`);
   }
   const spots = readProposal(config, beats.length, mentries, log);
-  let musicPicks = openMusicPicks({ config: musicConfig, cutAbs, stamp, raw, readyOf, log });
+  let musicPicks = openMusicPicks({ config: musicConfig, cutAbs, stamp, raw, readyOf, log, beatCount: cut.beats.length });
   // the cut's own cues read with their "continue" places resolved (the cut above is read without its music, which may be broken)
   const baseRead = (() => {
     try {
