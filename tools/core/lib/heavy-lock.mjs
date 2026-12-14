@@ -8,7 +8,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { lockDir, pidAlive, sleepMs, tryTake } from './render-lock.mjs'
+import { lockDir, renderSlots, pidAlive, sleepMs, tryTake } from './render-lock.mjs'
 
 const DEFAULT_MAX = 2
 const POLL_MS = 5000
@@ -27,7 +27,8 @@ export function heavyDir(env = process.env, home = os.homedir()) {
 /** How many heavy jobs may run at once: YT_HEAVY_MAX when it is a positive whole number, else 2. */
 export function maxSlots(env = process.env) {
   const n = Number(env.YT_HEAVY_MAX)
-  return Number.isInteger(n) && n > 0 ? n : DEFAULT_MAX
+  // with more render slots allowed (render-slots file), every render still needs a heavy slot
+  return Number.isInteger(n) && n > 0 ? n : Math.max(DEFAULT_MAX, renderSlots(env))
 }
 
 const inSlot = new Set()
