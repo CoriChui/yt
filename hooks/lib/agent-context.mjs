@@ -8,8 +8,9 @@
 // The editor reads cut.json, so it gets more room (owner, 2026-12-14): handoff at 200k, compaction at 250k (CAPS, capsFor).
 // A main session (no agent_id) is never capped or compacted here: at MAIN_WARN_AT and every MAIN_STEP after it, it is
 // nudged once to offer the owner a handoff and a clear at its next stop (owner, 2026-12-08: "add warning").
-// From MAIN_URGENT_AT the nudge says to start nothing new and hand off now, and the Stop hook (mainStopLine) tells the
-// owner in one line at every stop (owner, 2026-12-14: a session ran to 360k because "at the next stop" never came).
+// Warnings only, never a stop (owner, 2026-12-14: "start now you shouldn't stop just give warnings"): the nudge gives the
+// size and suggests a handoff and a /clear at a natural break, and from MAIN_URGENT_AT the Stop hook (mainStopLine) says
+// the size to the owner in one line at every stop. Nothing tells the session to refuse a task or an agent.
 // It works in any folder, video or not, and never blocks: any error says nothing.
 import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -145,9 +146,7 @@ export function decideMain({ context }, before = {}, dir) {
   const handoff = `write a handoff to ${dir}/<topic>.md (under 60 lines, first line "changed so far: <files or none>", then the task, done, not done, files, next steps)`
   return {
     state,
-    text: context >= MAIN_URGENT_AT
-      ? `yt: this main session is at ${k(context)} context, past the ${k(MAIN_URGENT_AT)} line, and every message re-reads all of it. Start no new agent and no new task. Finish the step you are on, ${handoff}, tell the owner in one line, and ask them to /clear and say "Read <handoff> and continue".`
-      : `yt: this main session is at ${k(context)} context, and every message re-reads all of it. Plan to hand off at the next stop (the task done, or a phase boundary): tell the owner in one line, ${handoff}, and suggest they /clear and say "Read <handoff> and continue". Before ${k(MAIN_URGENT_AT)}, start no agent that needs a long brief.`,
+    text: `yt: this main session is at ${k(context)} context, and every message re-reads all of it. At a natural break (the task done, or a phase boundary) suggest a handoff and a /clear to the owner: ${handoff}, then they /clear and say "Read <handoff> and continue". Keep working until then.`,
   }
 }
 
@@ -158,7 +157,7 @@ export function mainStopLine(input, { home = homedir() } = {}) {
   if (!file || !existsSync(file)) return ''
   const { context } = readAgent(file)
   if (context < MAIN_URGENT_AT) return ''
-  return `yt: this main session is at ${k(context)} context. Handoff to ${mainHandoffDir(input, home)}/<topic>.md, then /clear and say "Read <handoff> and continue".`
+  return `yt: this main session is at ${k(context)} context. A handoff to ${mainHandoffDir(input, home)}/<topic>.md and a /clear at the next natural break would cut the cost: say "Read <handoff> and continue" after it.`
 }
 
 function mainContextNote(input, { home, stateDir }) {

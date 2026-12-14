@@ -134,4 +134,4 @@ A render, encode, capture or test run started from a script goes through `yt job
 
 ## One job per helper, and the main session at 250k
 
-One job per brief, and a helper reads only what the brief names and builds early (owner, 2026-12-14; AGENTS.md). A main session is nudged at 150k and every 50k. From 250k (`MAIN_URGENT_AT`) the nudge says to start no new agent or task and to hand off now, and the Stop hook (`mainStopLine`) tells the owner in one line at every stop.
+One job per brief, and a helper reads only what the brief names and builds early (owner, 2026-12-14; AGENTS.md). A main session is nudged at 150k and every 50k. The nudge only warns: it gives the size and suggests a handoff and a /clear at a natural break, and never tells the session to stop or refuse work (owner, 2026-12-14). From 250k (`MAIN_URGENT_AT`) the Stop hook (`mainStopLine`) says the size to the owner in one line at every stop.
