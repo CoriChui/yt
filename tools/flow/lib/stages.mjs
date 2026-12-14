@@ -320,7 +320,7 @@ const READ = {
     const built = lastBuild(c.output)
     if (rec.cutHash !== c.beats.stamp) return stale('the cut changed since the last build', how)
     if (built && built.ok === false) return missing(`the last build stopped at ${arr(built.steps).filter((s) => s.ok === false).map((s) => s.name).join(', ') || 'a step'}`, how, { evidence: true })
-    if (rec.draft) return missing('the last build was a draft', how, { evidence: true })
+    if (rec.draft) return missing('the last build was a draft (the draft is in Resolve early; the final is still to come)', how, { evidence: true })
     if (timelinePending(rec, readImportReport(rec))) return missing(`"${rec.timelineName}" is built and not in Resolve yet`, 'yt build --resolve', { evidence: true })
     if (!currentExport({ root: c.root, config: c.config, raw: c.beats.raw, file: c.beats.file }).problem) return done('watched and exported', { doneAt: Date.parse(rec.importedAt ?? rec.builtAt ?? '') || null })
     return owner(`the owner watches "${rec.timelineName}" in Resolve and exports it`, 'tell the owner the timeline to open; then yt export check', { evidence: true })
