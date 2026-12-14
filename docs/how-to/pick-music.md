@@ -121,3 +121,7 @@ Epidemic tracks are licensed by the subscription. A video is cleared only when i
 ## What goes in git
 
 Only text. `cut.json` in the video's repo, and the lines `apply --write` adds to `assets/music/SOURCES.md`, which go in the next foundation commit. A music file is never put in a repo.
+
+## Picks and a retime
+
+Saved picks follow a voice re-read (`yt audio retime --write`) without opening the studio again. Music cues sit over beats by number, so the picks still land when the beat count is the one the studio saw. Sound picks keep their beat and their offset into it: apply moves each pick with its beat, using the beat starts the studio saved in `sfx-picks.json`. Apply refuses only when a beat is gone or new, or when a pick file has no record of the old beats (an older file). Then open the studio once.
