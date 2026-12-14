@@ -68,7 +68,7 @@ export function runJudge(args, { fail, project, loadBeats, styleFor }) {
     try {
       if (o.versions) {
         if (!draft) fail('--versions needs a voice draft')
-        for (const l of ['a', 'b', 'c']) {
+        for (const l of [...'abcdefghijklmnopqrstuvwxyz']) {
           const lines = versionLines(draft, beats, l)
           if (lines.length) sources.push({ name: `version ${l}`, lines })
         }

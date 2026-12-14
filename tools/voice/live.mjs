@@ -19,6 +19,8 @@ import { validate } from '../core/lib/validate.mjs'
 import { draftProblems, silentLabels } from './lib/draft.mjs'
 import { LIVE_EFFORT, LIVE_MODEL, MIN_MOMENT_SEC, capFor, liveReport, liveRun, momentList, momentsOf, placeMustSay, planSlots, redoBeats, restyleItems, silentList, silentProblems, talkFile, withLive, wordsFor, wordsPerSec } from './lib/live.mjs'
 import { mustSayOf, silentErrors } from './lib/sheet.mjs'
+import { allVerdicts } from './lib/verdict-run.mjs'
+import { examplesText } from './lib/verdicts.mjs'
 import { archiveFileOf, draftOffStyle, ownerBeat, staleLines, styleRuleOf, withArchived } from './lib/provenance.mjs'
 import { ownerLines } from '../roughcut/lib/voice-source.mjs'
 import { AllOutError, LIMIT_EXIT } from '../codex/lib/route.mjs'
@@ -27,7 +29,7 @@ import { readStyle, styleFiles } from './lib/styles.mjs'
 import { fmtTimeline } from '../roughcut/lib/timeline.mjs'
 import { localDate } from '../core/lib/local-date.mjs'
 
-const USAGE = 'usage: yt voice live [--style <id>] [--model <id>] [--effort <e>] [--about "<one line>"] [--replace <id>[,<id>] | live] [--restyle | --redo [--beats <labels or numbers>]] [--plan]'
+const USAGE = 'usage: yt voice live [--style <id>] [--model <id>] [--effort <e>] [--about "<one line>"] [--replace <id>[,<id>] | live] [--restyle | --redo [--beats <labels or numbers>]] [--monologue] [--plan]'
 
 export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf, sampleOf, passagesFor, call = modelCall }) {
   let model = LIVE_MODEL
@@ -39,6 +41,8 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
   let redo = false
   let restyle = false
   let only = null
+  let monologue = false
+  let takeOf = null
   for (let i = 0; i < args.length; i++) {
     const take = () => args[++i] ?? fail(USAGE)
     if (args[i] === '--model') model = take()
@@ -51,7 +55,12 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
     } else if (args[i] === '--plan') plan = true
     else if (args[i] === '--redo') redo = true
     else if (args[i] === '--restyle') restyle = true
-    else if (args[i] === '--beats') only = take().split(',').map((x) => x.trim()).filter(Boolean)
+    else if (args[i] === '--monologue') monologue = true
+    else if (args[i] === '--take') {
+      const m = /^(\d+)\/(\d+)$/.exec(args[++i] ?? '')
+      if (!m) fail(USAGE)
+      takeOf = { k: Number(m[1]), n: Number(m[2]) }
+    } else if (args[i] === '--beats') only = take().split(',').map((x) => x.trim()).filter(Boolean)
     else fail(USAGE)
   }
   if (redo && restyle) return fail(`--redo and --restyle are two ways to do it: pick one. ${USAGE}`)
@@ -159,7 +168,7 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
   }
   let r
   try {
-    r = await liveRun({ beats, facts, style: s.style, call, today, about: about ?? `"${title}"`, sample, passages, rules, lexicon, picked, silent, model, effort, root: p.root, terms: termsOf(p.config.voice), log: (m) => console.log(m), items: restyle ? items : null })
+    r = await liveRun({ beats, facts, style: s.style, call, today, about: about ?? `"${title}"`, sample, passages, rules, lexicon, picked, silent, model, effort, root: p.root, terms: termsOf(p.config.voice), log: (m) => console.log(m), items: restyle ? items : null, monologue, take: takeOf, extra: examplesText(allVerdicts(p.root, p.config)) })
   } catch (e) {
     if (e instanceof AllOutError) {
       console.error(`yt voice live: ${e.message}`)

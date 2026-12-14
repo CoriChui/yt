@@ -4,7 +4,7 @@
 // Every save reads the file again first, so a draft the writer changed meanwhile is never written over.
 // Lines mode only. It opens no browser: it prints the link. See docs/how-to/draft-the-voice.md.
 import { createReadStream, existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { basename, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 
 import { isRecording } from '../../hooks/lib/context.mjs'
 import { json, notFound, readBody, send, startTokenServer } from '../audio/lib/sfx-server.mjs'
@@ -17,6 +17,7 @@ import { extractFrames, planFrames } from '../storyboard/lib/frames.mjs'
 import { bankFile, loadBank } from './lib/bank.mjs'
 import { draftProblems, lintDraft } from './lib/draft.mjs'
 import { pickCount, pickView, withPick } from './lib/pick.mjs'
+import { pickVerdicts, record } from './lib/verdict-run.mjs'
 import { ruleIn } from './lib/style-gate.mjs'
 
 const page = () => readFileSync(new URL('./lib/pick-page.html', import.meta.url), 'utf8')
@@ -84,7 +85,13 @@ export async function startPick({ config, draftFile, beats, frames = new Map(), 
       if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) return json(res, 415, { error: 'send JSON' })
       const pick = await readBody(req)
       // read, change and write with no await between them: two saves can't cross
-      writeDraft(draftFile, withPick(readDraft(draftFile), pick, beats))
+      const before = readDraft(draftFile)
+      const after = withPick(before, pick, beats)
+      writeDraft(draftFile, after)
+      // an owner pick is a gold line, and the pick it replaced is a plain reject (owner, 2026-12-15)
+      try {
+        for (const v of pickVerdicts(before, after, pick.label)) record(dirname(draftFile), config, v)
+      } catch { /* a verdict that cannot be written never blocks a pick */ }
       return json(res, 200, state())
     }
     return notFound(res)

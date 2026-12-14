@@ -29,3 +29,18 @@ Code: `tools/voice/auto.mjs` (the command), `tools/voice/lib/auto.mjs` (the deci
 ## Cache
 
 `voice-auto.json` holds a hash per beat of its picture span, facts, room, style, the owner's current line and the judges. An unchanged hash with a recorded result is skipped.
+
+## How the writing and the picking work now
+
+Owner, 2026-12-15. These rules apply to `yt voice auto` and `yt voice live`.
+
+- Eight versions per beat. `--versions N` (1 to 26, default 8) runs N scratch takes of `yt voice live --redo`, each told to write its own way in, and merges them. Version ids run `1a` to `1z`.
+- The writer talks a stretch through as one monologue, then it is cut onto the beats. It is on by default; `--no-monologue` turns it off. `yt voice live --monologue` does the same on its own.
+- The facts are the truth, not the wording. The fact check tests meaning and never puts the exact words back.
+- A restyle starts from the line in the cut, not the old draft line.
+- Room is enforced. Every version has a word cap from the beat's seconds, and a line still over the cap is cut at a sentence end.
+- The writer sees the frames of the moment, not only the facts list.
+- A silent beat is skipped with a note and never blocks a run.
+- The panel is 3 Codex judges. The owner's pick is replaced only when another version is better by the margin (1.0) with no judge lower. "Keep my words" and an edited line are never replaced.
+- Verdicts. `yt voice verdict <beat|"line"> like|reject "<owner words>"` stores a gold or reject line (video file and channel file). unclear and untrue are hard rejects: the line never comes back. flat and funny are one vote, worth half a point on the panel mean. A pick on the page is a like, and the pick it replaced is a reject. `yt voice verdict --seed` reads the scratchpad, `--list` shows them. The writer gets them as examples and the judges score against them.
+- Blind check. With `--apply`, a sample of the new lines is mixed with real passages and read by a model that is not told which is which. A line it calls model-written gets one more rewrite and a new panel pass. What it still calls model-written is reported.

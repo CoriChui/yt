@@ -292,7 +292,7 @@ export function lintDraft({ draft, beats, bank, opening, ear = {}, speech, terms
     return text === undefined ? undefined : { id: d.picked, text }
   }
   const warned = new Set()
-  for (const line of [picked, ...['a', 'b', 'c'].map((l) => (d) => d.versions.find((x) => x.id.endsWith(l)))]) {
+  for (const line of [picked, ...[...'abcdefghijklmnopqrstuvwxyz'].map((l) => (d) => d.versions.find((x) => x.id.endsWith(l)))]) {
     const at = []
     const inOrder = draft.beats.map((d) => ({ b: byLabel.get(d.label), v: line(d) })).filter((x) => x.b && x.v).sort((x, y) => x.b.beat - y.b.beat)
     for (const { i, word } of repeatedOpeners(inOrder.map((x) => x.v.text))) {

@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 
 import { saidIn } from './draft.mjs'
 import { ownerBeat } from './provenance.mjs'
-import { withAutoSwap, withNightPick } from './pick.mjs'
+import { withAutoSwap, withNightPick, withPick } from './pick.mjs'
 
 export const AUTO_WORDS = 'I want it to pick lines automatically without me'
 export const AUTO_WORDS_DATE = '2026-12-15'
@@ -65,14 +65,16 @@ const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length
  * `margin` and no judge scored the winner lower than the owner's.
  * Returns { id, mean, min, swap, panel } or { none: true, why }; panel holds every judge's score and reason.
  */
-export function decide(cands, scores, { margin = MARGIN } = {}) {
+export function decide(cands, scores, { margin = MARGIN, votes = () => 0 } = {}) {
   const judges = [...scores.keys()]
   if (!judges.length) return { none: true, why: 'no judge answered' }
   const row = (c) => {
     const per = judges.map((j) => ({ judge: j, ...(scores.get(j)?.get(c.id) ?? { score: null, fails: [], why: 'not scored' }) }))
     const ok = !/\[[^\]]+\]/.test(c.text) && per.every((x) => Number.isFinite(x.score) && !(x.fails ?? []).length)
     const sc = per.map((x) => x.score)
-    return { ...c, per, ok, mean: ok ? mean(sc) : null, min: ok ? Math.min(...sc) : null, len: clean(c.text).length }
+    // the owner's verdicts: a line near a liked one gains half a point, near a flat or funny-less reject loses half a point (owner, 2026-12-15)
+    const v = Math.sign(votes(c.text) || 0) * 0.5
+    return { ...c, per, ok, mean: ok ? mean(sc) + v : null, min: ok ? Math.min(...sc) : null, len: clean(c.text).length }
   }
   const rows = cands.map(row)
   const panel = Object.fromEntries(rows.map((r) => [r.id, { owner: r.owner === true, mean: r.mean, min: r.min, ok: r.ok, judges: r.per.map((x) => ({ judge: x.judge, score: x.score, ...((x.fails ?? []).length ? { fails: x.fails } : {}), why: x.why })) }]))
@@ -109,7 +111,7 @@ export function candidatesOf(d, dropped = new Map()) {
  *   judge(draft, items) -> { scores: Map(judge -> Map("label#id" -> { score, fails, why })), file, models }   items: [{ label, cands }]
  * Returns { draft, rows, cache, timing }.
  */
-export async function autoRun({ draft, beats, only = null, cache = {}, hashes = new Map(), write, lint, judge, writer = null, margin = MARGIN, now = () => new Date().toISOString(), clock = () => Date.now() }) {
+export async function autoRun({ draft, beats, only = null, cache = {}, hashes = new Map(), write, lint, judge, writer = null, margin = MARGIN, votes = () => 0, now = () => new Date().toISOString(), clock = () => Date.now() }) {
   const t0 = clock()
   const timing = {}
   const { need, skip } = targetsOf({ draft, beats, only, cache, hashes })
@@ -133,7 +135,7 @@ export async function autoRun({ draft, beats, only = null, cache = {}, hashes = 
   const scoresOf = (label, cands) => new Map([...scored.scores].map(([j, m]) => [j, new Map(cands.map((c) => [c.id, m.get(`${label}#${c.id}`)]).filter(([, v]) => v))]))
   for (const label of need) {
     const cands = items.find((i) => i.label === label)?.cands ?? []
-    const r = cands.length ? decide(cands, scoresOf(label, cands), { margin }) : { none: true, why: 'no versions written or every version dropped by lint' }
+    const r = cands.length ? decide(cands, scoresOf(label, cands), { margin, votes }) : { none: true, why: 'no versions written or every version dropped by lint' }
     const h = hashes.get(label)
     if (r.none || r.keep) {
       rows.push({ label, picked: null, kept: r.keep ? r.id : undefined, why: r.why })
@@ -182,4 +184,32 @@ export function applyToCut(cut, lines) {
     changed.push(l.label)
   }
   return { cut: out, changed }
+}
+
+/**
+ * The blind check before --apply (owner, 2026-12-15): a sample of the new lines is read next to real talk by a model that does not
+ * know which is which. A line it calls "model" gets one more rewrite (a fresh write, the lint and the panel, no cache). Whatever it
+ * still calls "model" after that is reported, not hidden. blind(lines: [{ label, text }], { all }) -> { model: [label], realRight, realN }
+ * or null when the check could not run. The other callbacks are autoRun's.
+ */
+const lineOf = (d) => (d ? saidIn(d) ?? d.versions.find((v) => v.id === d.night?.picked)?.text : undefined)
+
+export async function blindRound({ draft, beats, rows, blind, write, lint, judge, hashes, margin, votes, writer, now }) {
+  const lines = rows.filter((x) => x.picked).map((x) => ({ label: x.label, text: lineOf(draft.beats.find((d) => d.label === x.label)) })).filter((l) => l.text)
+  if (!lines.length) return { draft, rows, blind: null, rewritten: [], still: [] }
+  const first = await blind(lines, { all: false })
+  if (!first) return { draft, rows, blind: null, rewritten: [], still: [] }
+  const flagged = first.model.filter((l) => l)
+  if (!flagged.length) return { draft, rows, blind: first, rewritten: [], still: [] }
+  let cur = structuredClone(draft)
+  for (const label of flagged) {
+    cur = withPick(cur, { label, picked: null }, beats)
+    cur.beats.find((d) => d.label === label).versions = []
+  }
+  const redo = await autoRun({ draft: cur, beats, only: flagged, cache: {}, hashes, write, lint, judge, writer, margin, votes, now })
+  const redone = new Set(flagged)
+  const next = [...rows.filter((x) => !redone.has(x.label)), ...redo.rows.filter((x) => redone.has(x.label))]
+  const again = redo.rows.filter((x) => x.picked).map((x) => ({ label: x.label, text: lineOf(redo.draft.beats.find((d) => d.label === x.label)) })).filter((l) => l.text)
+  const second = again.length ? await blind(again, { all: true }) : null
+  return { draft: redo.draft, rows: next, cache: redo.cache, blind: first, rewritten: flagged, still: second?.model ?? [] }
 }

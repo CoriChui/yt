@@ -40,6 +40,7 @@
 // yt voice live: the default way to draft the lines in lines mode, one call per moment of the cut, then a rewrite, the fact check
 // and a cold reader (live.mjs, docs/how-to/draft-the-voice.md). yt voice picks: the picked lines as the cut needs them.
 // yt voice auto [...]: yt picks the lines itself with a Codex judge panel (auto.mjs, owner 2026-12-15)
+// yt voice verdict <beat|line> like|reject "<words>" | --seed | --list: the owner's gold and reject lines (lib/verdicts.mjs)
 // yt voice night-pick <beat> <version> --night <folder> --words "<words>": an overnight build's pick for a beat the owner has not
 // picked, under the owner's standing words; the owner's own pick replaces it. picks --night lists those lines too (draft.mjs).
 // yt voice factcheck [voice-draft.json] [--fix]: every version against its beat's facts, with a model call on the owner's runtime
@@ -232,6 +233,7 @@ else if (sub === 'factcheck') await (await import('./draft.mjs')).runFactcheck(r
 else if (sub === 'facts') await (await import('./facts.mjs')).runFacts(rest)
 else if (sub === 'judge') await (await import('./draft.mjs')).runJudge(rest)
 else if (sub === 'pick') await (await import('./draft.mjs')).runPick(rest)
+else if (sub === 'verdict') await (await import('./draft.mjs')).runVerdict(rest)
 else if (sub === 'auto') await (await import('./draft.mjs')).runAuto(rest)
 else if (sub === 'night-pick') (await import('./draft.mjs')).runNightPick(rest)
 else if (sub === 'talk') await (await import('./draft.mjs')).runTalk(rest)

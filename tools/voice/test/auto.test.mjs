@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { autoRun, decide, inputHash, targetsOf } from '../lib/auto.mjs'
+import { autoRun, blindRound, decide, inputHash, targetsOf } from '../lib/auto.mjs'
 import { withUndoAuto } from '../lib/pick.mjs'
 import { validate } from '../../core/lib/validate.mjs'
 
@@ -101,4 +101,40 @@ test('targetsOf: silent and covered beats are skipped', () => {
   const t = targetsOf({ draft: draft(), beats: [beat('a', { silent: 'x' }), beat('d', { covered: true })] })
   assert.deepEqual(t.need, [])
   assert.equal(t.skip.length, 2)
+})
+
+test('decide: owner verdict votes move the mean by half a point', () => {
+  const c = cands(['a', 'Liked line here.'], ['b', 'Other line here.'])
+  const s = panel({ rules: { a: sc(7), b: sc(7.2) }, picture: { a: sc(7), b: sc(7.2) }, spoken: { a: sc(7), b: sc(7.2) } })
+  assert.equal(decide(c, s).id, 'b')
+  assert.equal(decide(c, s, { votes: (t) => (t.startsWith('Liked') ? 1 : 0) }).id, 'a')
+  assert.equal(decide(c, s, { votes: (t) => (t.startsWith('Other') ? -3 : 0) }).id, 'a')
+})
+
+test('blindRound: a line the blind reader calls model gets one more rewrite', async () => {
+  const first = await run()
+  const asked = []
+  let n = 0
+  const blind = async (lines, { all }) => {
+    asked.push({ labels: lines.map((l) => l.label), all })
+    return n++ === 0 ? { model: ['a'], realRight: 3, realN: 4 } : { model: [], realRight: 3, realN: 4 }
+  }
+  let wrote = null
+  const write = async (labels, d) => { wrote = labels; const o = structuredClone(d); for (const l of labels) o.beats.find((x) => x.label === l).versions = [v('1c', 'A fresh take on it.')]; return o }
+  const r = await blindRound({ draft: first.draft, beats, rows: first.rows, blind, write, lint: () => new Map(), judge: judgeOf(() => sc(8)), hashes: new Map(), margin: 1, votes: () => 0, writer: 'w', now: () => 'T' })
+  assert.deepEqual(wrote, ['a'])
+  assert.deepEqual(r.rewritten, ['a'])
+  assert.deepEqual(r.still, [])
+  assert.equal(r.rows.find((x) => x.label === 'a').picked, '1c')
+  assert.equal(r.draft.beats.find((x) => x.label === 'a').night.picked, '1c')
+  assert.equal(asked[1].all, true)
+  assert.deepEqual(validate('voice-draft', r.draft), [])
+})
+
+test('blindRound: nothing flagged, nothing rewritten; a check that cannot run changes nothing', async () => {
+  const first = await run()
+  const same = await blindRound({ draft: first.draft, beats, rows: first.rows, blind: async () => ({ model: [], realRight: 1, realN: 1 }), write: async () => assert.fail('no write'), lint: () => new Map(), judge: judgeOf(() => sc(8)), hashes: new Map(), margin: 1 })
+  assert.deepEqual(same.rewritten, [])
+  const none = await blindRound({ draft: first.draft, beats, rows: first.rows, blind: async () => null, write: async () => assert.fail('no write'), lint: () => new Map(), judge: judgeOf(() => sc(8)), hashes: new Map(), margin: 1 })
+  assert.equal(none.blind, null)
 })
