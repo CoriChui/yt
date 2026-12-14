@@ -32,7 +32,7 @@ import { memeBeatGains } from './lib/meme-levels.mjs'
 import { beatTags, belowVoiceNotes, fileSeconds, musicClips, placeMusic } from './lib/music.mjs'
 import { beatMarkers, importFile, importFileName } from './lib/resolve.mjs'
 import { probePaths } from './lib/probe-music.mjs'
-import { colourCopy } from './lib/colour-copy.mjs'
+import { windowBeats } from './lib/colour-copy.mjs'
 import { renderSpeed, rifeSpeed, wantsRife } from './lib/retime.mjs'
 import { backdropFile, slateArgs, slateFile, slateText } from './lib/slate.mjs'
 import { buildClipDir, contentName, silentCopy } from './lib/stable.mjs'
@@ -291,10 +291,10 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   // generated clips (retimed, slates) are probed too; the FCPXML needs their formats
   for (const key of new Set(cut.beats.filter(b => b.kind === 'clip').map(b => b.src))) probes[key] ??= probe(cut.media[key])
   // raw recordings (yuvj420p, full range, bt470bg) play colour-matched copies in Resolve, so they look like the designed shots (C300)
-  for (const key of new Set(cut.beats.filter(b => b.kind === 'clip').map(b => b.src))) {
-    const copy = colourCopy(cut.media[key], path.join(out, 'colour'))
-    if (copy !== cut.media[key]) { cut = { ...cut, media: { ...cut.media, [key]: copy } }; probes[key] = probe(copy) }
-  }
+  // only the windows the beats use are copied, not the hours of raw footage around them
+  const windowed = windowBeats(cut.beats, cut.media, path.join(out, 'colour'))
+  for (const key of Object.keys(windowed.media)) if (windowed.media[key] !== cut.media[key]) probes[key] = probe(windowed.media[key])
+  cut = { ...cut, media: windowed.media, beats: windowed.beats }
   // a muted beat plays a copy of its clip with no audio stream: nothing exists on the audio track for it
   const media2 = { ...cut.media }
   const beats2 = cut.beats.map(b => {
