@@ -3,7 +3,7 @@
 // A watchable preview of the whole cut, for a phone or for reading the voiceover against: every beat
 // cut from its source (or its focus render with --focus, or its slate from yt cut timeline when it is
 // still a placeholder), sped as the cut says, scaled to one size, joined in order, with the beat's
-// timeline time and label burned in small at the bottom. Not the final render: the timeline in
+// scene and label burned in small at the bottom (its number and timeline time in a subtitle track, so a part never depends on its place). Not the final render: the timeline in
 // Resolve is, and the preview keeps its clock: every part is the beat's whole frames on the timeline (previewSpans),
 // picture and sound cut to the same length, so voice, music and cues land on their picture however many beats
 // come before. Segments are cached in <video output>/preview/parts/, their sound kept as PCM until the end so no
@@ -49,8 +49,25 @@ import { COLOUR_ENC, COLOUR_FILTER, isPreviewColour, probeTags } from './lib/qa-
 
 export { atempo };
 
-/** The label burned into a beat's part: its timeline time, scene and label. */
+/** A beat's line in the preview's subtitle track: its number, timeline time, scene and label. */
 export const previewLabel = (cut, i, starts) => `beat ${i + 1} at ${fmtTimeline(starts[i].start)}  ${[cut.beats[i].scene, cut.beats[i].label].filter(Boolean).join(' ')}`.slice(0, 90);
+
+/**
+ * The label burned into a beat's part: its scene and label only. Its number and time ride in the subtitle track
+ * (previewSubtitles), so a beat that only moved keeps its part and a trim early in the cut re-encodes one part, not every
+ * part after it (docs/explanation/incremental-builds.md). The player's clock is the timeline's.
+ */
+export const burnedLabel = (cut, i) => [cut.beats[i].scene, cut.beats[i].label].filter(Boolean).join(' ').slice(0, 90);
+
+const srtTime = (sec) => {
+  const ms = Math.round(sec * 1000);
+  const p = (n, w = 2) => String(n).padStart(w, '0');
+  return `${p(Math.floor(ms / 3600000))}:${p(Math.floor(ms / 60000) % 60)}:${p(Math.floor(ms / 1000) % 60)},${p(ms % 1000, 3)}`;
+};
+
+/** The subtitle track's text: one cue per beat on the preview's clock, with previewLabel's words. */
+export const previewSubtitles = (cut, spans, starts) =>
+  spans.map((s, i) => `${i + 1}\n${srtTime(s.start)} --> ${srtTime(s.end)}\n${previewLabel(cut, i, starts)}\n`).join('\n');
 
 export { capThreads };
 /** A Short's word-caption overlay (the one the timeline uses, same file and key), or null before yt audio captions made captions.json. */
@@ -185,7 +202,7 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
     const inSec = picture?.inSec ?? read.inSec;
     const { len, frames } = spans[i];
     const samples = Math.round(len * 48000);
-    const label = previewLabel(cut, i, starts);
+    const label = burnedLabel(cut, i);
     const memeGain = memes.gains[i] ?? 0;
     // the beat's overlay (kinetic type), drawn over the picture from atSec into the beat, as on its own track in the timeline
     const over = b.overlay ? { file: cut.media[b.overlay.src], at: b.overlay.atSec } : null;
@@ -234,6 +251,9 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
   if (voiceOverride) fs.writeFileSync(draftSide, JSON.stringify({ draftVoice: true }) + '\n');
   const listTxt = path.join(parts, 'concat.txt');
   fs.writeFileSync(listTxt, files.map((f) => `file '${f.replace(/'/g, "'\\''")}'`).join('\n'));
+  // a Short burns its own word captions and no label, so it carries no label track either
+  const subs = short ? null : path.join(parts, `${path.basename(dest, path.extname(dest))}.labels.srt`);
+  if (subs) fs.writeFileSync(subs, previewSubtitles(cut, spans, starts));
   // the music bed, timed to this preview's beats, and the voice, mixed with the clips' own sound
   // the preview's beat starts: the timeline's, to the preview frame (the same at 30 fps). The music bed is placed by the
   // same whole-frame lengths (lens), and the speech is moved onto these starts, so the duck sits on the preview's clock.
@@ -274,13 +294,14 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
   const bedCut = libraryCues ? cut : { ...cut, sfx: (cut.sfx ?? []).filter((c) => c.meme !== undefined) };
   const cues = sfxBed(bedCut, { config, voicePeak, timelineStarts: starts.map((s) => s.start), previewStarts, totalSec: t, out: path.join(parts, libraryCues ? 'sfx-bed.wav' : 'sfx-bed-nocues.wav') });
   if (bed || cues || shape || voice?.pieces.length) {
-    const joined = path.join(parts, 'joined.mov');
-    run(['-v', 'error', '-f', 'concat', '-safe', '0', '-i', listTxt, '-c', 'copy', '-y', joined]);
+    // one pass: the parts' picture copied straight from the concat list, their sound mixed with the beds and the voice
     run(capThreads(voiceMixArgs({
-      joined, voice: voice?.pieces.length ? voice.file : null, pieces: voice?.pieces ?? [], fps: cut.fps, previewStarts,
+      joined: listTxt, concat: true, subs, voice: voice?.pieces.length ? voice.file : null, pieces: voice?.pieces ?? [], fps: cut.fps, previewStarts,
       timelineStarts: starts.map((s) => s.startFrame), duckDb: config.audio?.duckDb ?? 0, out: dest, bed: bed?.file ?? null, sfx: cues?.file ?? null, clipPoints, shapePoints: shape,
     })));
-  } else run(capThreads(['-v', 'error', '-f', 'concat', '-safe', '0', '-i', listTxt, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-y', dest]));
+  } else run(capThreads(['-v', 'error', '-f', 'concat', '-safe', '0', '-i', listTxt, ...(subs ? ['-i', subs, '-map', '0:v', '-map', '0:a', '-map', '1:s', '-c:s', 'mov_text', '-disposition:s:0', 'default'] : []), '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-y', dest]));
+  // an older preview's joined copy of the whole picture: no longer made, and as big as the preview
+  fs.rmSync(path.join(parts, 'joined.mov'), { force: true });
   // which cut list this was made from, and on which clock; yt cut qa refuses a preview whose stamp is not the cut list's now
   writeStamp(dest, cutStampOf({ raw, file: listFile, root }), { cut: listFile, clock: PREVIEW_CLOCK, voiceless, shortCaptions: short ? !!overlay : null, unfocused });
   writePictures(dest, pictures, { fps: PREVIEW_FPS });
