@@ -577,3 +577,12 @@ export function checkBugQueue({ open, oldest, inVideo = false }) {
   const detail = `${open} open, oldest ${oldest}`
   return inVideo ? ok('bug reports', `${detail} (the foundation lead fixes these)`) : warn('bug reports', detail, 'yt bug list')
 }
+
+// Every line of the video's shot-requirements.md maps to a check (tools/shotreq). An unmapped line fails: a new owner line must not
+// be silently ignored. status is mapStatus() from shotreq/lib/map.mjs.
+export function checkShotRequirements(status, message) {
+  if (!status.present) return ok('shot requirements', 'no shot-requirements.md')
+  if (!status.ok) return fail('shot requirements', message, 'map each line: yt shotreq list, then yt shotreq map <id> --machine <rules> | --judge --why "..."')
+  const stale = status.stale.length ? `; ${status.stale.length} map entries are for lines that are gone` : ''
+  return ok('shot requirements', `${status.lines.length} lines mapped, ${status.judged.length} judged by the critic${stale}`)
+}

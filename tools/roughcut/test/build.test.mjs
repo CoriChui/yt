@@ -20,7 +20,7 @@ test('a round runs every check in the spec order, honesty after verify so it has
   const steps = buildSteps('/v/cut.json', { config, root: '/v' })
   assert.deepEqual(names(steps), ['lint', 'story', 'coverage', 'verify', 'honesty', 'focus', 'captions', 'picture', 'times', 'timeline', 'preview', 'qa'])
   assert.deepEqual(args(steps, 'timeline'), ['cut', 'timeline', '/v/cut.json', '--focus'])
-  assert.deepEqual(args(steps, 'preview'), ['cut', 'preview', '/v/cut.json', '--focus'])
+  assert.deepEqual(args(steps, 'preview'), ['cut', 'preview', '/v/cut.json', '--focus', '--for-review'])
   assert.deepEqual(args(steps, 'qa'), ['cut', 'qa', '/v/cut.json', '--changed', '--gate'])
 })
 

@@ -24,6 +24,7 @@ import { markTimelineImported } from '../export/lib/records.mjs'
 import { momentsNote } from '../moments/lib/stale.mjs'
 import { statePaths } from '../rec/lib/state.mjs'
 import { storyboardGate } from '../storyboard/lib/approval.mjs'
+import { shotReqGate } from '../shotreq/lib/gate.mjs'
 import { voiceSourceGate, voiceStyleGate } from '../flow/lib/gates.mjs'
 import { ConfigError, expandHome, loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { defaultList, listConfig, listDir, shortOf } from '../core/lib/short.mjs'
@@ -81,7 +82,7 @@ export function buildSteps(cutFile, { config, root, final = false, draft = false
   steps.push(
     // captions.overlay false: no caption track on the timeline (the srt is still made, for the upload)
     { name: 'timeline', argv: y('timeline', cutFile, '--focus', ...(config.captions?.overlay === false ? ['--no-captions'] : []), ...(final ? ['--final'] : []), ...d) },
-    { name: 'preview', argv: y('preview', cutFile, '--focus') },
+    { name: 'preview', argv: y('preview', cutFile, '--focus', '--for-review') },
     { name: 'qa', argv: y('qa', cutFile, ...(all ? [] : ['--changed']), '--gate', ...(final ? ['--final', ...(all ? ['--full-scan'] : [])] : []), ...d) },
   )
   if (resolve) steps.push({ name: 'resolve', resolve: true })
@@ -307,6 +308,19 @@ export async function build({ root, config, file }, opts = {}) {
       return false
     }
     if (gate.message) console.log(`yt build: note: ${gate.message}`)
+    // the owner's shot requirements: every line mapped, the judged ones answered for this cut (tools/shotreq). A build for the
+    // critic (--for-review) renders but hands nothing over: no Resolve import
+    if (!shortOf(file, root)) {
+      const req = shotReqGate({ root, raw, file })
+      if (!req.ok) {
+        if (!opts.forReview) {
+          console.error(`yt build: ${req.message}. To make a preview for the critic only, run yt build --for-review`)
+          return false
+        }
+        console.log(`yt build: for review only, nothing is handed to the owner or imported: ${req.message}`)
+        opts = { ...opts, resolve: false }
+      }
+    }
     if (!shortOf(file, root)) {
       let source
       try { source = voiceSourceGate(root, raw, { config, final: Boolean(opts.final) }) } catch (e) { source = { ok: !opts.final, message: `the source of the voice lines could not be checked: ${e.message}` } }
@@ -376,7 +390,7 @@ export async function main(args) {
   const lock = acquireBuildLock(config, { wait: !args.includes('--no-wait') })
   if (lock.busy) { console.error(`yt build: another build is running on this video (${lock.busy}). Wait for it to end, or run again without --no-wait to queue.`); return false }
   try {
-    return await build({ root, config: listCfg, file }, { final: args.includes('--final'), draft: args.includes('--draft'), all: args.includes('--all'), resolve: args.includes('--resolve'), verify: !args.includes('--no-verify') })
+    return await build({ root, config: listCfg, file }, { final: args.includes('--final'), draft: args.includes('--draft'), all: args.includes('--all'), resolve: args.includes('--resolve'), forReview: args.includes('--for-review'), verify: !args.includes('--no-verify') })
   } finally {
     lock.release()
   }

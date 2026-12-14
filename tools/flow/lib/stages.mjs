@@ -13,6 +13,7 @@ import { lastTimelineFile, readImportReport, readRecord, timelinePending } from 
 import { LABELS, WINDOW_HOURS } from '../../measure/lib/retention.mjs'
 import { approvalStatus, readSheetRecord, sheetRecordFile } from '../../storyboard/lib/approval.mjs'
 import { beatHashes } from '../../roughcut/lib/cut-hash.mjs'
+import { shotReqGate } from '../../shotreq/lib/gate.mjs'
 import { motionListFor } from '../../roughcut/lib/shot-beats.mjs'
 import { coveredBy, silentLabels } from '../../voice/lib/draft.mjs'
 import { pickHow, videoStyle } from '../../voice/lib/styles.mjs'
@@ -192,7 +193,12 @@ const READ = {
 
   cut(c) {
     const how = '/yt:paper-edit (the yt:editor agent writes cut.json)'
-    if (c.beats.kind === 'cut') return done(`${c.beats.beats.length} beats`)
+    if (c.beats.kind === 'cut') {
+      // the owner's shot requirements (tools/shotreq): every line mapped, the judged ones answered for this cut, no unwaived fail
+      const req = shotReqGate({ root: c.root, raw: c.beats.raw, file: c.beats.file })
+      if (!req.ok) return missing(`the cut is not held to the owner's shot requirements: ${req.message}`, `the yt:critic agent judges the cut against shot-requirements.md (yt shotreq checklist), then yt shotreq stamp`, { evidence: true })
+      return done(`${c.beats.beats.length} beats`)
+    }
     return missing(c.beats.kind === 'planned' ? 'the beats are planned, there is no cut of the recording yet' : 'cut.json has no beats', how)
   },
 

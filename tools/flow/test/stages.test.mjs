@@ -579,3 +579,14 @@ test('draft goes stale while a line is not in the video\'s style, and again when
   f.put('video.json', JSON.stringify({ slug: 'v', title: 'V', voice: { mode: 'free', style: 'ai-battles' } }))
   assert.equal(states(f.stages()).draft === 'stale' && /not in the style/.test(f.stage('draft').why), false)
 })
+
+test('the cut stage stays open while the owner\'s shot requirements have no mapped check or no fresh verdict', (t) => {
+  const f = folder(t, { config: { flow: { beats: 'plan.json' } }, files: { 'hook/outliers/outliers.md': 'x', 'plan.json': JSON.stringify([{ title: 'P1' }]), 'cut.json': JSON.stringify(CUT), 'hook/candidates.json': JSON.stringify(CANDS), 'shot-requirements.md': '# R\n\n- No push on footage.\n' } })
+  f.put('hook/pick.json', PICK, '2026-11-20T10:00:00Z')
+  f.recordedAt('2026-11-21T10:00:00.000Z')
+  f.put('moments/moments.json', [], '2026-11-21T11:00:00Z')
+  f.put('hook/check.json', { pickKept: true }, '2026-11-21T12:00:00Z')
+  f.put('cut.json', CUT, '2026-11-22T12:00:00Z')
+  assert.equal(f.stage('cut').state, 'missing')
+  assert.match(f.stage('cut').why, /no mapped check/)
+})
