@@ -181,6 +181,7 @@
   "qa": {
     "severity": {},
     "replay": { "minSec": 0.3 },
+    "innerCut": { "minShotSec": 1, "edgeSec": 0.05, "sceneLevel": 0.3, "w": 160, "why": "provisional. Owner, 2026-12-14, on ai-vs-ai-rts (C295): \"shot flickers under a second across the whole video\" and \"repeating moments\". The follow cameras cut to another view inside a chosen window (A-B-A), so one beat played three short shots. minShotSec: a footage shot, or a piece of a window a source camera cut leaves, under this is an error. edgeSec: a cut this close to a window edge is the edge. sceneLevel: ffmpeg scene score over which a frame is a cut, read on a w px wide copy (lib/source-cuts.mjs)" },
     "sameMoment": { "gapSec": 0.5, "minShare": 0.6, "maxSizeRatio": 0.9 },
     "speedNote": { "below": 0.9, "above": 1.1 },
     "flash": { "fps": 30, "w": 32, "h": 18, "window": 31, "minDelta": 0.12, "maxFrames": 6, "skipStart": 0.1, "skipEnd": 0.1 },

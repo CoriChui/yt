@@ -1,7 +1,10 @@
 // replayed-footage: the same source frames must not play in two beats (a replay reads as a repeated shot).
 // Beats: { n, src, inSec, durSec, refrain }; durSec is source time, so a speed change never alters the range. A refrain beat repeats on purpose. The minimum overlap is qa.replay.minSec.
+import path from 'node:path';
+
 import { DEFAULT_QA } from './qa-config.mjs';
 import { dhash, hamming, mad } from './qa-pixels.mjs';
+import { recordingOf } from './qa-jerk.mjs';
 import { fmtTimeline } from './timeline.mjs';
 
 /** Compare actual pictures around each join, including a designed shot's independent plate. */
@@ -59,4 +62,47 @@ export function checkReplay(beats, th = DEFAULT_QA.replay) {
   return replayedRanges(beats, th.minSec)
     .filter((r) => !refrain.has(r.b))
     .map((r) => ({ beat: r.b, rule: 'replayed-footage', severity: 'warn', evidence: `beat ${r.b} plays ${r.src} from ${r.from} to ${r.to} s, the same frames as beat ${r.a}: a replay reads as a repeated shot (mark the beat "refrain" if it is meant)` }));
+}
+
+/**
+ * The family of a media key: its recording with the player's camera taken out of the file name (round13-claude-follow
+ * and round13-chatgpt-follow are one family: two cameras on one game clock). off: seconds the key's second 0 sits at.
+ */
+export function familyOf(key, media = {}, excerpts = {}) {
+  const r = recordingOf(key, media, excerpts);
+  const base = path.basename(r.rec);
+  // a file named for its player (round13-claude-follow.mp4) is the family by name; a plain follow.mp4 by its folder
+  const fam = /claude|chatgpt/i.test(base) ? base : `${path.basename(path.dirname(r.rec))}/${base}`;
+  return { fam: fam.replace(/claude|chatgpt/gi, '*'), rec: r.rec, off: r.off };
+}
+
+/**
+ * replayed-footage only compares one key. The same moment through another key of one recording (a crop variant such as
+ * R12Cc158 beside R12C) or through the other player's camera (R13G then R13C) is the same replay to the viewer.
+ * Owner, 2026-12-14, ai-vs-ai-rts C295: "repeating moments". beats: [{ n, src, inSec, durSec, refrain }]. Errors, on the later beat.
+ */
+export function checkReplayFamily(beats, { media = {}, excerpts = {} } = {}, th = DEFAULT_QA.replay) {
+  const rows = [];
+  for (const b of beats) {
+    if (!b.src || !Number.isFinite(b.inSec) || !(b.durSec > 0) || !media[b.src] && !excerpts[b.src]) continue;
+    const f = familyOf(b.src, media, excerpts);
+    rows.push({ n: b.n, src: b.src, fam: f.fam, rec: f.rec, from: f.off + b.inSec, to: f.off + b.inSec + b.durSec, refrain: b.refrain });
+  }
+  const out = [];
+  const seen = new Set();
+  for (let j = 1; j < rows.length; j++) {
+    const y = rows[j];
+    if (y.refrain) continue;
+    for (let i = 0; i < j && !seen.has(y.n); i++) {
+      const x = rows[i];
+      if (x.fam !== y.fam || x.src === y.src) continue;
+      const from = Math.max(x.from, y.from);
+      const to = Math.min(x.to, y.to);
+      if (to - from < th.minSec) continue;
+      seen.add(y.n);
+      const how = x.rec === y.rec ? `${x.src} and ${y.src} are crops of one recording` : `${x.src} and ${y.src} are the two cameras of one game`;
+      out.push({ beat: y.n, rule: 'replayed-footage-family', severity: 'error', evidence: `beat ${y.n} plays ${y.src} over the same ${(to - from).toFixed(2)} s of the game (${from.toFixed(2)} to ${to.toFixed(2)} s) as beat ${x.n} (${how}): the same moment twice reads as a replay. Show a different moment, or mark the beat "refrain" if it is meant` });
+    }
+  }
+  return out;
 }
