@@ -170,3 +170,34 @@ test('a whole-file loudness that moved more than 0.5 LU is a note', async () => 
   await calm.apply(['One here.', 'Two here.'])
   assert.ok(!(await calm.apply(['One here.', 'Twenty here.'])).notes.some((n) => /loudness moved/.test(n)))
 })
+
+test('each line is stored with its words relative to its start, and the gain is stored', async () => {
+  const a = rig()
+  await a.apply(['One here.', 'Two here.', 'Three here.'])
+  const saved = JSON.parse(fs.readFileSync(a.files.lines, 'utf8'))
+  assert.ok(Math.abs(saved.gainDb - 6.02) < 0.05)
+  saved.lines.forEach((l) => { assert.equal(l.words.length, 1); assert.ok(l.words[0].start >= 0 && l.words[0].end <= l.end - l.start + 0.01, 'relative to the line') })
+})
+
+test('a note with no gain: it is measured once from the files, stored, and the apply stays incremental', async () => {
+  for (const chain of ['g', null]) {
+    const a = rig({ chain })
+    await a.apply(['One here.', 'Two here.', 'Three here.'])
+    const saved = JSON.parse(fs.readFileSync(a.files.lines, 'utf8'))
+    delete saved.gainDb
+    saved.lines.forEach((l) => delete l.words)
+    fs.writeFileSync(a.files.lines, JSON.stringify(saved))
+    const r = await a.apply(['One here.', 'Two changed to something longer here.', 'Three here.'], { only: [2] })
+    assert.ok(r.logs.some((l) => /incremental: 1 of 3/.test(l)), `${chain}: ${r.logs.join('|')}`)
+    assert.equal(a.calls.loudnessFix, 0)
+    assert.equal(a.calls.transcribe.length, 1)
+    assert.ok(a.calls.transcribe[0] < 3)
+    assert.ok(Math.abs(JSON.parse(fs.readFileSync(a.files.lines, 'utf8')).gainDb - 6.02) < 0.05, `stored (${chain})`)
+  }
+})
+
+test('a full rebuild without a chain stores the gain too', async () => {
+  const a = rig({ chain: null })
+  await a.apply(['One here.', 'Two here.'])
+  assert.ok(Math.abs(JSON.parse(fs.readFileSync(a.files.lines, 'utf8')).gainDb - 6.02) < 0.05)
+})
