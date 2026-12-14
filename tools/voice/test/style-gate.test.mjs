@@ -115,3 +115,21 @@ test('the pick page marks a version not in style', () => {
   const page = fs.readFileSync(new URL('../lib/pick-page.html', import.meta.url), 'utf8')
   assert.match(page, /v\.offStyle/)
 })
+
+test('a project word in the cut warns in a draft build and stops a final one; the owner\'s own words and free mode pass', async (t) => {
+  const { voiceClarityGate } = await import('../../flow/lib/gates.mjs')
+  const voice = { mode: 'lines', style: STYLE, projectWords: [{ word: 'showdown', plain: 'final round' }, 'slot'] }
+  const f = folder(t, { voice, facts: { a: [{ kind: 'owner', text: 'My showdown.' }], b: [], c: [] } })
+  const raw = { ...CUT, beats: [{ ...CUT.beats[0], voice: 'My showdown.' }, { ...CUT.beats[1], voice: 'The showdown starts.' }, { ...CUT.beats[2], voice: 'The final round starts.' }] }
+  const config = { ...f.config, timeline: { fps: 60 } }
+  const fin = voiceClarityGate(f.root, raw, { config, final: true })
+  assert.equal(fin.ok, false)
+  assert.match(fin.message, /1 voice line says a project word[^\n]*"b": "showdown" is a project word[^\n]*say "final round"/)
+  const dr = voiceClarityGate(f.root, raw, { config })
+  assert.equal(dr.ok, true)
+  assert.match(dr.message, /project word/)
+  const clean = { ...CUT, beats: CUT.beats.map((b) => ({ ...b, voice: 'Plain words.' })) }
+  assert.deepEqual(voiceClarityGate(f.root, clean, { config, final: true }), { ok: true, message: null })
+  assert.deepEqual(voiceClarityGate(f.root, raw, { config: { voice: { ...voice, mode: 'free' } }, final: true }), { ok: true, message: null })
+  assert.deepEqual(voiceClarityGate(f.root, raw, { config: { ...config, voice: { mode: 'lines' } }, final: true }), { ok: true, message: null })
+})

@@ -177,6 +177,10 @@ After the draft the writer rewrites lines to meet the targets:
 
 Then `yt voice lint` until no `spoken-` warning is left. A draft under 100 words gets no rate warning, only the one-sentence rule. The thresholds are the style's `spoken` block in `style.json` (`groups`, `low`, `high`, `single`, `minWords`), all optional: under half of a group's rate warns, over 1.5 times warns, and so does one marker over 2 times its own rate.
 
+## Clear at once
+
+Every line has to be clear to someone who has never seen the project (rule VS58, owner, 2026-12-15). Lint can only catch words you list in `voice.projectWords`, so list the ones you notice. The cold reader marks anything else as `unclear` (shorthand, a name used before it is set up, two numbers in one breath) and the fix pass rewrites it. A name or thing introduced late is not checked by a tool yet: read for it.
+
 ## What lint looks for
 
 - `copied-words`, `copied-sentence`: 8 words in a row, or a whole sentence of two words or more, from one bank quote, also when commas set it off.
@@ -187,6 +191,7 @@ Then `yt voice lint` until no `spoken-` warning is left. A draft under 100 words
 - `repeat-opener`: "but", "so" or "also" opens lines close to each other.
 - `scripted`: a word the channel's `speech.scripted` lists. No list, no warning.
 - `term`, `not-shown`: another name for a thing in `voice.terms`, or a thing the beat's picture doesn't name.
+- `project-word`: a word from the video's `voice.projectWords` (a name only this project uses, like "showdown"). A first-time viewer hasn't heard it. Each entry is a word or `{ "word": "showdown", "plain": "final round" }`, and the warning says the plain name when there is one. A build warns on such a line in the cut and a final build stops (`voiceClarityGate`).
 - `time-word`, `stock`, `em-dash`, and `placeholder` on a picked line.
 - `copied-passage`: 8 words in a row from a passage of the style's bank, with its id.
 - `spoken-low`, `spoken-high`, `spoken-marker`: a spoken group well under or over the style's rate over the whole draft, or one marker over twice its rate (the spoken pass, above). `spoken-crowded`: two markers in one sentence of a line. `filler`: um or uh in any line.
