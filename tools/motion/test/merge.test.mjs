@@ -40,7 +40,7 @@ test('resolveBeat: card key, label, label start, number; ambiguity and misses ar
 test('planMerge adds a shot, swaps the stand-in, points the card key at the render', () => {
   const r = planMerge({ side: { shots: [shot('rule-eng', 'RULE_ENG'), shot('new-one', 'Rule: engineers (2)')] }, motion, cut, outDir: '/o/motion' })
   assert.deepEqual(r.motion.shots.map(s => s.name), ['keep', 'rule-eng', 'new-one'])
-  assert.equal(r.motion.shots[1].beat, 2)
+  assert.equal(r.motion.shots[1].beat, 'RULE_ENG', 'the shot stores the card key, not a beat number')
   assert.equal(r.cut.media.RULE_ENG, '/o/motion/rule-eng.draft.mp4')
   assert.equal(r.cut.media.RULE_ENG2, '/o/motion/new-one.draft.mp4')
   assert.equal(r.cut.beats[1].standin, undefined)
@@ -81,4 +81,24 @@ test('the command: --dry-run writes nothing, a real run backs up and writes both
   const bad = run(path.join(dir, 'side2.json'), '--list', path.join(dir, 'motion.json'))
   assert.equal(bad.status, 1)
   assert.match(bad.stderr, /ambiguous/)
+})
+
+test('planMerge refuses a beat number in the side file', () => {
+  const r = planMerge({ side: { shots: [shot('n', 2)] }, motion, cut, outDir: '/o' })
+  assert.match(r.problems.join('\n'), /n: .*card key or a beat label, never a beat number/)
+})
+
+test('planMerge never repoints a card key several beats play: the beat gets its own key', () => {
+  const r = planMerge({ side: { shots: [shot('sheet-two', 'Same sheet again')] }, motion, cut, outDir: '/o/motion' })
+  assert.equal(r.problems, undefined)
+  assert.equal(r.cut.media.SHEET, '/o/s.mp4', 'the shared key still plays what it did')
+  assert.equal(r.cut.beats[3].src, 'SHEET')
+  assert.equal(r.cut.beats[4].src, 'sheet-two')
+  assert.equal(r.cut.media['sheet-two'], '/o/motion/sheet-two.draft.mp4')
+  assert.equal(r.motion.shots.at(-1).beat, 'sheet-two')
+  // a second merge of the same shot finds its beat by that key and replaces it
+  const again = planMerge({ side: { shots: [shot('sheet-two', 'sheet-two')] }, motion: r.motion, cut: r.cut, outDir: '/o/motion' })
+  assert.equal(again.problems, undefined)
+  assert.equal(again.motion.shots.filter(x => x.name === 'sheet-two').length, 1)
+  assert.equal(again.cut.media.SHEET, '/o/s.mp4')
 })
