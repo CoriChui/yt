@@ -119,7 +119,18 @@ function writeStem(file, samples) {
   fs.renameSync(`${file}.part`, file);
 }
 
-export function buildArtifact(ctx) {
+/** Name, size and mtime of every file in the sound set: a changed sample changes every stem's key. */
+const soundSetSignature = (root, soundSet) => {
+  const dir = fs.realpathSync(resolveFile(root, soundSet));
+  return fs.readdirSync(dir).sort().map((n) => { const s = fs.statSync(path.join(dir, n)); return [n, s.size, s.mtimeMs]; });
+};
+
+/**
+ * One stem per capture. A stem is reused when everything that makes it is the same (used windows, events, levels, gain, seed,
+ * far fire, the sound set, the capture file, the beats that check it), so a voice change, a retime or a trim in another
+ * capture rebuilds none. opts.full forces every stem. Each row says reused: true or false.
+ */
+export function buildArtifact(ctx, { full = false } = {}) {
   const settings = artifactSettings(ctx);
   if (!settings) throw new Error('set audio.artifact to the per-video config file');
   if (typeof settings.soundSet !== 'string') throw new Error('artifact config needs soundSet');
@@ -135,15 +146,24 @@ export function buildArtifact(ctx) {
     const boosts = settings.roundBoosts?.[c.round] ?? {};
     const levels = {};
     for (const layer of new Set([...Object.keys(settings.levels ?? {}), ...Object.keys(c.levels ?? {}), ...Object.keys(boosts)])) levels[layer] = number(settings.levels?.[layer], 0, 'layer level') + number(c.levels?.[layer], 0, 'capture layer level') + number(boosts[layer], 0, 'round boost');
-    const result = mixArtifact({ durationSec, windows, events: eventsFor(ctx, settings, key, windows, durationSec), farFire: c.farFire ?? settings.farFire, levels, gainDb: number(c.gainDb, 0, 'capture gain', -60, 24) + (settings.trims[key] ?? 0), seed: number(c.seed, 7, 'capture seed', 0, 0xffffffff), load });
+    const events = eventsFor(ctx, settings, key, windows, durationSec);
+    const gainDb = number(c.gainDb, 0, 'capture gain', -60, 24) + (settings.trims[key] ?? 0);
+    const stem = path.join(settings.out, 'stems', `${key}.wav`);
+    const keyFile = stem.replace(/\.wav$/, '.key');
+    const cacheKey = crypto.createHash('sha1').update(JSON.stringify([windows, durationSec, events, levels, gainDb, c.seed ?? 7, c.farFire ?? settings.farFire ?? null, soundSetSignature(ctx.root, settings.soundSet), signature(resolveFile(ctx.root, c.file)), cut.beats.map((b) => bindings[b.src]?.capture === key ? [b.src, b.kind, b.inSec, b.durSec, b.gain ?? 0, b.mute ?? false, b.artifactSound ?? null, bindings[b.src].offsetSec] : null), settings.minLufs])).digest('hex');
+    if (!full && fs.existsSync(stem) && fs.existsSync(keyFile) && fs.readFileSync(keyFile, 'utf8') === cacheKey) {
+      built.push({ capture: key, stem, events: readJson(stem.replace(/\.wav$/, '.events.json')).length, windows: windows.length, reused: true });
+      continue;
+    }
+    const result = mixArtifact({ durationSec, windows, events, farFire: c.farFire ?? settings.farFire, levels, gainDb, seed: number(c.seed, 7, 'capture seed', 0, 0xffffffff), load });
     // Check every used beat before publishing a stem, including overlapping shorter windows.
     const measure = (_file, start, duration, gain) => powerLufs(result.samples.subarray(Math.round(start * RATE) * 2, Math.round((start + duration) * RATE) * 2), 2) + gain;
     const relevant = { ...cut, beats: cut.beats.map((b) => bindings[b.src]?.capture === key ? { ...b, inSec: b.inSec + bindings[b.src].offsetSec, artifactSound: b.artifactSound ?? true } : { ...b, kind: 'placeholder', ownSound: false, artifactSound: undefined }) };
     assertArtifactSound(ctx, { cut: relevant, settings, measure });
-    const stem = path.join(settings.out, 'stems', `${key}.wav`);
     writeStem(stem, result.samples);
     writeJson(stem.replace(/\.wav$/, '.events.json'), result.events);
-    built.push({ capture: key, stem, events: result.events.length, windows: windows.length });
+    fs.writeFileSync(keyFile, cacheKey);
+    built.push({ capture: key, stem, events: result.events.length, windows: windows.length, reused: false });
   }
   return built;
 }
