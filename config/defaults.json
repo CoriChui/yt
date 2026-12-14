@@ -117,6 +117,7 @@
   },
   "captions": { "srt": "captions.srt", "script": "yt audio captions", "width": 1920, "height": 1080, "fps": 30, "style": "FontName=Inter,FontSize=13,BorderStyle=3,Outline=4,Shadow=0,BackColour=&H40000000,MarginV=24" },
   "look": {
+    "footage": { "fit": "fit" },
     "slateFont": "/System/Library/Fonts/Supplemental/Arial.ttf", "slateInk": "0xece6da", "slatePaper": "0x1e1e2e",
     "motion": {
       "colors": { "bg": "#1e1e2e", "panel": "#26263a", "line": "#3a3a52", "ink": "#ece6da", "dim": "#7c7c8c", "match": "#58d854", "fail": "#f83800", "accent": "#3cbcfc" },

@@ -18,6 +18,27 @@ export function fetchSubs(url, id, dir, { bin = process.env.YT_DLP || 'yt-dlp' }
   return subFile(dir, id)
 }
 
+/** The YouTube id of a watch, youtu.be, shorts or embed link, else null. */
+export function videoIdOf(url) {
+  try {
+    const u = new URL(url)
+    const v = u.searchParams.get('v') ?? (u.hostname === 'youtu.be' ? u.pathname.slice(1) : u.pathname.match(/^\/(?:shorts|embed|live)\/([^/]+)/)?.[1])
+    return v && /^[A-Za-z0-9_-]{6,}$/.test(v) ? v : null
+  } catch {
+    return null
+  }
+}
+
+/** A .vtt that yt outliers already saved for this id, searched in the given folders in order: { file, dir } or null. */
+export function savedSubs(id, dirs) {
+  if (!id) return null
+  for (const dir of dirs) {
+    const file = subFile(dir, id)
+    if (file) return { file, dir }
+  }
+  return null
+}
+
 /** A .vtt next to a local file (same name, or name.en), else null. */
 export function sideSubs(file) {
   const base = file.slice(0, file.length - path.extname(file).length)

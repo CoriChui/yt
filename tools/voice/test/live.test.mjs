@@ -230,7 +230,7 @@ test('the live lines go in as versions with a span, silent entries for the beats
   assert.deepEqual(put, [{ label: 'a', id: '1b' }, { label: 'd', id: '4a' }])
   const a = out.beats.find((b) => b.label === 'a')
   assert.deepEqual(a.versions.map((x) => x.id), ['1a', '1b', '1c'])
-  assert.deepEqual(a.versions[1], { id: '1b', text: 'Okay so line 1 about it.', template: 'live', bank: 'live', facts: ['f1', 'f2', 'f3', 'f4'], span: ['a', 'b', 'c'] })
+  assert.deepEqual(a.versions[1], { id: '1b', text: 'Okay so line 1 about it.', template: 'live', bank: 'live', method: 'live', facts: ['f1', 'f2', 'f3', 'f4'], span: ['a', 'b', 'c'] })
   assert.equal(out.beats.find((b) => b.label === 'b').picked, '2a')
   assert.deepEqual(out.beats.find((b) => b.label === 'c'), { label: 'c', versions: [] })
   assert.deepEqual(out.beats.map((b) => b.label), ['a', 'b', 'c', 'd', 'e'])

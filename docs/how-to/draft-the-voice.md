@@ -83,7 +83,7 @@ The script judge scores VS57 in the Our data group of `yt rules checklist script
 
 ## The live method
 
-The writer talks over the cut as if it watched it live, one stretch at a time, and a second pass roughens the whole talk the way off-the-cuff speech runs. Every call goes to the owner's runtime login through `tools/voice/lib/model-call.mjs`, with no tools, no settings and no API key. `yt voice live [--style <id>] [--model <id>] [--effort <e>] [--about "<one line>"] [--replace <id> | live] [--plan]`.
+The writer talks over the cut as if it watched it live, one stretch at a time, and a second pass roughens the whole talk the way off-the-cuff speech runs. Every call goes to the owner's runtime login through `tools/voice/lib/model-call.mjs`, with no tools, no settings and no API key. `yt voice live [--style <id>] [--model <id>] [--effort <e>] [--about "<one line>"] [--replace <id> | live] [--restyle | --redo [--beats <labels or numbers>]] [--plan]`.
 
 The steps:
 
@@ -101,6 +101,16 @@ Every model reply for a piece is checked for meta text: a bracketed note ("[Note
 It writes `voice-draft.live.md` (moments with their caps, the must-say lines and what became of each, the trims and the pieces still over, the lint left, rewrite targets, fact check, the viewer's issues, the story questions) and `voice-draft.live-talk.txt` (the talk, for the fair test: `yt voice judge pack --ours voice-draft.live-talk.txt`). It exits 0 whatever else is left: a warning, not a gate. The one exception is a must-say line still missing at the end: it exits 1 after writing both files.
 
 `--about` is one line about the video, such as who plays what. Without it the writer gets the video's title. A line of real context there helps the cold reader too.
+
+### Restyle and redo
+
+Lines in lines mode always come from the style, made by `yt voice live`. Nobody writes a version by hand (owner, 2026-12-14: "update yt to always generate lines from the style programmatically enforce it"). Every version it writes carries `method: "live"` and `style: <the style id>`.
+
+- `yt voice live --restyle` takes every beat whose line is not live in the video's style and rewrites the line it has now (the pick, else the cut's line) in the style. It skips the live pass and runs the rewrite, fact check, cold reader and trim over those lines. The new version goes next to the pick with `restyle: true` and keeps the pick's span.
+- `yt voice live --redo` writes those beats fresh from their facts instead, with the live pass. Use it for a beat that has no line to restyle.
+- `--beats <labels or numbers>` limits either one to the beats named. `--plan` shows the beats and calls nothing.
+
+Picks, `words` and edits stay. The owner's own words (an edited pick, their exact line, a version of theirs) are never sent for a rewrite. When a beat would hold more than 3 versions, the unpicked ones out of style go first, then the oldest, into `voice-draft.archive-redo-<date>.json` next to the draft, unchanged. A review or fix brief for the voice uses these two flags.
 
 ## The span of a line
 

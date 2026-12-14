@@ -65,6 +65,38 @@ export function promoteName(entry, taken = new Set()) {
   return name;
 }
 
+/** True when a retime --write ran after `since` (an ISO time): the beats moved. */
+export function retimedSince(config, since) {
+  try {
+    const t = timingFile(config);
+    return JSON.parse(fs.readFileSync(t, 'utf8')).written === true && fs.statSync(t).mtimeMs >= Date.parse(since ?? 0);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The picks after the beats moved: each proposed cue keeps its beat and its offset into it (the old beat starts are
+ * picks.beatStarts, the new ones `starts`), and base becomes the cut's cues now (the retime moved them the same way).
+ * Returns { picks } or { error } (a plain reason): no record of the old beats, a different number of beats (one is gone or
+ * new, so a beat's number no longer names the same beat), or a different number of cut cues.
+ */
+export function carryToBeats(picks, starts, nowSfx) {
+  const old = picks.beatStarts;
+  if (!Array.isArray(old) || !old.length) return { error: 'the picks do not record where the beats were' };
+  if (old.length !== starts.length) return { error: `the cut had ${old.length} beats and has ${starts.length}, so a beat is gone or new` };
+  if ((picks.base ?? []).length !== nowSfx.length) return { error: 'the sound cues in cut.json were added or removed since the studio opened' };
+  const round3 = (n) => Math.round(n * 1000) / 1000;
+  const proposed = (picks.proposed ?? []).map((c) => {
+    if (typeof c?.at !== 'number') return c;
+    let i = old.length - 1;
+    while (i > 0 && old[i] > c.at + 1e-9) i--;
+    const shift = starts[i] - old[i];
+    return Math.abs(shift) < 0.0005 ? c : { ...c, at: round3(c.at + shift) };
+  });
+  return { picks: { ...picks, base: nowSfx, proposed } };
+}
+
 /** Seconds as a cut list time, the form the docs use: m:ss with up to three decimals ("0:07.5"). */
 export function fmtAt(sec) {
   const ms = Math.round(sec * 1000);
@@ -207,19 +239,9 @@ export function addSourceLines(text, lines) {
  * the picks are for another cut file, the cut changed since the studio opened, a picked sound is gone from the library,
  * the result fails readSfx, or a name cannot be placed. Writes in order: copies, SOURCES.md, cut.json (a temp file, then a rename).
  */
-export function applyPicks({ config, root, cutFile, raw, picks, index = loadIndex(sfxLibrary(config)), write = false, run = spawnSync, now = new Date() }) {
+export function applyPicks({ config, root, cutFile, raw, picks: given, index = loadIndex(sfxLibrary(config)), write = false, run = spawnSync, now = new Date() }) {
+  let picks = given;
   if (path.resolve(picks.cut ?? '') !== path.resolve(cutFile)) throw new Error(`these picks are for ${picks.cut}`);
-  if (cutStampOf({ raw, file: cutFile, root }) !== picks.stamp) {
-    // a retime --write moved the beats and the cues: picks hold the old absolute times, so they must not land
-    let retimed = false;
-    try {
-      const t = timingFile(config);
-      retimed = JSON.parse(fs.readFileSync(t, 'utf8')).written === true && fs.statSync(t).mtimeMs >= Date.parse(picks.updated ?? 0);
-    } catch {}
-    throw new Error(retimed ? 'the cut was retimed; open the studio again' : 'the cut changed since the studio opened; open the studio again');
-  }
-  if (!isDeepStrictEqual(picks.base ?? [], raw.sfx ?? [])) throw new Error('the sound cues in cut.json changed since the studio opened; open the studio again');
-  if (!Array.isArray(picks.proposed)) throw new Error('the picks file has no list of proposed cues');
   let cut;
   try {
     // the current cue list is not checked here, so apply can repair a broken one; the proposed list is checked below
@@ -228,6 +250,15 @@ export function applyPicks({ config, root, cutFile, raw, picks, index = loadInde
     throw new Error(`cut.json does not pass its own checks: ${e.message}`);
   }
   const starts = timelineStarts(cut);
+  if (cutStampOf({ raw, file: cutFile, root }) !== picks.stamp) {
+    // the beats moved (a retime --write): a pick keeps its beat and its offset into it, so it is carried to the new times
+    // and the cue list in cut.json (moved by the retime itself) is the new base. Only when the beats are the same beats.
+    const carried = carryToBeats(picks, starts.map((x) => x.start), raw.sfx ?? []);
+    if (carried.error) throw new Error(`${retimedSince(config, picks.updated) ? 'the cut was retimed' : 'the cut changed since the studio opened'}; open the studio again (${carried.error})`);
+    picks = carried.picks;
+  }
+  if (!isDeepStrictEqual(picks.base ?? [], raw.sfx ?? [])) throw new Error('the sound cues in cut.json changed since the studio opened; open the studio again');
+  if (!Array.isArray(picks.proposed)) throw new Error('the picks file has no list of proposed cues');
   const totalSec = starts.length ? starts[starts.length - 1].end : 0;
 
   const library = sfxLibrary(config);

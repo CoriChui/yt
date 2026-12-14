@@ -334,3 +334,16 @@ test('yt audio music apply on a Short reads that Short\'s picks and writes only 
   assert.equal(JSON.parse(fs.readFileSync(shortCut, 'utf8')).music[0].src, 'music-paper-lanterns')
   assert.equal(fs.readFileSync(s.cutFile, 'utf8'), longBefore, 'the long cut list is untouched')
 })
+
+test('music picks survive a retime: same beat count applies, a gone beat or a changed count refuses', () => {
+  const s = setup();
+  const raw = { ...s.raw, beats: [{ scene: 'S1', label: 'A', placeholder: 12 }, { scene: 'S2', label: 'B', placeholder: 22 }, { scene: 'S3', label: 'C', placeholder: 30 }] };
+  fs.writeFileSync(s.cutFile, `${JSON.stringify(raw, null, 2)}\n`);
+  const picks = s.picks([swap()], { beatCount: 3 }); // stamp is from the old beat lengths
+  const r = applyMusicPicks({ config: s.config, root: s.dir, cutFile: s.cutFile, raw, picks, index: s.index, now: NOW, write: true });
+  assert.ok(r.lines.length);
+  assert.equal(JSON.parse(fs.readFileSync(s.cutFile, 'utf8')).music[0].src, 'music-paper-lanterns');
+  const fewer = { ...raw, beats: raw.beats.slice(0, 2) };
+  assert.throws(() => applyMusicPicks({ config: s.config, root: s.dir, cutFile: s.cutFile, raw: fewer, picks, index: s.index, now: NOW }), /beats were added or removed/);
+  assert.equal(seedMusicPicks(s.raw, { cut: s.cutFile, stamp: 'a', now: NOW, beatCount: 3 }).beatCount, 3);
+});

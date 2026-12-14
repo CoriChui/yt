@@ -46,6 +46,8 @@ Use it unless the brief asks for the bank method or the style has no passages (`
 5. Run `yt voice lint` and read what is left. Fix nothing by hand unless the brief asks: a live draft is rewritten by running the command again with `--replace live`.
 6. Run `yt voice spoken` if the style has a lexicon and put the counts in the report. The rewrite already aimed at the style's rates.
 
+Never write a version by hand or with `yt codex ask`: every line comes from the style through `yt voice live` (owner, 2026-12-14: "update yt to always generate lines from the style programmatically enforce it"). A review or fix brief uses the two flags for it. `yt voice live --restyle` rewrites the lines that are not in the style (picks stay, a new version goes next to each). `yt voice live --redo --beats <labels>` writes a beat fresh from its facts, for one with no line. Add `--beats` to limit either, and run it with `--plan` first. See "Restyle and redo" in `docs/how-to/draft-the-voice.md`.
+
 A live line is one version over several beats: `span` lists the beats it covers, and the others get a silent entry. The report says that.
 
 ### Which backend drafts
