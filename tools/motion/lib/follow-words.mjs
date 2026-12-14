@@ -6,6 +6,7 @@
 import path from 'node:path'
 
 import { phraseTime } from '../../voice/lib/line-edit.mjs'
+import { revealStart } from './reveal-timing.mjs'
 
 const r3 = (x) => Math.round(x * 1000) / 1000
 const stem = (f) => path.basename(String(f ?? '')).replace(/\.(mp4|mov|webm)$/i, '').replace(/\.(draft|quick)$/, '')
@@ -54,9 +55,21 @@ export function followWords({ shots, lines, startOf }) {
         problems.push(`${where}: ${e.message} (word "${m.word.phrase}" of beat ${m.word.beat})`)
         return m
       }
-      const at = r3(t - start + (m.word.offset ?? 0))
+      const cue = t - start + (m.word.offset ?? 0)
+      let at = r3(cue)
+      if (m.word.reveal !== undefined) {
+        try {
+          at = r3(revealStart(cue, m.word.reveal?.duration, m.word.reveal?.fraction))
+        } catch (e) {
+          problems.push(`${where}: ${e.message}`)
+          return m
+        }
+      }
       if (at < 0) {
-        problems.push(`${where}: "${m.word.phrase}" is said at ${r3(t)} s, before the shot starts at ${r3(start)} s`)
+        const why = m.word.reveal === undefined
+          ? `"${m.word.phrase}" is said at ${r3(t)} s, before the shot starts at ${r3(start)} s`
+          : `the transition for "${m.word.phrase}" would start ${-at} s before the shot`
+        problems.push(`${where}: ${why}`)
         return m
       }
       if (Math.abs(at - m.at) < 0.0005) return m

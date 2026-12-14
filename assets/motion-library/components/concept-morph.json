@@ -1,0 +1,28 @@
+{
+  "id": "concept-morph",
+  "cat": "animation",
+  "scope": "scene",
+  "name": "Concept morph",
+  "desc": "Show how separate pieces assemble into one object or how the same parts rearrange into a new form. Keep each marked piece identifiable throughout the change.",
+  "piece": "Use the same object or SVG group for each part. Give it a recognizable color, mark or edge and a place in the finished result. Move, turn or reshape each part into place while keeping that cue attached. Drive the pose from shot time and hold the completed result long enough to read it.",
+  "tags": ["assemble", "assembly", "combine", "converge", "morph", "part", "piece", "rearrange"],
+  "numbers": [],
+  "examples": [
+    {
+      "label": "Garden concept morph",
+      "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/concept-morph.md"
+    },
+    {
+      "label": "yt trial: three marked faces assemble into a die",
+      "ref": "Local reports: garden-concept-morph-ab.rjyAHaCV/review/preview.html"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": { "kind": "morph", "frames": 30 }
+  },
+  "rule": "ok",
+  "ruleNote": "Use the assembly to explain a real relationship. Count the move against the transition budget when it joins two shots.",
+  "goes": ["hold-still"],
+  "clashes": {}
+}

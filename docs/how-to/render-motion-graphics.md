@@ -63,6 +63,20 @@ To render a scene early, before the recording, use `yt motion render <motion.jso
 
 Do not render while OBS records.
 
+## Check a seek, a loop or a reveal
+
+```bash
+yt motion seek-check motion.json --only <shot> --at 0,0.75,1.5
+yt motion loop-check <loop.mp4>
+yt motion reveal-start 2 --duration 0.5 --reveal 0.3
+```
+
+- Seek check builds one shot and captures selected frames in two HyperFrames browser sessions. It goes backward with intervening seeks in the second session. A difference prints the shot time and saves the two stills under the render output's `seek-check` folder. Omit `--at` to sample across the shot.
+- Loop check compares the picture change across the join with the frame steps beside it. Use it on a shot intended to repeat, then watch the join to judge rhythm and sound.
+- Reveal start prints the transition start on the same clock as the cue. The example prints 1.850000 so the reveal lands at 2 seconds. Use the fraction of elapsed time at which the new subject becomes visible. For a word that can move during a retime, set the [mark's reveal anchor](check-voice-against-picture.md#name-tags-that-follow-the-words).
+
+Garden's [seek check](https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/scripts/render.mjs#L252), [loop check](https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/scripts/inspect.mjs#L86), and [reveal recipe](https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/recipes.md#L242) document the original techniques.
+
 ## HyperFrames scenes
 
 A shot is drawn by HyperFrames (HTML, GSAP and three.js in headless Chrome). It needs no `engine`. An old `motion.json` that still says `"engine": "remotion"` renders on HyperFrames too: the run prints one note naming those shots, and the shot is keyed and hashed as a HyperFrames shot, so its storyboard approval goes stale. Delete the engine line. Any other `engine` value stops with a sentence. The props, `beat` or `seconds`, the file names (`<name>.draft.mp4`, `<name>.mp4`, the `.key`, `.parts.json` and `.props.json` beside it), `--still`, `--at`, `--only`, `--final`, `--keys` and the recording refusal work as they always did. Renders are muted.

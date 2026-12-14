@@ -245,7 +245,7 @@ async function renderHfJob({ t, still, profile, hfDir, publicDir, workers, run, 
     }
     for (const w of tweenStyleWarnings(files['index.html'].toString(), t.props.motionStyle, t.shot.name)) console.warn(`  warning: ${w}`)
     writeProject(project, files)
-    if (inspect) return await inspect(path.join(project, 'index.html'))
+    if (inspect) return await inspect(path.join(project, 'index.html'), { ...frame, seconds })
     needEngine(run)
     renderProject({ dir: project, out: part, ...frame, seconds, quality: profile.hfQuality ?? 'high', still: still ? t.frame / fps : null, workers, run })
     const bad = renderMismatch(probeRender(part), { ...frame, frames: Math.round(seconds * fps), profile: profile.name }, still)

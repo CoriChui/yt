@@ -91,3 +91,5 @@ yt motion follow-words --write  # sets `at` (and moves `out` with it) in motion.
 ```
 
 It prints the shots to render again (`yt motion render --only <names>`). `yt voice clone apply` runs it for you after its retime when motion.json has anchored marks. A mark whose word is gone, or whose shot no beat plays, is listed and left as it was. The shot's start comes from the beat that plays it: the overlay or clip whose file is named after the shot, or a `beat` number on the shot.
+
+When a scene uses a mark's `at` to start a transition, add `"reveal": { "duration": 0.5, "fraction": 0.3 }` inside the mark's `word`. The move then starts 0.15 s before the cue, so the reveal lands on the word. Measure the fraction in elapsed time from the move's start, including its easing. A start before the shot is reported and the mark keeps its previous timing.

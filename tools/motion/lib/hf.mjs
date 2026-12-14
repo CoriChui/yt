@@ -94,6 +94,20 @@ function call(run, step, cmd, args, cwd, extra = {}) {
   return r
 }
 
+/** Capture the times in the given order in one HyperFrames browser session. */
+export function snapshotFrames(dir, times, out, run = spawnSync) {
+  const result = call(run, 'snapshot', hfBin(), ['snapshot', dir, '--at', times.join(','), '--no-end', '--json', '-o', out], dir, cappedEnv())
+  let report
+  try {
+    report = JSON.parse(result.stdout)
+  } catch {
+    fail(`HyperFrames snapshot returned no frame report: ${firstLines(result)}`)
+  }
+  if (report.warnings?.length) fail(`HyperFrames snapshot warnings: ${report.warnings.join(', ')}`)
+  if (report.frames?.length !== times.length) fail(`HyperFrames wrote ${report.frames?.length ?? 0} of ${times.length} requested snapshots`)
+  return report.frames.map(frame => frame.path)
+}
+
 /**
  * Renders the project in `dir` to `out`: an mp4 (muted, cut to `seconds`), or, with `still` (a second), one PNG.
  * Nothing is left at `out` unless the whole render worked: the file is written as `<out minus ext>.part<ext>`, then renamed.

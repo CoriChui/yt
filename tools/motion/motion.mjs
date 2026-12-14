@@ -10,6 +10,9 @@
 // yt motion proportion <mp4|png> [--at t...]   leg length against body height per frame; FLAG stilts and stretched legs
 // yt motion proportion --shot <shot.mjs>       the same from a traced shot's pose data at its framing (dark legs, dark plate)
 // yt motion compare <reference> <render> --out <sheet.png> [options]   aligned reference and render frames
+// yt motion seek-check <motion.json> --only <shot> [--at <seconds,...>]   compare frames across seek orders
+// yt motion loop-check <video> [--json]   check whether the picture jumps at the loop seam
+// yt motion reveal-start <cue seconds> --duration <seconds> --reveal <fraction>   time the start from the visible reveal
 // yt motion continuity <a.mp4> <b.mp4>      a's last frame against b's first: side-by-side, difference, body position and size
 // yt motion overlap <index.html | motion.json --only shot> --hero selector --text selector [--timeline-start S]   check moving subject and text boxes
 // yt motion merge <side file> [--dry-run]   add a designer's side file of shots to motion.json and point their beats at them (the editor owns cut.json)
@@ -37,6 +40,9 @@ const USAGE = `usage: yt motion render|check [motion.json] [--only a,b] [--part 
        yt motion follow-words [motion.json] [--write]
        yt motion registry [words...]
        yt motion compare <reference> <render> --out <sheet.png> [--reference-start S] [--render-start S] [--duration S] [--samples N]
+       yt motion seek-check <motion.json> --only <shot> [--at <seconds,...>] [--out <folder>]
+       yt motion loop-check <video> [--json]
+       yt motion reveal-start <cue seconds> --duration <seconds> --reveal <fraction>
        yt motion overlap <index.html | motion.json --only shot> --hero selector --text selector [--timeline-start S]
        yt motion cause <mp4> --from S --to S [--crop x:y:w:h] [--step 0.05] | proportion <mp4|png> [--at t...] | proportion --shot <shot.mjs> | continuity <a.mp4> <b.mp4>
 ${LIBRARY_USAGE}`
@@ -112,6 +118,20 @@ if (sub === 'starters') {
   const { listStarters, startersText } = await import('./lib/starters.mjs')
   console.log(startersText(listStarters(join(import.meta.dirname, 'hf'))))
   process.exit(0)
+}
+const gardenChecks = {
+  'seek-check': () => import('./seek-check.mjs'),
+  'loop-check': () => import('./loop-check.mjs'),
+  'reveal-start': () => import('./lib/reveal-timing.mjs'),
+}
+if (Object.hasOwn(gardenChecks, sub)) {
+  try {
+    const { main } = await gardenChecks[sub]()
+    process.exit((await main(rest)) ? 0 : 1)
+  } catch (e) {
+    console.error(`yt motion ${sub}: ${e.message}`)
+    process.exit(e.message.startsWith('usage:') ? 2 : 1)
+  }
 }
 if (['cause', 'proportion', 'continuity'].includes(sub)) {
   try {

@@ -1,0 +1,759 @@
+{
+  "source": "Garden Motion Showreel",
+  "url": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/INDEX.md",
+  "entries": [
+    {
+      "id": "garden-art-deco",
+      "name": "Art Deco",
+      "desc": "Open and close a composition using stepped forms, fans and parallel metallic trim.",
+      "scope": "scene",
+      "tags": [
+        "fan",
+        "stepped",
+        "ornament"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/art-deco.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-blueprint",
+      "name": "Blueprint Assembly",
+      "desc": "Align a device with its engineering projections, dimensions and section views to reveal how it fits together.",
+      "scope": "scene",
+      "tags": [
+        "assembly",
+        "engineering",
+        "projection",
+        "cross-section"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/blueprint.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-cel-anime-80s",
+      "name": "1980s Cel Animation",
+      "desc": "Put limited character poses and hard-edged shading over a painted background with deliberate camera moves.",
+      "scope": "scene",
+      "tags": [
+        "cel",
+        "anime",
+        "pose",
+        "painted"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/cel-anime-80s.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-cinematic-title",
+      "name": "Cinematic Title",
+      "desc": "Land a title with film grain, a restrained push and a clear cinematic scale.",
+      "scope": "scene",
+      "tags": [
+        "title",
+        "film",
+        "serif",
+        "grain"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/cinematic-title.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-comic-pop",
+      "name": "Comic Panels",
+      "desc": "Use ink contours, halftones and speed lines to emphasize a comic action or reaction.",
+      "scope": "scene",
+      "tags": [
+        "halftone",
+        "comic",
+        "speed-lines"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/comic-pop.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-concept-morph",
+      "name": "Concept Morph",
+      "desc": "Carry marked pieces through an assembly or mathematical change so the preserved relationship is visible.",
+      "scope": "scene",
+      "tags": [
+        "invariant",
+        "assemble",
+        "correspondence"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/concept-morph.md"
+        }
+      ],
+      "component": "concept-morph"
+    },
+    {
+      "id": "garden-copperplate-engraving",
+      "name": "Copperplate Engraving",
+      "desc": "Build forms and shadows from directional crosshatched cuts on textured paper.",
+      "scope": "scene",
+      "tags": [
+        "engraving",
+        "etching",
+        "hatch"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/copperplate-engraving.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-crayon-storybook",
+      "name": "Crayon Storybook",
+      "desc": "Stage a story with colored pencil strokes, wash and visible hand-drawn texture.",
+      "scope": "scene",
+      "tags": [
+        "crayon",
+        "pencil",
+        "watercolor"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/crayon-storybook.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-crt-vhs",
+      "name": "CRT and VHS",
+      "desc": "Use scan lines, tracking noise and channel offsets where the footage calls for a tape treatment.",
+      "scope": "scene",
+      "tags": [
+        "scanlines",
+        "tape",
+        "tracking"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/crt-vhs.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-dark-keynote",
+      "name": "Dark Keynote",
+      "desc": "Reveal a product or a measured number in a restrained dark stage and directed light.",
+      "scope": "scene",
+      "tags": [
+        "keynote",
+        "product",
+        "spotlight"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/dark-keynote.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-data-motion",
+      "name": "Data Motion",
+      "desc": "Animate the data marks and keep the chart's changing value or relationship readable.",
+      "scope": "scene",
+      "tags": [
+        "chart",
+        "values",
+        "graph"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/data-motion.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-editorial-collage",
+      "name": "Editorial Collage",
+      "desc": "Assemble cut photographs, visible paper edges and hand marks into an editorial beat.",
+      "scope": "scene",
+      "tags": [
+        "paper",
+        "magazine",
+        "collage"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/editorial-collage.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-flat-vector",
+      "name": "Flat Vector",
+      "desc": "Stage a sequence with clean illustrated shapes, readable silhouettes and deliberate shifts in scale.",
+      "scope": "scene",
+      "tags": [
+        "vector",
+        "illustration",
+        "flat"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/flat-vector.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-generative-geometry",
+      "name": "Generative Geometry",
+      "desc": "Drive arrays, waves and symmetry from a rule the viewer can follow.",
+      "scope": "scene",
+      "tags": [
+        "procedural",
+        "array",
+        "waves"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/generative-geometry.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-glass-material",
+      "name": "Glass Material",
+      "desc": "Use refraction and highlights to make a translucent form and the camera move legible.",
+      "scope": "scene",
+      "tags": [
+        "refraction",
+        "translucent",
+        "glass"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/glass-material.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-glitch-digital",
+      "name": "Digital Glitch",
+      "desc": "Displace blocks or sort pixels at a specific event to make the digital break visible.",
+      "scope": "scene",
+      "tags": [
+        "pixelsort",
+        "glitch",
+        "distortion"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/glitch-digital.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-guochao",
+      "name": "Guochao",
+      "desc": "Use traditional motifs and flat decorative shapes with a modern motion hierarchy.",
+      "scope": "scene",
+      "tags": [
+        "ornament",
+        "traditional",
+        "guochao"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/guochao.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-hologram-hud",
+      "name": "Spatial Hologram",
+      "desc": "Anchor annotations to a wireframe object and reveal depth with a slice or scan.",
+      "scope": "scene",
+      "tags": [
+        "hologram",
+        "scan",
+        "wireframe",
+        "hud"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/hologram-hud.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-illuminated-manuscript",
+      "name": "Illuminated Manuscript",
+      "desc": "Animate a small event within a page of ink, gold details and parchment.",
+      "scope": "scene",
+      "tags": [
+        "parchment",
+        "manuscript",
+        "gold"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/illuminated-manuscript.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-ink-wash",
+      "name": "Ink Wash",
+      "desc": "Let a controlled ink spread, dry brush or empty area reveal the subject.",
+      "scope": "scene",
+      "tags": [
+        "ink",
+        "brush",
+        "wash"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/ink-wash.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-isometric-infographic",
+      "name": "Isometric Infographic",
+      "desc": "Build an explanation from isometric objects that are easy to trace in depth.",
+      "scope": "scene",
+      "tags": [
+        "isometric",
+        "diagram",
+        "spatial"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/isometric-infographic.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-kinetic-brutalist",
+      "name": "Kinetic Brutalist Type",
+      "desc": "Use large type as the moving subject, with hard cuts and bold changes in composition.",
+      "scope": "scene",
+      "tags": [
+        "typography",
+        "brutalist",
+        "oversized"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/kinetic-brutalist.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-liquid-shader",
+      "name": "Liquid Shader",
+      "desc": "Move and merge abstract forms using continuous fluid boundaries or shader noise.",
+      "scope": "scene",
+      "tags": [
+        "liquid",
+        "fluid",
+        "metaball"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/liquid-shader.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-minimal-ui",
+      "name": "Minimal UI",
+      "desc": "Explain an interface action with a readable surface, hierarchy and a quiet spring settle.",
+      "scope": "scene",
+      "tags": [
+        "ui",
+        "interface",
+        "spring"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/minimal-ui.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-mixed-media-era",
+      "name": "Mixed Media Eras",
+      "desc": "Change medium when an era changes and keep the same object or silhouette visible across the timeline.",
+      "scope": "scene",
+      "tags": [
+        "history",
+        "era",
+        "archival",
+        "medium"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/mixed-media-era.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-one-line",
+      "name": "Continuous Line Drawing",
+      "desc": "Draw one continuous stroke that becomes a boundary, outline or connection as the story advances.",
+      "scope": "scene",
+      "tags": [
+        "stroke",
+        "path",
+        "continuous",
+        "line",
+        "outline"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/one-line.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-painterly",
+      "name": "Painterly Motion",
+      "desc": "Use directional brush marks and color fields to move a painted scene.",
+      "scope": "scene",
+      "tags": [
+        "oil",
+        "paint",
+        "brush",
+        "pigment"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/painterly.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-paper-cut",
+      "name": "Layered Paper Cut",
+      "desc": "Raise, hinge or fold layered paper silhouettes with a common shadow direction.",
+      "scope": "scene",
+      "tags": [
+        "origami",
+        "popup",
+        "paper",
+        "fold",
+        "hinge"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/paper-cut.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-particle-field",
+      "name": "Particle Field",
+      "desc": "Give particles a clear path into a readable form or out of a defined source.",
+      "scope": "scene",
+      "tags": [
+        "particle",
+        "scatter",
+        "form"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/particle-field.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-pixel-diorama",
+      "name": "Pixel Diorama",
+      "desc": "Move a crisp flat pixel sprite through a lit 3D set with foreground occlusion and contact shadows.",
+      "scope": "scene",
+      "tags": [
+        "diorama",
+        "pixel",
+        "sprite",
+        "occlusion",
+        "isometric"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/pixel-diorama.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-pixel-game",
+      "name": "Pixel Game",
+      "desc": "Work on a small pixel grid with stepped poses, nearest-neighbor scale and a limited palette.",
+      "scope": "scene",
+      "tags": [
+        "pixel",
+        "sprite",
+        "grid",
+        "retro"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/pixel-game.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-risograph-print",
+      "name": "Risograph Print",
+      "desc": "Use paper texture, halftone and selective color misregistration as part of the transition.",
+      "scope": "scene",
+      "tags": [
+        "risograph",
+        "print",
+        "halftone",
+        "registration"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/risograph-print.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-rubber-hose",
+      "name": "Rubber Hose",
+      "desc": "Draw a character with bendable limbs, squash and stretch and deliberate anticipation.",
+      "scope": "scene",
+      "tags": [
+        "character",
+        "bend",
+        "squash",
+        "stretch"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/rubber-hose.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-shadow-puppet",
+      "name": "Shadow Puppetry",
+      "desc": "Move articulated silhouettes against backlight, with cutouts and overlapping translucent layers.",
+      "scope": "scene",
+      "tags": [
+        "puppet",
+        "silhouette",
+        "backlight"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/shadow-puppet.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-soft-3d-toy",
+      "name": "Soft 3D Toy",
+      "desc": "Use rounded matte forms and deliberate toy-like poses in a compact scene.",
+      "scope": "scene",
+      "tags": [
+        "clay",
+        "toy",
+        "rounded",
+        "matte"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/soft-3d-toy.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-soft-organic",
+      "name": "Soft Organic",
+      "desc": "Shape a quiet scene with soft forms, gentle deformation and fine grain.",
+      "scope": "scene",
+      "tags": [
+        "organic",
+        "soft",
+        "grain",
+        "deformation"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/soft-organic.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-stained-glass",
+      "name": "Stained Glass",
+      "desc": "Use joined translucent color pieces and backlight to explain the assembly or cast color.",
+      "scope": "scene",
+      "tags": [
+        "stained",
+        "glass",
+        "seams",
+        "backlight"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/stained-glass.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-swiss-editorial",
+      "name": "Swiss Editorial",
+      "desc": "Keep an editorial grid through layout changes with one type system and one signal color.",
+      "scope": "scene",
+      "tags": [
+        "swiss",
+        "grid",
+        "editorial",
+        "type"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/swiss-editorial.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-synthwave-neon",
+      "name": "Synthwave Neon",
+      "desc": "Stage a deliberate retro-futurist reveal with selected neon, chrome or night-sky cues.",
+      "scope": "scene",
+      "tags": [
+        "synthwave",
+        "retrowave",
+        "neon"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/synthwave-neon.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-terminal-ascii",
+      "name": "Terminal ASCII",
+      "desc": "Build a readable motion beat from monospace text, cursor moves and recognizable ASCII forms.",
+      "scope": "scene",
+      "tags": [
+        "terminal",
+        "ascii",
+        "code",
+        "mono"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/terminal-ascii.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-tilt-shift-miniature",
+      "name": "Tilt-Shift Miniature",
+      "desc": "Show a process in miniature using a high oblique view, selective focus and local activity.",
+      "scope": "scene",
+      "tags": [
+        "miniature",
+        "focus",
+        "tilt-shift"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/tilt-shift-miniature.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-ukiyo-e",
+      "name": "Ukiyo-e Woodblock",
+      "desc": "Build a scene in separate woodblock colors with dark outlines and local gradients.",
+      "scope": "scene",
+      "tags": [
+        "woodblock",
+        "print",
+        "ukiyo-e"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/ukiyo-e.md"
+        }
+      ]
+    },
+    {
+      "id": "garden-whiteboard-explainer",
+      "name": "Whiteboard Explainer",
+      "desc": "Draw arrows and diagrams in a causal order, then keep the complete relationship in view.",
+      "scope": "scene",
+      "tags": [
+        "whiteboard",
+        "diagram",
+        "arrow",
+        "explainer"
+      ],
+      "examples": [
+        {
+          "label": "Garden style card",
+          "ref": "https://github.com/ConardLi/garden-skills/blob/bd5d426380cf7cded41104f271a819be55c6068b/skills/motion-showreel/references/styles/whiteboard-explainer.md"
+        }
+      ]
+    }
+  ]
+}

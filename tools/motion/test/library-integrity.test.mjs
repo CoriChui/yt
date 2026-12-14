@@ -160,14 +160,14 @@ test('scopes follow the category rule, with every exception named', () => {
   for (const id of named) assert.ok(components.some((c) => c.id === id), id)
 })
 
-test('the library counts: 474 components, and what each switch option shows', () => {
+test('the library counts: 477 components, and what each switch option shows', () => {
   const { components } = loadCatalog()
   const n = (s) => components.filter((c) => c.scope === s).length
-  assert.equal(components.length, 474)
-  assert.deepEqual({ screen: n('screen'), both: n('both'), scene: n('scene') }, { screen: 68, both: 254, scene: 152 })
+  assert.equal(components.length, 477)
+  assert.deepEqual({ screen: n('screen'), both: n('both'), scene: n('scene') }, { screen: 68, both: 254, scene: 155 })
   // the switch: Screen recording shows screen and both, Scene shows scene and both
   assert.equal(n('screen') + n('both'), 322)
-  assert.equal(n('scene') + n('both'), 406)
+  assert.equal(n('scene') + n('both'), 409)
 })
 
 test('pass 2 components: step-label is left out, weak evidence is marked, the 3D moves say hero or outro only', () => {

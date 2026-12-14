@@ -1,0 +1,34 @@
+{
+  "id": "paper-hinge-unfold",
+  "cat": "animation",
+  "scope": "scene",
+  "name": "Paper hinge unfold",
+  "desc": "A folded paper prop opens along a visible hinge or crease to connect two places, make a path across a gap, or reveal a new part of the scene.",
+  "piece": "Anchor the paper at its hinge. Open each joined panel around its crease, keep the edges connected throughout the motion, and show the far edge meet its landing. Let the resulting bridge, doorway or raised object do something visible once it has settled.",
+  "numbers": [
+    {
+      "v": "1.87 s unfold in a 6 s scene at 30 fps",
+      "src": "yt paper bridge A/B, option B, 2026-12-13",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "yt paper bridge fold proof",
+      "ref": "Local reports: paper-bridge-ab.Zt3Krl/review/B.mp4"
+    },
+    {
+      "label": "Lemo-Opuscar Paper Pop-up Book demo",
+      "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/paper-popup/"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": { "move": "flip", "mode": "in", "ms": 1870, "amount": 90, "dir": "bottom", "axis": "x" }
+  },
+  "rule": "ok",
+  "ruleNote": "Keep the hinge, crease and landing visible. A fold between shots needs a visible cause and counts against the transition budget.",
+  "goes": ["paper-cutout", "paper-grain"],
+  "clashes": {},
+  "tags": ["bridge", "connect", "crease", "fold", "gap", "hinge", "landing", "paper", "pop-up", "unfold"]
+}

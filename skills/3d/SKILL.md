@@ -95,6 +95,7 @@ Determinism. The engine renders frames out of order, in several browsers at once
 
 ## More
 
+- [glb-props.md](glb-props.md) covers using an original model as a prop or set piece and seeking its baked animation from shot time.
 - [materials-and-light.md](materials-and-light.md): materials, environment, lights, shadows, colour management, with the stage's numbers.
 - [signature-shots.md](signature-shots.md): the five signature 3D shots. One is built.
 

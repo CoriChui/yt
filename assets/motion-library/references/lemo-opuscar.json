@@ -1,0 +1,2185 @@
+{
+  "source": "Lemo-Opuscar",
+  "url": "https://lemomo-ai.github.io/lemo-opuscar/",
+  "entries": [
+    {
+      "id": "lemo-caption-news",
+      "name": "Caption News",
+      "desc": "Lead a short news or evidence piece with readable captions and supporting pictures.",
+      "scope": "both",
+      "tags": [
+        "edit-documentary",
+        "social-news",
+        "report-explainers",
+        "data-shorts"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/caption-news/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/caption-news/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-newsreel",
+      "name": "1920s Newsreel",
+      "desc": "Use monochrome, print texture and intertitles to evoke an archival newsreel.",
+      "scope": "both",
+      "tags": [
+        "edit-documentary",
+        "history-stories",
+        "fads-eras",
+        "anniversaries"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/newsreel/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/newsreel/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-countdown",
+      "name": "Live Countdown Split-screen",
+      "desc": "Maintain tension around an event with a timed countdown and a split view.",
+      "scope": "both",
+      "tags": [
+        "edit-documentary",
+        "launches",
+        "countdowns",
+        "live-events"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/countdown/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/countdown/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-city-symphony",
+      "name": "City Symphony",
+      "desc": "Build a city portrait from recurring patterns of movement across a day.",
+      "scope": "both",
+      "tags": [
+        "edit-documentary",
+        "city-films",
+        "music-montages",
+        "openers"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/city-symphony/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/city-symphony/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-visual-investigation",
+      "name": "Visual Investigation",
+      "desc": "Compare evidence from a shared event and reveal the details that support the explanation.",
+      "scope": "both",
+      "tags": [
+        "edit-documentary",
+        "reconstructions",
+        "fact-checks",
+        "incident-reports"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/visual-investigation/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/visual-investigation/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-kino-montage",
+      "name": "Constructivist Montage",
+      "desc": "Build a passage from purposeful cuts between photographs, type and geometric shapes.",
+      "scope": "both",
+      "tags": [
+        "edit-documentary",
+        "industry-histories",
+        "milestones",
+        "collective-effort"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/kino-montage/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/kino-montage/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-telestrator",
+      "name": "Sports Telestrator",
+      "desc": "Freeze or slow footage to draw the line, zone or movement that matters.",
+      "scope": "both",
+      "tags": [
+        "edit-documentary",
+        "sports-analysis",
+        "match-recaps",
+        "coaching"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/telestrator/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/telestrator/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-news-package",
+      "name": "Broadcast News Package",
+      "desc": "Combine a news opening, evidence graphics and transitions in one visual treatment.",
+      "scope": "both",
+      "tags": [
+        "edit-documentary",
+        "news-round-ups",
+        "bulletins",
+        "market-updates"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/news-package/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/news-package/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-crayon-book",
+      "name": "Crayon Picture Book",
+      "desc": "Use rough crayon strokes and simple shapes for an illustrated children's story.",
+      "scope": "scene",
+      "tags": [
+        "painting-illustration",
+        "picture-books",
+        "bedtime-stories",
+        "kids-learning"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/crayon-book/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/crayon-book/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-watercolor",
+      "name": "Watercolor Brush",
+      "desc": "Show forms through soft wash edges, paper grain and pooled colour.",
+      "scope": "scene",
+      "tags": [
+        "painting-illustration",
+        "nature-documentary",
+        "travel",
+        "science-explainers"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/watercolor/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/watercolor/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-impasto",
+      "name": "Impasto Oil Painting",
+      "desc": "Use raised paint texture and directional light as part of how the picture appears.",
+      "scope": "scene",
+      "tags": [
+        "painting-illustration",
+        "music-videos",
+        "art-culture",
+        "emotional-ads"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/impasto/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/impasto/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-urban-sketch",
+      "name": "Urban Sketch · Pen & Wash",
+      "desc": "Draw a street or building with ink outlines and selective areas of colour.",
+      "scope": "scene",
+      "tags": [
+        "painting-illustration",
+        "city-travel",
+        "architecture",
+        "lifestyle-brands"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/urban-sketch/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/urban-sketch/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-colored-pencil",
+      "name": "Colored-Pencil Science Illustration",
+      "desc": "Use pencil texture and layered colour to illustrate a close-up scientific detail.",
+      "scope": "scene",
+      "tags": [
+        "painting-illustration",
+        "natural-science-cutaways",
+        "picture-book-explainers",
+        "hidden-structures-and-processes"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/colored-pencil/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/colored-pencil/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-one-line",
+      "name": "One-line Drawing",
+      "desc": "Keep a continuous stroke visible as it builds successive pictures and leads into the next beat.",
+      "scope": "scene",
+      "tags": [
+        "sketch-board",
+        "brand-stories",
+        "life-milestones",
+        "minimal-ads"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/one-line/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/one-line/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-whiteboard",
+      "name": "Whiteboard Explainer",
+      "desc": "Draw a diagram step by step so the viewer can follow the explanation.",
+      "scope": "scene",
+      "tags": [
+        "sketch-board",
+        "explainers",
+        "online-courses",
+        "science"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/whiteboard/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/whiteboard/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-chalkboard",
+      "name": "Chalkboard",
+      "desc": "Reveal an explanation through marks and erased patches on a chalkboard.",
+      "scope": "scene",
+      "tags": [
+        "sketch-board",
+        "word-origins",
+        "myth-busting",
+        "lessons"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/chalkboard/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/chalkboard/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-sketchnote",
+      "name": "Sketchnote",
+      "desc": "Place small drawings and words in a clear visual reading order as a process unfolds.",
+      "scope": "scene",
+      "tags": [
+        "sketch-board",
+        "lecture-notes",
+        "science-explainers",
+        "one-page-summaries"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/sketchnote/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/sketchnote/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-stick-explainer",
+      "name": "Stick-figure Explainer",
+      "desc": "Use simple figure actions to show a relationship or procedure.",
+      "scope": "scene",
+      "tags": [
+        "sketch-board",
+        "science-explainers",
+        "networks-social-ideas",
+        "data-comparisons"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/stick-explainer/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/stick-explainer/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-ipad-sketch",
+      "name": "Tablet Sketch Explainer",
+      "desc": "Show a diagram being sketched in the same order as the explanation.",
+      "scope": "scene",
+      "tags": [
+        "sketch-board",
+        "food-drink-explainers",
+        "craft-and-how-to",
+        "lifestyle-science"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/ipad-sketch/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/ipad-sketch/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-marker-paper",
+      "name": "Marker on Paper",
+      "desc": "Draw interpreted diagrams with broad marker strokes on blank paper.",
+      "scope": "scene",
+      "tags": [
+        "sketch-board",
+        "worked-problems",
+        "science-explainers",
+        "lessons"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/marker-paper/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/marker-paper/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-ink-wash",
+      "name": "Chinese Ink Wash",
+      "desc": "Show an original scene with layered wash, negative space and visible brushwork.",
+      "scope": "scene",
+      "tags": [
+        "traditional-crafts",
+        "wuxia",
+        "cultural-brands",
+        "poetry"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/ink-wash/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/ink-wash/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-shadow-puppet",
+      "name": "Shadow Puppetry",
+      "desc": "Keep the action readable through silhouettes cast against a lit surface.",
+      "scope": "scene",
+      "tags": [
+        "traditional-crafts",
+        "myths-folklore",
+        "heritage",
+        "festivals"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/shadow-puppet/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/shadow-puppet/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-ukiyoe",
+      "name": "Ukiyo-e",
+      "desc": "Use flat layers and woodblock-like colour to stage an original illustrated scene.",
+      "scope": "scene",
+      "tags": [
+        "traditional-crafts",
+        "travel",
+        "japanese-culture",
+        "poetry"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/ukiyoe/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/ukiyoe/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-papercut-red",
+      "name": "Red Paper-cut",
+      "desc": "Use red cut-paper silhouettes and openings to make a story action legible.",
+      "scope": "scene",
+      "tags": [
+        "traditional-crafts",
+        "lunar-new-year",
+        "festive-greetings",
+        "folk-tales"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/papercut-red/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/papercut-red/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-paper-lantern",
+      "name": "Paper-cut Lightbox",
+      "desc": "Stage cut-paper layers against a light source so their depth and silhouettes show.",
+      "scope": "scene",
+      "tags": [
+        "traditional-crafts",
+        "journeys-and-travel",
+        "farewells-and-anniversaries",
+        "places-and-their-stories"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/paper-lantern/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/paper-lantern/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-stained-glass",
+      "name": "Stained Glass",
+      "desc": "Reveal an illustration through coloured pieces divided by dark lead lines.",
+      "scope": "scene",
+      "tags": [
+        "traditional-crafts",
+        "legends",
+        "heritage",
+        "holiday-stories"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/stained-glass/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/stained-glass/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-gilded-illumination",
+      "name": "Gilded Illumination",
+      "desc": "Frame an illustrated scene with a manuscript border and small areas of gold.",
+      "scope": "scene",
+      "tags": [
+        "traditional-crafts",
+        "fables-and-picture-book-stories",
+        "holiday-and-festival-shorts",
+        "brand-and-origin-stories"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/gilded-illumination/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/gilded-illumination/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-risograph",
+      "name": "Risograph Print",
+      "desc": "Use a small spot-colour palette, visible grain and slight registration offsets.",
+      "scope": "scene",
+      "tags": [
+        "print-printmaking",
+        "indie-brands",
+        "zines",
+        "lifestyle"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/risograph/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/risograph/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-halftone-dossier",
+      "name": "Halftone Dossier",
+      "desc": "Reveal evidence with a printed halftone look and a dossier-like sequence.",
+      "scope": "scene",
+      "tags": [
+        "print-printmaking",
+        "humour",
+        "pet-content",
+        "social-shorts"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/halftone-dossier/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/halftone-dossier/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-woodcut",
+      "name": "Woodcut Print",
+      "desc": "Use cut lines, silhouettes and high contrast to make a scene read like a woodblock print.",
+      "scope": "scene",
+      "tags": [
+        "print-printmaking",
+        "folk-tales",
+        "craft-brands",
+        "book-trailers"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/woodcut/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/woodcut/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-engraving",
+      "name": "Copperplate Engraving",
+      "desc": "Use engraved lines and hatching to reveal a subject's shape and details.",
+      "scope": "scene",
+      "tags": [
+        "print-printmaking",
+        "museum-labels",
+        "science-explainers",
+        "brand-heritage"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/engraving/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/engraving/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-silkscreen-poster",
+      "name": "Silkscreen Travel Poster",
+      "desc": "Limit depth and colour to make each frame read like a printed poster.",
+      "scope": "scene",
+      "tags": [
+        "print-printmaking",
+        "destination-guides",
+        "tourism",
+        "event-posters"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/silkscreen-poster/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/silkscreen-poster/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-printed-long-take",
+      "name": "Scratchboard Long Take",
+      "desc": "Follow one motion through print-like linework in a continuous shot.",
+      "scope": "scene",
+      "tags": [
+        "print-printmaking",
+        "journeys",
+        "wildlife",
+        "landscapes"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/printed-long-take/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/printed-long-take/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-pop-art",
+      "name": "Pop Art",
+      "desc": "Use strong flat colour, print texture and oversized graphics to emphasize a reveal.",
+      "scope": "scene",
+      "tags": [
+        "print-printmaking",
+        "everyday-object-explainers",
+        "brand-and-product-posters",
+        "small-data-stories"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/pop-art/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/pop-art/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-vintage-collage",
+      "name": "Vintage Engraving Collage",
+      "desc": "Assemble an illustrated narrative from paper layers and period-style engravings.",
+      "scope": "scene",
+      "tags": [
+        "print-printmaking",
+        "the-history-of-an-object",
+        "magazine-style-explainers-on-ideas-and-society",
+        "archive-and-collecting-stories"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/vintage-collage/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/vintage-collage/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-swiss-motion",
+      "name": "Swiss Motion Graphics",
+      "desc": "Use a restrained grid and oversized type to make one visual idea readable.",
+      "scope": "scene",
+      "tags": [
+        "graphic-type",
+        "brand-identity",
+        "events",
+        "design-education"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/swiss-motion/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/swiss-motion/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-spy-titles",
+      "name": "60s Spy Title Sequence",
+      "desc": "Use shape, scale and graphic cuts to build tension in a title sequence.",
+      "scope": "scene",
+      "tags": [
+        "graphic-type",
+        "title-sequences",
+        "event-openers",
+        "trailers"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/spy-titles/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/spy-titles/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-art-deco",
+      "name": "Art Deco",
+      "desc": "Frame a title or story with stepped geometry, symmetry and rich metallic accents.",
+      "scope": "scene",
+      "tags": [
+        "graphic-type",
+        "luxury-hospitality",
+        "galas",
+        "invitations"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/art-deco/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/art-deco/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-pictogram-motion",
+      "name": "Pictogram Motion",
+      "desc": "Use simple symbols and their movement to tell a story in a few readable beats.",
+      "scope": "scene",
+      "tags": [
+        "graphic-type",
+        "public-services-and-city-stories",
+        "brand-and-event-identity-films",
+        "explainers-told-through-signs-and-objects"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/pictogram-motion/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/pictogram-motion/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-bauhaus-shapes",
+      "name": "Bauhaus Shapes",
+      "desc": "Use simple geometric shapes and colour relationships to show how a design fits together.",
+      "scope": "scene",
+      "tags": [
+        "graphic-type",
+        "finance-and-economics-explainers",
+        "mechanisms-and-principles",
+        "titles-and-chapter-cards"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/bauhaus-shapes/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/bauhaus-shapes/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-flat-space-explainer",
+      "name": "Scale Zoom Explainer",
+      "desc": "Move through a sequence of scales to explain the relative size or distance of objects.",
+      "scope": "scene",
+      "tags": [
+        "graphic-type",
+        "science-explainers",
+        "scale-and-size",
+        "classroom"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/flat-space-explainer/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/flat-space-explainer/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-text-flash-cuts",
+      "name": "Text Flash Cuts",
+      "desc": "Carry a short sequence through a series of fast, readable text changes.",
+      "scope": "scene",
+      "tags": [
+        "graphic-type",
+        "suspense-drama-trailers",
+        "title-sequences",
+        "manifesto-films"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/text-flash-cuts/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/text-flash-cuts/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-silhouette-rhythm",
+      "name": "Silhouette Rhythm",
+      "desc": "Use silhouette changes and timing to show motion clearly against the background.",
+      "scope": "scene",
+      "tags": [
+        "graphic-type",
+        "music-videos",
+        "sports-and-team-films",
+        "nature-and-festival-openers"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/silhouette-rhythm/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/silhouette-rhythm/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-blueprint",
+      "name": "Blueprint",
+      "desc": "Draw a schematic in linework to explain the construction of an object.",
+      "scope": "scene",
+      "tags": [
+        "line-diagrams",
+        "engineering",
+        "hardware-launches",
+        "tech-explainers"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/blueprint/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/blueprint/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-iso-infographic",
+      "name": "Isometric Infographic",
+      "desc": "Explain how a set of parts work together inside one isometric view.",
+      "scope": "scene",
+      "tags": [
+        "line-diagrams",
+        "process-explainers",
+        "supply-chains",
+        "annual-reports"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/iso-infographic/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/iso-infographic/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-teardown",
+      "name": "Exploded Teardown",
+      "desc": "Separate object parts along clear axes to show what is inside and how it fits together.",
+      "scope": "scene",
+      "tags": [
+        "line-diagrams",
+        "hardware-launches",
+        "product-pages",
+        "spec-explainers"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/teardown/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/teardown/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-hardcore-info",
+      "name": "Line-Art Cutaway",
+      "desc": "Use a clean line-art cutaway to show the parts or action hidden inside an object.",
+      "scope": "scene",
+      "tags": [
+        "line-diagrams",
+        "hardware-explainers",
+        "product-engineering",
+        "science-education"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/hardcore-info/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/hardcore-info/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-precise-mechanism",
+      "name": "Color-Coded Mechanism",
+      "desc": "Use colour to follow different moving parts through one synchronized mechanism.",
+      "scope": "scene",
+      "tags": [
+        "line-diagrams",
+        "how-machines-work",
+        "product-and-engineering-explainers",
+        "science-teaching"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/precise-mechanism/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/precise-mechanism/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-instruction-manual",
+      "name": "Instruction Manual Art",
+      "desc": "Animate an assembly or procedure in the order a reader would perform it.",
+      "scope": "scene",
+      "tags": [
+        "line-diagrams",
+        "assembly-and-set-up-guides",
+        "safety-instructions",
+        "product-onboarding"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/instruction-manual/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/instruction-manual/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-pen-plotter",
+      "name": "Pen Plotter",
+      "desc": "Reveal a technical or illustrative drawing along a pen path.",
+      "scope": "scene",
+      "tags": [
+        "line-diagrams",
+        "maps-and-terrain",
+        "measurements-and-records",
+        "generative-and-data-drawings"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/pen-plotter/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/pen-plotter/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-assembly-line-diagram",
+      "name": "Assembly-Line Diagram",
+      "desc": "Move an object through linked stations to explain what each stage changes.",
+      "scope": "scene",
+      "tags": [
+        "line-diagrams",
+        "how-a-process-works",
+        "biology-and-medicine",
+        "supply-chains-and-pipelines"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/assembly-line-diagram/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/assembly-line-diagram/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-rubber-hose",
+      "name": "1930s Rubber Hose Cartoon",
+      "desc": "Use springy limbs and clear silhouettes to stage an original cartoon action.",
+      "scope": "scene",
+      "tags": [
+        "cartoons",
+        "food-drink",
+        "retro-ads",
+        "kids"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/rubber-hose/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/rubber-hose/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-cel-anime-80s",
+      "name": "80s Cel Anime",
+      "desc": "Stage an original illustrated scene with hand-painted backgrounds and stepped cel motion.",
+      "scope": "scene",
+      "tags": [
+        "cartoons",
+        "music-videos",
+        "game-trailers",
+        "nostalgia"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/cel-anime-80s/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/cel-anime-80s/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-scifi-toon",
+      "name": "Sci-Fi Sitcom Toon",
+      "desc": "Stage an original science fiction scene with simplified shapes and clear comic timing.",
+      "scope": "scene",
+      "tags": [
+        "cartoons",
+        "comedy",
+        "tech-brands",
+        "social-shorts"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/scifi-toon/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/scifi-toon/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-midcentury-toon",
+      "name": "Mid-century Cartoon",
+      "desc": "Animate an original character with clear silhouettes, flat colours and spare staging.",
+      "scope": "scene",
+      "tags": [
+        "cartoons",
+        "set-up-guides",
+        "help-centres",
+        "how-to"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/midcentury-toon/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/midcentury-toon/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-comic-history",
+      "name": "Comic History Cartoon",
+      "desc": "Tell a historical story through original comic panels with changes in framing and rhythm.",
+      "scope": "scene",
+      "tags": [
+        "cartoons",
+        "territorial-changes-in-history",
+        "light-explainers-on-geopolitics",
+        "market-share-and-turf-war-stories"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/comic-history/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/comic-history/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-manga-panels",
+      "name": "Manga Panels",
+      "desc": "Choose panel sizes and cuts to make an original manga-style action legible.",
+      "scope": "scene",
+      "tags": [
+        "cartoons",
+        "music-videos",
+        "product-launches",
+        "anime-openings"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/manga-panels/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/manga-panels/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-pixel-rpg",
+      "name": "16-bit Pixel RPG",
+      "desc": "Stage an original pixel-art story with a readable camera and small character sprites.",
+      "scope": "scene",
+      "tags": [
+        "games",
+        "game-trailers",
+        "recaps",
+        "nostalgia"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/pixel-rpg/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/pixel-rpg/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-hd-2d",
+      "name": "2.5D Pixel Art",
+      "desc": "Stage original pixel-art subjects with layered backgrounds and camera depth.",
+      "scope": "scene",
+      "tags": [
+        "games",
+        "game-trailers",
+        "fantasy",
+        "story-films"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/hd-2d/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/hd-2d/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-microgame",
+      "name": "Microgame Frenzy",
+      "desc": "Tell a short sequence through original arcade-like actions and readable outcomes.",
+      "scope": "scene",
+      "tags": [
+        "games",
+        "game-trailers",
+        "onboarding",
+        "social-shorts"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/microgame/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/microgame/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-game-show",
+      "name": "Rhythm Game Show",
+      "desc": "Present timed choices and outcomes with rhythmic game-show staging.",
+      "scope": "scene",
+      "tags": [
+        "games",
+        "tech-timelines",
+        "year-in-review",
+        "variety-shows"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/game-show/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/game-show/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-ascii-crt",
+      "name": "CRT ASCII Terminal",
+      "desc": "Draw a scene from terminal characters, with scanlines and a phosphor-screen look.",
+      "scope": "scene",
+      "tags": [
+        "film-tape",
+        "developer-tools",
+        "sci-fi",
+        "tech-brands"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/ascii-crt/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/ascii-crt/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-silent-film",
+      "name": "1920s Silent Film",
+      "desc": "Build a visually readable sequence using monochrome motion and intertitles.",
+      "scope": "scene",
+      "tags": [
+        "film-tape",
+        "comedy",
+        "retro-brands",
+        "silent-storytelling"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/silent-film/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/silent-film/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-backrooms",
+      "name": "Liminal Found Footage",
+      "desc": "Tell a fictional story through sparse rooms, found-footage framing and uneasy lighting.",
+      "scope": "scene",
+      "tags": [
+        "film-tape",
+        "horror",
+        "mystery-arg",
+        "game-teasers"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/backrooms/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/backrooms/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-scratch-film",
+      "name": "Scratch Film",
+      "desc": "Use scratched marks and a film-strip texture to show motion in stark contrast.",
+      "scope": "scene",
+      "tags": [
+        "film-tape",
+        "things-that-happen-in-the-dark",
+        "one-mark-to-a-whole-system",
+        "small-adventures-told-in-light-and-shadow"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/scratch-film/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/scratch-film/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-double-exposure",
+      "name": "Double Exposure",
+      "desc": "Combine two images in the same silhouette to connect two ideas.",
+      "scope": "scene",
+      "tags": [
+        "film-tape",
+        "brand-and-city-films",
+        "documentary-and-series-openings",
+        "music-video-intros"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/double-exposure/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/double-exposure/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-dark-keynote",
+      "name": "Dark Tech Keynote",
+      "desc": "Put one product or concept in focus with sparse type on a dark stage.",
+      "scope": "both",
+      "tags": [
+        "screens-interfaces",
+        "product-launches",
+        "saas",
+        "keynotes"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/dark-keynote/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/dark-keynote/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-living-screencast",
+      "name": "Mascot Screencast",
+      "desc": "Make a real interface interaction readable through a crop and an original animated guide.",
+      "scope": "both",
+      "tags": [
+        "screens-interfaces",
+        "product-tutorials",
+        "feature-launches",
+        "onboarding"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/living-screencast/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/living-screencast/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-hologram-hud",
+      "name": "Sci-fi Hologram HUD",
+      "desc": "Focus attention on the details of a technical object using a sparse holographic overlay.",
+      "scope": "both",
+      "tags": [
+        "screens-interfaces",
+        "spec-walkthroughs",
+        "launch-videos",
+        "trade-shows"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/hologram-hud/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/hologram-hud/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-desktop-flythrough",
+      "name": "Tabletop App Flythrough",
+      "desc": "Move through a tabletop-scale interpretation of an interface to show how it works.",
+      "scope": "both",
+      "tags": [
+        "screens-interfaces",
+        "app-explainers",
+        "workflows",
+        "products"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/desktop-flythrough/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/desktop-flythrough/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-spreadsheet",
+      "name": "Spreadsheet Film",
+      "desc": "Use changes inside a spreadsheet to tell a story about a value or hidden relationship.",
+      "scope": "both",
+      "tags": [
+        "screens-interfaces",
+        "data-literacy",
+        "finance-costs",
+        "analytics-explainers"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/spreadsheet/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/spreadsheet/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-one-bit-dither",
+      "name": "1-bit Dither",
+      "desc": "Build shadows and gradients from a two-tone dither pattern.",
+      "scope": "both",
+      "tags": [
+        "screens-interfaces",
+        "history-told-through-a-chain-of-media",
+        "printing-scanning-and-signals",
+        "night-scenes-and-space"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/one-bit-dither/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/one-bit-dither/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-circuit-board",
+      "name": "Circuit Board",
+      "desc": "Trace a signal through a circuit or show how components exchange information.",
+      "scope": "scene",
+      "tags": [
+        "light-lines",
+        "energy",
+        "supply-chains",
+        "devices"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/circuit-board/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/circuit-board/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-firefly-pointillism",
+      "name": "Firefly Pointillism",
+      "desc": "Let points of light gather into a readable shape or disperse from it.",
+      "scope": "scene",
+      "tags": [
+        "light-lines",
+        "picture-book-stories",
+        "many-becoming-one",
+        "night-and-nature-lyric"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/firefly-pointillism/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/firefly-pointillism/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-flow-field",
+      "name": "Flow-field Wind Lines",
+      "desc": "Show wind or another moving field with paths aligned to its direction.",
+      "scope": "scene",
+      "tags": [
+        "light-lines",
+        "storms-monsoons-and-other-weather",
+        "ocean-currents-and-river-floods",
+        "any-flow-measured-against-a-threshold"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/flow-field/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/flow-field/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-oscilloscope-math",
+      "name": "Oscilloscope Math",
+      "desc": "Expose a periodic signal or mathematical change through its live trace.",
+      "scope": "scene",
+      "tags": [
+        "light-lines",
+        "maths-and-physics-lessons",
+        "signals-and-electronics",
+        "science-explainers"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/oscilloscope-math/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/oscilloscope-math/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-neon-tubes",
+      "name": "Neon Tubes",
+      "desc": "Shape a subject in continuous bright lines and use light changes to guide the eye.",
+      "scope": "scene",
+      "tags": [
+        "light-lines",
+        "shop-openings-and-mascot-stories",
+        "nightlife-and-city-pop-music-videos",
+        "city-and-festival-night-idents"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/neon-tubes/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/neon-tubes/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-brick-toy",
+      "name": "Brick Toy",
+      "desc": "Animate original brick-built objects assembling or moving on a miniature set.",
+      "scope": "scene",
+      "tags": [
+        "3d-miniature",
+        "toys-kids",
+        "product-builds",
+        "space"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/brick-toy/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/brick-toy/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-paper-popup",
+      "name": "Paper Pop-up Book",
+      "desc": "Use a paper hinge, crease or pull tab to raise parts of a scene and show what the fold makes possible.",
+      "scope": "scene",
+      "tags": [
+        "3d-miniature",
+        "children-s-books",
+        "game-trailers",
+        "story-films"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/paper-popup/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/paper-popup/STYLE.md"
+        }
+      ],
+      "component": "paper-hinge-unfold"
+    },
+    {
+      "id": "lemo-tilt-shift",
+      "name": "Tilt-Shift Miniature",
+      "desc": "Give a small town or set a miniature feel through depth and selective focus.",
+      "scope": "scene",
+      "tags": [
+        "3d-miniature",
+        "city-promos",
+        "real-estate",
+        "transport"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/tilt-shift/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/tilt-shift/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-lowpoly-island",
+      "name": "Low-poly Isometric Island",
+      "desc": "Build a small landscape from clearly grouped polygon forms and reveal how it develops.",
+      "scope": "scene",
+      "tags": [
+        "3d-miniature",
+        "game-trailers",
+        "world-building",
+        "calm-content"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/lowpoly-island/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/lowpoly-island/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-glass-product",
+      "name": "Glass Product Render",
+      "desc": "Light a transparent object to show its surfaces, thickness and interaction with light.",
+      "scope": "scene",
+      "tags": [
+        "3d-miniature",
+        "product-launches",
+        "consumer-tech",
+        "beauty"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/glass-product/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/glass-product/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-memphis-diorama",
+      "name": "Memphis Diorama",
+      "desc": "Build a small 3D set from bold colours, patterns and geometric objects.",
+      "scope": "scene",
+      "tags": [
+        "3d-miniature",
+        "web-heroes",
+        "ambient-loops",
+        "seasons"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/memphis-diorama/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/memphis-diorama/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-isometric-picture-book",
+      "name": "Isometric People Scene",
+      "desc": "Keep an isometric view of a shared space so the viewer can follow people and compare states.",
+      "scope": "scene",
+      "tags": [
+        "3d-miniature",
+        "everyday-rules",
+        "queues",
+        "comparisons"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/isometric-picture-book/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/isometric-picture-book/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-crayon-world",
+      "name": "Crayon World 3D",
+      "desc": "Give a small 3D illustrated world a crayon texture and keep its simple silhouettes readable.",
+      "scope": "scene",
+      "tags": [
+        "3d-miniature",
+        "short-stories",
+        "tributes",
+        "journeys"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/crayon-world/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/crayon-world/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-satellite-briefing",
+      "name": "Satellite Briefing",
+      "desc": "Use satellite views and dateable comparisons to establish a geographic change.",
+      "scope": "scene",
+      "tags": [
+        "instruments-evidence",
+        "climate",
+        "news-explainers",
+        "geography"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/satellite-briefing/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/satellite-briefing/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-briefing-board",
+      "name": "Engineering Briefing Board",
+      "desc": "Arrange diagrams and evidence on a board to walk through a technical decision.",
+      "scope": "scene",
+      "tags": [
+        "instruments-evidence",
+        "engineering",
+        "option-comparisons",
+        "briefings"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/briefing-board/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/briefing-board/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-lidar-survey",
+      "name": "LiDAR Survey",
+      "desc": "Use a point cloud to expose a shape or ground detail hidden in an ordinary view.",
+      "scope": "scene",
+      "tags": [
+        "instruments-evidence",
+        "heritage",
+        "environment",
+        "site-surveys"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/lidar-survey/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/lidar-survey/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-microscope",
+      "name": "Under the Microscope",
+      "desc": "Move from a wide context into a magnified image to examine a real detail.",
+      "scope": "scene",
+      "tags": [
+        "instruments-evidence",
+        "biomedicine",
+        "materials-science",
+        "skincare-science"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/microscope/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/microscope/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-archive-lighttable",
+      "name": "Archive Light Table",
+      "desc": "Layer archival photos and transparencies on a lit surface to compare visual evidence.",
+      "scope": "scene",
+      "tags": [
+        "instruments-evidence",
+        "brand-history",
+        "archive-stories",
+        "museums"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/archive-lighttable/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/archive-lighttable/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-security-xray",
+      "name": "Security X-ray",
+      "desc": "Reveal what is inside an object through an instrument-like scan.",
+      "scope": "scene",
+      "tags": [
+        "instruments-evidence",
+        "airport-and-customs-screening",
+        "parcel-and-cargo-inspection",
+        "product-internals"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/security-xray/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/security-xray/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-dark-documentary",
+      "name": "Radar Sweep Documentary",
+      "desc": "Use a radar sweep and selective illumination to reveal evidence in stages.",
+      "scope": "scene",
+      "tags": [
+        "instruments-evidence",
+        "history-of-science-and-engineering",
+        "archaeology-sites-and-reconstructions",
+        "astronomy-deep-space-and-survey"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/dark-documentary/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/dark-documentary/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-thermal-camera",
+      "name": "Thermal Camera",
+      "desc": "Use thermal evidence to make an otherwise hidden heat difference visible.",
+      "scope": "scene",
+      "tags": [
+        "instruments-evidence",
+        "building-and-energy-inspection",
+        "wildlife-at-night",
+        "machines-and-electrics"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/thermal-camera/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/thermal-camera/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-dataviz",
+      "name": "Data Storytelling",
+      "desc": "Animate sourced data so a trend or change is easy to see.",
+      "scope": "both",
+      "tags": [
+        "data-maps",
+        "data-journalism",
+        "reports",
+        "climate-science"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/dataviz/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/dataviz/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-white-model",
+      "name": "Projection-Mapped Model",
+      "desc": "Use a pale physical model and projected patterns to explain how a place changes.",
+      "scope": "both",
+      "tags": [
+        "data-maps",
+        "urban-planning",
+        "exhibitions",
+        "city-data"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/white-model/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/white-model/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-data-physical",
+      "name": "Data Physicalization",
+      "desc": "Let positions and quantities drive visible physical objects instead of abstract marks.",
+      "scope": "both",
+      "tags": [
+        "data-maps",
+        "annual-reports",
+        "investor-decks",
+        "energy-data"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/data-physical/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/data-physical/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-transit-map",
+      "name": "Transit Map",
+      "desc": "Show a journey or network change by revealing connected stations and routes.",
+      "scope": "both",
+      "tags": [
+        "data-maps",
+        "transport",
+        "growth-over-time",
+        "networks"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/transit-map/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/transit-map/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-map-explainer",
+      "name": "3D Map Explainer",
+      "desc": "Use terrain, routes and a map camera to place a geographic story in context.",
+      "scope": "both",
+      "tags": [
+        "data-maps",
+        "news-and-geopolitics",
+        "energy-trade-and-shipping",
+        "rivers-borders-and-terrain"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/map-explainer/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/map-explainer/STYLE.md"
+        }
+      ]
+    },
+    {
+      "id": "lemo-pip-simulation",
+      "name": "Blob Simulation",
+      "desc": "Keep a simulation and a supporting close view in frame so a change can be explained.",
+      "scope": "both",
+      "tags": [
+        "data-maps",
+        "evolution-and-natural-selection",
+        "game-theory-and-agent-based-models",
+        "epidemics-queues-and-markets"
+      ],
+      "examples": [
+        {
+          "label": "Gallery and demo film",
+          "ref": "https://lemomo-ai.github.io/lemo-opuscar/styles/pip-simulation/"
+        },
+        {
+          "label": "Pinned style guide",
+          "ref": "https://github.com/lemomo-ai/lemo-opuscar/blob/439b98af08b04400f8fd8a8dd19cd773c0c96532/styles/pip-simulation/STYLE.md"
+        }
+      ]
+    }
+  ]
+}

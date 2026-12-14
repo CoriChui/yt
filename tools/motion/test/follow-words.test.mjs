@@ -51,6 +51,28 @@ test('a mark that would land before the shot start is a problem', () => {
   assert.match(r.problems.join('\n'), /before the shot starts/)
 })
 
+test('a reveal starts early enough that the visible change lands on the word', () => {
+  const s = shot()
+  s.props.marks[0].word.reveal = { duration: 0.8, fraction: 0.25 }
+  const r = followWords({ shots: [s], lines, startOf: () => 9.5 })
+  assert.equal(r.shots[0].props.marks[0].at, 0.3)
+  assert.equal(r.shots[0].props.marks[0].out, 2.8)
+  assert.deepEqual(r.problems, [])
+})
+
+test('an invalid or too-early reveal leaves the mark in place', () => {
+  const s = shot()
+  s.props.marks[0].word.reveal = { duration: 2, fraction: 0.5 }
+  const run = () => followWords({ shots: [s], lines, startOf: () => 9.5 })
+  const early = run()
+  assert.match(early.problems[0], /transition.*would start 0.5 s before the shot/)
+  assert.equal(early.shots[0].props.marks[0].at, 1.2)
+  s.props.marks[0].word.reveal.fraction = 1.1
+  const invalid = run()
+  assert.match(invalid.problems[0], /reveal fraction must be from 0 to 1/)
+  assert.equal(invalid.shots[0].props.marks[0].at, 1.2)
+})
+
 test('shot starts: from the beat an overlay or a clip belongs to, or the shot beat number', () => {
   const read = {
     media: { B12_NAMES: '/o/ovl-b12-names.draft.mp4', TELE: '/o/tele-k54.mp4' },

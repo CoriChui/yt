@@ -1,0 +1,35 @@
+{
+  "id": "imported-glb-prop",
+  "cat": "animation",
+  "scope": "scene",
+  "name": "Imported GLB prop",
+  "desc": "Bring a local GLB model into HyperFrames and use its baked animation for a moving part like a device lid or hinge.",
+  "piece": "Import the original 3D device as a local GLB prop. Let its moving part reveal the detail that matters and hold the final pose.",
+  "tags": ["glb", "gltf", "3d", "model", "prop", "device", "hinge"],
+  "numbers": [],
+  "examples": [
+    {
+      "label": "yt recipe for a static or animated model",
+      "ref": "skills/3d/glb-props.md"
+    },
+    {
+      "label": "Three.js GLTFLoader",
+      "ref": "https://threejs.org/docs/pages/GLTFLoader.html"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "flip",
+      "mode": "out",
+      "ms": 700,
+      "amount": 80,
+      "axis": "x",
+      "dir": "top"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Give the object a reason to be in 3D and keep it whole in frame.",
+  "goes": ["hold-still"],
+  "clashes": {}
+}

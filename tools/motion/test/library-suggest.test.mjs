@@ -207,20 +207,36 @@ test('references return the winning scrub and source without saving a draft', as
 test('references list all approved index sources and search their examples', async () => {
   const w = world()
   assert.equal(await w.run(['--references']), 0, w.errs.join('\n'))
-  assert.match(w.outs.join('\n'), /196 upstream references/)
+  assert.match(w.outs.join('\n'), /338 upstream references/)
   assert.match(w.outs.join('\n'), /Video Shotcraft \(124\)/)
   assert.match(w.outs.join('\n'), /Motionmaxxing \(16\)/)
   assert.match(w.outs.join('\n'), /iArt Motion Skills \(56\)/)
+  assert.match(w.outs.join('\n'), /Garden Motion Showreel \(43\)/)
+  assert.match(w.outs.join('\n'), /Lemo-Opuscar \(99\)/)
   for (const [shot, expected] of [
     ['scroll brake stops at a changelog entry', /Preview: Changelog Scroll Brake: https:\/\/vincentwei1021\.github\.io/],
     ['compare two versions anonymously with synchronized playback', /scripts\/blind_review\.py/],
     ['animate a map route with geographic continuity', /iart-ai\/map-animation-skills\/blob\//],
+    ['cartoon with rubber hose limbs', /lemomo-ai\.github\.io\/lemo-opuscar\/styles\/rubber-hose\//],
+    ['three marked pieces assemble into one object', /^  concept-morph:/m],
+    ['pixel sprite walks behind foreground cover in a 3D pixel art diorama', /styles\/pixel-diorama\.md/],
+    ['one continuous drawn line transforms from a boundary into a connection', /styles\/one-line\.md/],
   ]) {
     w.outs.length = 0
     assert.equal(await w.run([shot, '--references']), 0, w.errs.join('\n'))
     assert.match(w.outs.join('\n'), expected)
   }
   assert.equal(loadRecipes(w.lib).recipes.length, 0)
+})
+
+test('the Paper Pop-up Book reference resolves to the local fold and retains both examples', async () => {
+  const w = world()
+  assert.equal(await w.run(['paper pop-up book hinge fold', '--references']), 0, w.errs.join('\n'))
+  assert.match(w.outs[1], /^  paper-hinge-unfold:/)
+  const text = w.outs.join('\n')
+  assert.match(text, /paper-bridge-ab\.[a-z0-9]+\/review\/B\.mp4/i)
+  assert.match(text, /lemomo-ai\.github\.io\/lemo-opuscar\/styles\/paper-popup\//)
+  assert.doesNotMatch(text, /  lemo-paper-popup \(/)
 })
 
 test('in a video folder it reads the video channel, and an unknown channel is refused', async () => {
