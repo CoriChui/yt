@@ -179,7 +179,7 @@ Then `yt voice lint` until no `spoken-` warning is left. A draft under 100 words
 
 ## Clear at once
 
-Every line has to be clear to someone who has never seen the project (rule VS58, owner, 2026-12-15). Lint can only catch words you list in `voice.projectWords`, so list the ones you notice. The cold reader marks anything else as `unclear` (shorthand, a name used before it is set up, two numbers in one breath) and the fix pass rewrites it. A name or thing introduced late is not checked by a tool yet: read for it.
+Every line has to be clear to someone who has never seen the project (rule VS58, owner, 2026-12-15). Lint can only catch words you list in `voice.projectWords`, so list the ones you notice. The cold reader marks anything else as `unclear` (shorthand, a name used before it is set up, two numbers in one breath) and the fix pass rewrites it. Lint also warns `unintroduced-name` when a line says a name (a capitalised word that does not open a sentence) that no earlier line and not the beat's own picture, notes or facts holds. The live run fixes those too. Names in `voice.terms` never count. A thing that is not a capitalised name is not checked by a tool: read for it.
 
 ## What lint looks for
 
@@ -191,6 +191,7 @@ Every line has to be clear to someone who has never seen the project (rule VS58,
 - `repeat-opener`: "but", "so" or "also" opens lines close to each other.
 - `scripted`: a word the channel's `speech.scripted` lists. No list, no warning.
 - `term`, `not-shown`: another name for a thing in `voice.terms`, or a thing the beat's picture doesn't name.
+- `unintroduced-name`: a name a line says before an earlier line or the beat's picture and facts set it up (`tools/voice/lib/clarity.mjs`). A warning, once per name.
 - `project-word`: a word from the video's `voice.projectWords` (a name only this project uses, like "showdown"). A first-time viewer hasn't heard it. Each entry is a word or `{ "word": "showdown", "plain": "final round" }`, and the warning says the plain name when there is one. A build warns on such a line in the cut and a final build stops (`voiceClarityGate`).
 - `time-word`, `stock`, `em-dash`, and `placeholder` on a picked line.
 - `copied-passage`: 8 words in a row from a passage of the style's bank, with its id.

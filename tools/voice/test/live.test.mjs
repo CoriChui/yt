@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { validate } from '../../core/lib/validate.mjs'
 import { draftProblems } from '../lib/draft.mjs'
 import { FIX_SYSTEM } from '../lib/factcheck.mjs'
-import { CAP_TOLERANCE, ISSUE_KINDS, MAX_MOMENT_BEATS, MUST_CHECK_SYSTEM, RESTORE_SYSTEM, TRIM_SYSTEM, capFor, coldFixPrompt, coldPrompt, hasExact, normSay, placeMustSay, examplesOf, namePairs, saysName, stripMeta, liveReport, liveRun, momentList, momentPrompt, momentsOf, parseTalk, planSlots, readIssues, wordTargets, wordsFor, withLive, writerSystem } from '../lib/live.mjs'
+import { CAP_TOLERANCE, ISSUE_KINDS, MAX_MOMENT_BEATS, MUST_CHECK_SYSTEM, RESTORE_SYSTEM, TRIM_SYSTEM, capFor, coldFixPrompt, coldSystem, STORY_KINDS, coldPrompt, hasExact, normSay, placeMustSay, examplesOf, namePairs, saysName, stripMeta, liveReport, liveRun, momentList, momentPrompt, momentsOf, parseTalk, planSlots, readIssues, wordTargets, wordsFor, withLive, writerSystem } from '../lib/live.mjs'
 
 const fact = (id, text, kind) => ({ id, text, source: 's', ...(kind ? { kind } : {}) })
 let n = 0
@@ -95,7 +95,17 @@ test('a talk read back by label; a lost or changed label gives null', () => {
 test('the cold reader\'s issues: a kind it does not know is odd; the kinds are the ones asked for', () => {
   assert.deepEqual(readIssues({ issues: [{ label: 'a', text: 't', kind: 'repeat', why: 'w' }, { label: 'b', text: 't', kind: 'weird', why: 'w' }, null] }).map((i) => i.kind), ['repeat', 'odd'])
   assert.deepEqual(readIssues({}), [])
-  assert.deepEqual(ISSUE_KINDS, ['confusing', 'repeat', 'contradiction', 'jump', 'dull', 'dense', 'odd', 'order', 'merged', 'swapped', 'result', 'names'])
+  assert.deepEqual(ISSUE_KINDS, ['confusing', 'repeat', 'contradiction', 'jump', 'dull', 'dense', 'odd', 'order', 'merged', 'swapped', 'result', 'names', 'unclear'])
+})
+
+test('the cold reader reads an unclear line: the kind is kept, the prompt asks for it, and it goes to the wording fix', () => {
+  const [i] = readIssues({ issues: [{ label: 'a', text: 'the showdown slot', kind: 'unclear', why: 'a project word nobody told you' }] })
+  assert.equal(i.kind, 'unclear')
+  assert.match(coldSystem('a test'), /unclear: shorthand, a project word nobody told you/)
+  assert.match(coldSystem('a test'), /names\|unclear"/)
+  assert.ok(!STORY_KINDS.includes('unclear'))
+  const u = coldFixPrompt({ piece: { text: 'The showdown slot.', notes: [] }, facts: [], issues: [i] })
+  assert.match(u, /project word nobody told you/)
 })
 
 test('the cold reader sees the whole talk in order with a screen note under each line, and the match log of every beat with facts', () => {
