@@ -1,5 +1,6 @@
 // The checks behind yt doctor. Each returns { name, level, detail, fix? } where
 // level is 'ok', 'warn' or 'fail'. All inputs are injected so tests stay offline.
+import { TRACK_FIX } from '../../motion/lib/track.mjs';
 import { PREVIEW_FIX, hhmm } from '../../roughcut/lib/preview-fresh.mjs'
 import { resolvePace } from '../../core/lib/pace.mjs'
 import { execFileSync } from 'node:child_process'
@@ -569,7 +570,7 @@ export function checkShapeVoice(pythons, { canImport }) {
 
 // Tracking an object in footage (yt motion track): a Python environment with opencv-contrib-python-headless (CSRT). Optional.
 // exists(path) and canImport(python) -> boolean are injected.
-export const TRACK_FIX = 'uv venv ~/Library/Caches/yt/motion/track --python 3.11 && VIRTUAL_ENV=~/Library/Caches/yt/motion/track uv pip install "opencv-contrib-python-headless==5.1.0.95" numpy';
+export { TRACK_FIX }
 export function checkMotionTrack(python, { exists, canImport }) {
   if (!exists(python)) return warn('motion track', `no Python environment at ${python}, so yt motion track cannot run`, TRACK_FIX);
   if (!canImport(python)) return warn('motion track', `${python} has no OpenCV with the CSRT tracker`, TRACK_FIX);

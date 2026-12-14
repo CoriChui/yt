@@ -7,7 +7,9 @@ import path from 'node:path'
 
 /** The venv Python of the tracker (opencv-contrib-python-headless). YT_TRACK_PYTHON overrides it. */
 export const TRACK_PYTHON = (env = process.env, home = os.homedir()) => env.YT_TRACK_PYTHON || path.join(home, 'Library', 'Caches', 'yt', 'motion', 'track', 'bin', 'python')
-export { TRACK_FIX } from '../../doctor/lib/checks.mjs'
+// Here and not in doctor/lib/checks.mjs: a scene imports this file, and the scene's code key follows every import, so
+// pulling the doctor in made the Focus key cover most of the repo (every unrelated edit redrew every focus shot).
+export const TRACK_FIX = 'uv venv ~/Library/Caches/yt/motion/track --python 3.11 && VIRTUAL_ENV=~/Library/Caches/yt/motion/track uv pip install "opencv-contrib-python-headless==5.1.0.95" numpy'
 
 /** "x,y,w,h" as four numbers, or an error that says what to give. */
 export function parseSeed({ seed, point, size }) {
