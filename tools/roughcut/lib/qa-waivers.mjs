@@ -43,6 +43,8 @@ export const RULES = [
   'sound-off', 'artifact-silent',
   // repeated footage
   'replayed-footage', 'same-moment-zoom',
+  // jerks in one recording and camera kicks in designed shots (lib/qa-jerk.mjs)
+  'recording-rewind', 'recording-skip', 'recording-flash', 'recording-cut-edge', 'camera-kick', 'camera-bounce',
   // a whole-frame flash, the picture looping back inside a beat, held frames in slow-mo
   'full-frame-flash', 'picture-loops-back', 'slow-mo-held-frames', 'footage-repeated-frames',
   // a speed that yt audio tighten or retime set (a note)
