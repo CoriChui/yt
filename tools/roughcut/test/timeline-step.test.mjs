@@ -194,3 +194,16 @@ test('a build stops at the timeline step on a draft voice: no preview, qa or Res
   assert.equal(ran.at(-1), 'timeline')
   assert.ok(!ran.includes('resolve') && !ran.includes('qa'))
 })
+
+test('a warn-only step that fails warns and the build goes on', async () => {
+  const { buildSteps, runBuild } = await import('../build.mjs')
+  assert.equal(buildSteps('/v/cut.json', { config, root: '/v' }).find(s => s.name === 'picture').warnOnly, true)
+  assert.equal(buildSteps('/v/cut.json', { config, root: '/v', final: true }).find(s => s.name === 'picture').warnOnly, undefined)
+  const ran = []
+  const lines = []
+  const steps = [{ name: 'picture', warnOnly: true }, { name: 'timeline' }]
+  const r = await runBuild(steps, { logDir: tmp(), label: 'x', print: l => lines.push(l), run: async s => { ran.push(s.name); return { ok: s.name !== 'picture', output: '28 problems' } } })
+  assert.deepEqual(ran, ['picture', 'timeline'])
+  assert.equal(r.ok, true)
+  assert.ok(lines.some(l => /warning, the draft goes on: 28 problems/.test(l)))
+})

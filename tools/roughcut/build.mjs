@@ -72,7 +72,8 @@ export function buildSteps(cutFile, { config, root, final = false, draft = false
   }
   // every number and name said must be on screen at the word: an error with a real timed voice, a warning with a draft
   // (yt audio picture; it passes with one line when there is neither)
-  steps.push({ name: 'picture', argv: [YT, 'audio', 'picture', cutFile] })
+  // owner, 2026-12-14 ("1": the draft reaches Resolve first, the misses are fixed there): a draft only warns, the final still stops
+  steps.push({ name: 'picture', argv: [YT, 'audio', 'picture', cutFile], ...(final ? {} : { warnOnly: true }) })
   // the start of each script word per motion shot, for the scenes' `times` prop (yt audio times; one line when there is no voice)
   steps.push({ name: 'times', argv: [YT, 'audio', 'times', cutFile] })
   // a Short's one Short scene renders once per build, before the timeline cuts it and the preview plays it; the render's own
@@ -140,7 +141,12 @@ export async function runBuild(steps, { run, logDir, label, now = () => Date.now
     fs.rmSync(stats, { force: true })
     step.stats = stats
     const s0 = now()
-    const { ok, output, notes = [] } = await run(step, log)
+    const res = await run(step, log)
+    const { output, notes = [] } = res
+    // a warn-only step that fails is reported and the build goes on
+    const warned = !res.ok && step.warnOnly
+    const ok = res.ok || warned
+    if (warned) notes.push(`warning, the draft goes on: ${tail(output, 1)[0] ?? ''} (see ${log})`)
     const sec = (now() - s0) / 1000
     const row = { name: step.name, ok, sec, note: ok ? (tail(output, 1)[0] ?? '').slice(0, 100) : `see ${log}`, log, detail: readStepStats(stats) ?? undefined }
     done.push(row)
