@@ -24,6 +24,7 @@ import { memeSettings } from '../../meme/lib/py.mjs';
 import { fileSeconds } from '../../roughcut/lib/music.mjs';
 import { parseTime } from '../../roughcut/lib/timeline.mjs';
 import { capThreads } from '../../core/lib/ffthreads.mjs';
+import { layPieces } from './piece-bed.mjs';
 
 export const SFX_DEFAULTS = {
   dir: '~/Movies/yt/sfx/assets',
@@ -260,22 +261,16 @@ export function limitedSfx(cut, { config, voicePeak, timelineStarts, previewStar
  * voiceFile: the voice recording the cues are held under, or null; voicePeak: its peak in dB when the caller already measured it.
  * The cues are placed and held under the voice by limitedSfx. Reuses `out` when it was made from the same cues, levels and files.
  */
-export function sfxBed(cut, { config, voiceFile = null, voicePeak = undefined, timelineStarts, previewStarts, totalSec, out }) {
+export function sfxBed(cut, { config, voiceFile = null, voicePeak = undefined, timelineStarts, previewStarts, totalSec, out, full = false }) {
   if (!cut.sfx?.length) return null;
   const s = sfxSettings(config);
   const voice = voicePeak !== undefined ? voicePeak : voiceFile ? peakDb(voiceFile) : null;
   const { cues, notes, files } = limitedSfx(cut, { config, voicePeak: voice, timelineStarts, previewStarts, totalSec });
-  const stamp = JSON.stringify([cues, totalSec, s.tailMs, Object.values(files).map((f) => [f, fs.statSync(f).mtimeMs])]);
-  if (!(fs.existsSync(out) && fs.existsSync(`${out}.json`) && fs.readFileSync(`${out}.json`, 'utf8') === stamp)) {
-    const args = ['-v', 'error', '-y'];
-    for (const c of cues) args.push('-i', files[peakKey(c)]);
-    args.push('-filter_complex', sfxFilter(cues, totalSec, { tailMs: s.tailMs }), '-map', '[sfx]', '-c:a', 'pcm_s16le', '-ar', '48000', `${out}.part.wav`);
-    const r = spawnSync('ffmpeg', capThreads(args), { encoding: 'utf8' });
-    if (r.status !== 0) throw new Error(`ffmpeg (sfx bed): ${(r.stderr || '').trim().split('\n').slice(-3).join('\n')}`);
-    fs.renameSync(`${out}.part.wav`, out);
-    fs.writeFileSync(`${out}.json`, stamp);
-  }
-  return { file: out, placed: cues, notes, sec: totalSec };
+  // each cue alone (cached by its chain and source), then laid at its start: shifting one cue renders that cue only
+  const stats = { rebuilt: 0, reused: 0 };
+  const rendered = renderCueFiles(cues, files, { tailMs: s.tailMs, outDir: path.join(path.dirname(out), 'sfx-pieces'), full, stats });
+  const laid = layPieces(rendered.map((c) => ({ file: c.file, startSec: c.startSec })), totalSec, out, { full });
+  return { file: out, placed: cues, notes, sec: totalSec, pieces: { ...stats, laid } };
 }
 
 /**
@@ -284,7 +279,7 @@ export function sfxBed(cut, { config, voiceFile = null, voicePeak = undefined, t
  * rendered WAV and durSec its length. A file is named by the source's name and a hash of the chain, the source and its mtime, so an
  * unchanged cue reuses it.
  */
-export function renderCueFiles(cues, files, { tailMs = SFX_DEFAULTS.tailMs, outDir }) {
+export function renderCueFiles(cues, files, { tailMs = SFX_DEFAULTS.tailMs, outDir, full = false, stats = null }) {
   fs.mkdirSync(outDir, { recursive: true });
   const lens = {};
   return cues.map((c) => {
@@ -293,12 +288,13 @@ export function renderCueFiles(cues, files, { tailMs = SFX_DEFAULTS.tailMs, outD
     const hash = crypto.createHash('sha1').update(JSON.stringify([chain, src, fs.statSync(src).mtimeMs])).digest('hex').slice(0, 16);
     // Resolve shows the file name, not the clip name: keep the source's name in front of the hash
     const out = path.join(outDir, `${path.basename(c.file, path.extname(c.file))}-${hash}.wav`);
-    if (!fs.existsSync(out)) {
+    if (full || !fs.existsSync(out)) {
+      if (stats) stats.rebuilt++;
       const part = `${out}.part.wav`;
       const r = spawnSync('ffmpeg', capThreads(['-v', 'error', '-y', '-i', src, '-filter_complex', `${chain}[cue]`, '-map', '[cue]', '-c:a', 'pcm_s16le', '-ar', '48000', '-ac', '2', part]), { encoding: 'utf8' });
       if (r.error || r.status !== 0) throw new Error(`ffmpeg (sound cue ${c.file}): ${(r.stderr || String(r.error)).trim().split('\n').slice(-3).join('\n')}`);
       fs.renameSync(part, out);
-    }
+    } else if (stats) stats.reused++;
     return { ...c, file: out, durSec: (lens[out] ??= fileSeconds(out)) };
   });
 }

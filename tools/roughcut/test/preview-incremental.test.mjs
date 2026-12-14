@@ -113,3 +113,16 @@ test("each beat's timeline time and number ride in a subtitle track, not in the 
   assert.match(subs, /beat 2 at 0:01\.5 {2}S2 Two/);
   assert.match(subs, /00:00:01,500 --> 00:00:02,500/);
 });
+
+test('the preview counts parts rebuilt and reused, and full rebuilds every part', opts, () => {
+  const p = project();
+  assert.deepEqual(p.make().parts, { rebuilt: 4, reused: 0 });
+  const beats = BEATS();
+  beats[0].dur = 1.1;
+  p.write(beats);
+  assert.deepEqual(p.make().parts, { rebuilt: 1, reused: 3 });
+  assert.deepEqual(p.make().parts, { rebuilt: 0, reused: 4 });
+  const ctx = { root: p.root, config: loadConfig(p.root).config, file: path.join(p.root, 'cut.json'), raw: JSON.parse(fs.readFileSync(path.join(p.root, 'cut.json'), 'utf8')) };
+  const r = preview(ctx, { useFocus: true, height: 180, full: true });
+  assert.deepEqual(r.parts, { rebuilt: 4, reused: 0 });
+});

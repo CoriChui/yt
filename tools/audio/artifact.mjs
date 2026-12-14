@@ -10,15 +10,18 @@ import { buildArtifact, wireArtifact } from './lib/artifact-build.mjs';
 export function artifact(ctx, argv) {
   const [action, ...args] = argv;
   const json = args.includes('--json');
-  const pos = args.filter((a) => a !== '--json');
-  if (!['build', 'wire', 'verify'].includes(action) || pos.length > 1 || pos.some((a) => a.startsWith('--'))) throw new Error('usage: yt audio artifact build|wire|verify [cut.json] [--json]');
+  const full = args.includes('--full');
+  const pos = args.filter((a) => a !== '--json' && a !== '--full');
+  if (!['build', 'wire', 'verify'].includes(action) || pos.length > 1 || pos.some((a) => a.startsWith('--'))) throw new Error('usage: yt audio artifact build|wire|verify [cut.json] [--json] [--full]');
   const file = path.resolve(ctx.root, pos[0] ?? 'cut.json');
   const task = { ...ctx, file, raw: JSON.parse(fs.readFileSync(file, 'utf8')) };
   if (isRecording(ctx.config, ctx.root)) throw new Error(RECORDING);
   return withHeavy(`artifact sound ${action}`, () => {
     if (action === 'build') {
-      const rows = buildArtifact(task);
-      console.log(json ? JSON.stringify(rows) : `${rows.length} source-time artifact stems built`);
+      const rows = buildArtifact(task, { full });
+      const reused = rows.filter((r) => r.reused).length;
+      if (json) console.log(JSON.stringify(rows));
+      else console.log(`${rows.length - reused} of ${rows.length} source-time artifact stems rebuilt, ${reused} reused${full ? ' (--full)' : ''}`);
       return rows;
     }
     if (action === 'wire') {

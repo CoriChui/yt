@@ -228,3 +228,23 @@ test('samples cannot escape their sound set and muted beats cannot pass a rebuil
   ctx.raw.beats[0].mute = true;
   assert.throws(() => buildArtifact(ctx), /muted/);
 });
+
+test('artifact build reuses a stem when nothing that makes it changed, rebuilds it when a window moves, and --full forces it', (t) => {
+  const ctx = fixture(t);
+  const first = buildArtifact(ctx);
+  assert.deepEqual(first.map((r) => r.reused), [false]);
+  const bytes = fs.readFileSync(first[0].stem);
+  const mtime = fs.statSync(first[0].stem).mtimeMs;
+  // nothing changed (a voice line, a retime): no stem is made again
+  const again = buildArtifact(ctx);
+  assert.deepEqual(again.map((r) => r.reused), [true]);
+  assert.equal(fs.statSync(first[0].stem).mtimeMs, mtime);
+  // --full makes it again, with the same bytes
+  const full = buildArtifact(ctx, { full: true });
+  assert.deepEqual(full.map((r) => r.reused), [false]);
+  assert.deepEqual(fs.readFileSync(first[0].stem), bytes);
+  // a window that changed is a new stem
+  ctx.raw.beats = [{ label: 'Battle', src: 'A', in: 0.5, dur: 2 }];
+  save(ctx.file, ctx.raw);
+  assert.deepEqual(buildArtifact(ctx).map((r) => r.reused), [false]);
+});

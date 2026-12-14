@@ -146,7 +146,7 @@ export function previewSize({ width, height }, side = 1080) {
   return { width: side, height: Math.round((side * height) / width / 2) * 2 };
 }
 
-export function preview({ root = null, config, file: listFile, raw }, { out = null, useFocus = false, height = 1080, pictureFor = null, voiceOverride = null, libraryCues = true, musicBed: withMusic = true, voiceless = false, short: shortGiven, captions: captionsGiven, run = defaultRun, recording = () => isRecording(config, root ?? path.dirname(listFile)) } = {}) {
+export function preview({ root = null, config, file: listFile, raw }, { out = null, useFocus = false, height = 1080, pictureFor = null, voiceOverride = null, libraryCues = true, musicBed: withMusic = true, voiceless = false, full = false, short: shortGiven, captions: captionsGiven, run = defaultRun, recording = () => isRecording(config, root ?? path.dirname(listFile)) } = {}) {
   if (recording()) throw new Error('OBS is recording; this makes pictures and sound with ffmpeg and would make the recording stutter. Run it after yt rec stop.');
   const cut = readCut(raw, { config });
   const starts = timelineStarts(cut);
@@ -174,6 +174,7 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
   const overlay = !short ? null : captionsGiven !== undefined ? captionsGiven : shortCaptions({ root, config, file: listFile, sec: starts.at(-1)?.end ?? 0, out: path.join(DIR, 'captions-overlay.mov') });
   const overlayKey = overlay && fs.existsSync(`${overlay.file}.key`) ? fs.readFileSync(`${overlay.file}.key`, 'utf8') : '';
   const files = [];
+  const partCount = { rebuilt: 0, reused: 0 };
   const pictures = [];
   const unfocused = [];
   fs.rmSync(picturesPath(dest), { force: true });
@@ -211,7 +212,8 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
     const own = picture && playsOwnFile(cut, i) && fs.existsSync(cut.media[b.src]) && hasAudio(cut.media[b.src]) ? cut.media[b.src] : null;
     const key = segmentKey([src, fs.statSync(src).mtimeMs, inSec, readSec, speed, label, height, 'pad2', 'colour709', 'frames', frames, ...(short ? ['short', overlayKey, starts[i].start] : []), b.mute || picture ? 'mute' : '', ...(own ? ['own', own, fs.statSync(own).mtimeMs, b.inSec, b.durSec, b.speed ?? 1] : []), ...(still ? ['loop'] : []), ...(memeGain ? ['meme', memeGain] : []), ...(portrait ? ['portrait', width, h] : []), ...(over ? ['overlay', over.file, fs.statSync(over.file).mtimeMs, over.at] : [])]);
     const part = path.join(parts, `${key}.mov`);
-    if (!fs.existsSync(part)) {
+    if (full || !fs.existsSync(part)) {
+      partCount.rebuilt++;
       const v = `setpts=(PTS-STARTPTS)/${speed},scale=${width}:${h}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${width}:${h}:(ow-iw)/2:(oh-ih)/2:color=${pad},fps=${PREVIEW_FPS},tpad=stop_mode=clone:stop_duration=${len},trim=end_frame=${frames},${COLOUR_FILTER}`;
       // the finished picture goes two ways: hashed as it is (lib/picture-id.mjs), and with the label into the part
       const labelOf = (text) => `drawtext=text='${drawtextEscape(text)}':x=24:y=h-th-18:fontsize=${Math.round(height / 54)}:fontcolor=0x7c7c8c:box=1:boxcolor=${pad}@0.7:boxborderw=8`;
@@ -239,7 +241,7 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
       checkPart(part, frames, len, beatWhere(cut, i, starts));
       // the label's digits are its time and beat number: a beat that only moved shows the same picture
       savePartPicture(part, frames, [enc, short ? null : labelOf(label.replace(/\d/g, '0'))]);
-    }
+    } else partCount.reused++;
     files.push(part);
     pictures.push({ frames, picture: partPicture(part, frames) });
   });
@@ -286,13 +288,13 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
   if (withMusic && cut.music?.length) {
     const speech = speechNow();
     const ms = musicSettings(config);
-    bed = musicBed(cut, lens, path.join(parts, 'music-bed.wav'), { speech, duck: ms.duck, dynamic: ms.dynamic });
+    bed = musicBed(cut, lens, path.join(parts, 'music-bed.wav'), { speech, duck: ms.duck, dynamic: ms.dynamic, full });
   }
   // the sound cues, held under the voice's peak (config audio.sfx), as a second bed
   const partStarts = previewStarts;
   // libraryCues false: the studio plays library cues itself, so this copy keeps only the meme sounds
   const bedCut = libraryCues ? cut : { ...cut, sfx: (cut.sfx ?? []).filter((c) => c.meme !== undefined) };
-  const cues = sfxBed(bedCut, { config, voicePeak, timelineStarts: starts.map((s) => s.start), previewStarts, totalSec: t, out: path.join(parts, libraryCues ? 'sfx-bed.wav' : 'sfx-bed-nocues.wav') });
+  const cues = sfxBed(bedCut, { config, voicePeak, timelineStarts: starts.map((s) => s.start), previewStarts, totalSec: t, out: path.join(parts, libraryCues ? 'sfx-bed.wav' : 'sfx-bed-nocues.wav'), full });
   if (bed || cues || shape || voice?.pieces.length) {
     // one pass: the parts' picture copied straight from the concat list, their sound mixed with the beds and the voice
     run(capThreads(voiceMixArgs({
@@ -306,5 +308,5 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
   writeStamp(dest, cutStampOf({ raw, file: listFile, root }), { cut: listFile, clock: PREVIEW_CLOCK, voiceless, shortCaptions: short ? !!overlay : null, unfocused });
   writePictures(dest, pictures, { fps: PREVIEW_FPS });
   if (!voiceOverride) fs.rmSync(draftSide, { force: true });
-  return { dest, unfocused, seconds: t, partStarts, partLens: lens, beats: files.length, music: bed?.placed.length ?? 0, sfx: cues?.placed.length ?? 0, voice: voice?.pieces.length ?? 0, warnings: [...(voice?.warnings ?? []), ...(memes.notes), ...(cues?.notes ?? [])] };
+  return { dest, unfocused, seconds: t, partStarts, partLens: lens, beats: files.length, music: bed?.placed.length ?? 0, sfx: cues?.placed.length ?? 0, parts: partCount, cuePieces: { music: bed?.pieces ?? null, sfx: cues?.pieces ?? null }, voice: voice?.pieces.length ?? 0, warnings: [...(voice?.warnings ?? []), ...(memes.notes), ...(cues?.notes ?? [])] };
 }

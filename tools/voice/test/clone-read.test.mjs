@@ -168,9 +168,9 @@ test('runRead: a line refused with its neighbours is tried once without them (as
   const tries = s.calls.filter((x) => x.what === 'speak' && x.body.text === 'Second line.')
   assert.equal(tries.length, 2)
   assert.equal(tries[1].body.previous_text, undefined)
-  const { cfg: c2 } = setup()
+  const { cfg: c2, outDir: out2 } = setup()
   const bad = stubClient({ fail: (b) => b.text === 'Third.' })
-  await assert.rejects(runRead({ lines, cfg: c2, voiceId: 'v1', pron: {}, outDir, client: bad.client, decode }), /line 3 \(beat 4 "END"\): the voice service said HTTP 400/)
+  await assert.rejects(runRead({ lines, cfg: c2, voiceId: 'v1', pron: {}, outDir: out2, client: bad.client, decode }), /line 3 \(beat 4 "END"\): the voice service said HTTP 400/)
 })
 
 test('runRead: only a 400 or 422 is retried without context; 401, 429 and 5xx fail at once (a 5xx may already be billed)', async () => {
@@ -325,4 +325,55 @@ test('runRead --beats on a saved reading: a one-line edit makes one line, the ne
   const again = await runRead({ lines: edited, cfg: c, voiceId: 'v1', pron: {}, outDir, client: long.client, decode, only: new Set([3]), gapSec: 0.6 })
   assert.equal(again.made, 0)
   assert.equal(long.calls.length, 1)
+})
+
+test('runRead after beats were removed: the saved lines match by id, --beats <n> makes exactly one line, a neighbour edit does not remake the next line', async () => {
+  const { cfg: c, outDir } = setup()
+  const first = stubClient()
+  await runRead({ lines, cfg: c, voiceId: 'v1', pron: {}, outDir, client: first.client, decode, gapSec: 0.6 })
+  const saved = JSON.parse(fs.readFileSync(path.join(outDir, 'voice-clone.json'), 'utf8'))
+  assert.ok(saved.lines.every((l) => typeof l.id === 'string'), 'every saved line has an id')
+  // the first beat is dropped: the others are renumbered (n and beat both shift), and the second line's words change
+  const [, l2, l3] = lines
+  const renumbered = [{ ...l2, n: 1, beat: 1, text: 'An edited second line.' }, { ...l3, n: 2, beat: 2 }]
+  const calls = []
+  const client = { async voice(id) { return { voice_id: id, name: 'Owner', category: 'cloned' } }, async speak(id, body) { calls.push(body); return toneWav(1) } }
+  const dry = await runRead({ lines: renumbered, cfg: c, voiceId: 'v1', pron: {}, outDir, client, decode, only: new Set([1]), dryRun: true })
+  assert.deepEqual([dry.toMake, dry.cached], [1, 0])
+  const r = await runRead({ lines: renumbered, cfg: c, voiceId: 'v1', pron: {}, outDir, client, decode, only: new Set([1]), gapSec: 0.6 })
+  assert.equal(r.made, 1)
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].text, 'An edited second line.')
+  const after = JSON.parse(fs.readFileSync(path.join(outDir, 'voice-clone.json'), 'utf8'))
+  assert.equal(after.lines.length, 2)
+  assert.equal(after.lines[1].file, saved.lines[2].file, 'the untouched line keeps its old take')
+  // a whole read with another edit: only the changed line is made, its neighbour (whose own words are the same) is not
+  const again = renumbered.map((l) => (l.n === 1 ? { ...l, text: 'Edited a second time.' } : l))
+  const w = await runRead({ lines: again, cfg: c, voiceId: 'v1', pron: {}, outDir, client, decode, gapSec: 0.6 })
+  assert.equal(w.made, 1)
+  assert.equal(calls.length, 2)
+  // --neighbours brings the old behaviour back: the line after a changed one is made again
+  const n = await runRead({ lines: again.map((l) => (l.n === 1 ? { ...l, text: 'Edited a third time.' } : l)), cfg: c, voiceId: 'v1', pron: {}, outDir, client, decode, gapSec: 0.6, neighbours: true })
+  assert.equal(n.made, 2)
+})
+
+test('runRead --beats on a beat whose voice line was deleted: its entry and audio leave the reading, nothing is made, the others stay', async () => {
+  const { cfg: c, outDir } = setup()
+  await runRead({ lines, cfg: c, voiceId: 'v1', pron: {}, outDir, client: stubClient().client, decode, gapSec: 0.6 })
+  const saved = JSON.parse(fs.readFileSync(path.join(outDir, 'voice-clone.json'), 'utf8'))
+  const gone = lines[1]
+  const rest = lines.filter((l) => l !== gone)
+  const calls = []
+  const client = { async voice(id) { return { voice_id: id, name: 'Owner', category: 'cloned' } }, async speak(id, body) { calls.push(body); return toneWav(1) } }
+  // a beat that never had a line is still an error
+  await assert.rejects(runRead({ lines: rest, cfg: c, voiceId: 'v1', pron: {}, outDir, client, decode, only: new Set([999]) }), /beat 999 has no voice line/)
+  const r = await runRead({ lines: rest, cfg: c, voiceId: 'v1', pron: {}, outDir, client, decode, only: new Set([gone.beat]), gapSec: 0.6 })
+  assert.equal(r.made, 0)
+  assert.equal(calls.length, 0)
+  const after = JSON.parse(fs.readFileSync(path.join(outDir, 'voice-clone.json'), 'utf8'))
+  assert.equal(after.lines.length, saved.lines.length - 1)
+  assert.ok(!after.lines.some((l) => l.beat === gone.beat))
+  const wav = fs.readFileSync(path.join(outDir, 'voice-clone.wav'))
+  assert.ok(Math.abs((wav.length - 44) / 3 / RATE - after.sec) < 0.002)
+  assert.ok(after.sec < saved.sec - 0.9, 'the line left the audio')
 })

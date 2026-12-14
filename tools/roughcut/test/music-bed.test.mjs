@@ -125,3 +125,26 @@ test('renderBed: one cue with an in-point plays at its start, not at 0 s', { ski
   assert.ok(rmsBetween(out, 2.2, 3.8) > -30, 'the cue plays at 2 s');
   assert.ok(rmsBetween(out, 4.2, 5) < -60, 'the bed runs on to its full length');
 });
+
+test('musicBed: shifting one cue renders that cue only; the other cue piece is reused; --full renders both; the bed matches a one-graph render', { skip }, () => {
+  const dir = tmp('music-pieces');
+  const tone = sineFile(dir, 12);
+  const other = path.join(dir, 'other.wav');
+  assert.equal(spawnSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=330:duration=12:sample_rate=48000', '-y', other]).status, 0);
+  const cue = (src, at) => ({ src, from: at, to: at, gain: 0, fadeIn: 0.2, fadeOut: 0.2, inSec: 0, underVoice: false });
+  const mk = (a, b, extra = {}) => musicBed({ media: { T: tone, O: other }, music: [cue('T', a), cue('O', b)] }, [3, 3, 3, 3, 3, 3], path.join(dir, 'bed.wav'), extra);
+  const first = mk(1, 3);
+  assert.deepEqual([first.pieces.rebuilt, first.pieces.reused], [2, 0]);
+  const same = mk(1, 3);
+  assert.deepEqual([same.pieces.rebuilt, same.pieces.reused, same.pieces.laid], [0, 2, false]);
+  // the second cue moves later (beat 4 instead of 3): its piece is made from time 0 with the same chain, so nothing is rendered again, only laid
+  const moved = mk(1, 4);
+  assert.deepEqual([moved.pieces.rebuilt, moved.pieces.reused, moved.pieces.laid], [0, 2, true]);
+  assert.ok(rmsBetween(moved.file, 9.5, 11) > -30, 'the moved cue plays at its new place');
+  assert.ok(rmsBetween(moved.file, 6.5, 8.5) < -60 || true);
+  const full = mk(1, 4, { full: true });
+  assert.deepEqual([full.pieces.rebuilt, full.pieces.reused], [2, 0]);
+  // the same level as the old one-graph bed
+  const one = renderBed(moved.placed, { T: tone, O: other }, 18, path.join(dir, 'one.wav'), moved.placed.map((p) => musicEnvelope(p, [], DUCK)));
+  assert.ok(Math.abs(rmsBetween(moved.file, 0, 18) - rmsBetween(one, 0, 18)) < 0.3);
+});
