@@ -80,6 +80,7 @@ Run `yt codex route judge` first. It prints the backend to use now, skipping one
 
 1. Put the material in a packet folder without reading it yourself: each command's output into its own file (`yt rules judgment <step> > packet/judgment.txt`, `yt rules checklist <step> --all > packet/checklist.txt`, and the same for every file in "What you read"). For packaging, run the glance check first as above; Codex gets no pictures, so you write the `glance` answers yourself from `packaging/glance.png` and put them in a `packet/glance.txt`.
 2. `yt codex ask --step judge --agent judge "Judge the <step> step." --in packet/<file> (one --in for every file) --schema judge=schema/judgment.schema.json --schema rules=schema/rules-check.schema.json --out judge=judge/<step>.json --out rules=rules/<step>.json --model-field judge:judge.model`
+   Close the quote after the prompt: every `--in`, `--schema`, `--out` goes outside it. A flag inside the quotes is plain text, Codex gets paths and no files and answers that it has nothing to judge (empty `options`); `yt codex ask` now refuses that.
 3. For each option Codex marked `rewritten`, put the new words in the option file yourself (its `rewrite.from` names the old ones), then run the stamp and the checks above exactly as you would. Exit 3 means Codex hit its usage limit. If its line says the step continues on default, say that line, then judge as above yourself with your own model in `judge.model`. If it says every backend is out, say so with the reset time in one line and end.
 
 ## Report

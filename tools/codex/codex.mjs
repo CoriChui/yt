@@ -115,6 +115,10 @@ export async function ask(argv, { cwd = process.cwd(), out = console.log } = {})
   const strays = loose.filter((w) => !asFile(w) && looksLikePath(w))
   if (strays.length) throw new Usage(`no file ${strays[0]} (a path in the prompt is not read: give files with --in)`)
   const words = loose.filter((w) => !asFile(w)).join(' ').trim()
+  // `"Judge it. --in a.txt --in b.txt"` (the closing quote after the flags) is one prompt word with the flags inside it. Codex
+  // would get paths and no files, and answer that it has nothing to judge (bug 20261213-112121-7bd1). Refuse it instead.
+  const inside = /(?:^|\s)(--(?:in|schema|out|model-field|system-file))\s+(?:\S*[/=]\S*|\S+\.[a-z]{2,5})(?=\s|$)/i.exec(words)
+  if (inside) throw new Usage(`${inside[1]} is inside the prompt text, so it is not read as a flag and no file would be sent: close the quote before the flags (yt codex ask "<prompt>" --in <file> ...)`)
   const files = [...o.in, ...loose.filter(asFile)]
   const parts = []
   if (words) parts.push(words)

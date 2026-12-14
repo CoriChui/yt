@@ -119,6 +119,21 @@ test('yt codex ask: files left loose by a glob or a list reach Codex as content,
   assert.match(empty.err, /empty\.txt is empty/)
 })
 
+test('yt codex ask: --in flags left inside the quoted prompt are refused, not sent as plain words (bug 20261213-112121-7bd1)', () => {
+  const b = box()
+  b.put('packet/a.txt', 'the material')
+  b.reply(1, 'an answer')
+  const quoted = b.run(['ask', `Judge the sfx step. --in ${path.join(b.cwd, 'packet/a.txt')} --in packet/b.txt`])
+  assert.equal(quoted.code, 2)
+  assert.match(quoted.err, /--in .*inside the prompt/)
+  assert.equal(b.calls().length, 0, 'Codex is not called with a prompt that has paths and no files')
+  const outInside = b.run(['ask', 'Judge it. --out judge=j.json', '--in', 'packet/a.txt'])
+  assert.equal(outInside.code, 2)
+  assert.match(outInside.err, /--out .*inside the prompt/)
+  // a prompt that only talks about the flag in words still goes through
+  assert.equal(b.run(['ask', 'Say what --in does.', '--in', 'packet/a.txt']).code, 0)
+})
+
 test('yt codex ask: the prompt and the --in files on stdin, the answer printed', () => {
   const b = box()
   b.put('notes.txt', 'the hero fell')
