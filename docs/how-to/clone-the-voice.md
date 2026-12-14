@@ -77,6 +77,8 @@ Set this in `video.json`:
 `deliveryTag` defaults to no tag. `flatEnds` defaults to false. A beat's `voiceTag` in `cut.json` overrides the tag;
 `"voiceTag": "[flatly]"` picks another delivery and `"voiceTag": ""` turns the tag off for that beat.
 
+`yt voice clone tagtest --beats 1,46,166 --tags deadpan,flatly,dryly [--dry-run]` says each of those lines with each tag and joins them (per line, each tag in order, 0.8 s gaps) into one file under `<output>/audio/`, printing the file and the order. The dry run counts the characters. Nothing enters the reading or the cut list.
+
 Read, takes and apply prepend the tag only to the text sent to the service, after pronunciation replacements.
 `flatEnds` changes final `?` or `!` marks to `.` in that request only. The neighbouring lines stay plain context.
 The cut's voice text, script, captions, transcripts, script-check and honesty checks keep the original words and punctuation.
