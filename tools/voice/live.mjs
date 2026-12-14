@@ -1,4 +1,9 @@
-// yt voice live [--style <id>] [--model <id>] [--effort <e>] [--about "<one line>"] [--replace <id>[,<id>] | live] [--plan]
+// yt voice live [--style <id>] [--model <id>] [--effort <e>] [--about "<one line>"] [--replace <id>[,<id>] | live] [--restyle | --redo [--beats <labels or numbers>]] [--plan]
+// --redo gives new live versions to beats that have picks (owner, 2026-12-14: "update yt to always generate lines from the style
+// programmatically enforce it"): the named beats, or with no --beats every beat whose line is not live in the style. Picks stay.
+// --restyle (owner, 2026-12-14: "can't we just change existing with the new style?") keeps the lines the video has now as the talk,
+// skips the live pass and runs the rewrite in the style, the fact check, the cold reader, the must-say checks and the trim over them.
+// It writes one new version (restyle: true) next to each pick. The owner's own words pass through unchanged.
 // The default way to draft the voice in lines mode (docs/how-to/draft-the-voice.md, "Lines mode: the live method"; lib/live.mjs).
 // Every call follows the order of the scriptWriter step, Codex first and the runtime login second (lib/model-call.mjs). Writes one version per moment into voice-draft.json, on the
 // moment's first beat, with the labels of the beats it covers in `span`; keeps the bank versions already there; never touches a
@@ -11,15 +16,17 @@ import { basename, join } from 'node:path'
 
 import { validate } from '../core/lib/validate.mjs'
 import { draftProblems, silentLabels } from './lib/draft.mjs'
-import { LIVE_EFFORT, LIVE_MODEL, MIN_MOMENT_SEC, capFor, liveReport, liveRun, momentList, momentsOf, placeMustSay, planSlots, silentList, silentProblems, talkFile, withLive, wordsFor, wordsPerSec } from './lib/live.mjs'
+import { LIVE_EFFORT, LIVE_MODEL, MIN_MOMENT_SEC, capFor, liveReport, liveRun, momentList, momentsOf, placeMustSay, planSlots, redoBeats, restyleItems, silentList, silentProblems, talkFile, withLive, wordsFor, wordsPerSec } from './lib/live.mjs'
 import { mustSayOf, silentErrors } from './lib/sheet.mjs'
+import { archiveFileOf, draftOffStyle, ownerBeat, staleLines, styleRuleOf, withArchived } from './lib/provenance.mjs'
+import { ownerLines } from '../roughcut/lib/voice-source.mjs'
 import { AllOutError, LIMIT_EXIT } from '../codex/lib/route.mjs'
 import { modelCall, modelCallStep } from './lib/model-call.mjs'
 import { readStyle, styleFiles } from './lib/styles.mjs'
 import { fmtTimeline } from '../roughcut/lib/timeline.mjs'
 import { localDate } from '../core/lib/local-date.mjs'
 
-const USAGE = 'usage: yt voice live [--style <id>] [--model <id>] [--effort <e>] [--about "<one line>"] [--replace <id>[,<id>] | live] [--plan]'
+const USAGE = 'usage: yt voice live [--style <id>] [--model <id>] [--effort <e>] [--about "<one line>"] [--replace <id>[,<id>] | live] [--restyle | --redo [--beats <labels or numbers>]] [--plan]'
 
 export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf, sampleOf, passagesFor, call = modelCall }) {
   let model = LIVE_MODEL
@@ -28,6 +35,9 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
   let styleId = null
   let replace = new Set()
   let plan = false
+  let redo = false
+  let restyle = false
+  let only = null
   for (let i = 0; i < args.length; i++) {
     const take = () => args[++i] ?? fail(USAGE)
     if (args[i] === '--model') model = take()
@@ -38,8 +48,14 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
       const v = take()
       replace = v === 'live' ? 'live' : new Set(v.split(',').map((x) => x.trim()).filter(Boolean))
     } else if (args[i] === '--plan') plan = true
+    else if (args[i] === '--redo') redo = true
+    else if (args[i] === '--restyle') restyle = true
+    else if (args[i] === '--beats') only = take().split(',').map((x) => x.trim()).filter(Boolean)
     else fail(USAGE)
   }
+  if (redo && restyle) return fail(`--redo and --restyle are two ways to do it: pick one. ${USAGE}`)
+  if (only && !redo && !restyle) return fail(`--beats goes with --redo or --restyle. ${USAGE}`)
+  const again = redo || restyle
   const p = project()
   let s = styleFor(p, { need: true })
   if (styleId) {
@@ -63,7 +79,8 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
   if (bad.length) return fail(bad.slice(0, 8).join('\n'))
   const wrong = draftProblems(draft)
   if (wrong.length) return fail(wrong.join('\n'))
-  const { beats, problems } = loadBeats(p, join(p.root, 'cut.json'), 'live', { wordsPerSec: roomOf(s) })
+  const { beats: cutBeats, problems } = loadBeats(p, join(p.root, 'cut.json'), 'live', { wordsPerSec: roomOf(s) })
+  let beats = cutBeats
   for (const w of problems) console.log(`warning: ${w}`)
   const factsFile = join(p.root, 'voice-facts.json')
   if (!existsSync(factsFile)) return fail(`no facts at ${factsFile}: the live method says only what they give`)
@@ -73,11 +90,28 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
 
   const picked = new Map(draft.beats.filter((d) => d.picked !== undefined).map((d) => [d.label, (d.edited ?? d.versions.find((v) => v.id === d.picked)?.text) ?? '']))
   const silent = silentLabels({ draft, facts })
-  const items = momentsOf(beats, { picked, silent })
+  const video = read(join(p.root, 'video.json'), 'video.json')
+  const rule = { ...styleRuleOf(video), style: s.id }
+  let targets = null
+  if (again) {
+    targets = only ? redoTargets(only, cutBeats, fail) : staleTargets({ draft, beats: cutBeats, rule, silent, owner: ownerLines(p.root, p.config) })
+    if (!targets.size) return console.log(`nothing to redo: every line is live in the style "${s.id}" or is the owner's own`)
+    for (const l of targets) if (silent.has(l)) return fail(`"${l}" is silent on purpose: it gets no line`)
+    if (redo) {
+      for (const l of targets) picked.delete(l)
+      beats = redoBeats(cutBeats, targets, new Set(picked.keys()))
+    }
+    console.log(`${redo ? 'redo' : 'restyle'}: ${targets.size} beat${targets.size === 1 ? '' : 's'}: ${[...targets].join(', ')}`)
+  }
+  const items = restyle ? restyleItems(cutBeats, draft, targets, { silent }) : momentsOf(beats, { picked, silent })
+  if (restyle) {
+    const lineless = [...targets].filter((l) => !items.some((m) => m.kind === 'moment' && m.label === l))
+    if (lineless.length) console.log(`no line to restyle (no pick, no cut line, or the owner's own words): ${lineless.join(', ')}; a beat with no line takes yt voice live --redo --beats ${lineless.join(',')}`)
+  }
   const moments = momentList(items)
   if (!moments.length) return fail('nothing to write: every beat has a line, plays its own sound, is silent on purpose or is covered by a line that runs on')
   const quiet = silentList(items)
-  const { slots, clear, problems: slotProblems } = planSlots(draft, moments, { replace, silent: quiet })
+  const { slots, clear, archive, problems: slotProblems } = planSlots(draft, moments, { replace, silent: again ? [] : quiet, redo: targets, rule })
   const blocked = [...silentProblems({ beats, silent, picked, must: mustSayOf(facts) }), ...slotProblems]
   const wps = wordsPerSec(s.style)
   const at = new Map(beats.map((b) => [b.label, b]))
@@ -95,6 +129,7 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
     }
     for (const l of placed.fixed) console.log(`must-say on "${l.beat}", which has a line already: the run checks that line says it`)
     for (const l of placed.lost) console.log(`must-say lost: "${l.beat}": ${l.why}`)
+    for (const a of archive) console.log(`archive: "${a.label}" ${a.ids.join(', ')} move to ${basename(archiveFileOf(file, localDate()))}`)
     for (const b of blocked) console.log(`blocked: ${b}`)
     return console.log(`${moments.length} moments over ${moments.reduce((a, m) => a + m.span.length, 0)} beats${quiet.length ? `, ${quiet.length} silent` : ''}; nothing was called`)
   }
@@ -114,7 +149,7 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
   }
   let r
   try {
-    r = await liveRun({ beats, facts, style: s.style, call, today, about: about ?? `"${title}"`, sample, passages, rules, lexicon, picked, silent, model, effort, root: p.root, terms: p.config.voice?.terms ?? [], log: (m) => console.log(m) })
+    r = await liveRun({ beats, facts, style: s.style, call, today, about: about ?? `"${title}"`, sample, passages, rules, lexicon, picked, silent, model, effort, root: p.root, terms: p.config.voice?.terms ?? [], log: (m) => console.log(m), items: restyle ? items : null })
   } catch (e) {
     if (e instanceof AllOutError) {
       console.error(`yt voice live: ${e.message}`)
@@ -122,9 +157,17 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
     }
     return fail(e.message)
   }
-  const { draft: out, put } = withLive(draft, r, slots, { clear })
+  const { draft: out, put } = withLive(draft, r, slots, { clear, archive, style: s.id, restyle })
   const bad2 = validate('voice-draft', out)
   if (bad2.length) return fail(`the live draft is not a valid voice draft: ${bad2[0]}`)
+  if (archive.length) {
+    // the unpicked versions a redo took off are kept, unchanged, next to the draft
+    const archFile = archiveFileOf(file, today)
+    const moved = archive.map((a) => ({ label: a.label, versions: draft.beats.find((d) => d.label === a.label).versions.filter((v) => a.ids.includes(v.id)) }))
+    const before = existsSync(archFile) ? read(archFile, 'the archive') : null
+    writeFileSync(archFile, `${JSON.stringify(withArchived(before, moved, `yt voice live --${restyle ? 'restyle' : 'redo'} ${today}: unpicked versions moved here unchanged to make room for live lines in the style`), null, 2)}\n`)
+    console.log(`archived: ${archive.map((a) => `${a.label} (${a.ids.join(', ')})`).join('; ')} in ${basename(archFile)}`)
+  }
   const part = `${file}.part-${process.pid}`
   writeFileSync(part, `${JSON.stringify(out, null, 2)}\n`)
   renameSync(part, file)
@@ -150,4 +193,26 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
     for (const l of r.must.failed) console.error(`yt voice: must-say missing on "${l.beat}" (lost at the ${l.stage}): "${l.say}"`)
     return fail(`${r.must.failed.length} must-say line${r.must.failed.length === 1 ? ' is' : 's are'} missing from the live draft; the draft and the report are written`)
   }
+}
+
+/** The labels named by --beats: a label, or a beat number counted from 1 in the cut. */
+function redoTargets(only, beats, fail) {
+  const out = new Set()
+  for (const x of only) {
+    const b = /^\d+$/.test(x) ? beats[Number(x) - 1] : beats.find((y) => y.label === x)
+    if (!b) return fail(`no beat "${x}" in the cut: --beats takes labels or beat numbers`)
+    if (b.covered) return fail(`"${b.label}" is covered by the line before it: redo that beat instead`)
+    out.add(b.label)
+  }
+  return out
+}
+
+/** The beats whose line is not live in the style, or that hold a version out of style (owner's words and silent beats left out). */
+export function staleTargets({ draft, beats, rule, silent = new Set(), owner = [] }) {
+  const labels = new Set(beats.map((b) => b.label))
+  const byLabel = new Map(draft.beats.map((d) => [d.label, d]))
+  const out = new Set(staleLines({ draft, beats, rule, owner }).map((x) => x.label))
+  for (const x of draftOffStyle(draft, rule)) if (!ownerBeat(byLabel.get(x.label))) out.add(x.label)
+  for (const l of out) if (!labels.has(l) || silent.has(l) || beats.find((b) => b.label === l)?.covered) out.delete(l)
+  return out
 }

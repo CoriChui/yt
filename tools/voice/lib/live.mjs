@@ -13,6 +13,7 @@
 // checked after its fix, and fixed once more where both names are still in the talk.
 import { runtimeName } from '../../core/lib/foundation.mjs'
 import { LIVE } from './draft.mjs'
+import { offStyle } from './provenance.mjs'
 import { CHECK_SYSTEM, FIX_EFFORT, FIX_SYSTEM, LIVE_CHECK_EXTRA, codesOf, factcheck, fixPrompt, keepText, lintProblems, spanFacts } from './factcheck.mjs'
 import { tokens } from './measure.mjs'
 import { beatFacts, mustSayOf } from './sheet.mjs'
@@ -317,7 +318,7 @@ export function namePairs(issues) {
 export const mustWords = (must = []) => must.filter((m) => m.exact).reduce((a, m) => a + wordCount(m.say), 0)
 
 /** One version for the draft, from a finished piece. */
-export const liveVersion = (id, p) => ({ id, text: p.text, template: LIVE, bank: LIVE, facts: p.facts.map((f) => f.id), span: p.span })
+export const liveVersion = (id, p) => ({ id, text: p.text, template: LIVE, bank: LIVE, method: LIVE, facts: p.facts.map((f) => f.id), span: p.span })
 
 /** A throwaway draft over the pieces, so the fact check (factcheck.mjs) reads them as it reads a real one. The versions are the pieces' own. */
 const checkDraftOf = (pieces) => ({ version: 1, bankRead: [], beats: pieces.map((p) => ({ label: p.label, versions: [p.version] })) })
@@ -359,8 +360,9 @@ export function placeMustSay(must, items) {
  * rejected: [{ label, stage, text, why }], the model replies thrown out for meta text. names: { pairs, fixed, left } (left: the
  * pairs whose two names are both still in the final talk). lintFixed: [{ label, was, now }] from the fix loop after the trim.
  */
-export async function liveRun({ beats, facts: allFacts, style, call, today, about, sample = null, passages = [], rules = '', lexicon = null, picked = new Map(), silent = new Map(), model = LIVE_MODEL, effort = LIVE_EFFORT, log = () => {}, momentSec = MOMENT_SEC, terms = [], root = process.cwd() }) {
-  const items = momentsOf(beats, { picked, silent, sec: momentSec })
+export async function liveRun({ beats, facts: allFacts, style, call, today, about, sample = null, passages = [], rules = '', lexicon = null, picked = new Map(), silent = new Map(), model = LIVE_MODEL, effort = LIVE_EFFORT, log = () => {}, momentSec = MOMENT_SEC, terms = [], root = process.cwd(), items: given = null }) {
+  // a restyle (yt voice live --restyle) gives its own pieces: each moment holds the line the video has now (`seed`), and the live pass is skipped
+  const items = given ?? momentsOf(beats, { picked, silent, sec: momentSec })
   const moments = momentList(items)
   if (!moments.length) throw new Error('nothing to write: every beat has a line, plays its own sound, is silent on purpose or is covered by a line that runs on')
   for (const m of moments.filter((x) => x.short)) log(`short moment: "${m.label}" is ${m.secs.toFixed(1)} s between silent beats, with nothing to join`)
@@ -401,6 +403,11 @@ export async function liveRun({ beats, facts: allFacts, style, call, today, abou
     const words = wordsFor(item.secs, wps)
     const cap = capFor(item.secs, style)
     const must = placed.at.get(item.label) ?? []
+    if (item.seed) {
+      said.push(item.seed)
+      pieces.push({ label: item.label, span: item.span, secs: item.secs, cap, notes: item.notes, facts: item.facts, must, text: item.seed })
+      continue
+    }
     log(`moment ${pieces.length + 1} of ${moments.length}: ${item.label} (${item.span.length} beat${item.span.length === 1 ? '' : 's'}, about ${words} words)`)
     let text = unquote(await ask(system, momentPrompt({ item, before: items.slice(0, i), said, words, must, cap })))
     // the live pass has no text before it, so its notes are cut out and the reply is kept
@@ -601,14 +608,18 @@ const LETTERS = ['a', 'b', 'c']
 
 /**
  * Which version id each moment's line takes on its first beat, before any call is made: { slots: [{ label, id, replaces }], clear,
- * problems }. replace: a Set of version ids to replace, or the word 'live' for the live version of each of those beats. A beat with a
- * pick is never touched. The first free id is the beat's number plus a, b or c, one no pick elsewhere uses. silent: the silent
- * pieces; one that still has versions is a problem, except live ones under --replace live, which go (clear: their labels).
+ * archive, problems }. replace: a Set of version ids to replace, or the word 'live' for the live version of each of those beats. A
+ * beat with a pick is never touched, unless it is in redo (a Set of labels, yt voice live --redo): then its pick, `words` and
+ * `edited` stay, the picked version stays, and the new line goes next to it. On a redo beat the unpicked versions that are not in
+ * the style (rule: provenance styleRuleOf) move to the archive, and so do the oldest other unpicked ones when the beat would hold
+ * more than 3 (archive: [{ label, ids }]). The first free id is the beat's number plus a, b or c, one no pick elsewhere uses.
+ * silent: the silent pieces; one that still has versions is a problem, except live ones under --replace live, which go (clear).
  */
-export function planSlots(draft, moments, { replace = new Set(), silent = [] } = {}) {
+export function planSlots(draft, moments, { replace = new Set(), silent = [], redo = null, rule = null } = {}) {
   const slots = []
   const problems = []
   const clear = []
+  const archive = []
   for (const q of silent) {
     const d = draft.beats.find((x) => x.label === q.label)
     if (!d?.versions.length) continue
@@ -619,12 +630,21 @@ export function planSlots(draft, moments, { replace = new Set(), silent = [] } =
   const pickedIds = new Map(draft.beats.filter((d) => d.picked !== undefined).map((d) => [d.picked, d.label]))
   for (const m of moments) {
     const d = draft.beats.find((x) => x.label === m.label)
-    const mine = d?.versions ?? []
-    if (d && (d.picked !== undefined || d.none?.exact === true)) {
-      problems.push(`"${m.label}" has a pick or the owner's own line: it is never touched`)
+    let mine = d?.versions ?? []
+    const again = redo?.has(m.label) && d?.none?.exact !== true
+    if (d && !again && (d.picked !== undefined || d.none?.exact === true)) {
+      problems.push(`"${m.label}" has a pick or the owner's own line: it is never touched${redo ? '' : ' (yt voice live --redo --beats gives it a new live version and keeps the pick)'}`)
       continue
     }
-    const named = replace === 'live' ? mine.find((v) => v.bank === LIVE) : mine.find((v) => replace.has(v.id))
+    if (again) {
+      // the pick and its version stay; unpicked versions out of style go, then the oldest unpicked ones until there is room
+      const loose = mine.filter((v) => v.id !== d.picked)
+      const gone = loose.filter((v) => offStyle(v, rule))
+      for (const v of loose) if (mine.length - gone.length >= MAX_VERSIONS && !gone.includes(v)) gone.push(v)
+      if (gone.length) archive.push({ label: m.label, ids: gone.map((v) => v.id) })
+      mine = mine.filter((v) => !gone.includes(v))
+    }
+    const named = replace === 'live' ? mine.find((v) => v.bank === LIVE && v.id !== d?.picked) : mine.find((v) => replace.has(v.id) && v.id !== d?.picked)
     if (named) {
       slots.push({ label: m.label, id: named.id, replaces: true })
       continue
@@ -633,7 +653,63 @@ export function planSlots(draft, moments, { replace = new Set(), silent = [] } =
     if (mine.length >= MAX_VERSIONS || !free) problems.push(`"${m.label}" already has ${mine.length} versions: --replace <id> names the one to replace, or --replace live`)
     else slots.push({ label: m.label, id: free, replaces: false })
   }
-  return { slots, clear, problems }
+  return { slots, clear, archive, problems }
+}
+
+/**
+ * The pieces of a restyle (yt voice live --restyle): the lines the video has now, in cut order. A beat's line is its pick (the
+ * picked version's span kept), else the cut's line (its run-on beats as the span). A beat in `targets` becomes a moment that holds
+ * its line as `seed`, so the run rewrites it in the style instead of writing it anew; any other line, and every line of the
+ * owner's own (an edited pick, the owner's exact words, a version of theirs), is a fixed piece the writer is told was said. A
+ * beat silent on purpose is a silent piece; a beat with no line is left out. beats: sheetBeats; draft: voice-draft.json;
+ * silent: Map label -> source. Returns the items, as momentsOf's.
+ */
+export function restyleItems(beats, draft, targets, { silent = new Map() } = {}) {
+  const byLabel = new Map((draft?.beats ?? []).map((d) => [d.label, d]))
+  const at = new Map(beats.map((b) => [b.label, b]))
+  const items = []
+  const taken = new Set()
+  beats.forEach((b, i) => {
+    if (taken.has(b.label) || b.covered) return
+    const d = byLabel.get(b.label)
+    const pick = d?.picked !== undefined ? d.versions.find((v) => v.id === d.picked) : null
+    const own = d?.edited !== undefined || d?.none?.exact === true || pick?.bank === 'owner' || pick?.template === 'owner'
+    const text = clean(d?.edited ?? pick?.text ?? (d?.none?.exact === true ? d.none.comment : '') ?? '') || clean(b.voice)
+    const quiet = silent.get(b.label) ?? b.silent
+    if (!text) {
+      if (quiet) items.push({ kind: 'silent', label: b.label, beat: b.beat, secs: b.len ?? b.sec, source: quiet, facts: [] })
+      return
+    }
+    let span = [b.label]
+    if (pick?.span?.length > 1) span = pick.span.filter((l) => at.has(l))
+    else for (let j = i + 1; j < beats.length && beats[j].covered; j++) span.push(beats[j].label)
+    for (const l of span) taken.add(l)
+    const group = span.map((l) => at.get(l))
+    const facts = group.flatMap((x) => x.facts)
+    if (own || !targets.has(b.label)) {
+      items.push({ kind: 'fixed', label: b.label, text, facts })
+      return
+    }
+    const notes = [...new Set(group.map((x) => clean([x.scene, x.note].filter(Boolean).join(': ')).slice(0, NOTE_CHARS)).filter(Boolean))]
+    items.push({ kind: 'moment', label: b.label, beat: b.beat, span, secs: group.reduce((a, x) => a + (x.len ?? x.sec), 0), facts, notes, seed: text })
+  })
+  return items
+}
+
+/**
+ * The beats for a redo run (yt voice live --redo): each beat in redo loses its line (the cut's), and so does every beat its
+ * run-on line covered; every other beat without a line is left out of the run as if it played its own sound, so the run writes
+ * only for the redo beats. beats: sheetBeats. picked: the labels with a pick of their own, which stay in the story as said.
+ */
+export function redoBeats(beats, redo, picked = new Set()) {
+  let owner = null
+  return beats.map((b) => {
+    if (!b.covered) owner = b.label
+    const mine = redo.has(b.label) || (b.covered && redo.has(owner))
+    if (mine) return { ...b, voice: '', covered: false }
+    if (!b.voice && !b.covered && !picked.has(b.label)) return { ...b, ownSound: true }
+    return b
+  })
 }
 
 /**
@@ -642,7 +718,7 @@ export function planSlots(draft, moments, { replace = new Set(), silent = [] } =
  * clear: the silent beats whose live versions go (planSlots). An empty entry a replaced span ran over, which no span runs over now
  * and which is not silent on purpose, is dropped, so it is never read later as a beat left silent. result: liveRun's.
  */
-export function withLive(draft, result, slots, { clear = [] } = {}) {
+export function withLive(draft, result, slots, { clear = [], archive = [], style = null, restyle = false } = {}) {
   const out = structuredClone(draft)
   const offered = (d) => new Set(d.beats.flatMap((b) => b.versions.flatMap((v) => (v.span ?? []).slice(1))))
   const before = offered(draft)
@@ -652,6 +728,11 @@ export function withLive(draft, result, slots, { clear = [] } = {}) {
     d.versions = []
     delete d.suggest
   }
+  for (const a of archive) {
+    const d = out.beats.find((b) => b.label === a.label)
+    d.versions = d.versions.filter((v) => !a.ids.includes(v.id))
+    if (d.suggest && a.ids.includes(d.suggest)) delete d.suggest
+  }
   const at = new Map(slots.map((s) => [s.label, s]))
   const put = []
   for (const p of result.pieces) {
@@ -659,7 +740,7 @@ export function withLive(draft, result, slots, { clear = [] } = {}) {
     if (!slot) continue
     let d = out.beats.find((b) => b.label === p.label)
     if (!d) out.beats.push((d = { label: p.label, versions: [] }))
-    const v = { ...p.version, id: slot.id }
+    const v = { ...p.version, id: slot.id, method: LIVE, ...(style ? { style } : {}), ...(restyle ? { restyle: true } : {}) }
     const i = d.versions.findIndex((x) => x.id === slot.id)
     if (i >= 0) d.versions[i] = v
     else d.versions.push(v)
