@@ -554,3 +554,28 @@ test('voice style: planned beats move it with the draft, a wordless video has no
   assert.ok(baseline.skipped.includes('draft'), 'an earlier stage with no evidence is skipped')
   assert.ok(!baseline.skipped.includes('style'))
 })
+
+test('draft goes stale while a line is not in the video\'s style, and again when the style changes', (t) => {
+  const styled = (style) => JSON.stringify({ slug: 'v', title: 'V', voice: { mode: 'lines', style } })
+  const f = folder(t, { files: { 'cut.json': JSON.stringify(CUT), 'video.json': styled('building-games'), 'voice-facts.json': { one: [{ id: 'f1', text: 't' }], two: [{ id: 'f2', text: 't' }] } } })
+  const live = (id, style) => ({ id, text: `Line ${id}.`, template: 'live', bank: 'live', method: 'live', ...(style ? { style } : {}), facts: ['f1'] })
+  const put = (one, two) => f.put('voice-draft.json', { beats: [{ label: 'one', versions: one }, { label: 'two', versions: two }] }, '2026-11-20T01:00:00Z')
+  put([live('1a', 'building-games')], [live('2a', 'building-games')])
+  assert.equal(f.stage('draft').state, 'done')
+  put([live('1a', 'building-games')], [{ id: '2a', text: 'A bank line.', template: 't', bank: 'b1', facts: ['f2'] }])
+  let s = f.stage('draft')
+  assert.equal(s.state, 'stale')
+  assert.match(s.why, /not in the style "building-games": "two"/)
+  assert.equal(s.how, 'yt voice live --restyle --beats two')
+  // the owner's own words are exempt
+  put([live('1a', 'building-games')], [{ id: '2a', text: 'My words.', template: 'owner', bank: 'owner', facts: ['f2'] }])
+  assert.equal(f.stage('draft').state, 'done')
+  // a new style puts every agent line out of style
+  f.put('video.json', styled('ai-battles'))
+  s = f.stage('draft')
+  assert.equal(s.state, 'stale')
+  assert.match(s.why, /not in the style "ai-battles": "one"/)
+  // free mode is not held to it
+  f.put('video.json', JSON.stringify({ slug: 'v', title: 'V', voice: { mode: 'free', style: 'ai-battles' } }))
+  assert.equal(states(f.stages()).draft === 'stale' && /not in the style/.test(f.stage('draft').why), false)
+})

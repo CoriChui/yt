@@ -2,6 +2,7 @@
 import { scriptedIn } from '../../core/lib/speech.mjs'
 import { NOW, coveredBy, draftSilent, lineWarnings, nightSaidIn, saidIn } from './draft.mjs'
 import { ownWords } from './sheet.mjs'
+import { offStyle, ownerBeat } from './provenance.mjs'
 
 /** What goes in `words` when the owner picked on the page and typed nothing. It is not a quote. */
 export const PICKED_ON_PAGE = '(picked on the page)'
@@ -11,8 +12,15 @@ const clean = (s) => String(s ?? '').replace(/\s+/g, ' ').trim()
 /** "covers 3 beats: a, b, c" for a live line over several beats, or '' for any other. */
 export const spanSentence = (span) => (span?.length > 1 ? `covers ${span.length} beats: ${span.join(', ')}` : '')
 
+/** { offStyle: why } for a version not in the video's style, else nothing. */
+const offStyleOf = (d, v, rule) => {
+  const why = rule && !ownerBeat(d) ? offStyle(v, rule) : null
+  return why ? { offStyle: why } : {}
+}
+
 /** What the page shows, in the order of the cut. beats: sheetBeats. found: lintDraft. A drafted beat the cut lost comes last. */
-export function pickView(draft, beats, found = [], { speech, terms } = {}) {
+/** rule: styleRuleOf; a version not in it carries offStyle, the reason (the owner's own words never do). */
+export function pickView(draft, beats, found = [], { speech, terms, rule = null } = {}) {
   const drafted = new Map(draft.beats.map((d) => [d.label, d]))
   const covered = coveredBy(draft)
   const offered = new Map(draft.beats.flatMap((d) => d.versions.flatMap((v) => (v.span ?? []).slice(1).map((l) => [l, d.label]))))
@@ -24,7 +32,7 @@ export function pickView(draft, beats, found = [], { speech, terms } = {}) {
     facts: (b?.facts ?? []).map((f) => ({ id: f.id, text: f.text, owner: ownWords(f) })),
     nowMarks: scriptedIn(b?.voice, speech), nowWarnings: b?.voice ? lineWarnings(b.voice, { speech, terms, picture: b.picture }).map((w) => `${w.id}: ${w.detail}`) : [],
     suggest: d.suggest ?? null, none: d.none ?? null,
-    versions: d.versions.map((v) => ({ id: v.id, text: v.text, note: v.note ?? '', span: v.span?.length > 1 ? v.span : null, covers: spanSentence(v.span), marks: scriptedIn(v.text, speech), facts: v.facts, warnings: found.filter((w) => w.beat === d.label && w.version === v.id).map((w) => `${w.id}: ${w.detail}`) })),
+    versions: d.versions.map((v) => ({ id: v.id, text: v.text, note: v.note ?? '', span: v.span?.length > 1 ? v.span : null, covers: spanSentence(v.span), marks: scriptedIn(v.text, speech), facts: v.facts, warnings: found.filter((w) => w.beat === d.label && w.version === v.id).map((w) => `${w.id}: ${w.detail}`), ...offStyleOf(d, v, rule) })),
     picked: d.picked ?? null, edited: d.edited ?? null, words: d.words && d.words !== PICKED_ON_PAGE ? d.words : '',
   })
   const seen = new Set(beats.map((b) => b.label))

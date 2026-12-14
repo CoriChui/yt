@@ -16,6 +16,7 @@ import { extractFrames, planFrames } from '../storyboard/lib/frames.mjs'
 import { bankFile, loadBank } from './lib/bank.mjs'
 import { draftProblems, lintDraft } from './lib/draft.mjs'
 import { pickCount, pickView, withPick } from './lib/pick.mjs'
+import { ruleIn } from './lib/style-gate.mjs'
 
 const page = () => readFileSync(new URL('./lib/pick-page.html', import.meta.url), 'utf8')
 
@@ -59,14 +60,14 @@ function framesOf({ root, config, cutFile, raw, log }) {
 }
 
 /** Starts the page. beats: sheetBeats. frames: Map of label -> image file. Resolves startTokenServer's server. */
-export async function startPick({ config, draftFile, beats, frames = new Map(), title = '' }, opts = {}) {
+export async function startPick({ config, draftFile, beats, frames = new Map(), title = '', rule = null }, opts = {}) {
   readDraft(draftFile) // a broken draft stops here, not in the browser
   const f = bankFile(config)
   const bank = existsSync(f) ? loadBank(f) : null
   const state = () => {
     const draft = readDraft(draftFile)
     const found = lintDraft({ draft, beats, bank, opening: config.speech?.opening, speech: config.speech, terms: config.voice?.terms })
-    return { title, beats: pickView(draft, beats, found, { speech: config.speech, terms: config.voice?.terms }).map((b) => ({ ...b, image: frames.has(b.label) })), count: pickCount(draft) }
+    return { title, beats: pickView(draft, beats, found, { speech: config.speech, terms: config.voice?.terms, rule }).map((b) => ({ ...b, image: frames.has(b.label) })), count: pickCount(draft) }
   }
   const handle = async (req, res, segs, query) => {
     const key = segs.join('/')
@@ -114,7 +115,7 @@ export async function runPickPage(args, { fail, project, loadBeats, styleFor = (
   const frames = framesOf({ ...p, cutFile, raw, log: (m) => console.log(m) })
   let server
   try {
-    server = await startPick({ config: p.config, draftFile, beats, frames, title: raw.name ?? basename(p.root) }, { port })
+    server = await startPick({ config: p.config, draftFile, beats, frames, title: raw.name ?? basename(p.root), rule: ruleIn(p.root, p.config) }, { port })
   } catch (e) {
     return fail(e.message)
   }

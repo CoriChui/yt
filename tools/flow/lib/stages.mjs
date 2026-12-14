@@ -16,6 +16,8 @@ import { beatHashes } from '../../roughcut/lib/cut-hash.mjs'
 import { motionListFor } from '../../roughcut/lib/shot-beats.mjs'
 import { coveredBy, silentLabels } from '../../voice/lib/draft.mjs'
 import { pickHow, videoStyle } from '../../voice/lib/styles.mjs'
+import { restyleCommand, ruleIn, styleCheck } from '../../voice/lib/style-gate.mjs'
+import { ownerLines } from '../../roughcut/lib/voice-source.mjs'
 import { JUDGE_HOW, judgmentStatus, splitStep } from '../../rules/lib/judgment.mjs'
 import { flowOf } from './config.mjs'
 import { JUDGED, reopenUnruled } from './rules-check.mjs'
@@ -234,6 +236,10 @@ const READ = {
       const bits = [gone.length ? `drafted for a beat that is gone: ${list(gone)}` : '', bareDraft.length ? `no draft: ${list(bareDraft)}` : ''].filter(Boolean)
       return stale(say(bits.join('; ')), how)
     }
+    // every line an agent writes is made by yt voice live in the video's style (owner, 2026-12-14)
+    const off = styleCheck({ root: c.root, config: c.config, raw: c.beats.kind === 'cut' ? c.beats.raw : null, draft, owner: ownerLines(c.root, c.config) })
+    const offLabels = [...new Set([...off.lines, ...off.versions].map((x) => x.label))]
+    if (offLabels.length) return stale(say(`not in the style "${off.rule.style}": ${list(offLabels)}`), restyleCommand(offLabels))
     const why = staleWhy({ ...c, id: 'draft', hash: c.hash, out: draftFile, inputs: [factsFile], what: 'the facts or the beats' })
     return why ? stale(say(why), how) : done(say('every beat is drafted'))
   },
@@ -352,7 +358,7 @@ function hashes(c) {
     // the thumbnail and the title come before the hook, so they stand on the idea only; candidates is the old joined stage's
     thumbnail: sha(['thumbnail', c.config?.pitch?.id ?? c.config?.slug ?? null]), title: sha(['title', c.config?.pitch?.id ?? c.config?.slug ?? null]), candidates: sha(pick),
     data: sha([pick, c.recorded ? text : c.beats.hash]), record: sha(pick), moments: sha(c.stop), cut: sha([c.stop, sha(readText(join(c.root, 'moments', 'moments.json')))]),
-    style: sha(readJson(join(c.root, 'video.json'))?.voice?.style ?? null), draft: sha([facts, text]), lines: sha(readText(join(c.root, 'voice-draft.json'))), storyboard: c.beats.stamp ?? c.beats.hash,
+    style: sha(readJson(join(c.root, 'video.json'))?.voice?.style ?? null), draft: sha([facts, text, ...(ruleIn(c.root, c.config).style ? [ruleIn(c.root, c.config).style] : [])]), lines: sha(readText(join(c.root, 'voice-draft.json'))), storyboard: c.beats.stamp ?? c.beats.hash,
     voice: sha([v ?? null, sha(readText(join(c.root, 'voice-draft.json')))]), sound: beatsOnly, build: sha([c.beats.stamp, vf, vf ? mtime(vf) : 0]), readings: sha(readText(join(c.root, 'measure', 'shipped.json'))),
   }
 }

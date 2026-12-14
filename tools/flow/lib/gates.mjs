@@ -2,7 +2,10 @@
 // where every voice line came from before a final build. Both say nothing when the flow is off.
 import { timelineStarts, fmtTimeline } from '../../roughcut/lib/timeline.mjs'
 import { readCut } from '../../roughcut/lib/cut.mjs'
-import { unsourcedIn } from '../../roughcut/lib/voice-source.mjs'
+import { ownerLines, unsourcedIn } from '../../roughcut/lib/voice-source.mjs'
+import { restyleCommand, styleCheck } from '../../voice/lib/style-gate.mjs'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { flowOf } from './config.mjs'
 import { flowStages } from './stages.mjs'
 import { readBaseline, readState } from './state.mjs'
@@ -35,5 +38,26 @@ export function voiceSourceGate(root, raw, { config, final = false }) {
   return {
     ok: !final,
     message: `${n} voice line${n > 1 ? 's have' : ' has'} no source: ${open.map((u) => `${where(u)}: "${u.line}"`).join('; ')}. A line is one the owner picked or edited in voice-draft.json, their own words, or an overnight build's night pick (docs/how-to/follow-the-flow.md)${nightNote ? `. ${nightNote}` : ''}`,
+  }
+}
+
+/**
+ * { ok, message }: every line in the cut is in the video's voice style, made by yt voice live (owner, 2026-12-14: "update yt to
+ * always generate lines from the style programmatically enforce it"). Lines mode with a picked style only; the owner's own words
+ * pass. A final build refuses, any other build only says so.
+ */
+export function voiceStyleGate(root, raw, { config, final = false }) {
+  const f = join(root, 'voice-draft.json')
+  const draft = existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null
+  const { rule, lines } = styleCheck({ root, config, raw, draft, owner: ownerLines(root, config) })
+  if (!lines.length) return { ok: true, message: null }
+  let starts = []
+  try { starts = timelineStarts(readCut(raw, { config })) } catch { /* lint names a cut that does not read */ }
+  const index = new Map((raw?.beats ?? []).map((b, i) => [String(b?.label ?? ''), i]))
+  const where = (l) => (starts[index.get(l.label)] ? `${fmtTimeline(starts[index.get(l.label)].start)} "${l.label}"` : `"${l.label}"`)
+  const n = lines.length
+  return {
+    ok: !final,
+    message: `${n} voice line${n > 1 ? 's are' : ' is'} not in the style "${rule.style}": ${lines.map((l) => `${where(l)}: ${l.why}`).join('; ')}. Fix: ${restyleCommand(lines.map((l) => l.label))}`,
   }
 }
