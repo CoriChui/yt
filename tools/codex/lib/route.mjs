@@ -6,6 +6,7 @@
 // is out it throws AllOutError (exit 3) with the reset time when known.
 // The state file is ~/.local/share/yt/models-state.json, or YT_MODELS_STATE. It also keeps which backend each step used last.
 import { readState, statePath, updateState } from './state.mjs'
+import { recordFallback } from './provenance.mjs'
 import { pickBalance, usageNow } from './usage.mjs'
 
 /** The exit code for a usage limit, for yt codex and every step that falls back. */
@@ -196,22 +197,26 @@ export function resetFrom(message, now = new Date()) {
 export async function withFallback({ config, step, root = null, run, say = (l) => console.error(l), now = () => new Date(), file = statePath() }) {
   const order = routeOf(config, step, { now: now(), file })
   const outs = []
+  const why = []
   for (let i = 0; i < order.length; i++) {
     const spec = order[i]
     const next = order.slice(i + 1).find((s) => !s.out)?.backend
     if (spec.out) {
       outs.push({ backend: spec.backend, until: spec.out.until })
+      if (spec.backend === 'codex') why.push(`codex is out of its limit until ${clock(spec.out.until)}`)
       if (next) say(`${spec.backend} is out of its limit until ${clock(spec.out.until)}, ${step} goes on ${next}`)
       continue
     }
     try {
       const result = await run(spec)
       noteUsed(root, step, spec.backend, result?.model ?? null, { now: now(), file })
+      if (spec.backend !== 'codex' && order.slice(0, i).some((x) => x.backend === 'codex')) recordFallback({ step, root, to: spec.backend, reason: why.join('; ') || 'codex was skipped', say, stateFile: file, now: now() })
       return { result, backend: spec }
     } catch (e) {
       if (!(e instanceof LimitError)) throw e
       const until = markOut(spec.backend, { resetAt: e.resetAt, message: e.message, now: now(), file })
       outs.push({ backend: spec.backend, until })
+      if (spec.backend === 'codex') why.push(`codex hit its usage limit (${String(e.message).slice(0, 120)})`)
       const rest = order.slice(i + 1).find((s) => !s.out)
       if (rest) say(`${spec.backend} hit its limit, ${step} continues on ${rest.backend}`)
     }

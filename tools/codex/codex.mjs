@@ -27,6 +27,7 @@ import { pathToFileURL } from 'node:url'
 import { FOUNDATION_ROOT } from '../core/lib/foundation.mjs'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { LIMIT_EXIT, AllOutError, activeBackend, clock, markOut, noteUsed, routeOf, usesBalance } from './lib/route.mjs'
+import { promptHash, recordFallback, writeStamp } from './lib/provenance.mjs'
 import { show as showModels } from './models.mjs'
 import { CodexLimitError, NO_TOOLS, agentBody, codexAsk, codexHome, inlineRefs, jsonOf, limitLines, newestLimits, runCodex, schemaProblems, taskArgs } from './lib/codex.mjs'
 
@@ -104,7 +105,8 @@ export async function ask(argv, { cwd = process.cwd(), out = console.log } = {})
       const next = order.find((x) => !x.out)
       if (!next) throw new AllOutError(step, order.map((x) => ({ backend: x.backend, until: x.out?.until ?? null })))
       noteUsed(root, step, next.backend)
-      throw new StepLimit(`codex is out of its limit until ${clock(mine.out.until)}, ${step} continues on ${next.backend}`)
+      if (next.backend !== 'codex') recordFallback({ step, root, to: next.backend, reason: `codex is out of its limit until ${clock(mine.out.until)}`, say: () => {} })
+      throw new StepLimit(`codex is out of its limit until ${clock(mine.out.until)}, ${step} continues on ${next.backend}\nCODEX FALLBACK: ${step} will run on Claude (${next.backend}), not Codex. Recorded.`)
     }
   }
   // A shell glob (`--in packet/*`) or a list (`--in a b c`) leaves the extra files as loose words. A loose word that is a
@@ -169,7 +171,8 @@ export async function ask(argv, { cwd = process.cwd(), out = console.log } = {})
       const next = activeBackend(cfg, step)
       if (!next) throw new AllOutError(step, routeOf(cfg, step).map((x) => ({ backend: x.backend, until: x.out?.until ?? null })))
       noteUsed(root, step, next.backend)
-      throw new StepLimit(`codex hit its limit (resets about ${clock(until)}), ${step} continues on ${next.backend}`)
+      if (next.backend !== 'codex') recordFallback({ step, root, to: next.backend, reason: `codex hit its limit (resets about ${clock(until)})`, say: () => {} })
+      throw new StepLimit(`codex hit its limit (resets about ${clock(until)}), ${step} continues on ${next.backend}\nCODEX FALLBACK: ${step} will run on Claude (${next.backend}), not Codex. Recorded.`)
     }
   }
   let r = await askOnce(user)
@@ -205,7 +208,9 @@ export async function ask(argv, { cwd = process.cwd(), out = console.log } = {})
   else {
     const written = outs.map(([k, f]) => {
       if (multi && !(k in value)) throw new Usage(`no part ${k} in the answer`)
-      return write(f, multi ? value[k] : schema ? value : r.text)
+      const rel = write(f, multi ? value[k] : schema ? value : r.text)
+      writeStamp(resolve(cwd, f), { engine: 'codex', model: r.model, promptHash: promptHash(system, user) })
+      return rel
     })
     out(`codex (${r.model}): wrote ${written.join(', ')}`)
   }

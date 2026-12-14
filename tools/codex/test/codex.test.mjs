@@ -424,12 +424,14 @@ test('withFallback: a limit moves on with one line, marks the backend out, and t
   }
   const r = await withFallback({ config, step: 'judge', root: '/v', run, say: (l) => said.push(l), file })
   assert.equal(r.backend.backend, 'default')
-  assert.deepEqual(said, ['codex hit its limit, judge continues on default'])
+  assert.equal(said[0], 'codex hit its limit, judge continues on default')
+  assert.match(said[1], /^CODEX FALLBACK: judge runs on Claude/)
+  assert.equal(said.length, 2)
   assert.equal(readState(file).out.codex.until, RESET_ISO)
   assert.equal(lastUsed('/v', 'judge', { file }).backend, 'default')
   await withFallback({ config, step: 'judge', root: '/v', run, say: (l) => said.push(l), file })
   assert.deepEqual(tried, ['codex', 'default', 'default'])
-  assert.match(said[1], /^codex is out of its limit until .*, judge goes on default$/)
+  assert.ok(said.some((l) => /^codex is out of its limit until .*, judge goes on default$/.test(l)))
   // after the reset time it is tried again
   tried.length = 0
   await withFallback({ config, step: 'judge', run, say: () => {}, file, now: () => new Date(Date.parse(RESET_ISO) + 1000) })

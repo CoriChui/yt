@@ -12,6 +12,8 @@
 // yt rules check <step> <file>                                              checks a rules/<step>.json against the schema and every id of the step's checklist, all three groups; exit 1 on any problem
 // yt rules judgment <step> [--stamp] [--json]                             the judge's scores for the step's options against the options as they are now (judge/<step>.json);
 //                                                                          --stamp writes the stamps after the judge wrote its scores. Exit 1 on any problem, the rules check's own included
+// yt rules judgment also checks that judge/<step>.json carries a Codex stamp (yt codex ask --out): no stamp warns, and stops with --final
+//   (or YT_FINAL=1) when the judge role says codex. --allow-claude --why "<reason>" records a Claude-made file as allowed.
 // yt rules judgment <step> --options <file.json> [--set <name>] [--stamp] [--json]
 //                                                                          the same for options drafted outside the step's own files (title drafts, say): the file is a list of
 //                                                                          { id, text, derivedFrom? }. Judged in judge/<step>-<set>.json (set: the file's name), rules in rules/<step>-<set>.json
@@ -28,6 +30,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolveProjectRoot, loadConfig } from '../core/lib/project.mjs'
 import { judgmentLines, stampJudgment } from './lib/judgment.mjs'
+import { codexProblems, isFinal, writeStamp } from '../codex/lib/provenance.mjs'
 import { isStep, readOptionsFile } from './lib/options.mjs'
 import { addWaiver, readWaivers, removeWaiver } from './lib/waivers.mjs'
 import { effectiveVerdicts } from './lib/verdicts.mjs'
@@ -45,7 +48,7 @@ import { lint, renderConcept, renderCreatorRules } from './lib/render.mjs'
 import { failSummary } from './lib/summary.mjs'
 import { addVideoRule, loadVideoRules, manualCount, ruleLine } from './lib/video-rules.mjs'
 
-const USAGE = 'usage: yt rules checklist <step> [--format f] [--batch k | --all] [--json] | yt rules show <id> [--short] | yt rules list <concept> [--all] | yt rules lint | yt rules render [--write] | yt rules cite-check [<concept>] [--raw <file.jsonl>] | yt rules check <step> [<file>] | yt rules summary <step> [<file>] | yt rules judgment <step> [--options <file> [--set <name>]] [--stamp] [--json] | yt rules waive <step> <option-id> <rule-id> --quote "<words>" | yt rules waivers [--remove <step> <option-id> <rule-id>] | yt rules raw-check <file.jsonl> [more] | yt rules helper [--voice] | yt rules add-video "<owner words>" --kind <kind> ... | yt rules list-video'
+const USAGE = 'usage: yt rules checklist <step> [--format f] [--batch k | --all] [--json] | yt rules show <id> [--short] | yt rules list <concept> [--all] | yt rules lint | yt rules render [--write] | yt rules cite-check [<concept>] [--raw <file.jsonl>] | yt rules check <step> [<file>] | yt rules summary <step> [<file>] | yt rules judgment <step> [--options <file> [--set <name>]] [--stamp] [--final] [--allow-claude --why "<reason>"] [--json] | yt rules waive <step> <option-id> <rule-id> --quote "<words>" | yt rules waivers [--remove <step> <option-id> <rule-id>] | yt rules raw-check <file.jsonl> [more] | yt rules helper [--voice] | yt rules add-video "<owner words>" --kind <kind> ... | yt rules list-video'
 
 function fail(msg, code = 1) {
   console.error(`yt rules: ${msg}`)
@@ -312,6 +315,10 @@ function cmdListVideo() {
 
 function cmdJudgment(rulesDir, args) {
   const stamp = option(args, '--stamp', false)
+  const allowClaude = option(args, '--allow-claude', false)
+  const why = option(args, '--why')
+  const final = option(args, '--final', false) || isFinal()
+  if (allowClaude && !(why ?? '').trim()) fail('--allow-claude needs --why "<reason>": the reason is recorded', 2)
   const json = option(args, '--json', false)
   const optionsFile = option(args, '--options')
   let set = option(args, '--set') ?? null
@@ -336,6 +343,15 @@ function cmdJudgment(rulesDir, args) {
     if (r.problems.length) fail(r.problems.join('\n'))
     console.log(`stamped ${rel}: ${r.doc.options.length} options, stamp ${r.doc.stamp}`)
   }
+  // the judge's text work is Codex's: a file with no Codex stamp warns, and stops a final when the judge role says codex
+  const judgeFile = join(root, rel)
+  if (allowClaude && existsSync(judgeFile)) {
+    writeStamp(judgeFile, { engine: 'claude', allowed: true, why: why.trim(), model: null })
+    console.log(`recorded: ${rel} made on Claude, allowed (${why.trim()})`)
+  }
+  const gate = existsSync(judgeFile) ? codexProblems({ file: judgeFile, rel, config, role: 'judge', final }) : { warn: [], stop: [] }
+  for (const w of gate.warn) console.log(`warning: ${w}`)
+  if (gate.stop.length) fail(gate.stop.join('\n'))
   const { problems, judgment } = stepCheck({ root, config, step, rulesDir, set, optionList })
   if (json) console.log(JSON.stringify({ step, set, state: judgment?.state ?? 'none', problems, options: judgment ? judgment.options.map((o) => ({ ...o, judged: judgment.byId.get(o.id) ?? null })) : [] }, null, 2))
   else {
