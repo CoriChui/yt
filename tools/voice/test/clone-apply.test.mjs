@@ -171,3 +171,15 @@ test('a dry run of takes sends nothing', async () => {
   assert.equal(s.sent.length, 0)
   assert.ok(!fs.existsSync(s.outDir))
 })
+
+test('apply runs yt motion follow-words after the retime only when motion.json has word-anchored marks', async () => {
+  const plain = applySetup()
+  fs.writeFileSync(path.join(plain.dir, 'motion.json'), JSON.stringify({ shots: [{ name: 'a', props: { marks: [{ at: 1 }] } }] }))
+  await plain.go()
+  assert.ok(!plain.ran.some((c) => c.startsWith('motion')))
+  const anchored = applySetup()
+  fs.writeFileSync(path.join(anchored.dir, 'motion.json'), JSON.stringify({ shots: [{ name: 'a', props: { marks: [{ at: 1, word: { beat: 1, phrase: 'One' } }] } }] }))
+  await anchored.go()
+  const i = anchored.ran.findIndex((c) => c.startsWith('audio retime'))
+  assert.equal(anchored.ran[i + 1], 'motion follow-words --write')
+})
