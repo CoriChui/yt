@@ -116,7 +116,14 @@ export function withNightPick(draft, pick, beats = []) {
     const o = out.beats.find((b) => b.label === l)
     if (o?.picked !== undefined || o?.night) throw new Error(`"${l}" has a pick of its own, and this line covers it`)
   }
-  d.night = { picked: v.id, words, night: String(pick.night), ...(Number.isFinite(pick.score) ? { score: pick.score } : {}), at: pick.at }
+  const auto = pick.source === 'auto'
+  if (!auto && !pick.night) throw new Error('a night pick needs the night folder')
+  d.night = {
+    picked: v.id, words, ...(auto ? { source: 'auto' } : { night: String(pick.night) }),
+    ...(Number.isFinite(pick.score) ? { score: pick.score } : {}),
+    ...(auto ? { ...(pick.panel ? { panel: pick.panel } : {}), ...(pick.writer ? { writer: pick.writer } : {}), ...(pick.judge ? { judge: pick.judge } : {}), ...(pick.judgeFile ? { judgeFile: pick.judgeFile } : {}), ...(pick.hash ? { hash: pick.hash } : {}) } : {}),
+    at: pick.at,
+  }
   return out
 }
 
@@ -157,4 +164,41 @@ export function pickedCutLines(draft, beats, { night = false } = {}) {
     lines.push(line)
   }
   return { lines, problems }
+}
+
+/**
+ * An auto pick that replaces the owner's pick (owner, 2026-12-15: "whatever fits better proved by subagents"). The owner's pick
+ * moves to the beat's history, with the panel scores, so --undo-auto can put it back. Never on the owner's own words
+ * (an edited line, or their exact words), never on a beat with no pick. pick: as withNightPick, plus why.
+ */
+export function withAutoSwap(draft, pick, beats = []) {
+  const d0 = draft.beats.find((b) => b.label === pick?.label)
+  if (!d0) throw new Error(`no beat "${pick?.label}" in the draft`)
+  if (d0.picked === undefined) throw new Error(`"${d0.label}" has no owner pick to replace`)
+  if (ownerBeat(d0)) throw new Error(`"${d0.label}" holds the owner's own words; auto never replaces them`)
+  const text = d0.versions.find((v) => v.id === d0.picked)?.text
+  const stepped = structuredClone(draft)
+  const d = stepped.beats.find((b) => b.label === d0.label)
+  d.history = [...(d.history ?? []), { picked: d.picked, ...(d.edited !== undefined ? { edited: d.edited } : {}), words: d.words, ...(text ? { text } : {}), at: pick.at, ...(pick.why ? { why: pick.why } : {}), ...(pick.panel ? { panel: pick.panel } : {}) }]
+  delete d.picked
+  delete d.edited
+  delete d.words
+  return withNightPick(stepped, pick, beats)
+}
+
+/** Puts back the owner pick the newest swap took off a beat, and drops the auto pick that replaced it. */
+export function withUndoAuto(draft, label) {
+  const out = structuredClone(draft)
+  const d = out.beats.find((b) => b.label === label)
+  if (!d) throw new Error(`no beat "${label}" in the draft`)
+  const h = d.history?.at(-1)
+  if (!h) throw new Error(`"${label}" has no auto swap to undo`)
+  if (d.picked !== undefined) throw new Error(`"${label}" has an owner pick again; nothing to undo`)
+  d.picked = h.picked
+  if (h.edited !== undefined) d.edited = h.edited
+  d.words = h.words
+  d.history = d.history.slice(0, -1)
+  if (!d.history.length) delete d.history
+  delete d.night
+  return out
 }

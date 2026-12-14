@@ -211,7 +211,7 @@ test('--plan shows the silent beat and the moments split around it, calls nothin
   const f = folder()
   const r = f.run('live', '--plan')
   assert.equal(r.code, 0, r.err)
-  assert.match(r.out, /a: 2 beats, 10\.0 s, about 27 words \(cap 31\), 2 facts, takes 1a/)
+  assert.match(r.out, /a: 2 beats, 10\.0 s, about 28 words \(cap 31\), 2 facts, takes 1a/)
   assert.match(r.out, /c: silent \(D34\), 5\.0 s, no words/)
   assert.match(r.out, /d: 2 beats, 10\.0 s, .*takes 4a/)
   assert.match(r.out, /2 moments over 4 beats, 1 silent; nothing was called/)

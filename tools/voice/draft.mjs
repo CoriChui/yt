@@ -18,6 +18,9 @@ import { draftProblems, lintDraft, lintLines } from './lib/draft.mjs'
 import { factProblems, sampleFrom, sheetBeats, sheetText } from './lib/sheet.mjs'
 import { shortRefusal } from './lib/short-guard.mjs'
 import { pickedCutLines, withNightPick } from './lib/pick.mjs'
+import { SOFT_LINT } from './lib/auto.mjs'
+import { allVerdicts } from './lib/verdict-run.mjs'
+import { hardHits } from './lib/verdicts.mjs'
 import { loadPassages, passagesText } from './lib/passages.mjs'
 import { spokenReport, spokenTargets, trackLines } from './lib/spoken.mjs'
 import { pictureReport } from './lib/picture.mjs'
@@ -268,3 +271,61 @@ export const runPace = async (args) => (await import('./pace.mjs')).runPace(args
 export const runLive = async (args) => (await import('./live.mjs')).runLive(args, { ...helpers, styleFor, roomOf, sampleOf, passagesFor })
 export const runFactcheck = async (args) => (await import('./factcheck.mjs')).runFactcheck(args, { fail, project })
 export const runJudge = async (args) => (await import('./judge.mjs')).runJudge(args, { ...helpers, styleFor })
+
+/** The lint gate of yt voice auto: Map(label -> Map(version id -> why)) of the versions lint or the style refuses. Soft findings stay. */
+function lintOf(p, s, draft, beats) {
+  const f = bankFile(p.config)
+  const bank = existsSync(f) ? orFail(() => loadBank(f)) : null
+  const found = lintDraft({ draft, beats, bank, opening: p.config.speech?.opening, ear: p.config.story?.thresholds, speech: p.config.speech, terms: termsOf(p.config.voice), spoken: spokenFor(p, s), passages: passagesFor(p, s), picture: s.style?.picture })
+  const out = new Map()
+  const drop = (label, id, why) => {
+    if (!label || !id) return
+    if (!out.has(label)) out.set(label, new Map())
+    out.get(label).set(id, why)
+  }
+  for (const w of found) if (!SOFT_LINT.has(w.id)) drop(w.beat, w.version, `${w.id}: ${w.detail}`)
+  for (const x of offStyleVersions(draft, ruleIn(p.root, p.config))) drop(x.label, x.id, `off style: ${x.why}`)
+  const verdicts = allVerdicts(p.root, p.config)
+  for (const d of draft.beats) for (const ver of d.versions) if (d.picked !== ver.id && hardHits(ver.text, verdicts).length) drop(d.label, ver.id, 'the owner rejected this line (unclear or untrue)')
+  return out
+}
+
+/** The voice style's rules and the owner's sample, for the "spoken" judge. */
+function rulesTextOf(p, s) {
+  const files = s.style ? styleFiles(s.style, { outputBase: p.config.paths.outputBase }) : null
+  const parts = [files?.rules && existsSync(files.rules) ? readFileSync(files.rules, 'utf8') : '', existsSync(join(FOUNDATION_ROOT, 'channels', p.config.channel.id, 'voice.md')) ? readFileSync(join(FOUNDATION_ROOT, 'channels', p.config.channel.id, 'voice.md'), 'utf8') : '']
+  return parts.filter(Boolean).join('\n\n')
+}
+const VERDICT_USAGE = 'usage: yt voice verdict <beat label | "line"> like|reject "<the owner\'s words>" | yt voice verdict --seed | yt voice verdict --list'
+
+/**
+ * yt voice verdict: the owner's gold lines and rejects (owner, 2026-12-15). unclear and untrue are hard rejects, the line never
+ * comes back; flat and funny are one vote each. Stored in voice-verdicts.json (video) and the channel's file.
+ */
+export async function runVerdict(args) {
+  const v = await import('./lib/verdicts.mjs')
+  const r = await import('./lib/verdict-run.mjs')
+  const p = project()
+  if (args[0] === '--list') {
+    const all = r.allVerdicts(p.root, p.config)
+    for (const e of all) console.log(`${e.kind} (${e.type}${e.hard ? ', hard' : ''}) ${e.beat ?? ''}: ${e.text}${e.words ? `  [${e.words}]` : ''}`)
+    return console.log(`${all.length} verdict${all.length === 1 ? '' : 's'}`)
+  }
+  if (args[0] === '--seed') {
+    const text = r.readText(join(p.root, 'scratchpad.md'))
+    const found = v.seedFromScratchpad(text)
+    for (const e of found) r.record(p.root, p.config, e)
+    return console.log(`seeded ${found.length} verdict${found.length === 1 ? '' : 's'} from scratchpad.md`)
+  }
+  const [what, kind, ...words] = args
+  if (!what || !['like', 'reject'].includes(kind)) fail(VERDICT_USAGE)
+  const cutFile = join(p.root, 'cut.json')
+  const cut = existsSync(cutFile) ? readJson(cutFile, 'cut.json') : null
+  const draftFile = join(p.root, 'voice-draft.json')
+  const draft = existsSync(draftFile) ? readJson(draftFile, 'the voice draft') : null
+  const at = orFail(() => r.textOf(what, { cut, draft }))
+  const e = orFail(() => r.record(p.root, p.config, { text: at.text, kind, words: words.join(' '), beat: at.beat, source: 'owner' }))
+  console.log(`${kind}${e.hard ? ' (hard: this line never comes back)' : e.vote ? ' (one vote)' : ''}: ${e.text}`)
+}
+
+export const runAuto = async (args) => (await import('./auto.mjs')).runAuto(args, { ...helpers, styleFor, roomOf, lintOf, rulesTextOf, passagesFor })

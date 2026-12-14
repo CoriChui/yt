@@ -31,11 +31,24 @@
           "picked": { "description": "The id of the version the owner picked, or now when they kept the line the cut has (its text is in edited).", "type": "string", "minLength": 1 },
           "edited": { "description": "The picked line after the owner's edit.", "type": "string", "minLength": 1 },
           "words": { "description": "What the owner said when they picked it, in their own words, or (picked on the page) when they picked on yt voice pick and typed nothing.", "type": "string", "minLength": 1 },
+          "history": {
+            "description": "Owner picks yt voice auto replaced because the judge panel proved another version better by a clear margin (owner, 2026-12-15). The newest is last. yt voice auto --undo-auto <beat> puts it back.",
+            "type": "array",
+            "items": { "type": "object", "required": ["picked", "words", "at"], "additionalProperties": false, "properties": {
+              "picked": { "type": "string", "minLength": 1 }, "edited": { "type": "string" }, "words": { "type": "string", "minLength": 1 },
+              "text": { "type": "string" }, "at": { "type": "string" }, "why": { "type": "string" }, "panel": { "type": "object" } } }
+          },
           "night": {
             "description": "An overnight build's pick for a beat the owner had not picked: the top-scored version, under the owner's standing words (owner, 2026-12-13). The owner's pick on the beat wins, and any answer of theirs removes it. yt voice night-pick writes it.",
-            "type": "object", "required": ["picked", "words", "night", "at"], "additionalProperties": false,
+            "type": "object", "required": ["picked", "words", "at"], "additionalProperties": false,
             "properties": {
-              "picked": { "type": "string", "pattern": "^[0-9]+[abc]$" },
+              "picked": { "type": "string", "pattern": "^[0-9]+[a-z]$" },
+              "source": { "description": "auto: yt voice auto made the pick under the owner's words of 2026-12-15 (no night folder). Absent: an overnight build's pick, which has a night folder.", "enum": ["auto"] },
+              "writer": { "description": "auto picks: the model that wrote the versions.", "type": "string" },
+              "judge": { "description": "auto picks: the model that scored them.", "type": "string" },
+              "judgeFile": { "description": "auto picks: the judge file the score came from.", "type": "string" },
+              "panel": { "description": "auto picks: every judge's score and reason for the winner, and what the swap beat, so it can be undone.", "type": "object" },
+              "hash": { "description": "auto picks: the hash of the beat's inputs (picture span, facts, room, style) when it was picked.", "type": "string" },
               "words": { "description": "The owner's standing words the night acts on, quoted.", "type": "string", "minLength": 1 },
               "night": { "description": "The night folder that made the pick.", "type": "string", "minLength": 1 },
               "score": { "description": "The judge's score of the version.", "type": "number" },
@@ -52,7 +65,7 @@
       "required": ["id", "text", "template", "bank", "facts"],
       "additionalProperties": false,
       "properties": {
-        "id": { "type": "string", "pattern": "^[0-9]+[abc]$" },
+        "id": { "type": "string", "pattern": "^[0-9]+[a-z]$" },
         "text": { "type": "string", "minLength": 1 },
         "template": { "type": "string", "minLength": 1 },
         "bank": { "type": "string", "minLength": 1 },

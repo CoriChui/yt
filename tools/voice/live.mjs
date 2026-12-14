@@ -19,6 +19,8 @@ import { validate } from '../core/lib/validate.mjs'
 import { draftProblems, silentLabels } from './lib/draft.mjs'
 import { LIVE_EFFORT, LIVE_MODEL, MIN_MOMENT_SEC, capFor, liveReport, liveRun, momentList, momentsOf, placeMustSay, planSlots, redoBeats, restyleItems, silentList, silentProblems, talkFile, withLive, wordsFor, wordsPerSec } from './lib/live.mjs'
 import { mustSayOf, silentErrors } from './lib/sheet.mjs'
+import { allVerdicts } from './lib/verdict-run.mjs'
+import { examplesText } from './lib/verdicts.mjs'
 import { archiveFileOf, draftOffStyle, ownerBeat, staleLines, styleRuleOf, withArchived } from './lib/provenance.mjs'
 import { ownerLines } from '../roughcut/lib/voice-source.mjs'
 import { AllOutError, LIMIT_EXIT } from '../codex/lib/route.mjs'
@@ -27,7 +29,7 @@ import { readStyle, styleFiles } from './lib/styles.mjs'
 import { fmtTimeline } from '../roughcut/lib/timeline.mjs'
 import { localDate } from '../core/lib/local-date.mjs'
 
-const USAGE = 'usage: yt voice live [--style <id>] [--model <id>] [--effort <e>] [--about "<one line>"] [--replace <id>[,<id>] | live] [--restyle | --redo [--beats <labels or numbers>]] [--plan]'
+const USAGE = 'usage: yt voice live [--style <id>] [--model <id>] [--effort <e>] [--about "<one line>"] [--replace <id>[,<id>] | live] [--restyle | --redo [--beats <labels or numbers>]] [--monologue] [--plan]'
 
 export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf, sampleOf, passagesFor, call = modelCall }) {
   let model = LIVE_MODEL
@@ -39,6 +41,8 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
   let redo = false
   let restyle = false
   let only = null
+  let monologue = false
+  let takeOf = null
   for (let i = 0; i < args.length; i++) {
     const take = () => args[++i] ?? fail(USAGE)
     if (args[i] === '--model') model = take()
@@ -51,7 +55,12 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
     } else if (args[i] === '--plan') plan = true
     else if (args[i] === '--redo') redo = true
     else if (args[i] === '--restyle') restyle = true
-    else if (args[i] === '--beats') only = take().split(',').map((x) => x.trim()).filter(Boolean)
+    else if (args[i] === '--monologue') monologue = true
+    else if (args[i] === '--take') {
+      const m = /^(\d+)\/(\d+)$/.exec(args[++i] ?? '')
+      if (!m) fail(USAGE)
+      takeOf = { k: Number(m[1]), n: Number(m[2]) }
+    } else if (args[i] === '--beats') only = take().split(',').map((x) => x.trim()).filter(Boolean)
     else fail(USAGE)
   }
   if (redo && restyle) return fail(`--redo and --restyle are two ways to do it: pick one. ${USAGE}`)
@@ -97,7 +106,12 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
   if (again) {
     targets = only ? redoTargets(only, cutBeats, fail) : staleTargets({ draft, beats: cutBeats, rule, silent, owner: ownerLines(p.root, p.config) })
     if (!targets.size) return console.log(`nothing to redo: every line is live in the style "${s.id}" or is the owner's own`)
-    for (const l of targets) if (silent.has(l)) return fail(`"${l}" is silent on purpose: it gets no line`)
+    for (const l of [...targets]) {
+      if (!silent.has(l)) continue
+      console.log(`skipped: "${l}" is silent on purpose, it gets no line`)
+      targets.delete(l)
+    }
+    if (!targets.size) return console.log('nothing to redo: every named beat is silent on purpose')
     if (redo) {
       for (const l of targets) picked.delete(l)
       beats = redoBeats(cutBeats, targets, new Set(picked.keys()))
@@ -113,7 +127,9 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
   if (!moments.length) return fail('nothing to write: every beat has a line, plays its own sound, is silent on purpose or is covered by a line that runs on')
   const quiet = silentList(items)
   const { slots, clear, archive, problems: slotProblems } = planSlots(draft, moments, { replace, silent: again ? [] : quiet, redo: targets, rule })
-  const blocked = [...silentProblems({ beats, silent, picked, must: mustSayOf(facts) }), ...slotProblems]
+  // a silent beat never blocks a run: its clash is skipped and reported, the other beats go on
+  const skipped = silentProblems({ beats, silent, picked, must: mustSayOf(facts) })
+  const blocked = [...slotProblems]
   const wps = wordsPerSec(s.style)
   const at = new Map(beats.map((b) => [b.label, b]))
   const placed = placeMustSay(mustSayOf(facts), items)
@@ -131,9 +147,11 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
     for (const l of placed.fixed) console.log(`must-say on "${l.beat}", which has a line already: the run checks that line says it`)
     for (const l of placed.lost) console.log(`must-say lost: "${l.beat}": ${l.why}`)
     for (const a of archive) console.log(`archive: "${a.label}" ${a.ids.join(', ')} move to ${basename(archiveFileOf(file, localDate()))}`)
+    for (const b of skipped) console.log(`skipped: ${b}`)
     for (const b of blocked) console.log(`blocked: ${b}`)
     return console.log(`${moments.length} moments over ${moments.reduce((a, m) => a + m.span.length, 0)} beats${quiet.length ? `, ${quiet.length} silent` : ''}; nothing was called`)
   }
+  for (const b of skipped) console.log(`skipped: ${b}`)
   if (blocked.length) return fail(blocked.join('\n'))
 
   const files = styleFiles(s.style, { outputBase: p.config.paths.outputBase })
@@ -150,7 +168,7 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
   }
   let r
   try {
-    r = await liveRun({ beats, facts, style: s.style, call, today, about: about ?? `"${title}"`, sample, passages, rules, lexicon, picked, silent, model, effort, root: p.root, terms: termsOf(p.config.voice), log: (m) => console.log(m), items: restyle ? items : null })
+    r = await liveRun({ beats, facts, style: s.style, call, today, about: about ?? `"${title}"`, sample, passages, rules, lexicon, picked, silent, model, effort, root: p.root, terms: termsOf(p.config.voice), log: (m) => console.log(m), items: restyle ? items : null, monologue, take: takeOf, extra: examplesText(allVerdicts(p.root, p.config)) })
   } catch (e) {
     if (e instanceof AllOutError) {
       console.error(`yt voice live: ${e.message}`)

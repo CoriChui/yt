@@ -218,3 +218,7 @@ Real lines said in other people's videos, with the situation each was said in. I
 ## Style is held when a line goes in
 
 `yt voice clone apply` checks the beats it is about to read against the video's voice style, before it sends anything. A beat whose line is not in style is refused (exit 1) with its label, why, and the fix, `yt voice live --restyle --beats <labels>`. The owner's own words pass, and beats you leave out with `--beats` are not checked. If the owner says to read an off-style line anyway, run it with `--allow-off-style --why "<their words>"`; the why is written to the timings log. A draft `yt build` also opens with one line giving the count of lines not in style, for example "yt build: 94 voice lines not in style (yt voice live --restyle --beats ...)". In a draft it is a warning, and a final build still stops on it.
+
+## Eight versions, monologues and verdicts
+
+`yt voice auto` writes 8 versions per beat (`--versions N`), each as a stretch monologue cut onto its beats, and the panel picks (`docs/how-to/pick-lines-automatically.md`). `yt voice live --take k/n --monologue` is the one scratch run it uses. The writer gets the frames of the moment, a word cap from the room, and the owner's gold and reject lines from `yt voice verdict`. The fact check keeps the meaning, not the exact wording. Silent beats are skipped.
