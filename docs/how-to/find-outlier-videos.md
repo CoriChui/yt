@@ -6,7 +6,7 @@
 
 The tool holds no key and keeps no quota count. The scout answers each API call itself, through the same budget guard and `quota_log` as its other YouTube calls, so the calls count against the channel's daily budget (`channel.quota`, or `YT_DAILY_BUDGET` when set) and in the project's shared count. When the scout starts the tool (`just idea-gather`, `find-outliers`), it answers over the channel it opened. On a hand run (`yt outliers search ...`) the tool starts a small scout process for the active channel (`scout --channel <id> api-broker`) and talks to it the same way. It stops when the run ends. The key comes from the Keychain item `youtube-api-key` (account `agentdevlog`, or the item the channel config names); a `YOUTUBE_API_KEY` env value still works but is deprecated. It stays inside the scout and is never printed.
 
-- Baselines: `channels.list` (50 channels a call), the uploads playlist (1 call a channel), then `videos.list` for views and lengths (50 ids a call, across channels). Shorts under 61 s are dropped, as the channel's Videos tab does.
+- Baselines: `channels.list` (50 channels a call), the uploads playlist (1 call a channel), then `videos.list` for views and lengths (50 ids a call, across channels). Shorts under 61 s are dropped from a long-form baseline, as the channel's Videos tab does. For Shorts, see the Shorts section below.
 - Details: `videos.list` with `snippet,statistics,contentDetails`, 50 ids a call. It gives the upload date, likes, comments and the start of the description.
 - Cost: every call is 1 unit. A gather of 130 channels and 40 ranked videos is 225 units (3 + 130 + 91 + 1), against 100 for each search the API would have run. Cached channels (7 days) and videos (30 days) cost nothing.
 - Chapters are not kept. Nothing reads them, and the API has no chapters field.
@@ -45,9 +45,37 @@ It writes `outliers.json` and `outliers.md` into `out` (relative to the config f
 
 Score is views divided by the channel's median over its recent long-form uploads, skipping the newest few, which are still collecting views. A tiny channel makes big scores, so read the views and the date beside the score.
 
-Other settings, with their defaults from `config/defaults.json` (`outliers`): `perQuery` 20, `channelSample` 30, `skipNewest` 5, `minViews` 20000, `minDurationSec` 180, `maxFollowers` 5000000, `top` 40, `thumbs` true. A video folder can override them in `video.json` under `outliers`, and the config file overrides both.
+Other settings, with their defaults from `config/defaults.json` (`outliers`): `perQuery` 20, `channelSample` 30, `skipNewest` 5, `minViews` 20000, `minDurationSec` 180, `maxFollowers` 5000000, `top` 40, `thumbs` true. The Shorts and yt-dlp keys are in the sections below. A video folder can override them in `video.json` under `outliers`, and the config file overrides both.
 
 Two more keys have no default. `"window": "week"` or `"month"` searches only videos uploaded in the last 7 or 30 days, most viewed first. It asks YouTube's results page with its upload-date filter (`--playlist-end` caps it at `perQuery`), and a search.list fallback asks for the same window (`order=viewCount`, `publishedAfter`). Without it the search is `ytsearchN:`, which has no date filter and leans to all-time hits. A window search is cached apart from the plain search of the same query. `"baselineExcludesHit": true` leaves each search hit out of its own channel's baseline, so a small channel's breakout does not pull up the median it is scored against. The scout's sweep sets both (`yt scout --channel <id> sweep`).
+
+## Shorts
+
+Set `"format": "shorts"` in the config to find Shorts that beat their own channel's usual Shorts. The default is `"long"` and nothing changes for it. In long mode anything under 61 s is dropped and scores use long-form medians, which is wrong for Shorts, so use this mode instead.
+
+```json
+{ "format": "shorts", "queries": ["robot vs robot #shorts"], "hashtags": ["robotfight", "aivsai"], "top": 15, "out": "shorts" }
+```
+
+Where the hits come from:
+
+- `queries` go through `ytsearch` as before. Only hits of `maxDurationSec` (default 180) or less are kept. A plain search returns mostly long videos, so expect few Shorts per query.
+- `hashtags` read `youtube.com/hashtag/<tag>/shorts` (the tag with or without `#`). That page gives ids only. Views, channel, length and date come from `videos.list`, 50 ids a call. Without the API the tool reads one yt-dlp page per id instead, politely (see below), and the data-path line says so. A config may have only `hashtags` in this mode.
+
+A hit must be a real Short: it has to be in the channel's Shorts playlist. A hit already in the 30 fetched costs nothing. Any other is asked of the API (`playlistItems.list` with the `videoId`, 1 unit) and the answer is cached 30 days. A video under the cap that is not in the playlist is a long video, and it is dropped and counted in the data-path line ("N long videos dropped"). Without the API the check cannot run, and hits stay on the length cap alone, which the line says.
+
+The score is the hit's views divided by the median views of the channel's Shorts. The Shorts come from the channel's Shorts-only playlist (`UUSH` plus the channel id without its `UC`), read through the API: 1 unit a channel, plus 1 per 50 videos for views. The median leaves out the hit itself and the 3 newest Shorts (`shortsSkipNewest`), looks at up to `shortsSample` (30) after that, and needs at least `shortsMinBaseline` (6) left. A channel whose Shorts playlist is missing (the API answers 404) or too thin has no baseline, and its hits are dropped and counted. With no API there are no baselines at all, so every hit is dropped and the run says so. Shorts channel listings are cached 7 days and videos 30, apart from the long-form baselines, so a second pass costs little.
+
+The files are the same as for long videos (`outliers.json`, `outliers.md` headed "Outlier Shorts", `thumbs/`, `sheet.png`). The medians in the table are Shorts medians. `minViews` still applies, so lower it for small niches. A typical pass of 200 channels costs about 300 units.
+
+## Polite yt-dlp
+
+The `ytdlp` settings apply to every yt-dlp call in the tool, in both modes. The defaults are in `config/defaults.json`:
+
+- `sleepRequests` 1: seconds between requests (`--sleep-requests`) on calls that fetch one video's page.
+- `maxParallel` 3: the most pages fetched side by side in the Shorts fallback. The other calls run one at a time.
+- After 5 refused pages in a row (the bot check or a 429) it stops asking and says so. The pages that worked are cached, so run it again later.
+- `cookiesFromBrowser`, off by default, is a browser name such as `firefox` or `chrome:Profile 2`, passed as `--cookies-from-browser`. Use it only when YouTube keeps asking for a sign-in, and only with a throwaway Google account logged into that browser, never the channel's own, since YouTube can lock an account used this way. The tool reads no cookie itself and nothing is written to files or logs.
 
 ## Without the network
 

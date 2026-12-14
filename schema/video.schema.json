@@ -114,7 +114,27 @@
         "methodPatterns": { "type": "array", "items": { "type": "string" } }
       }
     },
-    "outliers": { "type": "object" },
+    "outliers": {
+      "type": "object",
+      "properties": {
+        "format": { "enum": ["long", "shorts"], "description": "shorts: find Shorts that beat their own channel's usual Shorts views" },
+        "maxDurationSec": { "type": "number", "exclusiveMinimum": 0, "description": "Shorts mode: the longest hit kept, in seconds" },
+        "hashtags": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Shorts mode: hashtag Shorts pages to read, with or without the #" },
+        "shortsSample": { "type": "integer", "minimum": 1, "maximum": 45 },
+        "shortsSkipNewest": { "type": "integer", "minimum": 0 },
+        "shortsMinBaseline": { "type": "integer", "minimum": 1 },
+        "ytdlp": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sleepRequests": { "type": "number", "minimum": 0, "description": "seconds between requests on per-video yt-dlp calls (--sleep-requests)" },
+            "maxParallel": { "type": "integer", "minimum": 1 },
+            "cookiesFromBrowser": { "type": ["string", "null"], "minLength": 1, "description": "a browser name for --cookies-from-browser; use a throwaway Google account, never the channel's" }
+          }
+        },
+        "why": { "type": "object" }
+      }
+    },
     "timeline": {
       "type": "object",
       "properties": { "fps": { "type": "integer", "minimum": 1, "maximum": 120 }, "width": { "type": "integer", "minimum": 16 }, "height": { "type": "integer", "minimum": 16 } }
