@@ -54,7 +54,7 @@ export async function gate(p, opts = {}, ocr = 'TIMER 10', box = null) {
   fs.rmSync(path.join(p.out, 'qa', 'ocr-content-cache.json'), { force: true });
   // these tests are about the rules, not the stamp: the preview counts as made from the cut list as it is now
   const ctx = p.ctx();
-  writeStamp(path.join(p.out, 'preview', 'cut-focus.mp4'), cutStampOf(ctx), { cut: p.file, clock: PREVIEW_CLOCK });
+  writeStamp(path.join(p.out, 'preview', 'cut-focus.mp4'), cutStampOf(ctx), { cut: p.file, clock: PREVIEW_CLOCK, unfocused: [] });
   const was = [process.env.YT_OCR_BIN, process.env.FAKE_OCR_TEXT, process.env.FAKE_OCR_BOX];
   process.env.YT_OCR_BIN = fake;
   process.env.FAKE_OCR_TEXT = ocr;

@@ -50,8 +50,8 @@ export const PREVIEW_CLOCK = 'frames'
 export const oldClock = (what, fix) => `${what} was built on the old clock; rebuild it with ${fix}`
 
 /** Writes the stamp beside a derived file. clock: PREVIEW_CLOCK for a preview. voiceless: a preview made with no voice track at all. */
-export function writeStamp(file, stamp, { cut = null, now = new Date(), clock = null, voiceless = false, shortCaptions = null } = {}) {
-  fs.writeFileSync(stampPath(file), JSON.stringify({ cutHash: stamp, cut: cut ? path.basename(cut) : null, at: now.toISOString(), ...(clock ? { clock } : {}), ...(voiceless ? { voiceless: true } : {}), ...(shortCaptions === null ? {} : { shortCaptions }) }) + '\n')
+export function writeStamp(file, stamp, { cut = null, now = new Date(), clock = null, voiceless = false, shortCaptions = null, unfocused = null } = {}) {
+  fs.writeFileSync(stampPath(file), JSON.stringify({ cutHash: stamp, cut: cut ? path.basename(cut) : null, at: now.toISOString(), ...(clock ? { clock } : {}), ...(voiceless ? { voiceless: true } : {}), ...(shortCaptions === null ? {} : { shortCaptions }), ...(unfocused === null ? {} : { unfocused }) }) + '\n')
 }
 
 /** The stamp beside a file: { cutHash, cut, at }, or null when there is none or it cannot be read. */

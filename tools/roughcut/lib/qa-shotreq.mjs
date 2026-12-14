@@ -1,12 +1,12 @@
 // Checks for lines of a video's shot-requirements.md that the cut list and motion list can answer (all warnings: the owner
 // decides). See tools/shotreq/lib/map.mjs for how each line maps to them.
 //   footage-full-width  a footage beat on a source with no screens crop, or a crop that does not fill the frame's width
-//   repeat-mark         the same kind of mark on the same subject in the next beat
+//   repeat-mark         the same kind (and colour) of mark on the same subject again within the next 3 beats
 //   label-repeat        a label text that was already on a mark in one of the two beats before
 import { fmtTimeline } from './timeline.mjs';
 
 const centre = (m) => {
-  const b = m.box, t = m.target ?? m.keys?.[0]?.target ?? m.pos;
+  const b = m.box ?? m.keys?.find((k) => Array.isArray(k.box))?.box, t = m.target ?? m.keys?.find((k) => k.target)?.target ?? m.pos;
   if (Array.isArray(b) && b.length === 4) return [b[0] + b[2] / 2, b[1] + b[3] / 2];
   return Array.isArray(t) && t.length === 2 ? t : null;
 };
@@ -30,15 +30,16 @@ export function checkFullWidth(beats, screens, frame, { tol = 0.02 } = {}) {
 }
 
 /** items: [{ beat, shot }] in any order. Returns repeat-mark and label-repeat flags. */
-export function checkMarkRepeats(items, { near = 60 } = {}) {
+export function checkMarkRepeats(items, { near = 60, stretch = 3 } = {}) {
   const by = new Map();
   for (const it of items) by.set(it.beat, [...(by.get(it.beat) ?? []), ...marksOf(it.shot)]);
   const out = [];
   for (const n of [...by.keys()].sort((a, b) => a - b)) {
-    const prev = by.get(n - 1) ?? [];
+    const back = [];
+    for (let d = 1; d <= stretch; d++) for (const p of by.get(n - d) ?? []) back.push({ ...p, _d: d });
     for (const m of by.get(n)) {
-      const same = prev.find((p) => p.kind === m.kind && ((p.label && p.label === m.label) || (!p.label && !m.label && centre(p) && centre(m) && Math.hypot(centre(p)[0] - centre(m)[0], centre(p)[1] - centre(m)[1]) <= near)));
-      if (same) out.push({ beat: n, rule: 'repeat-mark', severity: 'warn', evidence: `beat ${n} marks ${m.label ? `"${m.label}"` : 'the same spot'} with a ${m.kind} again; beat ${n - 1} did the same. Vary the mark or drop the repeat` });
+      const same = back.find((p) => p.kind === m.kind && (!p.color || !m.color || p.color === m.color) && ((p.label && p.label === m.label) || (!p.label && !m.label && centre(p) && centre(m) && Math.hypot(centre(p)[0] - centre(m)[0], centre(p)[1] - centre(m)[1]) <= near)));
+      if (same) out.push({ beat: n, rule: 'repeat-mark', severity: 'warn', evidence: `beat ${n} marks ${m.label ? `"${m.label}"` : 'the same spot'} with a ${m.kind} again; beat ${n - same._d} did the same. Keep one mark per subject in a stretch: vary it or drop the repeat` });
       if (m.label) {
         const seen = [1, 2].some((d) => (by.get(n - d) ?? []).some((p) => p.label === m.label));
         if (seen) out.push({ beat: n, rule: 'label-repeat', severity: 'warn', evidence: `beat ${n} labels "${m.label}" again within two beats; a thing already named needs no tag (labels only when it is not clear what or whose it is)` });

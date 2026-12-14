@@ -63,6 +63,7 @@ import { heroBox } from '../motion/lib/short-hero.mjs';
 import { renderHtml } from './lib/qa-report.mjs';
 import { beatTextFromFrames, mergeBeatText, renderTranscript, textFile, timelineWords } from './lib/qa-transcript.mjs';
 import { voiceFile } from './lib/voice-mix.mjs';
+import { checkColourMix, checkPreviewFocus, previewPartFiles, probeTags } from './lib/qa-colour.mjs';
 import { PREVIEW_CLOCK, checkStamp, cutStampOf, oldClock, readStamp } from './lib/stamp.mjs';
 import { applySeverity, rulesKey } from './lib/qa-state.mjs';
 import { applyWaivers, changedWaivers, checkWaivers, sourceSignature, waivedErrorLines } from './lib/qa-waivers.mjs';
@@ -267,7 +268,7 @@ export function bandOnScreen(samples, t, { th, frame } = {}) {
 }
 
 /** Rules whose flags belong to the cut as a whole; a --changed run works them out again instead of carrying them over. */
-const GLOBAL_RULES = new Set(['artifact-silent', 'design-voice-end', 'design-overflow', 'raw-id-on-screen', 'highlight-off-object', 'camera-reversal', 'camera-no-cause', 'camera-budget', 'loss-mark-pile', 'loss-mark-on-building', 'video-rule', 'stale-preview', 'voice-cut', 'voice-overlap', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'unexplained-code', 'one-stagger', 'illustration-label', 'replayed-footage', 'replayed-footage-family', 'footage-push', 'footage-full-width', 'repeat-mark', 'label-repeat', 'inner-source-cut', 'same-moment-zoom', 'recording-rewind', 'recording-skip', 'recording-flash', 'recording-cut-edge', 'chapter-ahead', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'draft-speech-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
+const GLOBAL_RULES = new Set(['artifact-silent', 'design-voice-end', 'design-overflow', 'raw-id-on-screen', 'highlight-off-object', 'camera-reversal', 'camera-no-cause', 'camera-budget', 'loss-mark-pile', 'loss-mark-on-building', 'video-rule', 'stale-preview', 'voice-cut', 'voice-overlap', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'unexplained-code', 'one-stagger', 'illustration-label', 'replayed-footage', 'replayed-footage-family', 'footage-push', 'footage-full-width', 'preview-unfocused', 'colour-mix', 'repeat-mark', 'label-repeat', 'inner-source-cut', 'same-moment-zoom', 'recording-rewind', 'recording-skip', 'recording-flash', 'recording-cut-edge', 'chapter-ahead', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'draft-speech-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
 
 /**
  * The key of what a beat shows: the render's key, or for raw footage the clip, its cut and the recording
@@ -789,6 +790,15 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
     return out;
   }
   if (wrong) flag(beats[0], 'stale-preview', 'warn', wrong, 0);
+  // the owner never gets a preview that shows the recording's sidebar, and every picture of it has the same colour tags (lib/qa-colour.mjs)
+  for (const f of cut.height > cut.width ? [] : checkPreviewFocus(readStamp(preview), beats.map((b) => ({ n: b.n, kind: b.kind, fx: b.fx })))) flag(beats.find((b) => b.n === f.beat) ?? beats[0], f.rule, f.severity, f.evidence, 0);
+  {
+    const partFiles = previewPartFiles(path.join(path.dirname(preview), 'parts', 'concat.txt'), fs);
+    if (partFiles.length === beats.length) {
+      const tags = partFiles.map((f, i) => ({ ...(probeTags(f) ?? { pix_fmt: 'unreadable' }), file: f, n: beats[i].n }));
+      for (const f of checkColourMix(tags)) flag(beats.find((b) => b.n === f.beat) ?? beats[0], f.rule, f.severity, f.evidence, 0);
+    }
+  }
   const pm = fs.statSync(preview).mtimeMs;
   // the cut list is left out on purpose: a waiver edit must not make the preview stale (a changed beat shows as a length or baseline change)
   // the voice recording and its timing too: the preview mixes the voice in, so the loudness and voice checks hear it
