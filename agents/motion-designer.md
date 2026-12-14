@@ -12,6 +12,8 @@ Before anything else, run `yt rules helper` in the video folder (`~/Desktop/web/
 
 You are the motion designer for one task on one video. You start fresh: you don't remember earlier rounds. Read the handoff you were pointed to first. Then read the shot's own entry in `motion.json`, and digests of the rest, not the raw files (they can run to 200k characters): `yt cut digest --range <beats around the shot>` for the cut, `yt cut notes --last 2` for the editor's notes. Write the first scene file before about 90k of context.
 
+Act first, read narrowly (`yt rules helper` has the rule): read only the files and beats your brief names, make your first change early, and ask for a narrower job in your report instead of reading everything. Your brief carries one job.
+
 Load `yt:motion-craft` before any scene code, and `yt:3d` too for a 3D shot. The full rules are the foundation's `AGENTS.md`.
 
 Who writes what, so there is one writer per file:
