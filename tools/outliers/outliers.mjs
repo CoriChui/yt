@@ -29,7 +29,9 @@ import { cached, writeJsonAtomic } from './lib/cache.mjs'
 import { videoDetail } from './lib/detail.mjs'
 import { baseline, earliest, rank } from './lib/score.mjs'
 import { WINDOWS } from './lib/windows.mjs'
-import { isBlock, runYtdlp } from './lib/ytdlp.mjs'
+import { mapLimit, politeArgs, politeSettings } from './lib/polite.mjs'
+import { fillHits as fillShortsHits, hashtagHits, shortsBaselines, shortsListings, verifyShorts } from './lib/shorts.mjs'
+import { isBlock, runYtdlp, runYtdlpAsync } from './lib/ytdlp.mjs'
 import { fmtDur, fmtViews, renderMarkdown } from './lib/render.mjs'
 import { renderTitleTest, titleTest } from './lib/title-test.mjs'
 import { hooksMarkdown, pickVideos, subArgs, subFile, videoSection, vttLines } from './lib/hooks.mjs'
@@ -48,9 +50,12 @@ const TIMEOUT_SEC = Number(process.env.YT_DLP_TIMEOUT_SEC) > 0 ? Number(process.
 
 // The target (a search, a channel or a video URL) goes after --, so it is never read as an option.
 let lastError = ''
-function ytdlp(args, target) {
+// Polite yt-dlp (lib/polite.mjs): the settings of this run. Every call gets the browser login when one is set;
+// a call that fetches one video's page also gets the pause between requests.
+let polite = politeSettings(null)
+function ytdlp(args, target, { perVideo = false } = {}) {
   lastError = ''
-  const r = runYtdlp(YT_DLP, args, target, { spawnOpts: { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: TIMEOUT_SEC * 1000 } })
+  const r = runYtdlp(YT_DLP, [...politeArgs(polite, { perVideo }), ...args], target, { spawnOpts: { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: TIMEOUT_SEC * 1000 } })
   if (r.error?.code === 'ETIMEDOUT') fail(`${YT_DLP} did not finish in ${TIMEOUT_SEC} s for ${target}; try again, or set YT_DLP_TIMEOUT_SEC higher`)
   if (r.error) fail(`could not run ${YT_DLP} (brew install yt-dlp, or set YT_DLP): ${r.error.message}`)
   if (r.status !== 0) {
@@ -59,6 +64,9 @@ function ytdlp(args, target) {
   }
   return JSON.parse(r.stdout)
 }
+
+// The same call without blocking, for the few that may run side by side (up to polite.maxParallel).
+const runDlp = (args, target) => runYtdlpAsync(YT_DLP, args, target, { timeoutMs: TIMEOUT_SEC * 1000 })
 
 // The first sentence of yt-dlp's error, without the "[youtube] id:" prefix: enough to say why a call was refused.
 export function reasonOf(stderr) {
@@ -227,7 +235,7 @@ function activeConfig() {
 
 function settings(fileCfg, config) {
   const { fixture: _f, out: _o, ...base } = config.outliers ?? {}
-  return { ...base, ...fileCfg }
+  return { ...base, ...fileCfg, ytdlp: { ...base.ytdlp, ...fileCfg.ytdlp } }
 }
 
 // The API client for this run: the scout's own channel when it started us, else a scout broker we start for the active
@@ -315,7 +323,17 @@ async function search(cfgFile, { noApi = false } = {}) {
   const fileCfg = readJson(cfgFile, 'the search config')
   const config = activeConfig()
   const cfg = settings(fileCfg, config)
-  if (!Array.isArray(cfg.queries) || !cfg.queries.length) fail(`${cfgFile}: the config needs a "queries" list`)
+  if (cfg.format !== undefined && cfg.format !== 'long' && cfg.format !== 'shorts') fail(`${cfgFile}: format "${cfg.format}" is not "long" or "shorts"`)
+  const shorts = cfg.format === 'shorts'
+  const hashtags = cfg.hashtags ?? []
+  if (!Array.isArray(hashtags) || hashtags.some(t => typeof t !== 'string' || !t.replace(/^#/, '').trim())) fail(`${cfgFile}: "hashtags" must be a list of tags such as "aivsai"`)
+  if (shorts && (cfg.queries === undefined || cfg.queries === null) && hashtags.length) cfg.queries = []
+  if (!Array.isArray(cfg.queries) || !(cfg.queries.length || (shorts && hashtags.length))) fail(`${cfgFile}: the config needs a "queries" list${shorts ? ' or a "hashtags" list' : ''}`)
+  try {
+    polite = politeSettings(cfg.ytdlp)
+  } catch (e) {
+    fail(`${cfgFile}: ${e.message}`)
+  }
   if (cfg.window !== undefined && !Object.hasOwn(WINDOWS, cfg.window)) fail(`${cfgFile}: window "${cfg.window}" is not one of ${Object.keys(WINDOWS).join(', ')}`)
   const window = cfg.window === undefined ? undefined : WINDOWS[cfg.window]
   const base = path.dirname(cfgFile)
@@ -347,6 +365,7 @@ async function search(cfgFile, { noApi = false } = {}) {
   route.freshSince = cfg.freshSince === undefined ? 0 : Date.parse(cfg.freshSince)
   const hits = []
   route.client = route.api = await openApi(noApi, config)
+  const ctx = { cacheDir, route, key, fresh, freshVideo, ytdlp, runDlp, reasonOf, polite, apiDown, budgetStopped, giveUpAfter: GIVE_UP_AFTER }
   const failedSearches = []
   let searchReason = ''
   for (const [i, q] of cfg.queries.entries()) {
@@ -359,28 +378,60 @@ async function search(cfgFile, { noApi = false } = {}) {
     for (const e of d?.entries ?? []) hits.push({ id: e.id, title: e.title, channel: e.channel, channel_id: e.channel_id, view_count: e.view_count, duration: e.duration, query: q })
     console.log(`  search ${i + 1}/${cfg.queries.length}: ${d ? `${n} results` : 'failed'} for "${q}"`)
   }
+  const tags = shorts ? hashtags : []
+  for (const [i, tag] of tags.entries()) {
+    const got = hashtagHits(ctx, tag, cfg.perQuery)
+    if (!got) {
+      failedSearches.push(`#${tag.replace(/^#/, '')}`)
+      searchReason = reasonOf(lastError)
+    } else hits.push(...got)
+    console.log(`  hashtag ${i + 1}/${tags.length}: ${got ? `${got.length} results` : 'failed'} for #${tag.replace(/^#/, '')}`)
+  }
   if (failedSearches.length) {
     fs.mkdirSync(out, { recursive: true })
-    fs.writeFileSync(searchProblems, `${JSON.stringify({ failed: failedSearches.length, total: cfg.queries.length, reason: searchReason, queries: failedSearches }, null, 2)}\n`)
-    console.log(`yt outliers: ${failedSearches.length} of ${cfg.queries.length} searches failed: ${searchReason}`)
+    const total = cfg.queries.length + tags.length
+    fs.writeFileSync(searchProblems, `${JSON.stringify({ failed: failedSearches.length, total, reason: searchReason, queries: failedSearches }, null, 2)}\n`)
+    console.log(`yt outliers: ${failedSearches.length} of ${total} searches failed: ${searchReason}`)
   }
 
-  await fillHits(hits)
-  const channels = [...new Set(hits.map(h => h.channel_id).filter(Boolean))]
-  const baselines = new Map()
-  const followers = new Map()
+  let channels, baselines, followers
   const skippedChannels = new Set()
-  const listings = await channelListings(channels, cacheDir, cfg.channelSample + cfg.skipNewest, skippedChannels)
-  const hitsDropped = new Set(hits.filter(h => skippedChannels.has(h.channel_id)).map(h => h.id)).size
-  for (const id of channels) {
-    const c = listings.get(id)
-    const exclude = cfg.baselineExcludesHit ? new Set(hits.filter(h => h.channel_id === id).map(h => h.id)) : new Set()
-    const b = c ? baseline(c.entries, { skipNewest: cfg.skipNewest, exclude }) : null
-    baselines.set(id, b ? { ...b, followers: c.followers } : null)
-    followers.set(id, c?.followers ?? null)
+  let hitsDropped = 0
+  const sh = { noBaseline: 0, unfilled: 0, longDropped: 0, unchecked: 0 }
+  if (shorts) {
+    // Shorts: details for ids with none, then each channel's Shorts-only playlist as the baseline (API only)
+    const filled = await fillShortsHits(ctx, hits, GIVE_UP_AFTER)
+    sh.unfilled = new Set(hits.filter(h => !Number.isFinite(h.view_count) || !Number.isFinite(h.duration) || !h.channel_id).map(h => h.id)).size
+    if (filled.failed) console.log(`yt outliers: no details for ${filled.failed} Shorts hits: ${filled.reason}${filled.gaveUp ? '; stopped asking after 5 refusals in a row' : ''}. Run it again later: the videos that worked are cached.`)
+    // a hit that cannot rank (too few views, too long, no length) costs no baseline
+    const cand = hits.filter(h => h.view_count >= cfg.minViews && h.duration <= cfg.maxDurationSec)
+    channels = [...new Set(cand.map(h => h.channel_id).filter(Boolean))]
+    const listings = await shortsListings(ctx, channels, Math.min(50, cfg.shortsSample + cfg.shortsSkipNewest + 1))
+    ;({ baselines, followers } = shortsBaselines(listings, cand, { skipNewest: cfg.shortsSkipNewest, minVideos: cfg.shortsMinBaseline }))
+    sh.noBaseline = new Set(cand.filter(h => !baselines.get(h.channel_id)).map(h => h.id)).size
+    // only hits that really are Shorts: not in the channel's Shorts playlist means a long video under the cap
+    const based = cand.filter(h => baselines.get(h.channel_id))
+    const verdict = await verifyShorts(ctx, based, listings)
+    sh.longDropped = verdict.long.size
+    sh.unchecked = verdict.unchecked.size
+    for (let i = hits.length - 1; i >= 0; i--) if (verdict.long.has(hits[i].id)) hits.splice(i, 1)
+    if (sh.noBaseline) console.log(`yt outliers: ${sh.noBaseline} Shorts dropped with no baseline (no Shorts playlist, too few Shorts, or ${route.api ? 'channel not listed' : `no YouTube API: ${route.why || 'not available'}`})`)
+  } else {
+    await fillHits(hits)
+    channels = [...new Set(hits.map(h => h.channel_id).filter(Boolean))]
+    baselines = new Map()
+    followers = new Map()
+    const listings = await channelListings(channels, cacheDir, cfg.channelSample + cfg.skipNewest, skippedChannels)
+    hitsDropped = new Set(hits.filter(h => skippedChannels.has(h.channel_id)).map(h => h.id)).size
+    for (const id of channels) {
+      const c = listings.get(id)
+      const exclude = cfg.baselineExcludesHit ? new Set(hits.filter(h => h.channel_id === id).map(h => h.id)) : new Set()
+      const b = c ? baseline(c.entries, { skipNewest: cfg.skipNewest, exclude }) : null
+      baselines.set(id, b ? { ...b, followers: c.followers } : null)
+      followers.set(id, c?.followers ?? null)
+    }
   }
-
-  const ranked = rank(hits, baselines, { minViews: cfg.minViews, minDurationSec: cfg.minDurationSec, maxFollowers: cfg.maxFollowers }).slice(0, cfg.top)
+  const ranked = rank(hits, baselines, shorts ? { minViews: cfg.minViews, minDurationSec: 0, maxDurationSec: cfg.maxDurationSec, maxFollowers: cfg.maxFollowers } : { minViews: cfg.minViews, minDurationSec: cfg.minDurationSec, maxFollowers: cfg.maxFollowers }).slice(0, cfg.top)
   const thumbsDir = path.join(out, 'thumbs')
   if (cfg.thumbs) fs.mkdirSync(thumbsDir, { recursive: true })
   const problems = path.join(out, 'detail-problems.json')
@@ -405,7 +456,7 @@ async function search(cfgFile, { noApi = false } = {}) {
     } else if (streak < GIVE_UP_AFTER) {
       d = cached(detailFile, 30, () => {
         route.detailsYtdlp++
-        return videoDetail(ytdlp(['-J', '--skip-download'], `https://www.youtube.com/watch?v=${h.id}`))
+        return videoDetail(ytdlp(['-J', '--skip-download'], `https://www.youtube.com/watch?v=${h.id}`, { perVideo: true }))
       }, { since: route.freshSince })
       if (d) streak = 0
       else {
@@ -440,16 +491,18 @@ async function search(cfgFile, { noApi = false } = {}) {
     : route.searchApi === nq
       ? `searches by the YouTube API for ${route.searchApi} of ${nq} queries because yt-dlp was refused (100 units each)`
       : `searches by yt-dlp for ${nq - route.searchApi} queries and by the YouTube API for ${route.searchApi} of ${nq} because yt-dlp was refused (100 units each)`
-  const extra = [route.searchSkipped ? `search by the YouTube API skipped: ${route.searchSkipped}` : '', route.filled ? `filled ${route.filled} view counts from the YouTube API` : ''].filter(Boolean)
+  const shortsPart = shorts ? [hashtags.length ? `hashtag pages by yt-dlp for ${hashtags.length} tags` : '', sh.longDropped ? `${sh.longDropped} long videos dropped (not in the channel's Shorts playlist)` : '', sh.unchecked ? `${sh.unchecked} hits not checked as Shorts, kept by the ${cfg.maxDurationSec} s cap alone (no YouTube API: ${route.why || 'not available'})` : '', sh.noBaseline ? `${sh.noBaseline} Shorts dropped with no baseline${route.api ? '' : ` (no YouTube API: ${route.why || 'not available'}; baselines need it)`}` : ''].filter(Boolean) : []
+  const extra = [...shortsPart, route.searchSkipped ? `search by the YouTube API skipped: ${route.searchSkipped}` : '', route.filled ? `filled ${route.filled} view counts from the YouTube API` : ''].filter(Boolean)
   const dlpPart = route.channelsYtdlp || route.detailsYtdlp ? `yt-dlp for ${route.channelsYtdlp} channels and ${route.detailsYtdlp} videos${route.why ? ` because ${route.why}` : ''}` : ''
   console.log(`yt outliers: data path: ${[searchPart, ...extra, apiPart, dlpPart].filter(Boolean).join('; ') || 'everything came from the cache'}`)
 
   const ok = cfg.thumbs ? sheet(ranked, thumbsDir, path.join(out, 'sheet.png')) : false
-  write(out, ranked, { date: today(), cfg, searches: cfg.queries.length, hits: hits.length, channels: channels.length, sheet: ok })
+  write(out, ranked, { date: today(), cfg, searches: cfg.queries.length, hits: hits.length, channels: channels.length, sheet: ok, shorts: shorts ? sh : null })
   console.log(`yt outliers: ${ranked.length} videos in ${path.join(out, 'outliers.md')}${ok ? ', thumbnails in sheet.png' : ''}`)
 }
 
 async function early(outDir, channels, n) {
+  polite = politeSettings(activeConfig().outliers?.ytdlp)
   const cacheDir = path.join(outDir, 'cache')
   const parts = [`# First uploads of reference channels (${today()})`, '', "Oldest long-form uploads first. Score = views / the channel's median over all its long-form uploads."]
   for (const url of channels) {
@@ -490,6 +543,7 @@ function titles(dir, out) {
 
 // yt outliers hooks: subtitles of the top picks, first `sec` seconds, one file. One yt-dlp call per video, no video downloaded.
 function hooks(args) {
+  polite = politeSettings(activeConfig().outliers?.ytdlp)
   const opt = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : null)
   const valued = new Set(['--top', '--ids', '--sec', '--out'])
   const pos = args.filter((a, i) => !a.startsWith('--') && !valued.has(args[i - 1]))
@@ -513,7 +567,7 @@ function hooks(args) {
     let found = subFile(subs, v.id)
     let why = null
     if (!found) {
-      const r = runYtdlp(YT_DLP, subArgs(subs), `https://www.youtube.com/watch?v=${v.id}`, { spawnOpts: { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] } })
+      const r = runYtdlp(YT_DLP, [...politeArgs(polite, { perVideo: true }), ...subArgs(subs)], `https://www.youtube.com/watch?v=${v.id}`, { spawnOpts: { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] } })
       found = subFile(subs, v.id)
       if (!found) why = r.error ? `yt-dlp did not run (${r.error.message})` : isBlock(r.stderr) ? 'yt-dlp was refused (bot check or 429); try again later' : r.status !== 0 ? `yt-dlp failed: ${String(r.stderr ?? '').trim().split('\n').pop()}` : 'the video has no English subtitles (a wordless video?)'
     }

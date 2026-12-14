@@ -8,11 +8,14 @@ const date = d => (d ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}` : ''
 // meta: { date, cfg, searches, hits, channels, fixture, sheet }
 export function renderMarkdown(ranked, meta) {
   const { cfg } = meta
+  const sh = meta.shorts
   const about = meta.fixture
     ? `Read from the fixture ${meta.fixture}, not a live search.`
-    : `Score = views / the channel's median views over ${cfg.channelSample} recent long-form uploads, skipping the newest ${cfg.skipNewest} (still collecting views); channels over ${fmtViews(cfg.maxFollowers)} subscribers left out. ${meta.searches} searches, ${meta.hits} results, ${meta.channels} channels. Filters: at least ${cfg.minViews} views, at least ${fmtDur(cfg.minDurationSec)} long. Older videos have had longer to collect views: read the date with the score.`
+    : sh
+      ? `Score = views / the channel's median views over its last ${cfg.shortsSample} Shorts, skipping the newest ${cfg.shortsSkipNewest} (still collecting views) and the hit itself, with at least ${cfg.shortsMinBaseline} Shorts left; channels over ${fmtViews(cfg.maxFollowers)} subscribers left out. ${meta.searches} searches, ${(cfg.hashtags ?? []).length} hashtags, ${meta.hits} results, ${meta.channels} channels.${sh.noBaseline ? ` ${sh.noBaseline} hits dropped with no Shorts baseline.` : ''}${sh.longDropped ? ` ${sh.longDropped} long videos dropped (not in the channel's Shorts playlist).` : ''}${sh.unchecked ? ` ${sh.unchecked} hits not checked as Shorts (no API), kept by the length cap alone.` : ''} Filters: at least ${cfg.minViews} views, Shorts up to ${fmtDur(cfg.maxDurationSec)} long. Older videos have had longer to collect views: read the date with the score.`
+      : `Score = views / the channel's median views over ${cfg.channelSample} recent long-form uploads, skipping the newest ${cfg.skipNewest} (still collecting views); channels over ${fmtViews(cfg.maxFollowers)} subscribers left out. ${meta.searches} searches, ${meta.hits} results, ${meta.channels} channels. Filters: at least ${cfg.minViews} views, at least ${fmtDur(cfg.minDurationSec)} long. Older videos have had longer to collect views: read the date with the score.`
   return [
-    `# Outlier videos (${meta.date})`,
+    `# Outlier ${sh ? 'Shorts' : 'videos'} (${meta.date})`,
     '',
     about,
     '',

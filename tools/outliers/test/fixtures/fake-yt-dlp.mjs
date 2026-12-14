@@ -16,7 +16,9 @@ const isSearch = t => /^ytsearch\d+:/.test(t) || t.startsWith('https://www.youtu
 // parity tests also use to answer the API, so both data paths see the same YouTube.
 if (process.env.FAKE_WORLD) {
   const world = JSON.parse(readFileSync(process.env.FAKE_WORLD, 'utf8'))
-  if (isSearch(target) && process.env.FAKE_YTDLP_BLOCK_SEARCH) {
+  const tag = target.match(/\/hashtag\/([^/]+)\/shorts$/)?.[1]
+  if (tag) out({ entries: (world.hashtags?.[tag] ?? []).map(h => ({ id: h.id })) }) // a hashtag page: ids only
+  else if (isSearch(target) && process.env.FAKE_YTDLP_BLOCK_SEARCH) {
     process.stderr.write('ERROR: [youtube] x: HTTP Error 429: Too Many Requests\n')
     process.exit(1)
   } else if (isSearch(target)) out({ entries: world.search })
@@ -28,7 +30,11 @@ if (process.env.FAKE_WORLD) {
   } else if (target.includes('watch?v=') && process.env.FAKE_YTDLP_BLOCK) {
     process.stderr.write('ERROR: [youtube] x: Sign in to confirm you\u2019re not a bot. See https://example.test/faq for more\n')
     process.exit(1)
-  } else if (target.includes('watch?v=')) out(world.videos[target.split('=')[1]] ?? {})
+  } else if (target.includes('watch?v=')) {
+    const id = target.split('=')[1]
+    const h = Object.values(world.hashtags ?? {}).flat().find(x => x.id === id)
+    out(world.videos[id] ?? (h ? { ...h, upload_date: '20260101' } : {}))
+  }
   else process.exit(1)
   // exit only after stdout has flushed: a big world (130 hits) is cut at the pipe size otherwise
   process.stdout.write('', () => process.exit(0))

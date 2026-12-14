@@ -10,14 +10,22 @@ export function apiAnswer(world, method, p) {
   if (method === 'channels') {
     return { items: ids.filter(id => world.channels[id]).map(id => ({ id, snippet: { title: world.channels[id].title }, contentDetails: { relatedPlaylists: { uploads: `UU-${id}` } }, statistics: { subscriberCount: String(world.channels[id].followers), hiddenSubscriberCount: false } })) }
   }
+  if (method === 'playlistItems' && p.playlistId.startsWith('UUSH')) {
+    // the Shorts-only uploads playlist: UUSH + the channel id without its UC
+    const c = world.channels[`UC${p.playlistId.slice(4)}`]
+    if (p.videoId) return { items: (c?.shorts ?? []).filter(u => u.id === p.videoId).map(u => ({ id: u.id })) }
+    return { items: (c?.shorts ?? []).slice(0, p.maxResults).map(u => ({ contentDetails: { videoId: u.id } })) }
+  }
   if (method === 'playlistItems') {
     const id = p.playlistId.slice(3)
     return { items: world.channels[id].uploads.slice(0, p.maxResults).map(u => ({ contentDetails: { videoId: u.id } })) }
   }
   if (method === 'videos') {
-    const all = Object.values(world.channels).flatMap(c => c.uploads)
+    const all = Object.values(world.channels).flatMap(c => [...(c.uploads ?? []), ...(c.shorts ?? [])])
     const items = ids.flatMap(id => {
       const u = all.find(x => x.id === id)
+      const h = Object.values(world.hashtags ?? {}).flat().find(x => x.id === id)
+      if (h) return [{ id, snippet: { title: h.title, channelId: h.channel_id, channelTitle: h.channel, publishedAt: '2026-01-01T00:00:00Z', description: '' }, statistics: { viewCount: String(h.view_count) }, contentDetails: { duration: iso(h.duration) } }]
       const v = world.videos[id]
       const s = world.search.find(x => x.id === id)
       if (u) return [{ id, snippet: { title: u.title, publishedAt: '2026-01-01T00:00:00Z', description: '' }, statistics: { viewCount: String(u.view_count) }, contentDetails: { duration: iso(u.duration) } }]
