@@ -15,7 +15,11 @@ A cue is placed with an `sfx` list in the cut list. See [add-sound-cues](../../d
 - epidemic-a9310cc2-0d1e-4897-af7d-a9331a8750d5.mp3 | https://www.epidemicsound.com/licensing/ | Epidemic Sound subscription (epidemic sfx id a9310cc2-0d1e-4897-af7d-a9331a8750d5) | 2026-11-23
 - epidemic-2dedeb7b-6e2a-469d-876e-beec43429d05.mp3 | https://www.epidemicsound.com/licensing/ | Epidemic Sound subscription (epidemic sfx id 2dedeb7b-6e2a-469d-876e-beec43429d05) | 2026-11-23
 - epidemic-c406a00b-d4b3-42e9-ba76-707ba5174543.mp3 | https://www.epidemicsound.com/licensing/ | Epidemic Sound subscription (epidemic sfx id c406a00b-d4b3-42e9-ba76-707ba5174543) | 2026-11-24
+- elevenlabs-ep2-foley-swish.mp3 | https://elevenlabs.io/terms-of-use | ElevenLabs paid plan: commercial use of generated sound effects (ElevenLabs Terms of Service) (generated on 2026-12-07 with eleven_text_to_sound_v3 on the owner's paid ElevenLabs plan) | 2026-12-11
+- kenney-impact-sounds-impactsoft-heavy-000.ogg | https://kenney.nl/assets/impact-sounds | CC0 1.0 | 2026-12-11
+- sonniss-epic-stock-media-board-game-sound-set-kit-for-tabletop-and-digital-games.wav | https://sonniss.com/gameaudiogdc | Sonniss #GameAudioGDC Bundle Licensing Agreement (royalty-free, commercial, no attribution, no AI training) | 2026-12-11
 
 ## To fetch
 
 The Kenney packs this list once named (Interface Sounds, Impact Sounds, Digital Audio) are in the sound library now.
+- kenney-impact-sounds-impactsoft-heavy-003.ogg | https://kenney.nl/assets/impact-sounds | CC0 1.0 | 2026-12-13
