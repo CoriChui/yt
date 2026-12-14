@@ -26,7 +26,7 @@ import { readCut } from './lib/cut.mjs';
 import { rifeSpeed, wantsRife } from './lib/retime.mjs';
 import { cropFilter, cropStamp } from './lib/screen.mjs';
 import { anchorOf, bandBox, cropProblems, fillFit, fitProblems, followPath, panCams, scaleOf, toClip, upscaleOf, viewBoxes, windowSize } from './lib/reframe.mjs';
-import { fillCam, fitRect, namesRetiredEngine, plan, readFx, rowGrid, snapCam } from './lib/focus.mjs';
+import { coverRect, fillCam, fitRect, namesRetiredEngine, plan, readFx, rowGrid, snapCam } from './lib/focus.mjs';
 import { readCaptions, wordStart } from './lib/qa-voice.mjs';
 import { coverOf, inkSpan, paneOf, regionOf, snapToInk } from './lib/ink.mjs';
 import { ocrBoxes, ocrVersion } from './lib/ocr.mjs';
@@ -450,7 +450,9 @@ export async function focus({ root, config, file: listFile, raw }, { only = null
     // with: the 06 stage on HyperFrames); other footage fills the frame
     const stg = focusStage(config, fx);
     const bd = stg.backdrop;
-    const fit = fx.stage || screen ? shotBox(bd, W, H, w, h) : fitRect(w, h, W, H);
+    // look.footage.fit "fill" (video.json) covers the 16:9 frame with raw footage instead (the top and bottom are cropped)
+    const fill = config.look.footage?.fit === 'fill' && !role;
+    const fit = fill ? coverRect(w, h, W, H) : fx.stage || screen ? shotBox(bd, W, H, w, h) : fitRect(w, h, W, H);
     // sample k shows source time k*STEP; in the shot that's k*STEP/speed seconds
     const samples = imgs.map((img, k) => ({ t: (k * STEP) / speed, lines: boxes.get(img) ?? [] }));
     // each found box is snapped to the ink on its own frame, so a spotlight never splits a word
@@ -544,7 +546,7 @@ export async function focus({ root, config, file: listFile, raw }, { only = null
       if (smooth) Object.assign(props, { video: `file:${smooth}`, videoRate: 1 });
     }
     if (b.mute) props.mute = true;
-    if ((fx.stage || screen) && !rf) props.stage = true;
+    if ((fx.stage || screen) && !rf && !fill) props.stage = true;
     if (screen?.sharp) props.sharp = true;
     if (fx.topBand && !rf) props.topBand = fx.topBand;
     if (fade && !fx.stage && !screen) props.fade = fade;

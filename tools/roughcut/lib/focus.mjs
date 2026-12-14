@@ -185,6 +185,14 @@ export function fitRect(srcW, srcH, W, H) {
   return { x: (W - w) / 2, y: (H - h) / 2, w, h };
 }
 
+/** The source picture covering the whole frame (centred, the overflow top and bottom or left and right is cropped): {x, y, w, h}. */
+export function coverRect(srcW, srcH, W, H) {
+  const s = Math.max(W / srcW, H / srcH);
+  const w = srcW * s;
+  const h = srcH * s;
+  return { x: (W - w) / 2, y: (H - h) / 2, w, h };
+}
+
 /** A box in 0..1 of the source as frame pixels. */
 export const toFrame = (box, fit) => ({ x: fit.x + box[0] * fit.w, y: fit.y + box[1] * fit.h, w: box[2] * fit.w, h: box[3] * fit.h });
 

@@ -12,7 +12,7 @@ import { burstsFromSeries, holdHints, mergeHints, parseAstats, rollingMedian, si
 import { timelineMd, videoMd } from '../lib/package.mjs'
 import { build, check, craft } from '../lib/rea.mjs'
 import { pickSheetTimes, sheetCount, sheetPlan, tileExists, tileRef } from '../lib/sheets.mjs'
-import { linesFromVtt } from '../lib/transcript.mjs'
+import { linesFromVtt, savedSubs, videoIdOf } from '../lib/transcript.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const has = (b) => spawnSync(b, ['-version']).status === 0
@@ -267,4 +267,35 @@ test('the command: usage errors, check failing exits 1, craft without rea-video 
   assert.match(c.stderr, /not installed/)
   const h = spawnSync(process.execPath, [yt, 'rea', '--help'], { encoding: 'utf8' })
   assert.match(h.stdout, /yt rea check <dir>/)
+})
+
+test('a saved outliers vtt stands in when yt-dlp finds no subtitles, and the log says so', { skip, timeout: 180000 }, () => {
+  const base = tmp()
+  const saved = path.join(base, 'hook', 'outliers', 'subs')
+  fs.mkdirSync(saved, { recursive: true })
+  fs.writeFileSync(path.join(saved, 'abc123.en.vtt'), VTT)
+  const was = ['YT_DLP', 'FAKE_VIDEO', 'FAKE_VTT'].map((k) => [k, process.env[k]])
+  Object.assign(process.env, { YT_DLP: path.join(here, 'fixtures', 'fake-yt-dlp.mjs'), FAKE_VIDEO: video })
+  delete process.env.FAKE_VTT
+  try {
+    const none = build('https://www.youtube.com/watch?v=abc123', { base: path.join(base, 'w1') })
+    assert.equal(none.lines, 0)
+    const msgs = []
+    const r = build('https://www.youtube.com/watch?v=abc123', { base: path.join(base, 'w2'), savedDirs: [path.join(base, 'nope'), saved], log: (m) => msgs.push(m) })
+    assert.equal(r.lines, 2)
+    assert.ok(msgs.some((m) => m.includes(path.join(saved, 'abc123.en.vtt'))), msgs.join('\n'))
+  } finally {
+    for (const [k, v] of was) v === undefined ? delete process.env[k] : (process.env[k] = v)
+  }
+})
+
+test('video ids from links, and saved subs are found by id', () => {
+  assert.equal(videoIdOf('https://www.youtube.com/watch?v=abc123XYZ_-&t=4'), 'abc123XYZ_-')
+  assert.equal(videoIdOf('https://youtu.be/abc123XYZ_-'), 'abc123XYZ_-')
+  assert.equal(videoIdOf('https://www.youtube.com/shorts/abc123XYZ_-'), 'abc123XYZ_-')
+  assert.equal(videoIdOf('https://example.com/x'), null)
+  const d = tmp()
+  fs.writeFileSync(path.join(d, 'zzz999.en.vtt'), VTT)
+  assert.equal(savedSubs('zzz999', ['/nope', d]).file, path.join(d, 'zzz999.en.vtt'))
+  assert.equal(savedSubs('other', [d]), null)
 })

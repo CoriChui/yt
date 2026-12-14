@@ -454,3 +454,24 @@ test('before a beat has a render, the timeline and preview keep an older render 
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('look.footage.fit: the default keeps the source aspect, fill covers the 16:9 frame and crops top and bottom', async () => {
+  const { coverRect } = await import('../lib/focus.mjs')
+  const { config } = loadConfig(null)
+  assert.equal(config.look.footage.fit, 'fit')
+  const c = coverRect(1440, 1080, 3840, 2160)
+  assert.equal(c.w, 3840)
+  assert.equal(c.h, 2880)
+  assert.equal(c.y, -360)
+  assert.equal(c.x, 0)
+  const f = fitRect(1440, 1080, 3840, 2160)
+  assert.equal(f.h, 2160)
+  assert.ok(f.w < 3840)
+  assert.deepEqual(coverRect(1920, 1080, 3840, 2160), { x: 0, y: 0, w: 3840, h: 2160 })
+})
+
+test('video.json accepts look.footage.fit fit or fill only', async () => {
+  const schema = JSON.parse((await import('node:fs')).readFileSync(new URL('../../../schema/video.schema.json', import.meta.url), 'utf8'))
+  const f = schema.properties.look.properties.footage.properties.fit
+  assert.deepEqual(f.enum, ['fit', 'fill'])
+})

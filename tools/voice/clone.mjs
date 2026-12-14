@@ -14,6 +14,8 @@
 //   that did not change keep their words' times.
 // yt voice clone takes [cut.json] --beat 13 [-n 3] [--dry-run] | yt voice clone takes [cut.json] --beat 13 --use 2
 //   More takes of one line (other seeds) to listen to in <output>/audio/takes/beat-13/, and the pick put in the reading.
+// yt voice clone tagtest [cut.json] --beats 1,46,166 --tags deadpan,flatly,dryly [--dry-run]
+//   Each beat's line said with each delivery tag, joined (0.8 s gaps) into one listening wav in <output>/audio/. Nothing enters the reading.
 // yt voice clone pronunciation [--dry-run]
 //   Makes the pronunciation dictionary for this video's rules at the voice service, if it isn't there (read does this on its own).
 // Only the owner's clone (voice.clone.voiceId, from config only). The key is read from the Keychain at call time and
@@ -34,11 +36,12 @@ import { syncDictionary } from './lib/clone-pronunciation.mjs'
 import { cloneConfig, vendorClient } from './lib/clone-vendor.mjs'
 import { applyAfterRead, applyFiles, beforeApply } from './lib/clone-apply.mjs'
 import { makeTakes, useTake } from './lib/clone-takes.mjs'
+import { tagTest } from './lib/clone-tagtest.mjs'
 import { isFree } from '../core/lib/free-voice.mjs'
 import { clonedLines, markCloned, readingLines, SYNTHETIC_CLONE, unmarkedCloned } from './lib/clone-mark.mjs'
 import { rawPlacer } from '../roughcut/lib/lint.mjs'
 
-export const USAGE = 'usage: yt voice clone read [cut.json] [--beats 3,7-9] [--dry-run] | yt voice clone revoice [file] [--dry-run] | yt voice clone mark [cut.json] [--write] | yt voice clone apply [cut.json] [--beats 3,7-9] [--replace] [--dry-run] | yt voice clone takes [cut.json] --beat 13 [-n 3 | --use 2] [--dry-run] | yt voice clone pronunciation [--dry-run]'
+export const USAGE = 'usage: yt voice clone read [cut.json] [--beats 3,7-9] [--dry-run] | yt voice clone revoice [file] [--dry-run] | yt voice clone mark [cut.json] [--write] | yt voice clone apply [cut.json] [--beats 3,7-9] [--replace] [--dry-run] | yt voice clone takes [cut.json] --beat 13 [-n 3 | --use 2] [--dry-run] | yt voice clone tagtest [cut.json] --beats 1,46,166 --tags deadpan,flatly [--dry-run] | yt voice clone pronunciation [--dry-run]'
 const RECORDING = 'OBS is recording; run it after yt rec stop'
 
 const fail = (msg) => {
@@ -220,6 +223,31 @@ async function apply(argv) {
   console.log(`next: ${short ? `yt audio captions ${path.relative(root, cutFile)}, then ` : ''}yt build. The cloned beats are marked synthetic, so tick the synthetic box at upload`)
 }
 
+async function tagtest(argv) {
+  const { opt, pos } = parseArgs(argv, ['--beats', '--tags'], ['--dry-run'])
+  if (!opt['--beats'] || !opt['--tags']) fail(`tagtest needs --beats and --tags; ${USAGE}`)
+  const tags = String(opt['--tags']).split(',').map((t) => t.trim()).filter(Boolean)
+  const s = readSetup({ '--dry-run': opt['--dry-run'] }, pos[0])
+  let beats
+  try {
+    beats = [...parseBeats(opt['--beats'])].sort((a, b) => a - b)
+  } catch (e) {
+    return fail(e.message)
+  }
+  let r
+  try {
+    r = await tagTest({ lines: s.lines, beats, tags, cfg: s.cfg, voiceId: s.cfg.voiceId, pron: s.args.pron, outDir: s.outDir, dryRun: s.dryRun, client: s.args.client, log: s.args.log })
+  } catch (e) {
+    return fail(e.message)
+  }
+  console.log(`order:\n${r.order.map((o, i) => `  ${i + 1}  beat ${o.beat}  [${o.tag.replace(/^\[|\]$/g, '')}]${o.cached ? '  (cached)' : ''}`).join('\n')}`)
+  if (s.dryRun) {
+    console.log(`dry run: ${plural(r.toMake, 'take')} to make (${plural(r.chars, 'character')}); nothing was sent`)
+    return
+  }
+  console.log(`listen: ${tilde(r.file)}`)
+}
+
 const tilde = (f) => (f.startsWith(`${os.homedir()}${path.sep}`) ? `~${f.slice(os.homedir().length)}` : f)
 
 async function takes(argv) {
@@ -348,7 +376,7 @@ async function pronunciation(args) {
   console.log(`dictionary ${d.name}: ${d.action}, version ${d.versionId}`)
 }
 
-const COMMANDS = { read, revoice, mark, apply, takes, pronunciation }
+const COMMANDS = { read, revoice, mark, apply, takes, tagtest, pronunciation }
 
 export async function runClone(args) {
   const [cmd, ...rest] = args

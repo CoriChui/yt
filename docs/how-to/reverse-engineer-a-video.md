@@ -11,7 +11,7 @@ yt rea craft <package dir>
 
 ## Build the package
 
-`yt rea <url|file>` runs `yt study` first (the cuts and shots), then adds the rest. A URL is downloaded with yt-dlp at 480p or less, with its English subtitles (written, else auto). For a local file, a `.vtt` with the same name next to it is used. The package is `<output base>/_study/<id>/rea/` (`~/Movies/yt/_study/<id>/rea/` by default). `--out <dir>` picks another base folder. A folder inside a git repo is refused: other people's frames never go in a repo. It is a heavy job: refused while OBS records, ffmpeg runs at utility priority with 8 threads.
+`yt rea <url|file>` runs `yt study` first (the cuts and shots), then adds the rest. A URL is downloaded with yt-dlp at 480p or less, with its English subtitles (written, else auto). When yt-dlp finds none, a `.vtt` that `yt outliers` already saved for that id (`hook/outliers/subs/<id>.en.vtt` in the video folder, or its cache) is used, and the log says which. For a local file, a `.vtt` with the same name next to it is used. The package is `<output base>/_study/<id>/rea/` (`~/Movies/yt/_study/<id>/rea/` by default). `--out <dir>` picks another base folder. A folder inside a git repo is refused: other people's frames never go in a repo. It is a heavy job: refused while OBS records, ffmpeg runs at utility priority with 8 threads.
 
 What is in it:
 

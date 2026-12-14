@@ -8,7 +8,8 @@
 //
 // yt rea <url|file>   runs yt study, then writes <output base>/_study/<id>/rea/ with VIDEO.md (card and map), reader-brief.md,
 //                     video/timeline.md, sheets/overview-NN.jpg (times printed on the tiles) and sheets.json, transcript.json,
-//                     hints.json (loud bursts, silences, holds). A URL is downloaded at 480p or less with yt-dlp, English subtitles
+//                     hints.json (loud bursts, silences, holds). When yt-dlp finds no subtitles, a .vtt that yt outliers saved for the id
+//                     (hook/outliers/subs of this video folder, or its cache) is used, and the log says which. A URL is downloaded at 480p or less with yt-dlp, English subtitles
 //                     too. --out picks another base folder outside a git repo. --craft also runs rea-video when it is installed.
 //                     --json prints the package path and counts.
 // yt rea check <dir>  checks the reader's beats.json (roles, order, times, evidence that exists), then writes video/story.md and
@@ -24,6 +25,9 @@ import { pathToFileURL } from 'node:url'
 import { isRecording } from '../../hooks/lib/context.mjs'
 import { findProjectRoot, loadConfig } from '../core/lib/project.mjs'
 import { build, check, craft } from './lib/rea.mjs'
+
+// where yt outliers saves subtitles: the video folder's hook/outliers (and its cache), here and in the output folder
+const savedDirsOf = (root, config) => [...new Set([root, config.paths?.output].filter(Boolean).flatMap((r) => [path.join(r, 'hook', 'outliers', 'subs'), path.join(r, 'hook', 'outliers', 'cache', 'subs')]))]
 
 const USAGE = 'usage: yt rea <url|file> [--out dir] [--craft] [--json] | yt rea check <dir> | yt rea craft <dir>'
 
@@ -57,7 +61,7 @@ export function main(args) {
   const opt = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined)
   const base = path.resolve(opt('--out') ?? path.join(config.paths.outputBase, '_study'))
   const json = args.includes('--json')
-  const r = build(pos[0], { base, recording, config, log: (m) => !json && console.error(m) })
+  const r = build(pos[0], { base, recording, config, savedDirs: savedDirsOf(root, config), log: (m) => !json && console.error(m) })
   let craftNote = null
   if (args.includes('--craft')) {
     try {

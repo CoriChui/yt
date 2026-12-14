@@ -14,7 +14,7 @@ import { findReaVideo, INSTALL_NOTE, runCraft } from './craft.mjs'
 import { burstsFromSeries, holdHints, loudSeries, mergeHints, silencesFromSeries } from './hints.mjs'
 import { readerBrief, timelineMd, videoMd } from './package.mjs'
 import { makeSheets, pickSheetTimes, sheetCount, sheetPlan, tileRef } from './sheets.mjs'
-import { fetchSubs, readTranscript, sideSubs } from './transcript.mjs'
+import { fetchSubs, readTranscript, savedSubs, sideSubs, videoIdOf } from './transcript.mjs'
 
 export const DEFAULTS = {
   sheetMinutes: 4, tileCols: 6, tileRows: 4, tileWidth: 320, changeShare: 0.5, minTileGapSec: 1.5, afterCutSec: 0.3, font: null,
@@ -58,10 +58,10 @@ export function writeVideoMd(dir, meta, plan, hints) {
 
 /**
  * Builds the package. source: a URL or a local file. base: the study folder (never inside a git repo).
- * Seams for tests: studyFn, subsFn (url, id, dir) -> vtt path or null, levelsFn (file) -> level series.
+ * Seams for tests: studyFn, subsFn (url, id, dir) -> vtt path or null, savedDirs (folders of subtitles yt outliers saved, tried when subsFn finds none), levelsFn (file) -> level series.
  * Returns { dir, name, card, sheets, labelled, hints, lines, why }.
  */
-export function build(source, { base, config = {}, recording = () => false, studyFn = study, subsFn = fetchSubs, levelsFn = loudSeries, log = () => {} } = {}) {
+export function build(source, { base, config = {}, recording = () => false, studyFn = study, subsFn = fetchSubs, levelsFn = loudSeries, savedDirs = [], log = () => {} } = {}) {
   const o = reaConfig(config)
   if (insideGit(base)) throw new Error(`${base} is inside a git repo; reference videos go in the output area, never in a repo`)
   log('studying the cut')
@@ -72,7 +72,14 @@ export function build(source, { base, config = {}, recording = () => false, stud
   fs.mkdirSync(path.join(dir, 'video'), { recursive: true })
 
   log('reading the transcript')
-  const vtt = isUrl(source) ? subsFn(source, st.name, path.join(st.dir, 'subs')) : sideSubs(st.file)
+  let vtt = isUrl(source) ? subsFn(source, st.name, path.join(st.dir, 'subs')) : sideSubs(st.file)
+  if (!vtt) {
+    const saved = savedSubs(videoIdOf(isUrl(source) ? source : '') ?? st.name, savedDirs)
+    if (saved) {
+      vtt = saved.file
+      log(`yt-dlp found no subtitles; using the ones yt outliers saved: ${saved.file}`)
+    }
+  }
   const { lines, why } = readTranscript(vtt, duration)
   writeJson(path.join(dir, 'transcript.json'), { source: vtt, why, lines })
 
