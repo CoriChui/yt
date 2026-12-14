@@ -1,4 +1,4 @@
-// yt cut qa [cut.json] [--beats 8,13] [--changed] [--gate] [--final [--full-scan]] [--baseline] [--preview file.mp4]
+// yt cut qa [cut.json] [--beats 8,13] [--full] [--gate] [--final [--full-scan]] [--baseline] [--preview file.mp4]
 //
 // A deterministic check of the rough cut for the glitches that are easy to see and tedious to find:
 // text cut off by a push-in, a camera that drifts, a flickering spotlight, stuck or empty shots,
@@ -17,7 +17,7 @@
 //
 // A beat can waive rules in the cut list: "qa": { "allow": ["floating-pane"], "why": "..." } (lib/qa-waivers.mjs).
 // A family name waives every rule that starts with it plus a dash. Privacy rules cannot be waived, a waiver
-// needs a why, and an unknown name is an error. --changed checks only the beats whose render changed since
+// needs a why, and an unknown name is an error. A plain run (opts.changed) checks only the beats whose render or cut list entry changed since
 // the last run (the others keep their last flags); --gate prints only the errors and fails on a stale
 // preview. Thresholds are in config/defaults.json under qa (and loudness); a video.json can override them.
 
@@ -67,6 +67,7 @@ import { checkColourMix, checkPreviewFocus, previewPartFiles, probeTags } from '
 import { hhmm, previewBuiltAt, stalePreview } from './lib/preview-fresh.mjs';
 import { PREVIEW_CLOCK, checkStamp, cutStampOf, oldClock, readStamp } from './lib/stamp.mjs';
 import { applySeverity, rulesKey } from './lib/qa-state.mjs';
+import { beatSig, modeLine, withMode } from './lib/qa-incremental.mjs';
 import { applyWaivers, changedWaivers, checkWaivers, sourceSignature, waivedErrorLines } from './lib/qa-waivers.mjs';
 import { measureStill } from './lib/still.mjs';
 import { checkSound, cuesOnPreview, soundRows } from './lib/qa-sound.mjs';
@@ -296,7 +297,9 @@ function readJson(file, fallback) {
 // ---- step 1: collect ----
 
 /** Reads everything a run needs: the cut, the motion shots, the focus plans and renders, the earlier state. No checks. */
-export function collect({ root, config, file, raw }, opts = {}) {
+export function collect({ root, config, file, raw }, optsIn = {}) {
+  // --final, --full, --baseline and --beats always read what they name; only a plain run is incremental
+  const opts = withMode({ ...optsIn, changed: optsIn.changed && !optsIn.baseline });
   const lay = layout({ raw, config });
   // the frame the focus plans were made in: the cut's own size (which defaults to the timeline config)
   const frame = { width: lay.cut.width, height: lay.cut.height };
@@ -319,7 +322,11 @@ export function collect({ root, config, file, raw }, opts = {}) {
     const p = pickFocus(focus, b.b);
     if (p) picks.set(b.n, p);
   }
-  const keys = Object.fromEntries(lay.beats.map((b) => [b.n, { label: b.label, key: beatKey(b, lay.cut, picks.get(b.n)) }]));
+  // a beat's key is its render plus its own cut list entry and sound cues (not its place in time), so a retime that only moves
+  // a later beat leaves its key alone while a changed picture, voice, speed, waiver or cue changes it
+  const cuesOf = new Map();
+  if (lay.cut.sfx?.length && !opts.layoutOnly) for (const c of cuesOnPreview(lay.cut.sfx, lay.beats, th.sound)) (cuesOf.get(c.n) ?? cuesOf.set(c.n, []).get(c.n)).push({ file: c.file, rel: c.startSec - lay.beats[c.n - 1].start });
+  const keys = Object.fromEntries(lay.beats.map((b) => [b.n, { label: b.label, key: `${beatKey(b, lay.cut, picks.get(b.n))}#${beatSig(raw.beats[b.i], cuesOf.get(b.n))}` }]));
   const statePath = path.join(dir, `${cutBase}-qa-state.json`);
   const saved = readJson(statePath, null);
   // an older state file was the beat keys alone
@@ -328,7 +335,11 @@ export function collect({ root, config, file, raw }, opts = {}) {
   let changed = null;
   // the rules that made the carried flags: when the QA code or its settings changed, no flag is carried over
   const rules = rulesKey(config);
-  const rulesChanged = !!last && last.rules !== rules;
+  // the flags to carry come from the last report: one that is missing, or made by the other kind of run (a draft run
+  // softens some severities), is no use, so every beat is read
+  const prevReport = opts.changed && last ? readJson(`${path.join(dir, `${cutBase}-qa`)}.json`, null) : null;
+  const carryable = !!prevReport && !!prevReport.meta?.draft === !!opts.draft;
+  const rulesChanged = !!last && (last.rules !== rules || (opts.changed && !carryable));
   if (opts.changed && last) {
     changed = rulesChanged ? lay.beats.map((b) => b.n) : xt.changedBeats(keys, last.beats);
     onlyList = changed;
@@ -343,7 +354,7 @@ export function collect({ root, config, file, raw }, opts = {}) {
   const previewStale = opts.layoutOnly ? null : stalePreview(previewRead, stamp);
   return {
     stamp, previewRead, previewStale,
-    root, config, raw, th, frame, file, cutBase, dir, focus, motion, shortShot, block, shots, picks, keys, last, only, changed, statePath, previewFile: previewStale ? `${previewRead}.stale-skipped` : previewFile, rules, rulesChanged,
+    root, config, raw, th, frame, file, cutBase, dir, focus, motion, shortShot, block, shots, picks, keys, last, only, changed, own: changed ? new Set(changed) : null, statePath, previewFile: previewStale ? `${previewRead}.stale-skipped` : previewFile, rules, rulesChanged,
     captionsFile: captions, statePathBase: path.join(dir, `${cutBase}-qa`), ...lay, opts,
     shotFor: shotsByBeat(motion?.shots ?? [], lay.beats, raw?.media),
     sel: (b) => !only || only.has(b.n),
@@ -1050,9 +1061,12 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
       if (f) hashes.set(n, { hash: px.dhash(f, small.w, small.h, P), frame: f });
     }
     for (const b of beats) {
-      if (!I.sel(b) || b.refrain || b.len < P.dupMinSec || !hashes.has(b.n)) continue;
+      if (b.refrain || b.len < P.dupMinSec || !hashes.has(b.n)) continue;
+      // a beat that did not change is compared again only against a beat that did (the flags it already has are carried)
+      const bSel = I.sel(b);
       for (const a of beats) {
         if (a.n >= b.n || a.refrain || a.len < P.dupMinSec || !hashes.has(a.n)) continue;
+        if (!bSel && !I.own?.has(a.n)) continue;
         const A = hashes.get(a.n);
         const B = hashes.get(b.n);
         const bits = px.hamming(A.hash, B.hash);
@@ -1352,7 +1366,8 @@ export async function check(I) {
   const flagInto = (list) => (b, rule, severity, evidence, t = null) => list.push({ beat: b.n, label: b.label, scene: b.scene, t: t ?? b.start, rule, severity, evidence });
   const flag = Object.assign(flagInto(flags), { into: flagInto, list: flags });
   const byN = new Map(beats.map((b) => [b.n, b]));
-  const meta = { cut: path.basename(I.file), beats: beats.length, timelineSec: Number(I.tlTotal.toFixed(3)), fps: I.th.pixels.qaFps, mode: opts.changed ? (I.last ? `changed: ${I.changed.length} of ${beats.length} beats${I.rulesChanged ? ' (QA rules changed)' : ''}` : 'changed: no earlier run, all beats') : I.only ? `beats ${[...I.only].join(',')}` : 'full' };
+  const scanned = I.only ? beats.filter((b) => I.only.has(b.n)).length : beats.length;
+  const meta = { cut: path.basename(I.file), beats: beats.length, scanned, carriedOver: beats.length - scanned, modeLine: modeLine({ mode: opts.mode, scanned, total: beats.length, noEarlier: opts.changed && !I.last, rulesChanged: I.rulesChanged, why: opts.final ? 'the final gate reads every beat' : opts.full ? '--full' : opts.baseline ? '--baseline' : '' }), timelineSec: Number(I.tlTotal.toFixed(3)), fps: I.th.pixels.qaFps, mode: opts.changed ? (I.last ? `changed: ${I.changed.length} of ${beats.length} beats${I.rulesChanged ? ' (QA rules changed)' : ''}` : 'changed: no earlier run, all beats') : I.only ? `beats ${[...I.only].join(',')}` : 'full' };
   for (const f of artifactFlags(artifactRows(I))) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   cutChecks(I, flag, byN);
   voiceCutChecks(I, flag, byN);
@@ -1432,6 +1447,8 @@ export function report(I, { flags, meta, pixels }) {
       for (const f of [...prev.flags, ...prev.waived]) {
         if (I.only.has(f.beat) || GLOBAL_RULES.has(f.rule) || labelOf.get(f.beat) !== f.label) continue;
         if (f.rule === 'repeated-picture' && (I.only.has(f.beat - 1) || I.beats[f.beat - 1]?.refrain)) continue;
+        // a near-duplicate that names a beat that changed is worked out again
+        if (f.rule === 'near-duplicate' && I.own?.has(Number(/looks like beat (\d+)/.exec(f.evidence ?? '')?.[1]))) continue;
         const { why, at, timeline, ...rest } = f;
         flags.push(rest);
         carried++;
@@ -1514,7 +1531,7 @@ export async function runQa(ctx, opts = {}) {
   const secs = ((Date.now() - t0) / 1000).toFixed(0);
   const waivedErrors = waivedErrorLines(r.waived);
   writeStepStats({ qa: { errors: c.error, warnings: c.warn, rules: errorsByRule(r.flags), mode: r.meta.mode, waivedErrors } });
-  console.log(`yt cut qa${opts.gate ? ' --gate' : ''}${opts.draft ? ' --draft' : ''}: ${c.error} errors, ${c.warn} warnings, ${c.info} notes, ${r.meta.waived} waived (${r.meta.mode}, ${secs} s)`);
+  console.log(`yt cut qa${opts.gate ? ' --gate' : ''}${opts.draft ? ' --draft' : ''}: ${r.meta.modeLine ?? r.meta.mode}: ${c.error} errors, ${c.warn} warnings, ${c.info} notes, ${r.meta.waived} waived (${secs} s)`);
   for (const l of previewLines({ previewRead: r.meta.previewFile, previewStale: r.meta.previewStale ? { builtAt: r.meta.previewBuiltAt ? new Date(r.meta.previewBuiltAt) : null } : null })) console.log(l);
   const listWaivers = () => {
     for (const w of r.waiversChanged) console.log(`  waiver to re-check: ${w.where}: "${w.allow.join('", "')}" (${w.why}); ${w.reason}`);
