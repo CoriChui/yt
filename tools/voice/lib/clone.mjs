@@ -11,6 +11,7 @@ import path from 'node:path'
 
 import { writeWav } from './assemble.mjs'
 import { checkOwnVoice } from './clone-vendor.mjs'
+import { buildJobs, importInbox } from './clone-mcp.mjs'
 import { lineRulesHash, locatorsFor, syncDictionary } from './clone-pronunciation.mjs'
 import { soundRuns } from '../../audio/lib/clicks.mjs'
 
@@ -313,7 +314,7 @@ function spliceBase({ lines, voiceId, outDir, decode }) {
  * recut: a Set of beats (inside only) whose line is cut from its cache file again although its text is the same (another
  * take was put there). Returns { toMake, cached, chars } on a dry run, else { made, cached, wrote (the reading, or null), missing (line ns) }.
  */
-export async function runRead({ lines, cfg, voiceId, pron = {}, only = null, recut = null, neighbours = false, outDir, dryRun = false, client, decode = decodeFile, gapSec = 0.6, log = () => {} }) {
+export async function runRead({ lines, cfg, voiceId, pron = {}, only = null, recut = null, neighbours = false, outDir, dryRun = false, client, decode = decodeFile, gapSec = 0.6, mcp = null, log = () => {} }) {
   let items = readItems({ lines, cfg, voiceId, pron });
   // a one-line edit costs one line: every other line keeps the take the saved reading has, whatever its neighbours now say.
   // neighbours: true makes a line again when a neighbour's words changed (its key hashes them), the old behaviour.
@@ -342,10 +343,18 @@ export async function runRead({ lines, cfg, voiceId, pron = {}, only = null, rec
   const toMake = wanted.filter((it) => !isCached(it))
   const cached = wanted.length - toMake.length
   if (dryRun) return { toMake: toMake.length, cached, chars: toMake.reduce((n, it) => n + it.body.text.length, 0) }
-  if (toMake.length) await checkOwnVoice(client, voiceId, cfg.read.model)
+  // the MCP path: 'jobs' only lists what to make; 'import' takes the files the lead saved, and the API makes the rest only if allowed
+  if (mcp?.mode === 'jobs') return { jobs: buildJobs({ toMake, voiceId, cfg, outDir }), cached }
+  let apiList = toMake
+  if (mcp?.mode === 'import') {
+    const r = importInbox({ toMake, outDir, convert: mcp.convert, log })
+    apiList = r.left
+    if (apiList.length && !mcp.allowApi) throw new Error(`${apiList.length} line(s) not in the MCP inbox (${apiList.map((it) => it.line.n).join(', ')}); save them there or add --allow-api to make them with the API at full price`)
+  }
+  if (apiList.length) await checkOwnVoice(client, voiceId, cfg.read.model)
   // the dictionary for these rules (made once), named on every line sent
-  const dict = toMake.length ? await syncDictionary({ client, cfg, log }) : null
-  for (const it of toMake) {
+  const dict = apiList.length ? await syncDictionary({ client, cfg, log }) : null
+  for (const it of apiList) {
     const sendBody = dict ? { ...it.body, pronunciation_dictionary_locators: locatorsFor(dict) } : it.body
     let bytes
     try {
