@@ -13,18 +13,18 @@ import { guideFile, guideTts } from '../../audio/lib/guide-tts.mjs'
 import { guideMix } from '../guide.mjs'
 import { startBooth } from '../booth.mjs'
 import { guideSeconds } from '../pace.mjs'
-import { cloneWordFiles, guideTiming, matchGuide } from '../lib/guide-match.mjs'
+import { cloneWordFiles, guideTiming, liamRate, matchGuide } from '../lib/guide-match.mjs'
 import { writeWav } from '../lib/assemble.mjs'
 
 const words = (wpm) => [{ word: 'One', start: 0, end: 60 / wpm }]
 const put = (file, value) => fs.writeFileSync(file, JSON.stringify(value))
-function fixture(t) {
+function fixture(t, voice = {}) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-guide-match-')))
   t.after(() => fs.rmSync(root, { recursive: true, force: true }))
   const output = path.join(root, 'out')
   const audio = path.join(output, 'audio')
   fs.mkdirSync(audio, { recursive: true })
-  const local = { slug: 'test', title: 'Test', pitch: { id: 'p1' }, paths: { output }, voice: { booth: { guidePython: process.execPath } } }
+  const local = { slug: 'test', title: 'Test', pitch: { id: 'p1' }, paths: { output }, voice: { booth: { guidePython: process.execPath }, ...voice } }
   put(path.join(root, 'video.json'), local)
   const config = loadConfig(root).config
   const calls = []
@@ -255,4 +255,103 @@ test('the real Python guide preserves matched speed, reports overruns and invali
   const bad = spawnSync('python3', [stub, script, log, list, f.root, '--speed', '0'], { encoding: 'utf8' })
   assert.notEqual(bad.status, 0)
   assert.match(bad.stderr, /between 0.5 and 2/)
+})
+
+test('a fixed pace sets the guide speed from the Liam rate with fitting off and no clone timings', async (t) => {
+  const f = fixture(t, { pace: { wpm: 140 } })
+  const logs = []
+  const m = await matchGuide(f, { ...f.guide, log: (l) => logs.push(l) })
+  assert.equal(m.speed, 0.7)
+  assert.equal(m.wpm, 140)
+  assert.equal(m.liamWpm, 200)
+  assert.deepEqual(guideTiming(m), { speed: 0.7, fit: false })
+  assert.equal(f.calls.length, 1, 'only the Liam calibration ran')
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(f.root, 'video.json'))), f.local, 'nothing to write without clone takes')
+  assert.deepEqual(logs, [])
+  const forced = await matchGuide(f, { ...f.guide, force: true, log: () => {} })
+  assert.equal(forced.speed, 0.7, 'a forced match without takes still gives the fixed speed')
+})
+
+test('a fixed pace keeps the guide still and brings the clone to it with the shape tempo', async (t) => {
+  const f = fixture(t, { pace: { wpm: 140 } })
+  put(path.join(f.audio, 'take-pvc.words.json'), words(160))
+  const logs = []
+  const m = await matchGuide(f, { ...f.guide, log: (l) => logs.push(l) })
+  assert.equal(m.speed, 0.7, 'the guide does not follow the clone')
+  assert.equal(m.cloneWpm, 160)
+  assert.equal(m.tempo, 0.875)
+  assert.equal(m.clamped, false)
+  const local = JSON.parse(fs.readFileSync(path.join(f.root, 'video.json')))
+  assert.equal(local.audio.shape.tempo, 0.875)
+  assert.deepEqual(Object.keys(local.audio), ['shape'], 'only the tempo is written')
+  assert.deepEqual(Object.keys(local.audio.shape), ['tempo'])
+  assert.equal(local.voice.guide, undefined, 'matchClone is not written in pace mode')
+  assert.deepEqual(validate('video', local), [])
+  assert.equal(f.config.audio.shape.tempo, 0.875)
+  assert.equal(logs.length, 1)
+  assert.match(logs[0], /160.0 clone wpm.*140 wpm.*tempo 0.875/)
+  await matchGuide(f, { ...f.guide, log: (l) => logs.push(l) })
+  assert.equal(logs.length, 1, 'an unchanged tempo is not written or printed again')
+  const dry = fixture(t, { pace: { wpm: 140 } })
+  put(path.join(dry.audio, 'take-pvc.words.json'), words(160))
+  await matchGuide(dry, { ...dry.guide, write: false, log: () => {} })
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dry.root, 'video.json'))), dry.local, 'a dry match leaves video.json alone')
+})
+
+test('a fixed pace clamps the clone tempo and says the takes need re-reading', async (t) => {
+  const slow = fixture(t, { pace: { wpm: 140 } })
+  put(path.join(slow.audio, 'take-pvc.words.json'), words(200))
+  const logs = []
+  const m = await matchGuide(slow, { ...slow.guide, log: (l) => logs.push(l) })
+  assert.equal(m.tempo, 0.85)
+  assert.equal(m.clamped, true)
+  assert.equal(JSON.parse(fs.readFileSync(path.join(slow.root, 'video.json'))).audio.shape.tempo, 0.85)
+  assert.ok(logs.some((l) => /re-read .*slower/.test(l)), logs.join('\n'))
+  const fast = fixture(t, { pace: { wpm: 140 } })
+  put(path.join(fast.audio, 'take-pvc.words.json'), words(100))
+  const fastLogs = []
+  const n = await matchGuide(fast, { ...fast.guide, log: (l) => fastLogs.push(l) })
+  assert.equal(n.tempo, 1.15)
+  assert.ok(fastLogs.some((l) => /re-read .*faster/.test(l)), fastLogs.join('\n'))
+})
+
+test('guide mix at a fixed pace reads at that speed without fitting and reports overruns', async (t) => {
+  const f = fixture(t, { pace: { wpm: 140 } })
+  const raw = { name: 'test', fps: 30, media: {}, beats: [{ label: 'A', placeholder: 1, voice: 'A long line.' }] }
+  const ff = async (args) => {
+    if (args.includes('-filter_complex')) fs.writeFileSync(args.at(-1), 'mixed')
+    else fs.writeFileSync(args.at(-1), Buffer.alloc(78 + 192000 * 3))
+  }
+  const result = await guideMix({ ...f, raw }, { guide: f.guide, ff })
+  assert.match(result.problems[0], /runs .* past its slot/)
+  assert.equal(f.calls[1].args[f.calls[1].args.indexOf('--speed') + 1], '0.7')
+  assert.ok(f.calls[1].args.includes('--no-fit'))
+  const report = JSON.parse(fs.readFileSync(result.report))
+  assert.equal(report.speed, 0.7)
+  assert.equal(report.fit, false)
+})
+
+test('match command at a fixed pace prints the guide speed and the clone tempo', async (t) => {
+  const f = fixture(t, { pace: { wpm: 140 } })
+  put(path.join(f.audio, 'take-pvc.words.json'), words(160))
+  await liamRate(f, f.guide)
+  const entry = new URL('../voice.mjs', import.meta.url).pathname
+  const env = { ...process.env, YT_PROJECT: f.root }
+  const preview = spawnSync(process.execPath, [entry, 'guide', 'match'], { env, encoding: 'utf8' })
+  assert.equal(preview.status, 0, preview.stderr)
+  assert.match(preview.stdout, /140 wpm \/ 200.0 Liam wpm = guide speed 0.7000/)
+  assert.match(preview.stdout, /tempo 0.875/)
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(f.root, 'video.json'))), f.local)
+  const saved = spawnSync(process.execPath, [entry, 'guide', 'match', '--write'], { env, encoding: 'utf8' })
+  assert.equal(saved.status, 0, saved.stderr)
+  assert.equal(JSON.parse(fs.readFileSync(path.join(f.root, 'video.json'))).audio.shape.tempo, 0.875)
+})
+
+test('the pace setting validates and has a why', () => {
+  const defaults = JSON.parse(fs.readFileSync(new URL('../../../config/defaults.json', import.meta.url)))
+  assert.equal(defaults.voice.pace.wpm, null)
+  assert.ok(defaults.voice.pace.why.wpm)
+  const base = { slug: 'test', title: 'Test', pitch: { id: 'p1' } }
+  assert.deepEqual(validate('video', { ...base, voice: { pace: { wpm: 140 } } }), [])
+  assert.notDeepEqual(validate('video', { ...base, voice: { pace: { wpm: 10 } } }), [])
 })

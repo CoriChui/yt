@@ -269,6 +269,8 @@
     "pronounce": "pronounce.json",
     "booth": { "port": 0, "takes": "voice/takes", "runUpSec": 2, "keepOldTakes": true, "idleMinutes": 240, "guideVoice": "am_liam", "guidePython": "~/Library/Caches/yt/voice/tts/bin/python", "listen": "~/Library/Caches/yt/voice/listen",
       "why": { "guideVoice": "the liveliest of the guide model's US voices: its pitch moves about 18 semitones a line, the next best 14, the old default 9 (measured 2026-11-13); a flat guide teaches a flat read" } },
+    "pace": { "wpm": null,
+      "why": { "wpm": "owner, 2026-12-13: the test voice reads at a fixed speed per video and the cloned voice is brought to the same speed. Set, the guide reads at wpm over Liam's measured rate with no fitting (long lines are reported as overruns), and once clone word timings exist the clone gets audio.shape.tempo = wpm over its own rate, held to tempoMin..tempoMax. null keeps the old behaviour: the guide follows the clone (voice.guide.matchClone)" } },
     "assemble": { "airBeforeSec": 0.12, "airAfterSec": 0.25, "gapSec": 0.6, "runGapSec": 1.5,
       "why": { "gapSec": "a sentence pause; retime sets each line's real place on the timeline afterwards", "runGapSec": "lines read in one run of a take keep the take's own audio between them when the next line starts within this of the last one's end, so a sentence split across two beats keeps its pace" } },
     "clone": { "vendor": "elevenlabs", "voiceId": null, "chain": null, "keychain": { "service": "elevenlabs-api-key", "account": null },
