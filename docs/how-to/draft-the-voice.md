@@ -213,3 +213,7 @@ It can't hear whether a line is true or funny. Read every line against its facts
 ## The bank
 
 Real lines said in other people's videos, with the situation each was said in. It's not in this repo, because the quotes name vendors: it is the voice style's, at `<outputBase>/voice-styles/<id>/bank.json` (the `agent-devlog` style keeps the old `<outputBase>/channels/agent-devlog/voice/bank.json`), or where `voice.bank` in `video.json` points. `yt voice bank` lists the situations, a style's empty ones with 0, and `--situation <name>` prints one. The moves and word counts are the style's (`yt voice style show`). A style with no bank has no writer; `make-a-voice-style.md` makes one.
+
+## Style is held when a line goes in
+
+`yt voice clone apply` checks the beats it is about to read against the video's voice style, before it sends anything. A beat whose line is not in style is refused (exit 1) with its label, why, and the fix, `yt voice live --restyle --beats <labels>`. The owner's own words pass, and beats you leave out with `--beats` are not checked. If the owner says to read an off-style line anyway, run it with `--allow-off-style --why "<their words>"`; the why is written to the timings log. A draft `yt build` also opens with one line giving the count of lines not in style, for example "yt build: 94 voice lines not in style (yt voice live --restyle --beats ...)". In a draft it is a warning, and a final build still stops on it.

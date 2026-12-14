@@ -8,7 +8,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { voiceStyleGate } from '../../flow/lib/gates.mjs'
+import { voiceStyleCountLine, voiceStyleGate } from '../../flow/lib/gates.mjs'
 import { pickView } from '../lib/pick.mjs'
 import { offStyleVersions, restyleCommand, ruleIn, styleCheck } from '../lib/style-gate.mjs'
 
@@ -132,4 +132,14 @@ test('a project word in the cut warns in a draft build and stops a final one; th
   assert.deepEqual(voiceClarityGate(f.root, clean, { config, final: true }), { ok: true, message: null })
   assert.deepEqual(voiceClarityGate(f.root, raw, { config: { voice: { ...voice, mode: 'free' } }, final: true }), { ok: true, message: null })
   assert.deepEqual(voiceClarityGate(f.root, raw, { config: { ...config, voice: { mode: 'lines' } }, final: true }), { ok: true, message: null })
+})
+
+test('the build opens with the count of lines not in style, and says nothing when none are', (t) => {
+  const draft = { beats: [{ label: 'a', versions: [live('1a', 'In style.')], picked: '1a', words: 'yes' }, { label: 'b', versions: [bank('2a', 'Bank line.')], picked: '2a', words: 'yes' }, { label: 'c', versions: [bank('3a', 'Bank two.')], picked: '3a', words: 'yes' }] }
+  const f = folder(t, { draft })
+  const raw = { ...CUT, beats: [{ ...CUT.beats[0], voice: 'In style.' }, { ...CUT.beats[1], voice: 'Bank line.' }, { ...CUT.beats[2], voice: 'Bank two.' }] }
+  const config = { ...f.config, timeline: { fps: 60 } }
+  assert.equal(voiceStyleCountLine(f.root, raw, { config }), 'yt build: 2 voice lines not in style (yt voice live --restyle --beats b,c)')
+  const clean = { ...raw, beats: [raw.beats[0]] }
+  assert.equal(voiceStyleCountLine(f.root, clean, { config }), null)
 })

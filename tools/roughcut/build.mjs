@@ -25,7 +25,7 @@ import { momentsNote } from '../moments/lib/stale.mjs'
 import { statePaths } from '../rec/lib/state.mjs'
 import { storyboardGate } from '../storyboard/lib/approval.mjs'
 import { shotReqGate } from '../shotreq/lib/gate.mjs'
-import { voiceClarityGate, voiceSourceGate, voiceStyleGate } from '../flow/lib/gates.mjs'
+import { voiceClarityGate, voiceSourceGate, voiceStyleCountLine, voiceStyleGate } from '../flow/lib/gates.mjs'
 import { ConfigError, expandHome, loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { defaultList, listConfig, listDir, shortOf } from '../core/lib/short.mjs'
 import { logRun, readStepStats, whyOf } from '../core/lib/timings.mjs'
@@ -320,6 +320,10 @@ export async function build({ root, config, file }, opts = {}) {
   // the owner judges the storyboard before anything renders for real
   let raw = null
   try { raw = JSON.parse(fs.readFileSync(file, 'utf8')) } catch { /* lint reports a broken cut list */ }
+  // the count of lines not in the voice style is the first line of the output, a warning in a draft (voiceStyleGate stops a final one)
+  if (raw?.beats?.length && !shortOf(file, root)) {
+    try { const count = voiceStyleCountLine(root, raw, { config }); if (count) console.log(count) } catch { /* voiceStyleGate says when the lines cannot be checked */ }
+  }
   if (raw?.beats?.length) {
     const gate = storyboardGate(listDir(file, root), raw, { config, final: Boolean(opts.final), motion: motionListFor(file, root)?.list ?? null })
     if (!gate.ok) {

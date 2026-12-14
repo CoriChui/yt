@@ -9,7 +9,9 @@
 // yt voice clone mark [cut.json] [--write]
 //   Lists every beat whose line is in the clone (the sidecar of voice.file) and has no `synthetic`; --write adds it.
 //   A Short's voice.file is its own shorts/<name>/voice.wav, so its sidecar is shorts/<name>/voice.json.
-// yt voice clone apply [cut.json] [--beats 3,7-9] [--replace] [--full] [--neighbours] [--dry-run]
+// yt voice clone apply [cut.json] [--beats 3,7-9] [--replace] [--full] [--neighbours] [--allow-off-style --why "<owner words>"] [--dry-run]
+//   Refuses a beat it is about to read whose line is not in the video's voice style (the owner's own words pass), before any
+//   line is sent. --allow-off-style with --why goes on anyway and records the why in timings.jsonl.
 //   The whole way: read, voice.clone.chain, loudness, transcribe, script, script-check, retime, voice.file, mark. Lines
 //   that did not change keep their words' times. When the last apply left its chained and levelled file, only the lines that
 //   changed are chained, levelled (at the gain already on the file) and transcribed, and the rest is moved over as it was;
@@ -38,6 +40,8 @@ import { defaultList, listConfig } from '../core/lib/short.mjs'
 import { decodeFile, parseBeats, runRead, runRevoice, sidecarFor } from './lib/clone.mjs'
 import { syncDictionary } from './lib/clone-pronunciation.mjs'
 import { cloneConfig, vendorClient } from './lib/clone-vendor.mjs'
+import { offStyleToRead, restyleCommand } from './lib/style-gate.mjs'
+import { logRun, timingsFile, whyOf } from '../core/lib/timings.mjs'
 import { applyAfterRead, applyFiles, beforeApply } from './lib/clone-apply.mjs'
 import { makeTakes, useTake } from './lib/clone-takes.mjs'
 import { tagTest } from './lib/clone-tagtest.mjs'
@@ -47,7 +51,7 @@ import { rawPlacer } from '../roughcut/lib/lint.mjs'
 import { writeWav } from './lib/assemble.mjs'
 import { measureFilter, parseLoudnorm } from '../audio/lib/loudness.mjs'
 
-export const USAGE = 'usage: yt voice clone read [cut.json] [--beats 3,7-9] [--dry-run] | yt voice clone revoice [file] [--dry-run] | yt voice clone mark [cut.json] [--write] | yt voice clone apply [cut.json] [--beats 3,7-9] [--replace] [--full] [--neighbours] [--dry-run] | yt voice clone takes [cut.json] --beat 13 [-n 3 | --use 2] [--dry-run] | yt voice clone tagtest [cut.json] --beats 1,46,166 --tags deadpan,flatly [--dry-run] | yt voice clone pronunciation [--dry-run]'
+export const USAGE = 'usage: yt voice clone read [cut.json] [--beats 3,7-9] [--dry-run] | yt voice clone revoice [file] [--dry-run] | yt voice clone mark [cut.json] [--write] | yt voice clone apply [cut.json] [--beats 3,7-9] [--replace] [--full] [--neighbours] [--allow-off-style --why "<owner words>"] [--dry-run] | yt voice clone takes [cut.json] --beat 13 [-n 3 | --use 2] [--dry-run] | yt voice clone tagtest [cut.json] --beats 1,46,166 --tags deadpan,flatly [--dry-run] | yt voice clone pronunciation [--dry-run]'
 const RECORDING = 'OBS is recording; run it after yt rec stop'
 
 const fail = (msg) => {
@@ -203,10 +207,28 @@ function measureLufs(file, audio) {
 /** What a levelled file depends on besides its lines: change one and the whole file is made again. */
 const settingsKeyOf = (cfg, lc, chain) => createHash('sha1').update(JSON.stringify([cfg.voiceId, cfg.read?.model, cfg.read?.settings, cfg.format, chain ?? null, lc.audio?.targetLufs ?? null, lc.audio?.peakDbtp ?? null, lc.voice?.assemble?.gapSec ?? null])).digest('hex').slice(0, 16)
 
+/** Exits 1 when a beat about to be read is off style, unless --allow-off-style carries the owner's words in --why. */
+function styleRefusal({ root, config, cutFile, opt, only, lc }) {
+  const { rule, off } = offStyleToRead({ root, config, raw: readJson(cutFile, 'the cut list'), beats: only })
+  if (!off.length) return
+  const fix = restyleCommand(off.map((o) => o.label))
+  if (opt['--allow-off-style']) {
+    const why = String(opt['--why'] ?? '').trim()
+    if (!why) fail('--allow-off-style needs --why "<the owner\'s words>"')
+    whyOf(['node', '--why', why])
+    logRun('override', { what: 'clone apply, lines not in style', style: rule.style, beats: off.map((o) => o.label), allowedBy: why }, timingsFile(lc))
+    console.log(`warning: reading ${off.length} line${off.length > 1 ? 's' : ''} not in the style "${rule.style}" (--allow-off-style, why: ${why})`)
+    return
+  }
+  console.error(`yt voice clone apply: ${off.length} line${off.length > 1 ? 's are' : ' is'} not in the style "${rule.style}", nothing was read:\n${off.map((o) => `  ${o.label}: ${o.why}`).join('\n')}\nFix: ${fix}\nOr, only on the owner's words: yt voice clone apply --allow-off-style --why "<owner words>"`)
+  process.exit(1)
+}
+
 async function apply(argv) {
-  const { opt, pos } = parseArgs(argv, ['--beats'], ['--dry-run', '--replace', '--full', '--neighbours'])
+  const { opt, pos } = parseArgs(argv, ['--beats', '--why'], ['--dry-run', '--replace', '--full', '--neighbours', '--allow-off-style'])
   const { root, config, cutFile, lc, cfg, lines, only, outDir, dryRun, args } = readSetup(opt, pos[0])
   if (isFree(config)) fail('this video is in free-take mode (voice.mode "free"): its voice is the owner\'s take, not a reading of the cut')
+  if (!lc.short) styleRefusal({ root, config, cutFile, opt, only, lc })
   const short = lc.short ?? null
   const files = applyFiles({ outDir, chain: cfg.chain, short })
   // a recording the owner made is never swapped for the clone by accident
