@@ -63,6 +63,18 @@ export function voiceStyleGate(root, raw, { config, final = false }) {
   }
 }
 
+/**
+ * The one line a build opens with when lines are off style (owner, 2026-12-15, C339: "the draft build will put the count at the
+ * top"), or null. The details and the stop for a final build stay in voiceStyleGate.
+ */
+export function voiceStyleCountLine(root, raw, { config }) {
+  const f = join(root, 'voice-draft.json')
+  const draft = existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null
+  const { lines } = styleCheck({ root, config, raw, draft, owner: ownerLines(root, config) })
+  if (!lines.length) return null
+  return `yt build: ${lines.length} voice line${lines.length > 1 ? 's' : ''} not in style (${restyleCommand(lines.map((l) => l.label))})`
+}
+
 const norm = (t) => (String(t ?? '').toLowerCase().replace(/['’‘`]/g, '').match(/[\p{L}\p{N}]+/gu) ?? []).join(' ')
 
 /**

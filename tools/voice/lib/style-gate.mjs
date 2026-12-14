@@ -4,6 +4,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { ownerLines } from '../../roughcut/lib/voice-source.mjs'
 import { draftOffStyle, ownerBeat, staleLines, styleRuleOf } from './provenance.mjs'
 
 const arr = (v) => (Array.isArray(v) ? v : [])
@@ -45,4 +46,17 @@ export function styleCheck({ root, config, raw, draft, owner = [] }) {
   if (!rule.style) return { rule, lines: [], versions: [] }
   const beats = arr(raw?.beats).map((b) => ({ label: String(b?.label ?? ''), voice: b?.voice }))
   return { rule, lines: staleLines({ draft, beats, rule, owner }), versions: offStyleVersions(draft, rule) }
+}
+
+/**
+ * The beats a clone read is about to speak whose line is not in the video's style (owner, 2026-12-15, C339: "yt voice clone
+ * apply will refuse an off-style line unless it's your own words"). beats: the numbers being read (a Set), or null for all.
+ * Beats not being read are not checked. Returns { rule, off: [{ label, beat, why }] }; off is empty with no style picked.
+ */
+export function offStyleToRead({ root, config, raw, beats = null }) {
+  const draft = json(join(root, 'voice-draft.json'))
+  const { rule, lines } = styleCheck({ root, config, raw, draft, owner: ownerLines(root, config) })
+  const index = new Map(arr(raw?.beats).map((b, i) => [String(b?.label ?? ''), i + 1]))
+  const off = lines.map((l) => ({ label: l.label, beat: index.get(l.label), why: l.why })).filter((l) => !beats || beats.has(l.beat))
+  return { rule, off }
 }
