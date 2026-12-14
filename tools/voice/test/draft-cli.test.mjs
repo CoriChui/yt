@@ -85,7 +85,7 @@ test('no facts file yet: the sheet still prints and says every beat has none', (
 
 test('lint warns by timeline time, never refuses, and counts', () => {
   const f = folder()
-  const v = (id, text) => ({ id, text, template: 't', bank: 'b001', facts: ['f1'] })
+  const v = (id, text) => ({ id, text, template: 't', bank: 'b001', facts: ['f1'], method: 'live', style: 'agent-devlog' })
   f.put('voice-draft.json', { version: 1, bankRead: [code(f)], beats: [{ label: 'a', versions: [v('1a', 'Only down. Very strategic.'), v('1b', 'It broke.')] }, { label: 'b', versions: [] }] })
   const r = f.run('lint')
   assert.equal(r.code, 0, r.err)
@@ -97,7 +97,7 @@ test('lint warns by timeline time, never refuses, and counts', () => {
 
 test('lint with no bank says the bank checks were skipped and runs the rest', () => {
   const f = folder({ bank: false })
-  const v = (id, text) => ({ id, text, template: 't', bank: 'b001', facts: ['f1'] })
+  const v = (id, text) => ({ id, text, template: 't', bank: 'b001', facts: ['f1'], method: 'live', style: 'agent-devlog' })
   f.put('voice-draft.json', { version: 1, bankRead: [], beats: [{ label: 'a', versions: [v('1a', 'It took a week.'), v('1b', 'It broke.')] }, { label: 'b', versions: [] }] })
   const r = f.run('lint')
   assert.equal(r.code, 0)
@@ -156,13 +156,13 @@ test('the room per beat comes from the style: 150 to 170 wpm gives 28 words in 1
   assert.match(fs.readFileSync(path.join(f.dir, 'Movies', 'v', 'audio', 'voice-sheet.md'), 'utf8'), /up to 28 words/)
   assert.match(f.run('bank').out, /1 entries? in 1 part/)
   const words = (n) => Array.from({ length: n }, (_, i) => `word${i}`).join(' ') + ' is here.'
-  const v = (id, text) => ({ id, text, template: 't', bank: 'b001', facts: ['f1'] })
+  const v = (id, text, style = 'building-games') => ({ id, text, template: 't', bank: 'b001', facts: ['f1'], method: 'live', style })
   f.put('voice-draft.json', { version: 1, bankRead: [code(f)], beats: [{ label: 'a', versions: [v('1a', words(24)), v('1b', 'It broke.')] }, { label: 'b', versions: [] }] })
   const lint = f.run('lint')
   assert.equal(lint.code, 0, lint.err)
   assert.doesNotMatch(lint.out, /too-fast/)
   const old = folder()
-  old.put('voice-draft.json', { version: 1, bankRead: [code(old)], beats: [{ label: 'a', versions: [v('1a', words(24)), v('1b', 'It broke.')] }, { label: 'b', versions: [] }] })
+  old.put('voice-draft.json', { version: 1, bankRead: [code(old)], beats: [{ label: 'a', versions: [v('1a', words(24), 'agent-devlog'), v('1b', 'It broke.', 'agent-devlog')] }, { label: 'b', versions: [] }] })
   const r = old.run('lint')
   assert.match(r.out, /1a too-fast: 26 words in 10\.0 s, room for 23/, r.err)
 })

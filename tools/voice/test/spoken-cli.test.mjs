@@ -17,7 +17,7 @@ function folder({ style = 'building-games', texts = { a: 'It broke.', b: "It's k
   put('video.json', { slug: 'v', title: 'V', pitch: { id: 'p1' }, paths: { outputBase: path.join(dir, 'Movies') }, voice: { mode: 'lines', style } })
   put('cut.json', { name: 'T', fps: 60, width: 1920, height: 1080, beats: Object.keys(texts).map((label) => ({ scene: 'S01', label, placeholder: 10 })) })
   put('voice-facts.json', Object.fromEntries(Object.keys(texts).map((l) => [l, [{ id: 'f1', text: 'it broke', source: 'log' }]])))
-  put('voice-draft.json', { version: 1, bankRead: [], beats: Object.entries(texts).map(([label, text], i) => ({ label, versions: [{ id: `${i + 1}a`, text, template: 't', bank: 'b001', facts: ['f1'] }, { id: `${i + 1}b`, text: 'The flap is gone.', template: 't', bank: 'b001', facts: ['f1'] }] })) })
+  put('voice-draft.json', { version: 1, bankRead: [], beats: Object.entries(texts).map(([label, text], i) => ({ label, versions: [{ id: `${i + 1}a`, text, template: 't', bank: 'b001', facts: ['f1'], method: 'live', style }, { id: `${i + 1}b`, text: 'The flap is gone.', template: 't', bank: 'b001', facts: ['f1'], method: 'live', style }] })) })
   const run = (...args) => {
     const r = spawnSync(process.execPath, [VOICE, ...args], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '' } })
     return { code: r.status, out: r.stdout, err: r.stderr }
