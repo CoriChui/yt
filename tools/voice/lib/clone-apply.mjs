@@ -161,6 +161,10 @@ export async function applyAfterRead({ root, cutFile, files, chain, short, befor
   const changed = side.lines.filter((l) => oneLine(l.line) !== oneLine(lines.find((x) => x.beat === l.beat)?.text))
   if (changed.length) notes.push(`${changed.length === 1 ? 'a line' : `${changed.length} lines`} changed in the cut but kept the old take (beat ${changed.map((l) => l.beat).join(', ')}): add ${changed.length === 1 ? 'it' : 'them'} to --beats`)
   run(['audio', 'retime', files.words, list, '--write'])
+  // name tags anchored to a word (marks[].word) follow the new times; a shot that moved needs a render again
+  if (!short && fs.existsSync(path.join(root, 'motion.json')) && /"word"\s*:/.test(fs.readFileSync(path.join(root, 'motion.json'), 'utf8'))) {
+    run(['motion', 'follow-words', '--write'], { allowFail: true })
+  }
   if (!short) {
     const f = path.join(root, 'video.json')
     const was = fs.readFileSync(f, 'utf8')

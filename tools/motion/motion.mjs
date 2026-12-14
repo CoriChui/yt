@@ -3,6 +3,7 @@
 // yt motion render <motion.json> --part intro --chain   a quick test of one part: its shots joined in cut order into one silent mp4 (640x360, 30 fps; --full for the 720p draft) and a join sheet
 // yt motion check <motion.json> [options]    read the renders back at phone size
 // The motion list defaults to motion.json in the video folder.
+// yt motion follow-words [motion.json] [--write]   name tags anchored to a voice word (marks[].word) follow it after a retime
 // yt motion measure <shot.mp4|shot> [--per-frame] [--json]   every frame of a render: blinks, blank or muddy frames, text size, edges, empty areas
 // yt motion scale-check <t0:t1:step|t,t,...> [--limit 0.002] [--design 1920x1080] -- <card command...>   a card drawn at 2x (4K) must match 1x: every position and size scales
 // yt motion cause <mp4> --from S --to S [--crop x:y:w:h] [--step 0.05]   a tiled, timed strip of one moment, cropped to the action
@@ -33,6 +34,7 @@ const USAGE = `usage: yt motion render|check [motion.json] [--only a,b] [--part 
        yt motion lock take|release|status|run [--who name] [-- <command...>]
        yt motion track <media> --from S --to S --seed x,y,w,h [--out dir]
        yt motion measure <shot.mp4|shot> [--per-frame] [--json]
+       yt motion follow-words [motion.json] [--write]
        yt motion registry [words...]
        yt motion compare <reference> <render> --out <sheet.png> [--reference-start S] [--render-start S] [--duration S] [--samples N]
        yt motion overlap <index.html | motion.json --only shot> --hero selector --text selector [--timeline-start S]
@@ -136,6 +138,15 @@ if (sub === 'overlap') {
   } catch (e) {
     console.error(`yt motion overlap: ${e.message}`)
     process.exit(2)
+  }
+}
+if (sub === 'follow-words') {
+  try {
+    const { main } = await import('./follow-words.mjs')
+    process.exit((await main(rest)) ? 0 : 1)
+  } catch (e) {
+    console.error(`yt motion: ${e.message}`)
+    process.exit(1)
   }
 }
 if (sub === 'measure') {

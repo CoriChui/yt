@@ -389,7 +389,9 @@ if (sub === 'helper') {
   try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch { /* outside a video: the foundation rules only */ }
   const file = root ? join(root, rtPaths().instructionsFileName) : null
   const instructions = file && existsSync(file) ? readFileSync(file, 'utf8') : null
-  process.stdout.write(helperRules({ root: root ?? FOUNDATION_ROOT, instructions, foundationRoot: FOUNDATION_ROOT, voice: Boolean(voice) }))
+  let videoJson = null
+  try { if (root) videoJson = JSON.parse(readFileSync(join(root, 'video.json'), 'utf8')) } catch { /* no or broken video.json: no extra files */ }
+  process.stdout.write(helperRules({ root: root ?? FOUNDATION_ROOT, instructions, videoJson, foundationRoot: FOUNDATION_ROOT, voice: Boolean(voice) }))
   process.exit(0)
 }
 if (sub === 'add-video') {
