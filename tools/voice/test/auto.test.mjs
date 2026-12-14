@@ -1,0 +1,104 @@
+// yt voice auto: pick selection with the model calls mocked.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import { autoRun, decide, inputHash, targetsOf } from '../lib/auto.mjs'
+import { withUndoAuto } from '../lib/pick.mjs'
+import { validate } from '../../core/lib/validate.mjs'
+
+const v = (id, text) => ({ id, text, template: 't', bank: 'live', facts: ['f1'] })
+const beat = (label, over = {}) => ({ beat: 1, label, start: 0, sec: 4, maxWords: 9, picture: 'a tank', note: '', facts: [{ id: 'f1', text: 'it broke' }], covered: false, silent: null, ...over })
+const sc = (score, fails = []) => ({ score, fails, why: 'w' })
+// scores: judge -> "label#id" -> score
+const panel = (table) => new Map(Object.entries(table).map(([j, m]) => [j, new Map(Object.entries(m))]))
+const cands = (...x) => x.map(([id, text, owner]) => ({ id, text, ...(owner ? { owner: true } : {}) }))
+
+test('decide: top mean wins, a strict fail from any judge is out', () => {
+  const r = decide(cands(['1a', 'One.'], ['1b', 'Two.']), panel({ a: { '1a': sc(9, ['x']), '1b': sc(6) }, b: { '1a': sc(9), '1b': sc(6) }, c: { '1a': sc(9), '1b': sc(6) } }).size ? new Map([['a', new Map([['1a', sc(9, ['rule'])], ['1b', sc(6)]])], ['b', new Map([['1a', sc(9)], ['1b', sc(6)]])], ['c', new Map([['1a', sc(9)], ['1b', sc(6)]])]]) : null)
+  assert.equal(r.id, '1b')
+})
+
+test('decide: tie on mean goes to the higher minimum, then the shorter line', () => {
+  const s = new Map([['a', new Map([['1a', sc(10)], ['1b', sc(8)]])], ['b', new Map([['1a', sc(6)], ['1b', sc(8)]])]])
+  assert.equal(decide(cands(['1a', 'One.'], ['1b', 'Two.']), s).id, '1b')
+  const t = new Map([['a', new Map([['1a', sc(7)], ['1b', sc(7)]])], ['b', new Map([['1a', sc(7)], ['1b', sc(7)]])]])
+  const r = decide(cands(['1a', 'Longer line here.'], ['1b', 'Short.']), t)
+  assert.equal(r.id, '1b')
+  assert.equal(r.tie, true)
+})
+
+test('decide: an open [...] or a missing score is out', () => {
+  const s = new Map([['a', new Map([['1a', sc(10)], ['1b', sc(5)]])]])
+  assert.equal(decide(cands(['1a', 'One [what]?'], ['1b', 'Two.']), s).id, '1b')
+  assert.equal(decide(cands(['1a', 'One.']), new Map([['a', new Map()]])).none, true)
+})
+
+test('decide: the owner pick stays unless the winner is better by the margin with no judge lower', () => {
+  const o = cands(['1a', 'Mine.', true], ['1b', 'Other.'])
+  const win = new Map([['a', new Map([['1a', sc(6)], ['1b', sc(8)]])], ['b', new Map([['1a', sc(6)], ['1b', sc(8)]])], ['c', new Map([['1a', sc(7)], ['1b', sc(8)]])]])
+  const r = decide(o, win)
+  assert.equal(r.swap, true)
+  assert.equal(r.id, '1b')
+  // mean gap 0.5: kept
+  const close = new Map([['a', new Map([['1a', sc(7)], ['1b', sc(7.5)]])], ['b', new Map([['1a', sc(7)], ['1b', sc(7.5)]])], ['c', new Map([['1a', sc(7)], ['1b', sc(7.5)]])]])
+  assert.equal(decide(o, close).keep, true)
+  // big mean gap but one judge likes the owner line more: kept
+  const lower = new Map([['a', new Map([['1a', sc(9)], ['1b', sc(8)]])], ['b', new Map([['1a', sc(4)], ['1b', sc(10)]])], ['c', new Map([['1a', sc(4)], ['1b', sc(10)]])]])
+  assert.equal(decide(o, lower).keep, true)
+})
+
+const draft = () => ({ version: 1, bankRead: [], beats: [
+  { label: 'a', versions: [v('1a', 'It broke.'), v('1b', 'It broke again.')] },
+  { label: 'b', versions: [v('2a', 'Mine.'), v('2b', 'Better.')], picked: '2a', words: 'ok' },
+  { label: 'c', versions: [v('3a', 'Typed.')], picked: '3a', words: 'ok', edited: 'My own words.' },
+  { label: 'd', versions: [] },
+] })
+const beats = ['a', 'b', 'c', 'd'].map((l) => beat(l))
+const judgeOf = (table) => async (d, items) => ({ scores: new Map([['rules', new Map()], ['picture', new Map()], ['spoken', new Map()]].map(([j, m]) => { for (const i of items) for (const c of i.cands) m.set(`${i.label}#${c.id}`, table(i.label, c.id, j)); return [j, m] })), file: 'judge/voice-auto.json', models: 'codex panel' })
+const run = (over = {}) => autoRun({ draft: draft(), beats, only: null, write: async (labels, d) => { const o = structuredClone(d); for (const l of labels) o.beats.find((x) => x.label === l).versions = [v('4a', 'New line.')]; return o }, lint: () => new Map(), judge: judgeOf((l, id) => sc(id.endsWith('b') ? 8 : 6)), now: () => 'T', ...over })
+
+test('autoRun: picks, keeps owner words, swaps an owner pick only on a clear win, records the history', async () => {
+  const r = await run()
+  const by = Object.fromEntries(r.rows.map((x) => [x.label, x]))
+  assert.equal(by.a.picked, '1b')
+  assert.equal(by.b.swap, '2a')
+  assert.equal(by.c.skipped, true)
+  const b = r.draft.beats.find((x) => x.label === 'b')
+  assert.equal(b.picked, undefined)
+  assert.equal(b.night.source, 'auto')
+  assert.equal(b.history[0].picked, '2a')
+  assert.ok(b.night.panel['2b'].judges.length === 3)
+  assert.deepEqual(validate('voice-draft', r.draft), [])
+  const undone = withUndoAuto(r.draft, 'b')
+  assert.equal(undone.beats.find((x) => x.label === 'b').picked, '2a')
+  assert.equal(undone.beats.find((x) => x.label === 'b').night, undefined)
+})
+
+test('autoRun: a strict fail on the best version skips it; no clean version means no pick', async () => {
+  const r = await run({ judge: judgeOf((l, id, j) => (j === 'rules' ? sc(9, ['direct speech']) : sc(7))) })
+  const a = r.rows.find((x) => x.label === 'a')
+  assert.equal(a.picked, null)
+  assert.match(a.why, /fail/)
+  assert.equal(r.draft.beats.find((x) => x.label === 'a').night, undefined)
+})
+
+test('autoRun: a cache hit skips the beat; a changed input does not', async () => {
+  const hashes = new Map(beats.map((b) => [b.label, inputHash(b, { style: 's', wps: 3 })]))
+  const first = await run({ hashes })
+  assert.equal(first.cache.a.picked, '1b')
+  let calls = 0
+  const judge = async (...x) => { calls++; return judgeOf((l, id) => sc(8))(...x) }
+  const again = await autoRun({ draft: first.draft, beats, hashes, cache: first.cache, write: async (l, d) => d, lint: () => new Map(), judge, now: () => 'T' })
+  assert.equal(again.rows.find((x) => x.label === 'a').skipped, true)
+  assert.match(again.rows.find((x) => x.label === 'a').why, /cached/)
+  const changed = new Map(hashes)
+  changed.set('a', inputHash(beat('a', { sec: 9 }), { style: 's', wps: 3 }))
+  const t = targetsOf({ draft: first.draft, beats, cache: first.cache, hashes: changed })
+  assert.ok(t.need.includes('a'))
+})
+
+test('targetsOf: silent and covered beats are skipped', () => {
+  const t = targetsOf({ draft: draft(), beats: [beat('a', { silent: 'x' }), beat('d', { covered: true })] })
+  assert.deepEqual(t.need, [])
+  assert.equal(t.skip.length, 2)
+})

@@ -18,6 +18,7 @@ import { draftProblems, lintDraft, lintLines } from './lib/draft.mjs'
 import { factProblems, sampleFrom, sheetBeats, sheetText } from './lib/sheet.mjs'
 import { shortRefusal } from './lib/short-guard.mjs'
 import { pickedCutLines, withNightPick } from './lib/pick.mjs'
+import { SOFT_LINT } from './lib/auto.mjs'
 import { loadPassages, passagesText } from './lib/passages.mjs'
 import { spokenReport, spokenTargets, trackLines } from './lib/spoken.mjs'
 import { pictureReport } from './lib/picture.mjs'
@@ -268,3 +269,27 @@ export const runPace = async (args) => (await import('./pace.mjs')).runPace(args
 export const runLive = async (args) => (await import('./live.mjs')).runLive(args, { ...helpers, styleFor, roomOf, sampleOf, passagesFor })
 export const runFactcheck = async (args) => (await import('./factcheck.mjs')).runFactcheck(args, { fail, project })
 export const runJudge = async (args) => (await import('./judge.mjs')).runJudge(args, { ...helpers, styleFor })
+
+/** The lint gate of yt voice auto: Map(label -> Map(version id -> why)) of the versions lint or the style refuses. Soft findings stay. */
+function lintOf(p, s, draft, beats) {
+  const f = bankFile(p.config)
+  const bank = existsSync(f) ? orFail(() => loadBank(f)) : null
+  const found = lintDraft({ draft, beats, bank, opening: p.config.speech?.opening, ear: p.config.story?.thresholds, speech: p.config.speech, terms: termsOf(p.config.voice), spoken: spokenFor(p, s), passages: passagesFor(p, s), picture: s.style?.picture })
+  const out = new Map()
+  const drop = (label, id, why) => {
+    if (!label || !id) return
+    if (!out.has(label)) out.set(label, new Map())
+    out.get(label).set(id, why)
+  }
+  for (const w of found) if (!SOFT_LINT.has(w.id)) drop(w.beat, w.version, `${w.id}: ${w.detail}`)
+  for (const x of offStyleVersions(draft, ruleIn(p.root, p.config))) drop(x.label, x.id, `off style: ${x.why}`)
+  return out
+}
+
+/** The voice style's rules and the owner's sample, for the "spoken" judge. */
+function rulesTextOf(p, s) {
+  const files = s.style ? styleFiles(s.style, { outputBase: p.config.paths.outputBase }) : null
+  const parts = [files?.rules && existsSync(files.rules) ? readFileSync(files.rules, 'utf8') : '', existsSync(join(FOUNDATION_ROOT, 'channels', p.config.channel.id, 'voice.md')) ? readFileSync(join(FOUNDATION_ROOT, 'channels', p.config.channel.id, 'voice.md'), 'utf8') : '']
+  return parts.filter(Boolean).join('\n\n')
+}
+export const runAuto = async (args) => (await import('./auto.mjs')).runAuto(args, { ...helpers, styleFor, roomOf, lintOf, rulesTextOf })
