@@ -84,7 +84,8 @@ export function buildSteps(cutFile, { config, root, final = false, draft = false
     // captions.overlay false: no caption track on the timeline (the srt is still made, for the upload)
     { name: 'timeline', argv: y('timeline', cutFile, '--focus', ...(config.captions?.overlay === false ? ['--no-captions'] : []), ...(final ? ['--final'] : []), ...(full ? ['--full'] : []), ...d) },
     { name: 'preview', argv: y('preview', cutFile, '--focus', '--for-review') },
-    { name: 'qa', argv: y('qa', cutFile, ...(all ? ['--full'] : ['--changed']), '--gate', ...(final ? ['--final', ...(all ? ['--full-scan'] : [])] : []), ...d) },
+    // a draft only warns on QA errors too, so it reaches Resolve where one shot is fixed at a time; the final still stops
+    { name: 'qa', argv: y('qa', cutFile, ...(all ? ['--full'] : ['--changed']), '--gate', ...(final ? ['--final', ...(all ? ['--full-scan'] : [])] : []), ...d), ...(final ? {} : { warnOnly: true }) },
   )
   if (resolve) steps.push({ name: 'resolve', resolve: true })
   return steps

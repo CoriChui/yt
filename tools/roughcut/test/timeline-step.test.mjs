@@ -199,6 +199,8 @@ test('a warn-only step that fails warns and the build goes on', async () => {
   const { buildSteps, runBuild } = await import('../build.mjs')
   assert.equal(buildSteps('/v/cut.json', { config, root: '/v' }).find(s => s.name === 'picture').warnOnly, true)
   assert.equal(buildSteps('/v/cut.json', { config, root: '/v', final: true }).find(s => s.name === 'picture').warnOnly, undefined)
+  assert.equal(buildSteps('/v/cut.json', { config, root: '/v' }).find(s => s.name === 'qa').warnOnly, true)
+  assert.equal(buildSteps('/v/cut.json', { config, root: '/v', final: true }).find(s => s.name === 'qa').warnOnly, undefined)
   const ran = []
   const lines = []
   const steps = [{ name: 'picture', warnOnly: true }, { name: 'timeline' }]
