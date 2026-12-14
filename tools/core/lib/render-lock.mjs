@@ -11,6 +11,21 @@ import path from 'node:path'
 import { acquireHeavySlot } from './heavy-lock.mjs'
 
 const POLL_MS = 15000
+
+/**
+ * How many renders may run at once: YT_RENDER_SLOTS, else the number in a file named render-slots next to the lock folder
+ * (read at every wait, so a running session picks up a change), else 1. Slot 1 is the lock folder itself, slot k is
+ * <lock>-<k>, so a shell that takes the plain folder still holds slot 1.
+ */
+export function renderSlots(env = process.env, lock = lockDir(env)) {
+  const fromEnv = Number(env.YT_RENDER_SLOTS)
+  if (Number.isInteger(fromEnv) && fromEnv > 0) return fromEnv
+  try {
+    const n = Number(fs.readFileSync(path.join(path.dirname(lock), 'render-slots'), 'utf8').trim())
+    if (Number.isInteger(n) && n > 0 && n <= 8) return n
+  } catch {}
+  return 1
+}
 const SAY_EVERY_MS = 60000
 // a lock folder with no owner.json is a shell's (the draft scripts) or a run that died before it wrote one; after this long it is taken over
 const ORPHAN_MS = 2 * 3600 * 1000
@@ -109,7 +124,9 @@ export function acquireRenderLock(what, { dir, env = process.env, wait = sleepMs
   let waited = 0
   let last = null
   for (;;) {
-    const release = tryTake(lock, { env, alive, orphanMs, log, said })
+    let release = null
+    const slots = dir ? 1 : renderSlots(env, lock)
+    for (let k = 1; k <= slots && !release; k++) release = tryTake(k === 1 ? lock : `${lock}-${k}`, { env, alive, orphanMs, log, said })
     if (release) {
       // a render is one heavy job too: it also takes one of the shared slots (tools/core/lib/heavy-lock.mjs), after the render lock
       // an explicit lock folder without a `heavy` option is a bare render lock (tests); production callers give no folder
