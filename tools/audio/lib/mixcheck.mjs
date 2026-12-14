@@ -1,6 +1,6 @@
 // The final mix check: one export, measured as a whole. It does not separate voice from music.
 // ffmpeg runs twice: loudnorm (integrated, true peak, range) and ebur128 + silencedetect + astats
-// (short-term loudness over time, silences, the highest sample).
+// (short-term loudness over time, silences, brief dropouts, the highest sample).
 // In a video folder it also reads the cut's music: how many cues, how many under the voice, and the Epidemic Sound
 // subscription tracks, which carry a publishing condition (musicNotes, shared with yt packaging check). A cue file where
 // subscription music lives (musicRoots) that the music index does not name counts as subscription too.
@@ -17,14 +17,25 @@ import { parseEbur128 } from '../../roughcut/lib/loudness.mjs';
 import { fmtTimeline } from '../../roughcut/lib/timeline.mjs';
 
 const SHORT_TERM_SEC = 3;
+const DROPOUT = { noiseDb: -80, minSec: 0.02, maxSec: 1, padSec: 2 };
 const round1 = (n) => Math.round(n * 10) / 10;
+const roundMs = (n) => Math.round(n * 1000) / 1000;
 
 /** The two ffmpeg argument lists: the loudnorm measurement, and the scan for short-term, silence and peak. */
 export function mixcheckArgs(file, a, mc) {
   const base = ['-nostdin', '-nostats', '-hide_banner', '-i', file, '-map', '0:a:0', '-vn'];
+  const scan = [
+    'ebur128=peak=true',
+    `silencedetect@mix=n=${mc.silenceDb}dB:d=${mc.silenceSec}`,
+    'astats=measure_perchannel=none:measure_overall=Peak_level',
+    // Pad both edges past the maximum dropout length. Padding follows the other meters so those still see the original audio.
+    `adelay=${DROPOUT.padSec * 1000}:all=1`,
+    `apad=pad_dur=${DROPOUT.padSec}`,
+    `silencedetect@dropouts=n=${DROPOUT.noiseDb}dB:d=${DROPOUT.minSec}`,
+  ];
   return {
     loudnorm: [...base, '-af', `loudnorm=I=${a.targetLufs}:TP=${a.peakDbtp}:LRA=${a.lra}:print_format=json`, '-f', 'null', '-'],
-    scan: [...base, '-af', `ebur128=peak=true,silencedetect=n=${mc.silenceDb}dB:d=${mc.silenceSec},astats=measure_perchannel=none:measure_overall=Peak_level`, '-f', 'null', '-'],
+    scan: [...base, '-af', scan.join(','), '-f', 'null', '-'],
   };
 }
 
@@ -47,10 +58,11 @@ export function loudestWindow(log) {
 }
 
 /** silencedetect lines as [{ start, end, duration }]. A silence still open at the end runs to the file's end. */
-export function parseSilences(log, durationSec) {
+export function parseSilences(log, durationSec, detector) {
   const out = [];
   let open = null;
   for (const line of String(log).split('\n')) {
+    if (detector && !line.includes(`[silencedetect@${detector} @ `)) continue;
     const st = /silence_start:\s*(-?[\d.]+)/.exec(line);
     if (st) open = Math.max(0, Number(st[1]));
     const en = /silence_end:\s*(-?[\d.]+)\s*\|\s*silence_duration:\s*([\d.]+)/.exec(line);
@@ -91,6 +103,9 @@ export function measureMix(file, a, mc, spawn = spawnSync) {
   const ln = parseLoudnorm(lnLog);
   const scanLog = run(args.scan);
   const duration = parseDuration(scanLog);
+  const dropouts = parseSilences(scanLog, undefined, 'dropouts')
+    .filter((s) => s.start >= DROPOUT.padSec && s.duration >= DROPOUT.minSec && s.duration <= DROPOUT.maxSec)
+    .map((s) => ({ start: roundMs(s.start - DROPOUT.padSec), end: roundMs(s.end - DROPOUT.padSec), duration: roundMs(s.duration) }));
   return {
     duration,
     i: ln.i,
@@ -98,7 +113,8 @@ export function measureMix(file, a, mc, spawn = spawnSync) {
     lra: ln.lra,
     window: loudestWindow(scanLog),
     short: Number.isFinite(duration) && duration < SHORT_TERM_SEC,
-    silences: parseSilences(scanLog, duration),
+    silences: parseSilences(scanLog, duration, 'mix'),
+    dropouts,
     samplePeak: parseSamplePeak(scanLog),
     // the momentary loudness every 100 ms, from the same scan: yt export check reads the steps between beats from it
     frames: parseEbur128(scanLog),
@@ -144,6 +160,13 @@ export function judgeMix(m, a, mc) {
     text: long.length
       ? `silence     ${long.length} over ${mc.silenceSec} s: ${long.map((s) => `${fmtTimeline(s.start)}-${fmtTimeline(s.end)} (${s.duration.toFixed(1)} s)`).join(', ')}`
       : `silence     none over ${mc.silenceSec} s`,
+  });
+  const dropouts = m.dropouts ?? [];
+  checks.push({
+    name: 'dropouts', level: dropouts.length ? 'warn' : 'ok', dropouts,
+    text: dropouts.length
+      ? `dropouts    ${dropouts.length} at ${dropouts.map((s) => `${fmtTimeline(s.start)} (${Math.round(s.duration * 1000)} ms)`).join(', ')}`
+      : 'dropouts    none',
   });
   const clipped = m.samplePeak !== null && m.samplePeak >= -0.001;
   checks.push({

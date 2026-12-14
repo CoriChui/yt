@@ -6,6 +6,19 @@ import { existsSync, readFileSync } from 'node:fs'
 import { basename, isAbsolute, join, resolve } from 'node:path'
 
 export const LEAD_SECTION = '## Leading the agents'
+/** Headings in editor-notes.md whose section is a standing rule for every helper. */
+export const STANDING_HEADINGS = /^##\s+(standing rules|banned patterns)\b/i
+
+/** The standing-rules sections of editor-notes.md (heading to the next "## " heading); '' when it has none. */
+export function standingSections(text) {
+  const out = []
+  let on = false
+  for (const l of String(text).split('\n')) {
+    if (l.startsWith('## ')) on = STANDING_HEADINGS.test(l.trim())
+    if (on) out.push(l)
+  }
+  return out.join('\n').trim()
+}
 
 /** The foundation AGENTS.md without its lead-only section (from its heading to the next "## " heading). */
 export function withoutLeadSection(text) {
@@ -31,7 +44,7 @@ export function importsOf(text, root) {
 }
 
 /** The helper's rules as one text. root: the video folder; instructions: its instructions file's text (null when none). */
-export function helperRules({ root, instructions, foundationRoot, voice = false, read = (f) => readFileSync(f, 'utf8'), exists = existsSync }) {
+export function helperRules({ root, instructions, foundationRoot, voice = false, videoJson = null, read = (f) => readFileSync(f, 'utf8'), exists = existsSync }) {
   const files = instructions ? importsOf(instructions, root) : [join(foundationRoot, 'AGENTS.md'), join(root, 'AGENTS.md')]
   const parts = []
   for (const f of files) {
@@ -44,6 +57,19 @@ export function helperRules({ root, instructions, foundationRoot, voice = false,
     const foundation = basename(f) === 'AGENTS.md' && f !== join(root, 'AGENTS.md')
     const text = foundation ? withoutOwnerQuotes(withoutLeadSection(read(f))) : read(f)
     parts.push(`=== ${f}\n${text.trim()}`)
+  }
+  // the video's own rule files, after the channel's: a helper must not depend on the lead naming them
+  const seen = new Set(files)
+  const own = [join(root, 'AGENTS.md'), join(root, 'shot-requirements.md'), join(root, 'editor-notes.md'), ...((videoJson?.rules?.files) ?? []).map((f) => (isAbsolute(f) ? f : resolve(root, f)))]
+  for (const f of own) {
+    if (seen.has(f) || !exists(f)) continue
+    seen.add(f)
+    let text = read(f)
+    if (basename(f) === 'editor-notes.md' && f === join(root, 'editor-notes.md')) {
+      text = standingSections(text)
+      if (!text) continue
+    }
+    if (text.trim()) parts.push(`=== ${f}\n${text.trim()}`)
   }
   parts.push([
     '=== From the owner\'s own rules',

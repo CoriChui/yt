@@ -30,12 +30,17 @@ function folder({ recording = false, timeline = true } = {}) {
   const exports = path.join(out, 'export');
   /** An export in the export folder: volume on a 440 Hz sine (2.4 reads about -14 LUFS); audio: false for picture only. */
   /** audioSec: an audio stream of its own length (no -shortest), as an AAC export with encoder padding has. */
-  const make = (name, { volume = 2.4, audio = true, sec = 4, audioSec = null, codec = 'pcm_s16le' } = {}) => {
+  const make = (name, { volume = 2.4, audio = true, sec = 4, audioSec = null, codec = 'pcm_s16le', mutes = [] } = {}) => {
     fs.mkdirSync(exports, { recursive: true });
     const f = path.join(exports, name);
     const args = ['-nostdin', '-v', 'error', '-y', '-f', 'lavfi', '-i', `color=c=0x101020:s=64x36:r=30:d=${sec}`];
-    if (audio) args.push('-f', 'lavfi', '-i', `sine=f=440:r=48000:d=${audioSec ?? sec}`, '-af', `volume=${volume}`, '-c:a', codec);
-    args.push('-c:v', 'mjpeg', ...(audioSec === null ? ['-shortest'] : []), f);
+    if (audio) {
+      const filters = [`volume=${volume}`];
+      if (mutes.length) filters.push('asetnsamples=n=48:p=0');
+      for (const [start, end] of mutes) filters.push(`volume=0:enable='gte(t,${start})*lt(t,${end})'`);
+      args.push('-f', 'lavfi', '-i', `sine=f=440:r=48000:d=${audioSec ?? sec}`, '-af', filters.join(','), '-c:a', codec);
+    }
+    args.push('-c:v', 'mjpeg', '-threads', '2', ...(audioSec === null ? ['-shortest'] : []), f);
     const r = spawnSync('ffmpeg', args, { encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
     return f;
@@ -50,6 +55,7 @@ test('an export at about -14 LUFS passes, names the file and the timeline, and w
   const r = v.run('check', f);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /^ok {4}integrated/m);
+  assert.match(r.stdout, /^ok {4}dropouts {4}none/m);
   assert.match(r.stdout, /^ok {4}length/m);
   assert.match(r.stdout, /^ok {4}steps/m);
   assert.match(r.stdout.trim().split('\n').at(-1), new RegExp(`^export check: PASS.* for ${f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}, timeline "Cut 2026-11-15 10:00"$`));
@@ -60,6 +66,25 @@ test('an export at about -14 LUFS passes, names the file and the timeline, and w
   assert.equal(rec.mtimeMs, fs.statSync(f).mtimeMs);
   assert.equal(rec.cutHash, 'stamp-1');
   assert.equal(rec.timelineName, 'Cut 2026-11-15 10:00');
+});
+
+test('an export warns on a 100 ms interior dropout and ignores silent edges', { skip, timeout: 60000 }, () => {
+  const v = folder();
+  const edges = [[0, 0.15], [3.7, 4]];
+  const dropout = v.make('dropout.mov', { mutes: [...edges, [1.2, 1.3]] });
+  const r = v.run('check', dropout);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /^warn {2}dropouts {4}1 at 0:01\.2 \(100 ms\)$/m);
+  const check = v.record().checks.find((c) => c.name === 'dropouts');
+  assert.deepEqual(check.dropouts, [{ start: 1.2, end: 1.3, duration: 0.1 }]);
+  assert.equal(v.record().pass, true);
+
+  const edgeOnly = v.make('edges.mov', { mutes: edges, audioSec: 3.9 });
+  const clean = v.run('check', edgeOnly, '--json');
+  assert.equal(clean.status, 0, clean.stdout + clean.stderr);
+  assert.deepEqual(JSON.parse(clean.stdout).checks.find((c) => c.name === 'dropouts'), {
+    name: 'dropouts', level: 'ok', dropouts: [],
+  });
 });
 
 test('a built timeline not yet in Resolve stops the check as pending; a clean import report for it lets it run', { skip, timeout: 60000 }, () => {
@@ -122,7 +147,7 @@ test('--json prints the same data', { skip, timeout: 60000 }, () => {
   const j = JSON.parse(r.stdout);
   assert.equal(j.pass, true);
   assert.equal(j.timeline, 'Cut 2026-11-15 10:00');
-  assert.deepEqual(j.checks.map((c) => c.name), ['integrated', 'truePeak', 'range', 'loudest3s', 'silence', 'clipping', 'length', 'steps']);
+  assert.deepEqual(j.checks.map((c) => c.name), ['integrated', 'truePeak', 'range', 'loudest3s', 'silence', 'dropouts', 'clipping', 'length', 'steps']);
   assert.equal(j.checks[0].text, undefined);
 });
 

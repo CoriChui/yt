@@ -215,10 +215,10 @@ async function apply(argv) {
   console.log('next: yt audio transcribe it, yt audio retime <words.json> --write, and point voice.file at it')
 }
 
-async function when(argv) {
+/** The cut and every voiced beat's words on the timeline: what yt voice when reads, for other tools too (yt motion follow-words). */
+export async function loadTimelineLines() {
   const h = await heavy()
-  const { readCut, voicePieces, fmtTimeline, parseTime } = h
-  const { pos, opt } = parse(argv, { at: 'str' })
+  const { readCut, voicePieces } = h
   const ctx = project()
   const c = context(ctx, {}, h)
   let read
@@ -233,6 +233,13 @@ async function when(argv) {
   const resolved = fs.existsSync(rf) ? readJson(rf, 'the render record') : null
   const editedIn = path.basename(c.timing.recording?.path ?? '') === path.basename(editedRecording(ctx.config))
   const lines = timelineLines(pieces, c.words, { resolved, editedIn })
+  return { ...ctx, raw: c.raw, read, starts: h.timelineStarts(read), lines, h }
+}
+
+async function when(argv) {
+  const { pos, opt } = parse(argv, { at: 'str' })
+  const { lines, h } = await loadTimelineLines()
+  const { fmtTimeline, parseTime } = h
   try {
     if (opt.at != null) {
       if (pos.length) fail(USAGE)
