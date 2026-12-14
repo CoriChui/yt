@@ -286,3 +286,12 @@ test('a project word in a line is a project-word warning, with its plain name', 
   assert.match(w[0].detail, /say "final round"/)
   assert.deepEqual(lineWarnings('Then the final round begins.', { terms }), [])
 })
+
+test('a name no earlier line sets up is an unintroduced-name warning, once', () => {
+  const d = many(3, (i) => (i < 2 ? 'Rex builds a tank.' : 'It rolls out.'))
+  d.draft.beats[0].versions[0].text = 'Then Rex builds a tank.'
+  d.draft.beats[1].versions[0].text = 'Rex rolls out.'
+  const w = lintDraft(d).filter((x) => x.id === 'unintroduced-name')
+  assert.equal(w.length, 1)
+  assert.match(w[0].detail, /"Rex"/)
+})

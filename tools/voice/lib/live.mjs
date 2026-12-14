@@ -18,6 +18,7 @@ import { CHECK_SYSTEM, FIX_EFFORT, FIX_SYSTEM, LIVE_CHECK_EXTRA, codesOf, factch
 import { tokens } from './measure.mjs'
 import { beatFacts, mustSayOf } from './sheet.mjs'
 import { metaIn } from './wordlint.mjs'
+import { unintroducedDetail, unintroducedNames } from './clarity.mjs'
 
 export const LIVE_MODEL = `${runtimeName()}-opus-5-5`
 export const LIVE_EFFORT = 'high'
@@ -551,7 +552,11 @@ export async function liveRun({ beats, facts: allFacts, style, call, today, abou
 
   // the lint's findings after the trim (a big number that lost its "about", a game code) get one more fix loop, twice at most; a
   // fix that runs a piece over its cap is not taken
-  const lintNow = () => lintProblems(pieces.map((p) => ({ label: p.label, id: p.version.id, text: p.text })), { terms, codes })
+  const lintNow = () => [
+    ...lintProblems(pieces.map((p) => ({ label: p.label, id: p.version.id, text: p.text })), { terms, codes }),
+    ...unintroducedNames(pieces.map((p) => ({ label: p.label, id: p.version.id, text: p.text, context: `${p.label} ${(p.notes ?? []).join(' ')} ${(p.facts ?? []).map((f) => f.text).join(' ')}` })), { known: terms.flatMap((t) => [t.say, ...(t.not ?? [])]).filter(Boolean) })
+      .map((w) => ({ label: w.label, id: w.id, text: w.name, why: unintroducedDetail(w.name), by: 'lint', kind: 'unintroduced-name' })),
+  ]
   const lintFixed = []
   for (let round = 0; round < 2; round++) {
     const found = lintNow()
