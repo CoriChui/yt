@@ -10,6 +10,7 @@ import { join, resolve } from 'node:path'
 import { FOUNDATION_ROOT } from '../core/lib/foundation.mjs'
 import { isFree } from '../core/lib/free-voice.mjs'
 import { expandHome, loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
+import { termsOf } from '../core/lib/speech.mjs'
 import { validate } from '../core/lib/validate.mjs'
 import { fmtTimeline } from '../roughcut/lib/timeline.mjs'
 import { bankFile, bankText, loadBank } from './lib/bank.mjs'
@@ -181,7 +182,7 @@ export function runLint(args) {
   const { beats, problems } = loadBeats(p, join(p.root, 'cut.json'), 'lint', { wordsPerSec: roomOf(s) })
   const f = bankFile(p.config)
   const bank = existsSync(f) ? orFail(() => loadBank(f)) : null
-  const found = lintDraft({ draft, beats, bank, opening: p.config.speech?.opening, ear: p.config.story?.thresholds, speech: p.config.speech, terms: p.config.voice?.terms, spoken: spokenFor(p, s), passages: passagesFor(p, s), picture: s.style?.picture })
+  const found = lintDraft({ draft, beats, bank, opening: p.config.speech?.opening, ear: p.config.story?.thresholds, speech: p.config.speech, terms: termsOf(p.config.voice), spoken: spokenFor(p, s), passages: passagesFor(p, s), picture: s.style?.picture })
   console.log(pictureReport(trackLines(draft, beats), s.style?.picture))
   for (const w of problems) console.log(`warning: ${w}`)
   const at = new Map(beats.map((b) => [b.label, fmtTimeline(b.start)]))

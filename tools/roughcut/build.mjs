@@ -25,7 +25,7 @@ import { momentsNote } from '../moments/lib/stale.mjs'
 import { statePaths } from '../rec/lib/state.mjs'
 import { storyboardGate } from '../storyboard/lib/approval.mjs'
 import { shotReqGate } from '../shotreq/lib/gate.mjs'
-import { voiceSourceGate, voiceStyleGate } from '../flow/lib/gates.mjs'
+import { voiceClarityGate, voiceSourceGate, voiceStyleGate } from '../flow/lib/gates.mjs'
 import { ConfigError, expandHome, loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { defaultList, listConfig, listDir, shortOf } from '../core/lib/short.mjs'
 import { logRun, readStepStats, whyOf } from '../core/lib/timings.mjs'
@@ -359,6 +359,13 @@ export async function build({ root, config, file }, opts = {}) {
         return false
       }
       if (style.message) console.log(`yt build: warning: ${style.message}`)
+      let clarity
+      try { clarity = voiceClarityGate(root, raw, { config, final: Boolean(opts.final) }) } catch (e) { clarity = { ok: !opts.final, message: `the lines could not be checked for clarity: ${e.message}` } }
+      if (!clarity.ok) {
+        console.error(`yt build: ${clarity.message}`)
+        return false
+      }
+      if (clarity.message) console.log(`yt build: warning: ${clarity.message}`)
     }
   }
   const unmined = momentsNote(root, statePaths(config, root).dir)

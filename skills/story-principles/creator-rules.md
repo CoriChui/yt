@@ -1,6 +1,6 @@
 # Creator rules by stage
 
-Advice pulled from 113 how-to-YouTube videos, merged into 121 principles listed here. Each line says where it comes from: its id and its grade. The full bank is in `rules/bank/`, and `yt rules show <id>` prints one principle with its sources.
+Advice pulled from 113 how-to-YouTube videos, merged into 122 principles listed here. Each line says where it comes from: its id and its grade. The full bank is in `rules/bank/`, and `yt rules show <id>` prints one principle with its sources.
 Grade A to D comes from the bank (`rules/bank/`): A is numbers from two creators or from YouTube staff, B is numbers from one creator or named examples, C is experience, D is opinion. The evidence is thin, so none of this blocks a build.
 A line moves from Testing to its stage only when two of our videos agree and the owner says yes.
 
@@ -57,6 +57,7 @@ A line moves from Testing to its stage only when two of our videos agree and the
 - SS99 (grade C, ADOPT): Wrap a lesson in a real personal moment, how you learned it by messing up or watching someone struggle, instead of a list of tips.
 - SS100 (grade C, ADOPT): Tell a conversion story: what one person struggled with before, how you helped, what changed after.
 - SS101 (grade C, ADOPT): Use the spectacle (a tournament, a challenge) as a primer, then follow the personal story of how the person changes as it really happens.
+- VS58 (grade B, ADOPT): Every line is clear at once to a first-time viewer: no shorthand or project word the viewer can't see or hasn't been told, and nothing referred to before it is set up.
 
 ## Cut
 - R20 (grade C, ADAPT): Cap the edit loops. "Repeat until clean" has no stop, so the owner picks a round limit.

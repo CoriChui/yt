@@ -10,6 +10,7 @@ import { isRecording } from '../../hooks/lib/context.mjs'
 import { json, notFound, readBody, send, startTokenServer } from '../audio/lib/sfx-server.mjs'
 import { isFree } from '../core/lib/free-voice.mjs'
 import { expandHome } from '../core/lib/project.mjs'
+import { termsOf } from '../core/lib/speech.mjs'
 import { validate } from '../core/lib/validate.mjs'
 import { motionListFor } from '../roughcut/lib/shot-beats.mjs'
 import { extractFrames, planFrames } from '../storyboard/lib/frames.mjs'
@@ -66,8 +67,8 @@ export async function startPick({ config, draftFile, beats, frames = new Map(), 
   const bank = existsSync(f) ? loadBank(f) : null
   const state = () => {
     const draft = readDraft(draftFile)
-    const found = lintDraft({ draft, beats, bank, opening: config.speech?.opening, speech: config.speech, terms: config.voice?.terms })
-    return { title, beats: pickView(draft, beats, found, { speech: config.speech, terms: config.voice?.terms, rule }).map((b) => ({ ...b, image: frames.has(b.label) })), count: pickCount(draft) }
+    const found = lintDraft({ draft, beats, bank, opening: config.speech?.opening, speech: config.speech, terms: termsOf(config.voice) })
+    return { title, beats: pickView(draft, beats, found, { speech: config.speech, terms: termsOf(config.voice), rule }).map((b) => ({ ...b, image: frames.has(b.label) })), count: pickCount(draft) }
   }
   const handle = async (req, res, segs, query) => {
     const key = segs.join('/')

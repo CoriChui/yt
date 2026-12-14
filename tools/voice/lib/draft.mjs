@@ -6,7 +6,7 @@
 import { earProblems, isFragment, isInterjection, trackSentences } from '../../core/lib/by-ear.mjs'
 import { isFree } from '../../core/lib/free-voice.mjs'
 import { countWords } from '../../core/lib/reading.mjs'
-import { bannedIn, notShown, repeatedOpeners, scriptedIn, termsIn } from '../../core/lib/speech.mjs'
+import { bannedIn, notShown, repeatedOpeners, scriptedIn, termDetail, termsIn } from '../../core/lib/speech.mjs'
 import { findEmDashes } from '../../core/lib/text-rules.mjs'
 import { voiceRuns } from '../../roughcut/lib/voice-runs.mjs'
 import { bankParts } from './bank.mjs'
@@ -189,7 +189,7 @@ export function lineWarnings(text, { speech, terms, picture = '' } = {}) {
   const s = scriptedIn(text, speech)
   return [
     ...(s.length ? [{ id: 'scripted', detail: s.map((x) => `"${x}"`).join(', ') }] : []),
-    ...termsIn(text, terms).map((x) => ({ id: 'term', detail: `"${x.said}" is "${x.say}" in this video` })),
+    ...termsIn(text, terms).map((x) => ({ id: x.project ? 'project-word' : 'term', detail: termDetail(x) })),
     ...notShown(text, picture, terms).map((x) => ({ id: 'not-shown', detail: `names "${x}", which the beat's label, scene, note and shown text don't` })),
   ]
 }

@@ -3,6 +3,7 @@
 import { timelineStarts, fmtTimeline } from '../../roughcut/lib/timeline.mjs'
 import { readCut } from '../../roughcut/lib/cut.mjs'
 import { ownerLines, unsourcedIn } from '../../roughcut/lib/voice-source.mjs'
+import { termDetail, termsIn, termsOf } from '../../core/lib/speech.mjs'
 import { restyleCommand, styleCheck } from '../../voice/lib/style-gate.mjs'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -59,5 +60,31 @@ export function voiceStyleGate(root, raw, { config, final = false }) {
   return {
     ok: !final,
     message: `${n} voice line${n > 1 ? 's are' : ' is'} not in the style "${rule.style}": ${lines.map((l) => `${where(l)}: ${l.why}`).join('; ')}. Fix: ${restyleCommand(lines.map((l) => l.label))}`,
+  }
+}
+
+const norm = (t) => (String(t ?? '').toLowerCase().replace(/['’‘`]/g, '').match(/[\p{L}\p{N}]+/gu) ?? []).join(' ')
+
+/**
+ * { ok, message }: no line in the cut says a project word (voice.projectWords) a first-time viewer has not heard (owner,
+ * 2026-12-15: "add to yt to always verify the lines are clear for the users"). Lines mode only; the owner's own words pass.
+ * A final build refuses, any other build only says so.
+ */
+export function voiceClarityGate(root, raw, { config, final = false }) {
+  if (config?.voice?.mode === 'free') return { ok: true, message: null }
+  const terms = termsOf(config?.voice).filter((t) => t.project)
+  if (!terms.length) return { ok: true, message: null }
+  const owner = new Set(ownerLines(root, config).map(norm))
+  let starts = []
+  try { starts = timelineStarts(readCut(raw, { config })) } catch { /* lint names a cut that does not read */ }
+  const hits = (raw?.beats ?? []).flatMap((b, i) => {
+    const text = typeof b?.voice === 'string' ? b.voice : ''
+    if (!text.trim() || owner.has(norm(text))) return []
+    return termsIn(text, terms).map((x) => ({ at: starts[i] ? `${fmtTimeline(starts[i].start)} "${b.label}"` : `"${b.label}"`, why: termDetail(x) }))
+  })
+  if (!hits.length) return { ok: true, message: null }
+  return {
+    ok: !final,
+    message: `${hits.length} voice line${hits.length > 1 ? 's say' : ' says'} a project word a first-time viewer has not heard: ${hits.map((h) => `${h.at}: ${h.why}`).join('; ')}. Fix: rewrite the line in plain words, or introduce the word on screen or in an earlier line first`,
   }
 }

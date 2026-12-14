@@ -8,6 +8,7 @@ import { join } from 'node:path'
 
 import { json, notFound, readBody, send, startTokenServer } from '../audio/lib/sfx-server.mjs'
 import { isFree } from '../core/lib/free-voice.mjs'
+import { termsOf } from '../core/lib/speech.mjs'
 import { validate } from '../core/lib/validate.mjs'
 import { fmtTimeline } from '../roughcut/lib/timeline.mjs'
 import { applyPass, passProblems, passView, swapPass, withAnswer } from './lib/pass.mjs'
@@ -34,7 +35,7 @@ function write(file, data) {
   renameSync(part, file)
 }
 
-const opts = (config) => ({ speech: config.speech, terms: config.voice?.terms })
+const opts = (config) => ({ speech: config.speech, terms: termsOf(config.voice) })
 
 /** Starts the page of a pass: every changed line before and after. lines: () => talkLines, read again for every load. */
 export async function startPass({ config, passFile, lines, beats, title = '' }, o = {}) {

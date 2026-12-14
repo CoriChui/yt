@@ -2269,5 +2269,38 @@
       "source": "channels/agent-devlog/voice.md",
       "date": "2026-12-13"
     }
+  },
+  {
+    "id": "VS58",
+    "concept": "voice-script",
+    "origin": "owner",
+    "ownerWords": "2026-12-15 00:30: \"add to yt to always verify the lines are clear for the users\"",
+    "rule": "Every line is clear at once to a first-time viewer: no shorthand or project word the viewer can't see or hasn't been told, and nothing referred to before it is set up.",
+    "short": "Every line is clear at once to a first-time viewer; nothing is said before it is set up.",
+    "detail": "Owner rule, 2026-12-15. A viewer who has to stop and decode a line is gone. Project words (a name only this video uses), shorthand, and a name or thing used before the picture or an earlier line has introduced it all fail. The lint flags the words listed in voice.projectWords and the build gate warns on them; the cold read marks other lines as unclear; the judge scores the rest. Related owner note, 2026-12-14, on a line that made no sense: \"what kind of line is this ... i don't get it\".",
+    "why": {
+      "text": "A line the viewer cannot follow costs the whole next stretch of attention.",
+      "basis": "inference"
+    },
+    "sources": [],
+    "evidence": "B",
+    "formats": {
+      "build": {
+        "fit": "yes"
+      },
+      "commentary": {
+        "fit": "yes"
+      },
+      "character": {
+        "fit": "yes"
+      }
+    },
+    "status": "active",
+    "related": [
+      "VS57"
+    ],
+    "checkable": "judge",
+    "stage": "Script",
+    "verdict": "ADOPT"
   }
 ]

@@ -126,3 +126,10 @@ test('the report names what is left, what was rewritten and what was left alone'
   assert.match(t, /## Rewritten \(1\)[\s\S]*was: It fell because the AI wanted to\.\n {2}now: It fell\./)
   assert.match(t, /win \/ 2a: "412".*\[number lint\] \[picked, not touched\]/)
 })
+
+test('lintProblems marks a project word with its own kind', async () => {
+  const { lintProblems } = await import('../lib/factcheck.mjs')
+  const { termsOf } = await import('../../core/lib/speech.mjs')
+  const out = lintProblems([{ label: 'a', id: '1a', text: 'The slot fills up.' }], { terms: termsOf({ projectWords: ['slot'] }) })
+  assert.ok(out.some((p) => p.kind === 'project-word' && p.text === 'slot'))
+})

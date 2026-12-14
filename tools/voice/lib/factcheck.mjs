@@ -7,7 +7,7 @@ import { runtimeName } from '../../core/lib/foundation.mjs'
 import { numberFindings } from './numberlint.mjs'
 import { saidIn } from './draft.mjs'
 import { fillerIn } from './spoken.mjs'
-import { termsIn } from '../../core/lib/speech.mjs'
+import { termDetail, termsIn } from '../../core/lib/speech.mjs'
 import { codeContext, metaIn, wordFindings } from './wordlint.mjs'
 import { pictureEvidence } from './picture-facts.mjs'
 
@@ -69,7 +69,7 @@ export const lintProblems = (pieces, { terms = [], codes = codeContext([], terms
     ...numberFindings(p.text).map((n) => ({ label: p.label, id: p.id, text: n.text, why: n.detail, by: 'lint', kind: n.id })),
     ...(fillerIn(p.text) ? [{ label: p.label, id: p.id, text: fillerIn(p.text), why: 'um and uh are never scripted', by: 'lint', kind: 'filler' }] : []),
     ...wordFindings(p.text, { codes }).map((w) => ({ label: p.label, id: p.id, text: w.text, why: w.detail, by: 'lint', kind: w.id })),
-    ...termsIn(p.text, terms).map((t) => ({ label: p.label, id: p.id, text: t.said, why: `"${t.said}" is "${t.say}" in this video: call it that`, by: 'lint', kind: 'term' })),
+    ...termsIn(p.text, terms).map((t) => ({ label: p.label, id: p.id, text: t.said, why: t.project ? termDetail(t) : `"${t.said}" is "${t.say}" in this video: call it that`, by: 'lint', kind: t.project ? 'project-word' : 'term' })),
   ])
 
 /**
