@@ -63,6 +63,11 @@ export function splice({ files, now, before, chain, gainDb, deps, chainRun, stre
   const oldChained = chain ? decode(files.chained) : null
   let gain = gainDb
   if (!Number.isFinite(gain) && oldChained) gain = gainBetween(oldChained, oldLoud)
+  // no chain: the old raw reading is gone, but a kept line is the same take in the new raw as in the old levelled file
+  if (!Number.isFinite(gain) && !chain && kept.length) {
+    const pick = (read, spanOf) => { const out = []; for (const { i, j } of kept) out.push(...read.subarray(...spanOf({ i, j }))); return Float32Array.from(out) }
+    gain = gainBetween(pick(raw, ({ i }) => span(now[i])), pick(oldLoud, ({ j }) => span(before.lines[j])))
+  }
   if (!Number.isFinite(gain)) throw new Error('no gain on record for the levelled file')
   const lin = 10 ** (gain / 20)
   const loud = new Float32Array(n)

@@ -72,6 +72,13 @@ export function mergeWords({ oldLines, newLines, oldWords, newWords, tolSec = 0.
   let kept = 0
   const words = newLines.flatMap((l, i) => {
     const k = oldLines.findIndex((o, j) => !taken.has(j) && o.file === l.file && (!o.take || !l.take || o.take === l.take) && oneLine(o.line) === oneLine(l.line) && Math.abs((o.end - o.start) - (l.end - l.start)) <= tolSec)
+    // a stored line has its words relative to its own start; an older note has them on the old timeline
+    const rel = oldLines[k]?.words
+    if (k >= 0 && Array.isArray(rel) && rel.length) {
+      taken.add(k)
+      kept++
+      return rel.map((w) => ({ ...w, start: r3(w.start + l.start), end: r3(w.end + l.start) }))
+    }
     if (k < 0 || !was[k].length) return now[i]
     taken.add(k)
     kept++
@@ -158,7 +165,7 @@ export async function applyAfterRead({ root, cutFile, files, chain, short, befor
     run(['audio', 'loudness', files.chained, '--fix'])
     if (deps?.decode && settingsKey) {
       try {
-        state.gainDb = chain ? gainBetween(deps.decode(files.chained), deps.decode(files.loud)) : null
+        state.gainDb = gainBetween(deps.decode(files.chained), deps.decode(files.loud))
         state.lufs = null
       } catch { state.gainDb = null }
     }
@@ -202,7 +209,12 @@ export async function applyAfterRead({ root, cutFile, files, chain, short, befor
       log(`words: ${m.kept} of ${side.lines.length} lines kept theirs, ${side.lines.length - m.kept} heard again`)
     }
   }
-  fs.writeFileSync(files.lines, `${JSON.stringify({ sec: side.sec, ...(settingsKey ? { settingsKey, gainDb: state.gainDb, lufs: state.lufs } : {}), lines: now }, null, 1)}\n`)
+  // each line keeps its words relative to its own start, so the next apply can move them without sorting the whole file
+  const finalWords = readJson(files.words) ?? []
+  const byLine = now.map(() => [])
+  if (now.length) for (const w of finalWords) byLine[lineOfWord(w, now)].push(w)
+  const stored = now.map((l, i) => ({ ...l, words: byLine[i].map((w) => ({ ...w, start: r3(w.start - l.start), end: r3(w.end - l.start) })) }))
+  fs.writeFileSync(files.lines, `${JSON.stringify({ sec: side.sec, ...(settingsKey ? { settingsKey, gainDb: state.gainDb, lufs: state.lufs } : {}), lines: stored }, null, 1)}\n`)
   if (short) fs.writeFileSync(files.script, `${lines.map((l) => oneLine(l.text)).join('\n\n')}\n`)
   else run(['audio', 'script', list])
   if (run(['audio', 'script-check', files.words, ...(short ? [files.script] : [])], { allowFail: true }).status !== 0) {
