@@ -1,5 +1,6 @@
 // The checks behind yt doctor. Each returns { name, level, detail, fix? } where
 // level is 'ok', 'warn' or 'fail'. All inputs are injected so tests stay offline.
+import { PREVIEW_FIX, hhmm } from '../../roughcut/lib/preview-fresh.mjs'
 import { resolvePace } from '../../core/lib/pace.mjs'
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -17,6 +18,13 @@ import { musicLibrary, musicSettings } from '../../audio/lib/music-library.mjs'
 const ok = (name, detail) => ({ name, level: 'ok', detail })
 const warn = (name, detail, fix) => ({ name, level: 'warn', detail, fix })
 const fail = (name, detail, fix) => ({ name, level: 'fail', detail, fix })
+
+// The preview on disk against the cut list now: a warning naming its build time when it is older than the cut. p is previewState().
+export function checkPreviewFresh(p) {
+  if (!p || p.state === 'none') return ok('preview', 'no preview built yet')
+  if (p.state === 'fresh') return ok('preview', `${p.file} is from the current cut`)
+  return warn('preview', `${p.file} was built ${hhmm(p.builtAt)} from an older cut; QA and frame checks must not read it`, PREVIEW_FIX)
+}
 
 const BREW = { 'whisper-cli': 'whisper-cpp', ffprobe: 'ffmpeg' }
 

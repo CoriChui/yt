@@ -11,7 +11,7 @@ import { loadConfig } from '../../core/lib/project.mjs';
 import { runtimeName } from '../../core/lib/foundation.mjs';
 import { ocrStats } from '../lib/ocr.mjs';
 import { PREVIEW_CLOCK, cutStampOf, writeStamp } from '../lib/stamp.mjs';
-import { qa } from '../qa.mjs';
+import { previewLines, qa } from '../qa.mjs';
 import { ffFixture } from '../../core/test/ff-fixture.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -433,7 +433,7 @@ test('a preview made from another cut list, or with no stamp, is refused by the 
   p.raw.beats[1].dur = 2.5;
   p.write(p.raw);
   const r = await gate(p);
-  const f = r.flags.find((x) => x.rule === 'stale-preview');
+  const f = r.flags.find((x) => x.rule === 'preview-stale');
   assert.equal(f?.severity, 'error');
   assert.match(f.evidence, /different cut list/);
   assert.match(f.evidence, /yt cut preview --focus/);
@@ -446,9 +446,28 @@ test('a preview made from another cut list, or with no stamp, is refused by the 
   // no stamp at all
   const u = project();
   fs.rmSync(path.join(u.out, 'preview', 'cut-focus.mp4.cut-stamp.json'));
-  const n = (await gate(u)).flags.find((x) => x.rule === 'stale-preview');
+  const n = (await gate(u)).flags.find((x) => x.rule === 'preview-stale');
   assert.equal(n?.severity, 'error');
   assert.match(n.evidence, /no cut stamp/);
+});
+
+test('a stale preview is not read: one preview-stale error, no pixel findings, the report names the file and the build time', { skip, timeout: 120000 }, async () => {
+  const p = project();
+  const fresh = await gate(p, { gate: false });
+  assert.ok(!fresh.flags.some((f) => f.rule === 'preview-stale'));
+  assert.ok(fresh.meta.previewFile.endsWith('cut-focus.mp4'), fresh.meta.previewFile);
+  assert.deepEqual(previewLines({ previewRead: fresh.meta.previewFile, previewStale: null }).length, 1);
+  p.raw.beats[1].dur = 2.5;
+  p.write(p.raw);
+  const r = await gate(p, { gate: false });
+  assert.equal(r.flags.filter((f) => f.rule === 'preview-stale').length, 1);
+  assert.equal(r.flags.find((f) => f.rule === 'preview-stale').severity, 'error');
+  assert.equal(r.meta.previewStale, true);
+  assert.ok(!r.meta.previewSec, 'the preview was not opened');
+  assert.ok(!r.flags.some((f) => f.rule === 'stale-preview' || f.rule === 'length'), JSON.stringify(r.flags.map((f) => f.rule)));
+  const [top] = previewLines({ previewRead: r.meta.previewFile, previewStale: { builtAt: new Date(r.meta.previewBuiltAt) } });
+  assert.match(top, /^  PREVIEW IS STALE: built \d\d:\d\d from an older cut \(cut-focus\.mp4\)/);
+  assert.match(top, /yt cut preview --focus --for-review$/);
 });
 
 test('a preview built on the old clock (a stamp with no frame clock) is refused, even outside the gate', { skip, timeout: 120000 }, async () => {

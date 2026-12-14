@@ -103,12 +103,31 @@ def fake(b):
     return b.get("shot", {}).get("state") in ("standin", "placeholder")
 
 
+PREVIEW_STALE_MIN = 20
+
+
+def preview_stale_min(d):
+    """Minutes cut.json changed after the newest focused preview, when that is over PREVIEW_STALE_MIN; else None."""
+    cut = os.path.join(d, "video", "cut.json")
+    pdir = os.environ.get("YT_NIGHT_PREVIEW_DIR") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(d))), "preview")
+    if not os.path.exists(cut) or not os.path.isdir(pdir):
+        return None
+    previews = [os.path.join(pdir, f) for f in os.listdir(pdir) if f.endswith("-focus.mp4")]
+    if not previews:
+        return None
+    gap = (os.path.getmtime(cut) - max(os.path.getmtime(f) for f in previews)) / 60
+    return gap if gap > PREVIEW_STALE_MIN else None
+
+
 def tick(d, s):
     now, out = time.time(), []
     if s.get("finished"):
         return ["FINISHED: nothing to do, delete the 10-minute check"], 0
     if now > s["stopAt"]:
         out.append("STOP: past the stop time. Build what is there, write the report, run finish")
+    stale = preview_stale_min(d)
+    if stale is not None:
+        out.append(f"PREVIEW STALE {stale:.0f}: cut.json changed {stale:.0f} min after the newest focused preview. Run yt cut preview --focus --for-review now, before anything else")
     idle = (now - s["progressAt"]) / 60
     code = 0
     if idle > STALL_MIN:

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { writeStamp } from '../../roughcut/lib/stamp.mjs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
@@ -198,4 +199,16 @@ test('the voice draft can\'t start before a voice style is picked', (t) => {
   assert.equal(spawnSync(process.execPath, [RULES, 'judgment', 'style', '--stamp'], { cwd: f.root, encoding: 'utf8', env: { ...process.env, HOME: f.base } }).status, 0)
   const r2 = f.yt('start', 'draft')
   assert.equal(r2.status, 0, r2.stderr)
+})
+
+test('a preview older than the cut is a warning with its build time, in the text and the json', (t) => {
+  const f = video(t)
+  const raw = { fps: 30, beats: [{ label: 'One', src: 'A', in: 0, dur: 3 }], media: { A: '/x/a.mp4' } }
+  f.put('cut.json', raw)
+  const preview = join(f.output, 'preview', 'cut-focus.mp4')
+  mkdirSync(join(f.output, 'preview'), { recursive: true })
+  writeFileSync(preview, 'x')
+  writeStamp(preview, 'deadbeef', { clock: 'frames', now: new Date(2026, 11, 14, 9, 5) })
+  assert.match(f.yt().stdout, /warning: preview is stale: cut-focus\.mp4 was built 09:05 from an older cut; run yt cut preview --focus --for-review/)
+  assert.equal(JSON.parse(f.yt('--json').stdout).preview.state, 'stale')
 })
