@@ -9,9 +9,12 @@
 // yt voice clone mark [cut.json] [--write]
 //   Lists every beat whose line is in the clone (the sidecar of voice.file) and has no `synthetic`; --write adds it.
 //   A Short's voice.file is its own shorts/<name>/voice.wav, so its sidecar is shorts/<name>/voice.json.
-// yt voice clone apply [cut.json] [--beats 3,7-9] [--replace] [--dry-run]
+// yt voice clone apply [cut.json] [--beats 3,7-9] [--replace] [--full] [--dry-run]
 //   The whole way: read, voice.clone.chain, loudness, transcribe, script, script-check, retime, voice.file, mark. Lines
-//   that did not change keep their words' times.
+//   that did not change keep their words' times. When the last apply left its chained and levelled file, only the lines that
+//   changed are chained, levelled (at the gain already on the file) and transcribed, and the rest is moved over as it was;
+//   the loudness of the whole is measured once as a check. It says in one line why it falls back to the whole rebuild
+//   (no earlier apply, settings changed). --full forces the whole rebuild.
 // yt voice clone takes [cut.json] --beat 13 [-n 3] [--dry-run] | yt voice clone takes [cut.json] --beat 13 --use 2
 //   More takes of one line (other seeds) to listen to in <output>/audio/takes/beat-13/, and the pick put in the reading.
 // yt voice clone tagtest [cut.json] --beats 1,46,166 --tags deadpan,flatly,dryly [--dry-run]
@@ -27,6 +30,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { createHash } from 'node:crypto'
 import { isRecording } from '../../hooks/lib/context.mjs'
 import { expandHome, loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
 import { boothLines } from './lib/booth-lines.mjs'
@@ -40,8 +44,10 @@ import { tagTest } from './lib/clone-tagtest.mjs'
 import { isFree } from '../core/lib/free-voice.mjs'
 import { clonedLines, markCloned, readingLines, SYNTHETIC_CLONE, unmarkedCloned } from './lib/clone-mark.mjs'
 import { rawPlacer } from '../roughcut/lib/lint.mjs'
+import { writeWav } from './lib/assemble.mjs'
+import { measureFilter, parseLoudnorm } from '../audio/lib/loudness.mjs'
 
-export const USAGE = 'usage: yt voice clone read [cut.json] [--beats 3,7-9] [--dry-run] | yt voice clone revoice [file] [--dry-run] | yt voice clone mark [cut.json] [--write] | yt voice clone apply [cut.json] [--beats 3,7-9] [--replace] [--dry-run] | yt voice clone takes [cut.json] --beat 13 [-n 3 | --use 2] [--dry-run] | yt voice clone tagtest [cut.json] --beats 1,46,166 --tags deadpan,flatly [--dry-run] | yt voice clone pronunciation [--dry-run]'
+export const USAGE = 'usage: yt voice clone read [cut.json] [--beats 3,7-9] [--dry-run] | yt voice clone revoice [file] [--dry-run] | yt voice clone mark [cut.json] [--write] | yt voice clone apply [cut.json] [--beats 3,7-9] [--replace] [--full] [--dry-run] | yt voice clone takes [cut.json] --beat 13 [-n 3 | --use 2] [--dry-run] | yt voice clone tagtest [cut.json] --beats 1,46,166 --tags deadpan,flatly [--dry-run] | yt voice clone pronunciation [--dry-run]'
 const RECORDING = 'OBS is recording; run it after yt rec stop'
 
 const fail = (msg) => {
@@ -186,8 +192,19 @@ function runChain(from, to, filter) {
   fs.renameSync(part, to)
 }
 
+/** The integrated loudness of a file in LUFS (one ffmpeg pass), for the check after an incremental apply. */
+function measureLufs(file, audio) {
+  const r = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', file, '-af', measureFilter(audio.targetLufs, audio.peakDbtp), '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 1 << 26 })
+  if (r.error) throw new Error(`ffmpeg not found (brew install ffmpeg): ${r.error.message}`)
+  if (r.status !== 0) throw new Error(`ffmpeg could not read ${file}: ${String(r.stderr).trim().split('\n').slice(-3).join(' ')}`)
+  return parseLoudnorm(r.stderr).i
+}
+
+/** What a levelled file depends on besides its lines: change one and the whole file is made again. */
+const settingsKeyOf = (cfg, lc, chain) => createHash('sha1').update(JSON.stringify([cfg.voiceId, cfg.read?.model, cfg.read?.settings, cfg.format, chain ?? null, lc.audio?.targetLufs ?? null, lc.audio?.peakDbtp ?? null, lc.voice?.assemble?.gapSec ?? null])).digest('hex').slice(0, 16)
+
 async function apply(argv) {
-  const { opt, pos } = parseArgs(argv, ['--beats'], ['--dry-run', '--replace'])
+  const { opt, pos } = parseArgs(argv, ['--beats'], ['--dry-run', '--replace', '--full'])
   const { root, config, cutFile, lc, cfg, lines, only, outDir, dryRun, args } = readSetup(opt, pos[0])
   if (isFree(config)) fail('this video is in free-take mode (voice.mode "free"): its voice is the owner\'s take, not a reading of the cut')
   const short = lc.short ?? null
@@ -214,7 +231,7 @@ async function apply(argv) {
   }
   let done
   try {
-    done = await applyAfterRead({ root, cutFile, files, chain: cfg.chain, short, before, lines, voiceValue: tilde(files.voice), run, chainRun: runChain, seconds, log: (m) => console.log(m) })
+    done = await applyAfterRead({ root, cutFile, files, chain: cfg.chain, short, before, lines, voiceValue: tilde(files.voice), run, chainRun: runChain, seconds, full: !!opt['--full'], deps: { decode: decodeFile, writeWav, measureLufs: (f) => measureLufs(f, lc.audio ?? {}), settingsKey: settingsKeyOf(cfg, lc, cfg.chain) }, log: (m) => console.log(m) })
   } catch (e) {
     fail(e.message)
   }

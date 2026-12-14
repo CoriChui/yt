@@ -227,3 +227,9 @@ that names an AI vendor or model (`packaging.vendorNames`).
 
 The clone files never use the `draft-` names, so the draft voice check passes them. The booth's guide voice stays a local
 draft and never reaches a final.
+
+## A one-line change does not rebuild the whole reading
+
+`yt voice clone apply` keeps the chained and levelled file from the last apply. When only some lines changed (same text and take bytes means unchanged), it chains and levels just the changed lines at the gain already on the file, transcribes just those stretches, moves every other line and its words over as they were, then runs retime as before. It measures the loudness of the whole file once at the end and notes it if it moved more than 0.5 LU. A removed line leaves the lines after it as they were; a changed length moves what follows.
+
+It falls back to the whole rebuild, with one line saying why, when there is no earlier apply, when the voice, model, chain, delivery or loudness target changed, or when the levelled file is gone. `--full` forces the whole rebuild.
