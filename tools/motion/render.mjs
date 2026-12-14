@@ -37,7 +37,7 @@ import { MotionError } from './lib/errors.mjs'
 import { QUICK_FPS, joinClips, joinWarnings, backdropSig, partProblems, selectShots } from './lib/chain.mjs'
 import { PROFILES, assetSignature, changedParts, keyFile, keyParts, partsFile, profileFile, readKey, renderKey } from './lib/cache.mjs'
 import { hfVersions as installedHfVersions } from './lib/hf.mjs'
-import { hfSceneDir, hfSceneFile, renderHfShot } from './lib/hf-shot.mjs'
+import { ensureGameSound, hfSceneDir, hfSceneFile, renderHfShot, wholeFrameSec } from './lib/hf-shot.mjs'
 import { sceneProblems } from './lib/props.mjs'
 import { lengthOf, rulesPropProblem, shotProps } from './lib/shots.mjs'
 import { isStandin, standinFlagProblem } from './lib/standin.mjs'
@@ -319,7 +319,9 @@ export async function main(args, { hfVersions = installedHfVersions, inspect } =
       : [{ file: profileFile(path.join(shotsDir, `${shot.name}.mp4`), profile), key: keyOf(p, profile), parts: keyParts({ comp: p.comp, props: p.props, profile, media: assetSignature(p.props, publicDir), ...engineKey(p.comp) }) }]
     for (const job of jobs) {
       if (!still && !force && fs.existsSync(job.file) && readKey(job.file) === job.key) {
-        console.log(`  ${shot.name}: current, kept ${job.file}`)
+        // a render kept from before shots carried their game sound gets it laid under the picture, no new render
+        const gave = ensureGameSound({ file: job.file, props: p.props, publicDir, seconds: wholeFrameSec(p.props.seconds, fps) })
+        console.log(`  ${shot.name}: current, kept ${job.file}${gave ? ' (game sound added)' : ''}`)
         shots.push({ name: shot.name, sec: 0, frames: Math.round(p.props.seconds * fps), cached: true })
         continue
       }
