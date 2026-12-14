@@ -24,7 +24,7 @@ import { markTimelineImported } from '../export/lib/records.mjs'
 import { momentsNote } from '../moments/lib/stale.mjs'
 import { statePaths } from '../rec/lib/state.mjs'
 import { storyboardGate } from '../storyboard/lib/approval.mjs'
-import { voiceSourceGate } from '../flow/lib/gates.mjs'
+import { voiceSourceGate, voiceStyleGate } from '../flow/lib/gates.mjs'
 import { ConfigError, expandHome, loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { defaultList, listConfig, listDir, shortOf } from '../core/lib/short.mjs'
 import { logRun, readStepStats, whyOf } from '../core/lib/timings.mjs'
@@ -315,6 +315,13 @@ export async function build({ root, config, file }, opts = {}) {
         return false
       }
       if (source.message) console.log(`yt build: warning: ${source.message}`)
+      let style
+      try { style = voiceStyleGate(root, raw, { config, final: Boolean(opts.final) }) } catch (e) { style = { ok: !opts.final, message: `the style of the voice lines could not be checked: ${e.message}` } }
+      if (!style.ok) {
+        console.error(`yt build: ${style.message}`)
+        return false
+      }
+      if (style.message) console.log(`yt build: warning: ${style.message}`)
     }
   }
   const unmined = momentsNote(root, statePaths(config, root).dir)

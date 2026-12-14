@@ -3,6 +3,7 @@
 // yt voice bank [--part N | --situation <name>] | sheet [cut.json] | lint [voice-draft.json] | spoken [voice-draft.json] | pick [voice-draft.json] [--port N] | talk | pass | swap
 // The steps before a recording: the phrase bank, the sheet (the writer's in lines mode, a talking sheet in free mode), the
 // warnings about a draft and the page the owner picks on (pick.mjs). None of them touches cut.json. See docs/how-to/draft-the-voice.md.
+import { offStyleVersions, restyleCommand, ruleIn } from './lib/style-gate.mjs'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
@@ -187,6 +188,13 @@ export function runLint(args) {
   for (const w of found) console.log([w.beat ? at.get(w.beat) ?? `"${w.beat}"` : null, w.version, `${w.id}: ${w.detail}`].filter(Boolean).join(' '))
   const n = draft.beats.reduce((a, b) => a + b.versions.length, 0)
   console.log(`${found.length} warning${found.length === 1 ? '' : 's'} on ${n} version${n === 1 ? '' : 's'}`)
+  // every line an agent writes is made by yt voice live in the video's style (owner, 2026-12-14); the owner's own words are exempt
+  const off = offStyleVersions(draft, ruleIn(p.root, p.config))
+  for (const x of off) console.log(`error: ${at.get(x.label) ?? ''} "${x.label}" ${x.id} is ${x.why}; fix: ${restyleCommand([x.label])}`.replace(/error:  /, 'error: '))
+  if (off.length) {
+    console.log(`${off.length} error${off.length === 1 ? '' : 's'}: version${off.length === 1 ? '' : 's'} not in the style "${ruleIn(p.root, p.config).style}"; fix them all with ${restyleCommand([...new Set(off.map((x) => x.label))])}`)
+    process.exitCode = 1
+  }
 }
 
 export async function runPick(args) {

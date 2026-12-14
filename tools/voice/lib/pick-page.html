@@ -121,6 +121,7 @@ function tile(b) {
     const t = el('span', {}, ...(v.id === b.suggest ? [el('u', { textContent: 'my pick' })] : []), ...marked(v.text, v.marks));
     if (v.covers) t.append(el('small', { textContent: v.covers }));
     if (v.note) t.append(el('small', { textContent: v.note }));
+    if (v.offStyle) t.append(el('small', { className: 'w off', textContent: `not in style: ${v.offStyle}` }));
     for (const w of v.warnings) t.append(el('small', { className: 'w', textContent: w }));
     const btn = el('button', { className: 'v', type: 'button' }, el('b', { textContent: v.name || v.id }), t);
     btn.onclick = () => put({ picked: v.id, seen: v.text, line: v.text, words: words.value });
