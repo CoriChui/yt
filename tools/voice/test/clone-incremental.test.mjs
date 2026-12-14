@@ -10,7 +10,7 @@ import { writeWav } from '../lib/assemble.mjs'
 import { boothLines } from '../lib/booth-lines.mjs'
 import { decodeFile, runRead, wav16 } from '../lib/clone.mjs'
 import { applyAfterRead, applyFiles, beforeApply } from '../lib/clone-apply.mjs'
-import { diffLines } from '../lib/clone-incremental.mjs'
+import { diffLines, gainBetween } from '../lib/clone-incremental.mjs'
 
 const RATE = 48000
 const config = { audio: { lead: 0.25, tail: 0.3 }, timeline: { fps: 30, width: 320, height: 180 } }
@@ -200,4 +200,12 @@ test('a full rebuild without a chain stores the gain too', async () => {
   const a = rig({ chain: null })
   await a.apply(['One here.', 'Two here.'])
   assert.ok(Math.abs(JSON.parse(fs.readFileSync(a.files.lines, 'utf8')).gainDb - 6.02) < 0.05)
+})
+
+test('gainBetween: a moving-gain levelled file (no linear fit) still gives its level, silence gives null', () => {
+  const c = Float32Array.from({ length: 4800 }, (_, i) => 0.1 * Math.sin(i / 7))
+  const shifted = Float32Array.from({ length: 4800 }, (_, i) => 0.2 * Math.sin(i / 7 + 2.5))
+  assert.ok(Math.abs(gainBetween(c, shifted) - 6.02) < 0.1)
+  assert.ok(Math.abs(gainBetween(c, c.map((v) => v * 2)) - 6.02) < 0.01)
+  assert.equal(gainBetween(c, new Float32Array(4800)), null)
 })
