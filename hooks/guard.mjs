@@ -107,6 +107,15 @@ async function rulesLine(input, ctx) {
 }
 
 async function flowOnly(input, ctx) {
+  if (event === 'stop') {
+    // a main session at 250k or more tells the owner in one line, with or without the flow (hooks/lib/agent-context.mjs)
+    let line = ''
+    try { line = (await import('./lib/agent-context.mjs')).mainStopLine(input) } catch {}
+    if (line) {
+      process.stdout.write(JSON.stringify({ systemMessage: line }))
+      return
+    }
+  }
   if (event === 'agent-stop') {
     const lines = [ctx?.config?.flow ? await flow((m) => m.flowAgentStop(ctx, input), null) : null, await rulesLine(input, ctx)].filter(Boolean)
     if (lines.length) process.stdout.write(JSON.stringify({ systemMessage: lines.join('\n') }))
