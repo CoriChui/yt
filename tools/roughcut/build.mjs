@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// yt build [cut.json] [--final | --draft] [--all] [--resolve] [--full] [--no-verify] [--why "text"]
+// yt build [cut.json] [--final | --draft] [--all] [--resolve] [--full] [--no-verify] [--qa] [--why "text"]
 //
 // --draft: a round before the owner has recorded or approved the voice. The first-person check (an "I" with no owner
 // event) and the voice-approved QA rule warn instead of failing; every other step and check runs as usual. The timeline
@@ -46,7 +46,7 @@ export const INSTALLED = path.join(os.homedir(), 'Library', 'Caches', 'yt', 'res
 export const FAIL_TAIL = 15
 
 /** The steps of one round, in order: [{ name, argv }] (argv for node), or { name, resolve: true }. */
-export function buildSteps(cutFile, { config, root, final = false, draft = false, all = false, resolve = false, verify = true, full = false }) {
+export function buildSteps(cutFile, { config, root, final = false, draft = false, all = false, resolve = false, verify = true, full = false, qa = false }) {
   if (draft && final) throw new Error('use --draft or --final, not both: a draft timeline never counts as final')
   const y = (...a) => [YT, 'cut', ...a]
   const d = draft ? ['--draft'] : []
@@ -85,7 +85,8 @@ export function buildSteps(cutFile, { config, root, final = false, draft = false
     { name: 'timeline', argv: y('timeline', cutFile, '--focus', ...(config.captions?.overlay === false ? ['--no-captions'] : []), ...(final ? ['--final'] : []), ...(full ? ['--full'] : []), ...d) },
     { name: 'preview', argv: y('preview', cutFile, '--focus', '--for-review') },
     // a draft only warns on QA errors too, so it reaches Resolve where one shot is fixed at a time; the final still stops
-    { name: 'qa', argv: y('qa', cutFile, ...(all ? ['--full'] : ['--changed']), '--gate', ...(final ? ['--final', ...(all ? ['--full-scan'] : [])] : []), ...d), ...(final ? {} : { warnOnly: true }) },
+    // owner, 2026-12-15: a draft skips the QA gate (it only warned and nobody reads it before Resolve); --qa runs it, the final always does
+    ...(draft && !qa ? [] : [{ name: 'qa', argv: y('qa', cutFile, ...(all ? ['--full'] : ['--changed']), '--gate', ...(final ? ['--final', ...(all ? ['--full-scan'] : [])] : []), ...d), ...(final ? {} : { warnOnly: true }) }]),
   )
   if (resolve) steps.push({ name: 'resolve', resolve: true })
   return steps
@@ -412,7 +413,7 @@ export async function main(args) {
   const lock = acquireBuildLock(config, { wait: !args.includes('--no-wait') })
   if (lock.busy) { console.error(`yt build: another build is running on this video (${lock.busy}). Wait for it to end, or run again without --no-wait to queue.`); return false }
   try {
-    return await build({ root, config: listCfg, file }, { final: args.includes('--final'), draft: args.includes('--draft'), all: args.includes('--all'), resolve: args.includes('--resolve'), full: args.includes('--full'), forReview: args.includes('--for-review'), verify: !args.includes('--no-verify') })
+    return await build({ root, config: listCfg, file }, { final: args.includes('--final'), draft: args.includes('--draft'), all: args.includes('--all'), resolve: args.includes('--resolve'), full: args.includes('--full'), forReview: args.includes('--for-review'), verify: !args.includes('--no-verify'), qa: args.includes('--qa') })
   } finally {
     lock.release()
   }

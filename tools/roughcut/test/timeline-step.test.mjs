@@ -209,3 +209,11 @@ test('a warn-only step that fails warns and the build goes on', async () => {
   assert.equal(r.ok, true)
   assert.ok(lines.some(l => /warning, the draft goes on: 28 problems/.test(l)))
 })
+
+test('a draft build skips the QA gate unless --qa; the final always runs it', async () => {
+  const { buildSteps } = await import('../build.mjs')
+  const names = o => buildSteps('/v/cut.json', { config, root: '/v', ...o }).map(s => s.name)
+  assert.ok(!names({ draft: true }).includes('qa'))
+  assert.ok(names({ draft: true, qa: true }).includes('qa'))
+  assert.ok(names({ final: true }).includes('qa'))
+})
