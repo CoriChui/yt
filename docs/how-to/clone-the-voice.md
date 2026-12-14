@@ -59,6 +59,21 @@ one-line edit costs one line. A line you did not name keeps its old text in the 
 It writes `<output>/audio/voice-clone.wav`: the lines in script order, the model's own silence trimmed, `voice.assemble.gapSec`
 between lines. `voice-clone.json` next to it says which beat, line and cached file each stretch is.
 
+### Read through the ElevenLabs MCP (half the credits)
+
+The CLI can't use the lead session's MCP connection, so it is two steps (`tools/voice/lib/clone-mcp.mjs`):
+
+1. `yt voice clone read --mcp-jobs [--beats ...]` writes `<output>/audio/clone-mcp-jobs.json`: per line the text, key and
+   `save_as` path, plus the voice, model and settings. Nothing is sent and no key is read.
+2. The lead session makes each line with the MCP speech tool (`creative_generate_speech`, `generations_count` 1, the voice
+   and model from the file, then the settings) and saves the audio as `<save_as>.<ext>` in `<output>/audio/mcp-inbox/`.
+3. `yt voice clone read --mcp-import` (or `apply --mcp-import`) turns those files into the normal cache files and goes on
+   as usual. A line missing from the inbox stops the run, naming it; `--allow-api` makes just those with the API at full price.
+
+The MCP tool takes stability and similarity only. It sends no neighbouring-line context and no pronunciation dictionary,
+so a line the dictionary changes is listed `apiOnly` in the jobs file, and a non-zero `style` is named as ignored. Compare a
+few lines against an API read before switching.
+
 ### A flat delivery
 
 Owner, 2026-12-13: "you do the over emotional intonation. the jokes usually pronounced with flat voice".

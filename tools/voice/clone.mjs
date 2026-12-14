@@ -37,6 +37,7 @@ import { isRecording } from '../../hooks/lib/context.mjs'
 import { expandHome, loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
 import { boothLines } from './lib/booth-lines.mjs'
 import { defaultList, listConfig } from '../core/lib/short.mjs'
+import { writeJobs } from './lib/clone-mcp.mjs'
 import { decodeFile, parseBeats, runRead, runRevoice, sidecarFor } from './lib/clone.mjs'
 import { syncDictionary } from './lib/clone-pronunciation.mjs'
 import { cloneConfig, vendorClient } from './lib/clone-vendor.mjs'
@@ -51,7 +52,7 @@ import { rawPlacer } from '../roughcut/lib/lint.mjs'
 import { writeWav } from './lib/assemble.mjs'
 import { measureFilter, parseLoudnorm } from '../audio/lib/loudness.mjs'
 
-export const USAGE = 'usage: yt voice clone read [cut.json] [--beats 3,7-9] [--dry-run] | yt voice clone revoice [file] [--dry-run] | yt voice clone mark [cut.json] [--write] | yt voice clone apply [cut.json] [--beats 3,7-9] [--replace] [--full] [--neighbours] [--allow-off-style --why "<owner words>"] [--dry-run] | yt voice clone takes [cut.json] --beat 13 [-n 3 | --use 2] [--dry-run] | yt voice clone tagtest [cut.json] --beats 1,46,166 --tags deadpan,flatly [--dry-run] | yt voice clone pronunciation [--dry-run]'
+export const USAGE = 'usage: yt voice clone read [cut.json] [--beats 3,7-9] [--dry-run] [--mcp-jobs | --mcp-import [--allow-api]] | yt voice clone revoice [file] [--dry-run] | yt voice clone mark [cut.json] [--write] | yt voice clone apply [cut.json] [--beats 3,7-9] [--replace] [--full] [--neighbours] [--allow-off-style --why "<owner words>"] [--dry-run] [--mcp-import [--allow-api]] | yt voice clone takes [cut.json] --beat 13 [-n 3 | --use 2] [--dry-run] | yt voice clone tagtest [cut.json] --beats 1,46,166 --tags deadpan,flatly [--dry-run] | yt voice clone pronunciation [--dry-run]'
 const RECORDING = 'OBS is recording; run it after yt rec stop'
 
 const fail = (msg) => {
@@ -144,7 +145,9 @@ function readSetup(opt, named) {
   if (!lines.length) fail(`no voice lines in ${cutFile}`)
   const outDir = path.join(lc.paths.output, 'audio')
   const client = vendorClient({ keychain: cfg.keychain })
-  const args = { lines, cfg, voiceId: cfg.voiceId, pron: pronounce(root, lc), only, neighbours: !!opt['--neighbours'], outDir, dryRun, client, gapSec: lc.voice?.assemble?.gapSec ?? 0.6, log: (m) => console.log(m) }
+  if (opt['--mcp-jobs'] && opt['--mcp-import']) fail('--mcp-jobs and --mcp-import are two steps; run one at a time')
+  const mcp = opt['--mcp-jobs'] ? { mode: 'jobs' } : opt['--mcp-import'] ? { mode: 'import', allowApi: !!opt['--allow-api'] } : null
+  const args = { lines, cfg, voiceId: cfg.voiceId, pron: pronounce(root, lc), only, neighbours: !!opt['--neighbours'], outDir, dryRun, client, mcp, gapSec: lc.voice?.assemble?.gapSec ?? 0.6, log: (m) => console.log(m) }
   return { root, config, cutFile, lc, cfg, lines, only, outDir, dryRun, args }
 }
 
@@ -155,6 +158,13 @@ async function doRead(args) {
     r = await runRead(args)
   } catch (e) {
     fail(e.message)
+  }
+  if (r.jobs) {
+    const file = writeJobs(args.outDir, r.jobs)
+    console.log(`wrote ${file}: ${plural(r.jobs.jobs.length, 'line')} for the MCP speech tool, ${r.cached} cached${r.jobs.apiOnly.length ? `, ${r.jobs.apiOnly.length} API only (${r.jobs.apiOnly.map((a) => a.n).join(', ')})` : ''}`)
+    if (r.jobs.unsupported.length) console.log(`note: the MCP tool ignores voice setting(s) ${r.jobs.unsupported.join(', ')} and the neighbouring-line context`)
+    console.log(`next: make each line with the MCP speech tool and save it as ${r.jobs.inbox}/<key>.<ext>, then yt voice clone read --mcp-import`)
+    return false
   }
   if (args.dryRun) {
     console.log(`dry run: ${plural(r.toMake, 'line')} to make (${plural(r.chars, 'character')}), ${r.cached} cached; nothing was sent`)
@@ -170,7 +180,7 @@ async function doRead(args) {
 }
 
 async function read(argv) {
-  const { opt, pos } = parseArgs(argv, ['--beats'], ['--dry-run', '--neighbours'])
+  const { opt, pos } = parseArgs(argv, ['--beats'], ['--dry-run', '--neighbours', '--mcp-jobs', '--mcp-import', '--allow-api'])
   const { root, lc, outDir, args } = readSetup(opt, pos[0])
   if (!(await doRead(args))) return
   if (lc.short) console.log(shortNext(root, lc, outDir))
@@ -225,7 +235,7 @@ function styleRefusal({ root, config, cutFile, opt, only, lc }) {
 }
 
 async function apply(argv) {
-  const { opt, pos } = parseArgs(argv, ['--beats', '--why'], ['--dry-run', '--replace', '--full', '--neighbours', '--allow-off-style'])
+  const { opt, pos } = parseArgs(argv, ['--beats', '--why'], ['--dry-run', '--replace', '--full', '--neighbours', '--allow-off-style', '--mcp-import', '--allow-api'])
   const { root, config, cutFile, lc, cfg, lines, only, outDir, dryRun, args } = readSetup(opt, pos[0])
   if (isFree(config)) fail('this video is in free-take mode (voice.mode "free"): its voice is the owner\'s take, not a reading of the cut')
   if (!lc.short) styleRefusal({ root, config, cutFile, opt, only, lc })
