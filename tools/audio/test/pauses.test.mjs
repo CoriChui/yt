@@ -80,3 +80,14 @@ test('voiceSpacing: one long clip over two others names both', () => {
   const r = voiceSpacing([piece(1, 0, 0.2, 9, 9.2), piece(2, 3, 3.2, 4, 4.2), piece(3, 6, 6.2, 7, 7.2)], { minGapSec: 0.1 })
   assert.deepEqual(r.map((x) => [x.beat, x.next]), [[1, 2], [1, 3]])
 })
+
+test('a line never stretches into speech that belongs to no beat (a removed beat between two lines)', () => {
+  // beat 24 ends at 52.6, beat 27 starts at 71.9; 52.6 to 71.9 is the voice of removed beats, with a long pause in it
+  const spans = [{ beat: 24, from: 42.6, to: 52.6 }, { beat: 27, from: 71.94, to: 77.95 }]
+  const [a, b] = snapToPauses(spans, [{ start: 60, end: 61.5 }, { start: 52.7, end: 52.95 }, { start: 71.6, end: 71.9 }])
+  assert.equal(a.to, 52.7)
+  assert.equal(b.from, 71.9)
+  // no pause near either edge: the word times stay
+  const same = snapToPauses(spans, [{ start: 60, end: 61.5 }])
+  assert.deepEqual(same, spans)
+})
