@@ -76,6 +76,8 @@ import { checkOverlay, sampleOverlay } from './lib/qa-overlay.mjs';
 import { checkHeadingOverlap } from './lib/qa-heading.mjs';
 import { checkReplay, checkRepeatedPictures } from './lib/qa-replay.mjs';
 import { checkSameMoment } from './lib/qa-same-moment.mjs';
+import { checkRecordingJoins } from './lib/qa-jerk.mjs';
+import { checkKickFootage } from './lib/qa-kick-footage.mjs';
 import { checkSpeedNotes } from './lib/qa-speed.mjs';
 import { checkFlash, colourMeans } from './lib/qa-flash.mjs';
 import { checkLoop, checkSlowHold, checkRepeatedFrames } from './lib/qa-loop.mjs';
@@ -260,7 +262,7 @@ export function bandOnScreen(samples, t, { th, frame } = {}) {
 }
 
 /** Rules whose flags belong to the cut as a whole; a --changed run works them out again instead of carrying them over. */
-const GLOBAL_RULES = new Set(['artifact-silent', 'design-voice-end', 'design-overflow', 'raw-id-on-screen', 'highlight-off-object', 'camera-reversal', 'camera-no-cause', 'camera-budget', 'loss-mark-pile', 'loss-mark-on-building', 'video-rule', 'stale-preview', 'voice-cut', 'voice-overlap', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'unexplained-code', 'one-stagger', 'illustration-label', 'replayed-footage', 'same-moment-zoom', 'chapter-ahead', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'draft-speech-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
+const GLOBAL_RULES = new Set(['artifact-silent', 'design-voice-end', 'design-overflow', 'raw-id-on-screen', 'highlight-off-object', 'camera-reversal', 'camera-no-cause', 'camera-budget', 'loss-mark-pile', 'loss-mark-on-building', 'video-rule', 'stale-preview', 'voice-cut', 'voice-overlap', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'unexplained-code', 'one-stagger', 'illustration-label', 'replayed-footage', 'same-moment-zoom', 'recording-rewind', 'recording-skip', 'recording-flash', 'recording-cut-edge', 'chapter-ahead', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'draft-speech-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
 
 /**
  * The key of what a beat shows: the render's key, or for raw footage the clip, its cut and the recording
@@ -646,6 +648,9 @@ function cutChecks(I, flag, byN) {
   // neighbours that show the same moment through nearly the same window (a zoom is not a new shot)
   const framed = beats.filter((b) => b.kind === 'clip').map((b) => ({ n: b.n, src: b.src, inSec: b.b?.inSec, durSec: b.b?.durSec, speed: b.speed, refrain: b.refrain, frame: b.b?.frame }));
   for (const f of checkSameMoment(framed, I.th.sameMoment)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+  // jerks inside one continuous recording: a rewind, a small skip, an A-B-A flash, a window right after a source cut (lib/qa-jerk.mjs)
+  const joinBeats = beats.map((b) => ({ n: b.n, kind: b.kind, src: b.src, inSec: b.b?.inSec, durSec: b.b?.durSec, speed: b.speed, refrain: b.refrain, flashOk: b.flashOk, start: b.start }));
+  for (const f of checkRecordingJoins(joinBeats, { media: cut.media, excerpts: cut.excerpts, sourceCuts: cut.sourceCuts }, I.th.jerk)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence, f.t);
   // a speed that tighten or retime set, past the limits: a note
   for (const f of checkSpeedNotes(beats, I.th.speedNote)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   // the picture shows a later chapter of its film than the voice names
@@ -1108,6 +1113,25 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
  * Both read the preview's quarter-second jpgs the pixel layer already wrote (the text through the content cache). A beat marked
  * as a peak (cut list "peak", or props.peak on its shot) may push in. Each flag is a warning.
  */
+/** Camera kicks and bounces in designed shots, read from each render at full detail (lib/qa-kick-footage.mjs). */
+async function kickChecks(I, flag) {
+  const items = [];
+  for (const b of I.beats) {
+    if (b.kind !== 'clip' || !I.sel(b) || !(b.len > 0)) continue;
+    const pick = I.picks.get(b.n);
+    if (b.type !== 'graphic' && !pick) continue;
+    if (!pick && (b.speed ?? 1) !== 1) continue;
+    const file = pick?.file ?? I.cut.media[b.src];
+    const slides = I.shotFor.get(b.n)?.props?.slides;
+    items.push({ beat: b.n, file, start: pick ? 0 : (b.b?.inSec ?? 0), len: b.len, at: b.start, slides: Array.isArray(slides) ? slides : [] });
+  }
+  try {
+    for (const f of await checkKickFootage(items, I.th.jerk, { cacheFile: path.join(I.dir, 'kick-footage-cache.json') })) flag(I.beats.find((b) => b.n === f.beat), f.rule, f.severity, f.evidence, f.t);
+  } catch (e) {
+    flag(I.beats[0], 'camera-kick', 'warn', `camera kicks could not be read: ${e.message}`, 0);
+  }
+}
+
 async function designedChecks(I, flag, pixels) {
   const files = pixels.frameFiles ?? [];
   const beats = I.beats.filter((b) => b.kind === 'clip' && b.type === 'graphic' && I.sel(b) && b.len > 0);
@@ -1287,6 +1311,7 @@ export async function check(I) {
   }
   try {
     await designedChecks(I, flag, pixels);
+    await kickChecks(I, flag);
     if (fs.existsSync(I.previewFile) && !I.opts.layoutOnly) {
       // frame height of designed beats, and one backdrop for every beat (lib/qa-height.mjs, lib/qa-backdrop.mjs)
       const sel = (list) => list.filter((b) => I.sel(b) && b.len > 0).map((b) => ({ ...b, n: b.n, start: b.start, end: b.end }));

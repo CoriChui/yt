@@ -32,7 +32,7 @@ test('replayed-footage is a known rule name', () => assert.ok(RULES.includes('re
 test('the gate flags replayed footage as a warning and a waiver lets it through', { skip, timeout: 180000 }, async () => {
   const p = project({ beats: [
     { scene: 'S1', label: 'One', src: 'A', in: 0, dur: 3 },
-    { scene: 'S2', label: 'Two', src: 'A', in: 2, dur: 3 },
+    { scene: 'S2', label: 'Two', src: 'A', in: 2, dur: 3, qa: { allow: ['recording-rewind'], why: 'the replay is the point of this fixture; the rewind rule is tested in qa-jerk' } },
   ] });
   const r = await gate(p);
   const hit = only(r, 'replayed-footage');
@@ -41,7 +41,7 @@ test('the gate flags replayed footage as a warning and a waiver lets it through'
   // a --changed run of only the earlier beat still has it: the rule is worked out for the whole cut
   const again = await gate(p, { gate: false, changed: true });
   assert.equal(only(again, 'replayed-footage').length, 1);
-  p.raw.beats[1].qa = { allow: ['replayed-footage'], why: 'the same second is the callback' };
+  p.raw.beats[1].qa = { allow: ['replayed-footage', 'recording-rewind'], why: 'the same second is the callback' };
   p.write(p.raw);
   const w = await gate(p);
   assert.deepEqual(only(w, 'replayed-footage'), []);
