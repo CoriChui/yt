@@ -192,3 +192,20 @@ test('a lock held by a live process is never taken over for its age', () => {
   withRenderLock('mine', () => {}, { dir, env: {}, wait: () => { waited++; fs.rmSync(dir, { recursive: true }) }, alive: () => true, log: () => {}, orphanMs: 1000 })
   assert.equal(waited, 1, 'it waited for the live owner')
 })
+
+test('render slots: env, else the render-slots file next to the lock, else 1; a held slot 1 leaves slot 2 free', async () => {
+  const { renderSlots, acquireRenderLock } = await import('../lib/render-lock.mjs')
+  const root = tmp()
+  const lock = path.join(root, '.render-lock')
+  assert.equal(renderSlots({}, lock), 1)
+  fs.writeFileSync(path.join(root, 'render-slots'), '3\n')
+  assert.equal(renderSlots({}, lock), 3)
+  assert.equal(renderSlots({ YT_RENDER_SLOTS: '2' }, lock), 2)
+  const env = { YT_RENDER_LOCK: lock, YT_HEAVY_LOCK: path.join(root, '.heavy') }
+  owner(lock, { pid: process.pid + 999999, since: 'x', what: 'other' })
+  const alive = () => true
+  const release = acquireRenderLock('second', { env, alive, wait: () => { throw new Error('waited') }, heavy: { alive, wait: () => {} } })
+  assert.ok(fs.existsSync(`${lock}-2`))
+  release()
+  assert.ok(!fs.existsSync(`${lock}-2`))
+})

@@ -1,7 +1,7 @@
 // skills/overnight/scripts/night.py: the night's state on disk.
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -134,4 +134,57 @@ test('the night skill holds the look check to the slick bar and briefs the desig
   assert.match(order, /story of the whole piece/)
   assert.match(order, /slick-motion-bar\.md/)
   assert.match(order, /Never a list of shots/)
+})
+
+// night todo: which order steps are already built and current, from yt's own dry runs (a fake yt stands in here).
+function fakeYt(script) {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-todo-'))
+  mkdirSync(join(dir, 'video'))
+  writeFileSync(join(dir, 'video', 'motion.json'), JSON.stringify({ shots: [{ name: 'a' }] }))
+  const bin = join(dir, 'fake-yt')
+  writeFileSync(bin, `#!/bin/sh\n${script}\n`)
+  chmodSync(bin, 0o755)
+  return { dir, bin }
+}
+const todo = (f) => spawnSync('python3', ['-I', NIGHT, 'todo', f.dir], { encoding: 'utf8', env: { ...process.env, YT_BIN: f.bin } }).stdout
+
+test('night todo skips voice, music and effects that are built and current', () => {
+  const f = fakeYt(`case "$*" in
+"voice clone apply --dry-run") echo "dry run: 0 lines to make (0 characters), 115 cached";;
+"audio music follow") echo "Every music cue is on its beats.";;
+*) exit 0;; esac`)
+  const out = todo(f)
+  assert.match(out, /^SKIP voice /m)
+  assert.match(out, /^SKIP music /m)
+  assert.match(out, /^SKIP effects /m)
+  assert.match(out, /^UNKNOWN renders 1 motion shots/m)
+})
+
+test('night todo says DO when lines are still to make or a pick names a gone beat', () => {
+  const f = fakeYt(`case "$*" in
+"voice clone apply --dry-run") echo "dry run: 12 lines to make (900 characters), 100 cached";;
+"audio music follow") echo "Every music cue is on its beats.";;
+"audio music apply") echo "yt audio: a music cue names beat 239, which is gone from the cut"; exit 1;;
+"audio sfx apply") echo "yt audio: the cut was retimed; open the studio again"; exit 1;;
+esac`)
+  const out = todo(f)
+  assert.match(out, /^DO voice 12 lines/m)
+  assert.match(out, /^DO music .*beat 239/m)
+  assert.match(out, /^DO effects .*retimed/m)
+})
+
+test('night todo says UNKNOWN when a check cannot run, and SKIP renders with no motion shots', () => {
+  const f = fakeYt('echo "voice: no clone set"; exit 1')
+  writeFileSync(join(f.dir, 'video', 'motion.json'), '{"shots":[]}')
+  const out = todo(f)
+  assert.match(out, /^UNKNOWN voice /m)
+  assert.match(out, /^SKIP renders /m)
+})
+
+test('the night skill tells every step to skip what night todo says is done, and re-fits picks instead of re-proposing', () => {
+  const s = readFileSync(join(FOUNDATION_ROOT, 'skills', 'overnight', 'SKILL.md'), 'utf8')
+  assert.match(s, /Skip it when `night todo` says SKIP voice/)
+  assert.match(s, /Skip it when `night todo` says SKIP renders/)
+  assert.match(s, /Skip music when `night todo` says SKIP music/)
+  assert.match(s, /re-fit with `yt audio music follow --write`, never proposed again/)
 })
