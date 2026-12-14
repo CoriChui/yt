@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// yt job run [--heavy] [--capture <name>] --owner <tag> [--name <n>] [--log <file>] [--wait-capture <min>] [--no-load-check] -- <cmd...>
+// yt job run [--heavy] [--capture <name>] --owner <tag> [--name <n>] [--log <file>] [--wait-capture <min>] -- <cmd...>
 // yt job list [--json]
 // yt job stop <id|name> --owner <tag>
 // One guard for any long job, hand scripts included. `run` takes a heavy slot (--heavy: at most two heavy jobs on the
@@ -26,10 +26,10 @@ function parse(args, valued, bool) {
 }
 
 if (sub === 'run') {
-  const o = parse(rest, ['--owner', '--name', '--capture', '--log', '--wait-capture'], ['--heavy', '--no-load-check'])
+  const o = parse(rest, ['--owner', '--name', '--capture', '--log', '--wait-capture'], ['--heavy'])
   if (!o.owner) die('--owner <tag> is required (who starts it; stopping needs the same tag)')
   if (!o.cmd?.length) die('give the command after --, for example: yt job run --heavy --owner editor-c134 -- ./render.sh')
-  const code = await runJob({ name: o.name, owner: o.owner, cmd: o.cmd, capture: o.capture || null, heavy: !!o.heavy, waitCapture: Number(o['wait-capture'] || 0) * 60000, logFile: o.log, loadCheck: !o['no-load-check'] })
+  const code = await runJob({ name: o.name, owner: o.owner, cmd: o.cmd, capture: o.capture || null, heavy: !!o.heavy, waitCapture: Number(o['wait-capture'] || 0) * 60000, logFile: o.log })
   process.exit(code)
 } else if (sub === 'list') {
   const o = parse(rest, [], ['--json'])
