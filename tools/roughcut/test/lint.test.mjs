@@ -279,3 +279,14 @@ test('lint: a cue waiver needs a why, a role outside the house kinds warns, and 
   const extra = lint({ ...long, sfx: [{ at: 3, file: 'a.wav', moment: 'x', reason: 'old field' }] }, { config }).problems
   assert.ok(extra.some(p => /additional|reason/.test(p)), extra.join('\n'))
 })
+
+test('lint rejects fx.drift on a footage beat and allows it on a designed hold', () => {
+  const at = (extra) => ({ ...good, beats: [{ ...good.beats[0], fx: { drift: 0.06 }, ...extra }, ...good.beats.slice(1)] })
+  const bad = lint(at({}), { config }).problems.filter(p => /drift/.test(p))
+  assert.equal(bad.length, 1)
+  assert.match(bad[0], /^beat 1 "Hook" at 0:00\.0.*: fx\.drift is a push on footage/)
+  assert.match(bad[0], /use fx \{\}/)
+  assert.deepEqual(lint(at({ type: 'graphic' }), { config }).problems.filter(p => /drift/.test(p)), [])
+  assert.deepEqual(lint(at({ fx: { zoom: false } }), { config }).problems.filter(p => /drift/.test(p)), [])
+  assert.deepEqual(lint(at({ fx: { drift: 0 } }), { config }).problems.filter(p => /drift/.test(p)), [])
+})

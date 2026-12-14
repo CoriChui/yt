@@ -191,6 +191,17 @@ const defaultFileSec = file => {
 // root: the video folder (voice.file is relative to it). cloned: the lines in the owner's cloned voice; left out, they are
 // read from the sidecar of voice.file. A cloned beat with no synthetic mark is a problem with no waiver.
 // file: the list's own path; with root it tells a Short (shorts/<name>/cut.json), which gets the Short rules (short-lint.mjs).
+// No camera push on footage (channel rule, owner 2026-12-14, C295). fx.drift scales the picture over the beat and snaps back at the
+// cut. A designed shot (type "graphic") may drift on a hold; footage may not. An fx with no drift still gives the sidebar crop.
+function footageDriftProblems(raw, where) {
+  const out = []
+  ;(Array.isArray(raw?.beats) ? raw.beats : []).forEach((b, i) => {
+    if (typeof b?.src !== 'string' || b.type === 'graphic' || !(Number(b.fx?.drift) > 0)) return
+    out.push(`${where(i)}: fx.drift is a push on footage, and footage gets no camera push; use fx {} for the crop (a slow push is for stills and designed holds)`)
+  })
+  return out
+}
+
 export function lint(raw, { config, vault = null, motion = [], speech = null, musicFileSec = defaultFileSec, root = null, cloned = undefined, file = null }) {
   const fps = Number.isInteger(raw?.fps) && raw.fps > 0 ? raw.fps : config.timeline.fps
   const starts = rawStarts(Array.isArray(raw?.beats) ? raw.beats : [], fps).map(s => s.start)
@@ -217,6 +228,7 @@ export function lint(raw, { config, vault = null, motion = [], speech = null, mu
   const sound = soundCueChecks(raw, config, fps)
   problems.push(...sound.problems)
   problems.push(...ownSoundCueProblems(raw, rawPlacer(raw, config)))
+  problems.push(...footageDriftProblems(raw, rawPlacer(raw, config)))
   problems.push(...overlayFitProblems(read, musicFileSec, rawPlacer(raw, config)))
   const warnings = [...dur.warnings, ...musicOverlapWarnings(raw, read, speech, config), ...shortTrackWarnings(read, musicFileSec), ...musicFollowWarnings(raw, { config, file }), ...ownSoundWarnings(raw, rawPlacer(raw, config)), ...sound.warnings, ...sharedKeyWarnings(raw, rawPlacer(raw, config)), ...shotClashWarnings(raw, rawPlacer(raw, config))]
   const notes = []
