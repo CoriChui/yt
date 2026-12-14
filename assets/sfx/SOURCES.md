@@ -18,8 +18,8 @@ A cue is placed with an `sfx` list in the cut list. See [add-sound-cues](../../d
 - elevenlabs-ep2-foley-swish.mp3 | https://elevenlabs.io/terms-of-use | ElevenLabs paid plan: commercial use of generated sound effects (ElevenLabs Terms of Service) (generated on 2026-12-07 with eleven_text_to_sound_v3 on the owner's paid ElevenLabs plan) | 2026-12-11
 - kenney-impact-sounds-impactsoft-heavy-000.ogg | https://kenney.nl/assets/impact-sounds | CC0 1.0 | 2026-12-11
 - sonniss-epic-stock-media-board-game-sound-set-kit-for-tabletop-and-digital-games.wav | https://sonniss.com/gameaudiogdc | Sonniss #GameAudioGDC Bundle Licensing Agreement (royalty-free, commercial, no attribution, no AI training) | 2026-12-11
+- kenney-impact-sounds-impactsoft-heavy-003.ogg | https://kenney.nl/assets/impact-sounds | CC0 1.0 | 2026-12-13
 
 ## To fetch
 
 The Kenney packs this list once named (Interface Sounds, Impact Sounds, Digital Audio) are in the sound library now.
-- kenney-impact-sounds-impactsoft-heavy-003.ogg | https://kenney.nl/assets/impact-sounds | CC0 1.0 | 2026-12-13
