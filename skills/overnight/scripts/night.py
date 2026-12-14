@@ -7,11 +7,13 @@ night.py watch DIR NAME FILE [--max-min 20] / unwatch DIR NAME
 night.py skip DIR WHAT --why W                               something that can't be undone, left for the owner
 night.py tick DIR                                            what is stuck; exit 2 when nothing moves
 night.py status DIR / finish DIR
+night.py todo DIR                                            per order step: SKIP <step> <why> (already built and current),
+                                                             DO <step> <what is missing> or UNKNOWN <step> <why>
 night.py copy SRC DEST [--link FOLDER ...]                   the night's working copy of a video folder: plain files are copied,
                                                              only the folders named by --link (read only for the night) are linked
 night.py guard DEST                                          fails when the copy has a linked file or a link that was not asked for
 """
-import argparse, datetime, fcntl, json, os, shutil, sys, time
+import argparse, datetime, fcntl, json, os, re, shutil, subprocess, sys, time
 
 LINKS = ".night-links.json"
 
@@ -136,6 +138,70 @@ def tick(d, s):
     return out, code
 
 
+def yt(video, *args):
+    """One yt command run in the night's video folder: (exit code, output). Code None when it can't run or hangs."""
+    exe = os.environ.get("YT_BIN") or shutil.which("yt") or os.path.expanduser("~/Desktop/web/youtube/video-editing/bin/yt")
+    try:
+        r = subprocess.run([exe, *args], cwd=video, capture_output=True, text=True, timeout=180)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return None, str(e)
+    return r.returncode, (r.stdout + r.stderr).strip()
+
+
+def first(text):
+    lines = [x.strip() for x in text.splitlines() if x.strip()]
+    return lines[0] if lines else "no output"
+
+
+def todo(d):
+    """Which order steps already have current output. Uses yt's own dry runs, nothing is rebuilt here."""
+    video = os.path.join(d, "video")
+    if not os.path.isdir(video):
+        die(f"no video folder in {d}")
+    out = []
+    # voice: nothing left for the clone to read (a pick or a changed line shows up as a line to make)
+    code, text = yt(video, "voice", "clone", "apply", "--dry-run")
+    m = re.search(r"(\d+) lines? to make", text)
+    if code != 0 or not m:
+        out.append(f"UNKNOWN voice {first(text)}")
+    elif int(m.group(1)) == 0:
+        out.append("SKIP voice every line is read by the clone and current (dry run: 0 lines to make)")
+    else:
+        out.append(f"DO voice {m.group(1)} lines still to read or stale")
+    # music: picks exist, every cue is on its beats
+    code, text = yt(video, "audio", "music", "follow")
+    code2, text2 = yt(video, "audio", "music", "apply")
+    if code is None or code2 is None:
+        out.append(f"UNKNOWN music {first(text if code is None else text2)}")
+    elif code != 0 or "on its beats" not in text:
+        out.append(f"DO music {first(text)}")
+    elif code2 != 0:
+        out.append(f"DO music {first(text2)}")
+    else:
+        out.append("SKIP music picks exist and every cue is on its beats")
+    # effects: picks exist and still match the cut (apply refuses a retimed cut or a gone beat)
+    code, text = yt(video, "audio", "sfx", "apply")
+    if code is None:
+        out.append(f"UNKNOWN effects {first(text)}")
+    elif code != 0:
+        out.append(f"DO effects {first(text)}")
+    else:
+        out.append("SKIP effects picks exist and still match the cut")
+    # renders: a current draft per motion shot can't be told cheaply
+    try:
+        with open(os.path.join(video, "motion.json")) as f:
+            shots = len(json.load(f).get("shots", []))
+    except (OSError, ValueError):
+        shots = None
+    if shots == 0:
+        out.append("SKIP renders no motion shots")
+    elif shots is None:
+        out.append("UNKNOWN renders no readable motion.json")
+    else:
+        out.append(f"UNKNOWN renders {shots} motion shots, run yt motion check to see which drafts are stale")
+    return out
+
+
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = a.add_subparsers(dest="c", required=True)
@@ -153,7 +219,7 @@ def main():
     p = cmd("watch", "name", "file"); p.add_argument("--max-min", type=float, default=20)
     cmd("unwatch", "name")
     p = cmd("skip", "what"); p.add_argument("--why", required=True)
-    cmd("tick"); cmd("status"); cmd("finish"); cmd("guard")
+    cmd("tick"); cmd("todo"); cmd("status"); cmd("finish"); cmd("guard")
     p = cmd("copy", "dest"); p.add_argument("--link", action="append", default=[])
     x = a.parse_args()
     d = x.dir
@@ -166,6 +232,9 @@ def main():
         if bad:
             die("links in the copy that can write into the real folder: " + ", ".join(bad))
         print("OK: no linked files, no stray links")
+        return
+    if x.c == "todo":
+        print("\n".join(todo(d)))
         return
     if x.c == "init":
         os.makedirs(d, exist_ok=True)
