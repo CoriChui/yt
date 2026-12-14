@@ -28,13 +28,20 @@ export function diffLines(oldLines, newLines, tolSec = 0.002) {
   return { kept, changed, removed: oldLines.map((_, j) => j).filter((j) => !taken.has(j)) }
 }
 
-/** The gain, in dB, a levelled file has over the chained one it was made from (one linear gain, as loudness --fix puts). */
+/**
+ * The gain, in dB, a levelled file has over the chained one it was made from. One linear gain (as loudness --fix puts)
+ * when the two follow each other; when they don't (loudnorm falls back to a moving gain on a wide-range reading, as in
+ * the night folder's 10 minute reading, where the files correlate at -0.2), the energy ratio: the level the whole file sits at.
+ */
 export function gainBetween(chained, loud) {
   const n = Math.min(chained.length, loud.length)
   let num = 0
   let den = 0
-  for (let i = 0; i < n; i++) { num += chained[i] * loud[i]; den += chained[i] * chained[i] }
-  return den > 0 && num > 0 ? 20 * Math.log10(num / den) : null
+  let dl = 0
+  for (let i = 0; i < n; i++) { num += chained[i] * loud[i]; den += chained[i] * chained[i]; dl += loud[i] * loud[i] }
+  if (!(den > 0) || !(dl > 0)) return null
+  if (num > 0 && num / Math.sqrt(den * dl) > 0.9) return 20 * Math.log10(num / den)
+  return 10 * Math.log10(dl / den)
 }
 
 /** Why the short way can't be used, in one line, or null. */
