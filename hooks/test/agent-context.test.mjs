@@ -52,7 +52,7 @@ test('a main session: nothing under 150k, one nudge at 150k, one more per 50k, a
   assert.equal(step(40_000), '')
   assert.match(step(155_000), /155k/)
   const text = decideMain({ context: 151_000 }, {}, dir).text
-  assert.match(text, /Plan to hand off at the next stop/)
+  assert.match(text, /natural break/)
   assert.ok(text.includes(`${dir}/<topic>.md`))
   assert.match(text, /\/clear/)
 })
@@ -179,16 +179,16 @@ test('every agent file compacts at its cap: the editor at 250000, the rest at 20
   }
 })
 
-test('a main session at 250k is told plainly to start nothing new and hand off now; the nudge below it no longer says to go on', () => {
+test('a main session is only warned, at every mark: the size, a handoff and /clear at a natural break, never a stop', () => {
   const dir = '/h/.r/handoffs/my-video'
-  const low = decideMain({ context: 151_000 }, {}, dir).text
-  assert.doesNotMatch(low, /Do not stop the task/)
-  const hi = decideMain({ context: MAIN_URGENT_AT }, { warned: 2 }, dir).text
-  assert.match(hi, /Start no new agent and no new task/)
-  assert.ok(hi.includes(`${dir}/<topic>.md`))
-  assert.match(hi, /\/clear/)
-  // it repeats every step over the urgent mark
-  assert.match(decideMain({ context: MAIN_URGENT_AT + MAIN_STEP }, { warned: 3 }, dir).text, /Start no new agent/)
+  for (const [context, warned] of [[151_000, 0], [MAIN_URGENT_AT, 2], [MAIN_URGENT_AT + MAIN_STEP, 3], [360_000, 4]]) {
+    const t = decideMain({ context }, { warned }, dir).text
+    assert.match(t, /main session is at \d+k context/)
+    assert.ok(t.includes(`${dir}/<topic>.md`))
+    assert.match(t, /\/clear/)
+    assert.match(t, /natural break/)
+    assert.doesNotMatch(t, /no new agent|no new task|hand off now|Do not stop the task/i)
+  }
 })
 
 test('the stop line: one line for the owner at 250k and over, nothing under it, and nothing for an agent', (t) => {
@@ -203,4 +203,5 @@ test('the stop line: one line for the owner at 250k and over, nothing under it, 
   writeFileSync(file, msg('a', 300_000) + '\n')
   const out2 = spawnSync(process.execPath, [guard, 'stop'], { input: JSON.stringify({ ...s.input, agent_id: undefined, cwd: s.base }), encoding: 'utf8', env: { ...process.env, HOME: s.base } })
   assert.match(JSON.parse(out2.stdout).systemMessage, /300k.*\/clear/)
+  assert.doesNotMatch(JSON.parse(out2.stdout).systemMessage, /no new agent|no new task|hand off now/i)
 })
