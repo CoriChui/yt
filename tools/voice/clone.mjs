@@ -9,7 +9,7 @@
 // yt voice clone mark [cut.json] [--write]
 //   Lists every beat whose line is in the clone (the sidecar of voice.file) and has no `synthetic`; --write adds it.
 //   A Short's voice.file is its own shorts/<name>/voice.wav, so its sidecar is shorts/<name>/voice.json.
-// yt voice clone apply [cut.json] [--beats 3,7-9] [--replace] [--full] [--dry-run]
+// yt voice clone apply [cut.json] [--beats 3,7-9] [--replace] [--full] [--neighbours] [--dry-run]
 //   The whole way: read, voice.clone.chain, loudness, transcribe, script, script-check, retime, voice.file, mark. Lines
 //   that did not change keep their words' times. When the last apply left its chained and levelled file, only the lines that
 //   changed are chained, levelled (at the gain already on the file) and transcribed, and the rest is moved over as it was;
@@ -47,7 +47,7 @@ import { rawPlacer } from '../roughcut/lib/lint.mjs'
 import { writeWav } from './lib/assemble.mjs'
 import { measureFilter, parseLoudnorm } from '../audio/lib/loudness.mjs'
 
-export const USAGE = 'usage: yt voice clone read [cut.json] [--beats 3,7-9] [--dry-run] | yt voice clone revoice [file] [--dry-run] | yt voice clone mark [cut.json] [--write] | yt voice clone apply [cut.json] [--beats 3,7-9] [--replace] [--full] [--dry-run] | yt voice clone takes [cut.json] --beat 13 [-n 3 | --use 2] [--dry-run] | yt voice clone tagtest [cut.json] --beats 1,46,166 --tags deadpan,flatly [--dry-run] | yt voice clone pronunciation [--dry-run]'
+export const USAGE = 'usage: yt voice clone read [cut.json] [--beats 3,7-9] [--dry-run] | yt voice clone revoice [file] [--dry-run] | yt voice clone mark [cut.json] [--write] | yt voice clone apply [cut.json] [--beats 3,7-9] [--replace] [--full] [--neighbours] [--dry-run] | yt voice clone takes [cut.json] --beat 13 [-n 3 | --use 2] [--dry-run] | yt voice clone tagtest [cut.json] --beats 1,46,166 --tags deadpan,flatly [--dry-run] | yt voice clone pronunciation [--dry-run]'
 const RECORDING = 'OBS is recording; run it after yt rec stop'
 
 const fail = (msg) => {
@@ -140,7 +140,7 @@ function readSetup(opt, named) {
   if (!lines.length) fail(`no voice lines in ${cutFile}`)
   const outDir = path.join(lc.paths.output, 'audio')
   const client = vendorClient({ keychain: cfg.keychain })
-  const args = { lines, cfg, voiceId: cfg.voiceId, pron: pronounce(root, lc), only, outDir, dryRun, client, gapSec: lc.voice?.assemble?.gapSec ?? 0.6, log: (m) => console.log(m) }
+  const args = { lines, cfg, voiceId: cfg.voiceId, pron: pronounce(root, lc), only, neighbours: !!opt['--neighbours'], outDir, dryRun, client, gapSec: lc.voice?.assemble?.gapSec ?? 0.6, log: (m) => console.log(m) }
   return { root, config, cutFile, lc, cfg, lines, only, outDir, dryRun, args }
 }
 
@@ -166,7 +166,7 @@ async function doRead(args) {
 }
 
 async function read(argv) {
-  const { opt, pos } = parseArgs(argv, ['--beats'], ['--dry-run'])
+  const { opt, pos } = parseArgs(argv, ['--beats'], ['--dry-run', '--neighbours'])
   const { root, lc, outDir, args } = readSetup(opt, pos[0])
   if (!(await doRead(args))) return
   if (lc.short) console.log(shortNext(root, lc, outDir))
@@ -204,7 +204,7 @@ function measureLufs(file, audio) {
 const settingsKeyOf = (cfg, lc, chain) => createHash('sha1').update(JSON.stringify([cfg.voiceId, cfg.read?.model, cfg.read?.settings, cfg.format, chain ?? null, lc.audio?.targetLufs ?? null, lc.audio?.peakDbtp ?? null, lc.voice?.assemble?.gapSec ?? null])).digest('hex').slice(0, 16)
 
 async function apply(argv) {
-  const { opt, pos } = parseArgs(argv, ['--beats'], ['--dry-run', '--replace', '--full'])
+  const { opt, pos } = parseArgs(argv, ['--beats'], ['--dry-run', '--replace', '--full', '--neighbours'])
   const { root, config, cutFile, lc, cfg, lines, only, outDir, dryRun, args } = readSetup(opt, pos[0])
   if (isFree(config)) fail('this video is in free-take mode (voice.mode "free"): its voice is the owner\'s take, not a reading of the cut')
   const short = lc.short ?? null

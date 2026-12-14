@@ -261,13 +261,37 @@ export async function runRevoice({ samples, pieces, booth, cfg, voiceId, outDir,
 
 const lineName = (l) => `line ${l.n} (beat ${l.beat}${l.label ? ` "${l.label}"` : ''})`
 
+/** A stable id for a line: its label and its own words, never its number or its neighbours. */
+export const lineId = (line) => sha16(JSON.stringify([String(line.label ?? '').trim(), String(line.text ?? line.line ?? '').replace(/\s+/g, ' ').trim()]))
+
 /**
- * The saved reading to splice into, or null. With --beats, a reading that already exists is edited, not made again: every line
- * keeps the take it has, and only the asked-for lines that changed (or have no take) are made. Needs the sidecar of a read in
- * this voice, and a take on disk for every line that is not asked for. Returns { byBeat: Map(beat -> sidecar line) }.
+ * The saved reading's lines matched to the current ones by what the line is, not by its number (beats can be removed or
+ * renumbered since the save): the same label and words first, then the same words, then the same label (a line whose words
+ * were edited). Old sidecars carry no id, so the match is by text and label. Returns Map(line.n -> sidecar line).
  */
-function spliceBase({ lines, voiceId, only, outDir, decode }) {
-  if (!only) return null
+export function matchSaved(lines, saved) {
+  const left = saved.map((e) => ({ e, id: e.id ?? lineId(e), text: String(e.line ?? '').replace(/\s+/g, ' ').trim(), label: String(e.label ?? '').trim(), used: false }))
+  const out = new Map()
+  const pass = (ok) => {
+    for (const l of lines) {
+      if (out.has(l.n)) continue
+      const t = String(l.text).replace(/\s+/g, ' ').trim()
+      const hit = left.find((x) => !x.used && ok(x, l, t))
+      if (hit) { hit.used = true; out.set(l.n, hit.e) }
+    }
+  }
+  pass((x, l) => x.id === lineId(l))
+  pass((x, l, t) => x.text === t)
+  pass((x, l) => x.label && x.label === String(l.label ?? '').trim())
+  return out
+}
+
+/**
+ * The saved reading to splice into, or null (none saved, or another voice). Every line keeps the take the saved reading has
+ * unless it was asked for and changed, or has no saved take. Matched by line id, so removed or renumbered beats cost nothing.
+ * Returns { byN: Map(line.n -> sidecar line), old: samples of the saved file or null }.
+ */
+function spliceBase({ lines, voiceId, outDir, decode }) {
   let side
   try {
     side = JSON.parse(fs.readFileSync(path.join(outDir, 'voice-clone.json'), 'utf8'))
@@ -275,18 +299,13 @@ function spliceBase({ lines, voiceId, only, outDir, decode }) {
     return null
   }
   if (!side || side.mode !== 'read' || side.voiceId !== voiceId || !Array.isArray(side.lines)) return null
-  const byBeat = new Map(side.lines.map((l) => [l.beat, l]))
-  for (const l of lines) {
-    if (only.has(l.beat)) continue
-    const e = byBeat.get(l.beat)
-    if (!e || typeof e.file !== 'string' || !fs.existsSync(e.file)) return null
-  }
+  const byN = matchSaved(lines, side.lines)
   // the saved reading's own samples, so a kept line stays exactly as it is in the file (never re-cut from its take)
   let old = null
   try {
     old = decode(path.join(outDir, 'voice-clone.wav'))
   } catch { /* no reading file to cut from: kept lines are cut from their takes */ }
-  return { byBeat, old }
+  return { byN, old }
 }
 
 /**
@@ -294,20 +313,24 @@ function spliceBase({ lines, voiceId, only, outDir, decode }) {
  * recut: a Set of beats (inside only) whose line is cut from its cache file again although its text is the same (another
  * take was put there). Returns { toMake, cached, chars } on a dry run, else { made, cached, wrote (the reading, or null), missing (line ns) }.
  */
-export async function runRead({ lines, cfg, voiceId, pron = {}, only = null, recut = null, outDir, dryRun = false, client, decode = decodeFile, gapSec = 0.6, log = () => {} }) {
+export async function runRead({ lines, cfg, voiceId, pron = {}, only = null, recut = null, neighbours = false, outDir, dryRun = false, client, decode = decodeFile, gapSec = 0.6, log = () => {} }) {
   if (only) {
     const voiced = new Set(lines.map((l) => l.beat))
     const bad = [...only].filter((b) => !voiced.has(b))
     if (bad.length) throw new Error(`beat ${bad.join(', ')} has no voice line`)
   }
   let items = readItems({ lines, cfg, voiceId, pron })
-  // a one-line edit costs one line: the others keep the takes the saved reading has, whatever their neighbours now say
-  const splice = spliceBase({ lines, voiceId, only, outDir, decode })
+  // a one-line edit costs one line: every other line keeps the take the saved reading has, whatever its neighbours now say.
+  // neighbours: true makes a line again when a neighbour's words changed (its key hashes them), the old behaviour.
+  const splice = neighbours ? null : spliceBase({ lines, voiceId, outDir, decode })
   if (splice) {
     items = items.map((it) => {
-      const e = splice.byBeat.get(it.line.beat)
-      const same = e && fs.existsSync(e.file) && spokenText(e.line, pron) === spokenText(it.line.text, pron) && (e.rules ?? null) === it.rules && (e.delivery ?? null) === it.delivery
-      if (only.has(it.line.beat) && (!same || recut?.has(it.line.beat))) return it
+      const e = splice.byN.get(it.line.n)
+      if (!e || typeof e.file !== 'string' || !fs.existsSync(e.file)) return it
+      const same = spokenText(e.line, pron) === spokenText(it.line.text, pron) && (e.rules ?? null) === it.rules && (e.delivery ?? null) === it.delivery
+      // asked for and changed (or another take put there): made again; a line not asked for keeps what it has
+      if (only?.has(it.line.beat) && (!same || recut?.has(it.line.beat))) return it
+      if (!only && !same) return it
       return { ...it, file: e.file, kept: true, savedText: e.line }
     })
   }
@@ -346,14 +369,14 @@ export async function runRead({ lines, cfg, voiceId, pron = {}, only = null, rec
   let t = 0
   const gap = new Float32Array(Math.round(gapSec * RATE))
   items.forEach((it, k) => {
-    const e = it.kept ? splice?.byBeat.get(it.line.beat) : null
+    const e = it.kept ? splice?.byN.get(it.line.n) : null
     const [a, b] = Array.isArray(e?.samples) ? e.samples : [Math.round((e?.start ?? 0) * RATE), Math.round((e?.end ?? 0) * RATE)]
     const seg = e && splice.old && b > a ? splice.old.subarray(a, b) : null
     const x = seg ?? cleanReadLine(decode(it.file))
     const rules = it.kept ? e?.rules : it.rules
     const delivery = it.kept ? e?.delivery : it.delivery
     if (k) { parts.push(gap); t += gap.length }
-    side.push({ n: it.line.n, beat: it.line.beat, label: it.line.label, line: it.kept ? it.savedText : it.line.text, ...(rules ? { rules } : {}), ...(delivery ? { delivery } : {}), file: it.file, start: r3(t / RATE), end: r3((t + x.length) / RATE), samples: [t, t + x.length] })
+    side.push({ id: lineId(it.line), n: it.line.n, beat: it.line.beat, label: it.line.label, line: it.kept ? it.savedText : it.line.text, ...(rules ? { rules } : {}), ...(delivery ? { delivery } : {}), file: it.file, start: r3(t / RATE), end: r3((t + x.length) / RATE), samples: [t, t + x.length] })
     parts.push(x)
     t += x.length
   })
