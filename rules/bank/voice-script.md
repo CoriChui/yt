@@ -725,3 +725,16 @@ Generated from the JSON of the same name. Edit the JSON, then run `yt rules rend
 - Format character: no
 - Our data: untested, Owner direction and descriptive caption counts, not a tested retention effect. The lint uses wording cues; the judge must check the picture and facts. (channels/agent-devlog/voice.md, 2026-12-13)
 
+## VS58: Every line is clear at once to a first-time viewer; nothing is said before it is set up.
+
+- Rule: Every line is clear at once to a first-time viewer: no shorthand or project word the viewer can't see or hasn't been told, and nothing referred to before it is set up.
+- Why (inference): A line the viewer cannot follow costs the whole next stretch of attention.
+- Detail: Owner rule, 2026-12-15. A viewer who has to stop and decode a line is gone. Project words (a name only this video uses), shorthand, and a name or thing used before the picture or an earlier line has introduced it all fail. The lint flags the words listed in voice.projectWords and the build gate warns on them; the cold read marks other lines as unclear; the judge scores the rest. Related owner note, 2026-12-14, on a line that made no sense: "what kind of line is this ... i don't get it".
+- From: the owner (strict)
+- Status: active, grade B, ADOPT, stage Script, checkable judge
+- ownerWords: 2026-12-15 00:30: "add to yt to always verify the lines are clear for the users"
+- Format build: yes
+- Format commentary: yes
+- Format character: yes
+- Related: VS57
+
