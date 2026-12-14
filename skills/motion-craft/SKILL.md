@@ -65,6 +65,10 @@ Three preview rounds once cost about an hour and a half; measuring the reference
 
 Reference strips come from the owner's chosen previews or from the owner's own recordings, never from other people's videos. Do not commit frames of a third-party video.
 
+## Footage never kicks
+
+Owner, 2026-12-14: "jerks across the video, like the camera pushed in and bounced back for no reason". Footage never pushes, kicks or bounces on a reveal or a clip change. Only the revealed element moves; the footage window stays at scale 1 (no `.kick` 1.045, `.push` 1.07, `#cam` pull-out and push-back, `#fpush`, `#pull` or recoil helper on it). A camera move needs a story cause. Do not copy these tweens from an older piece. `tools/motion/test/focus-no-footage-kick.test.mjs` holds the kit's Focus scene to it.
+
 ## Prompt habits (for the agent that builds, and for the lead that briefs it)
 
 - Brief with the shot's idea sentence first, then a real reference and the kit pieces by name. The brief template is in `docs/how-to/make-a-motion-scene.md`.

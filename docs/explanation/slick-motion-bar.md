@@ -27,6 +27,8 @@ Kinetic type is part of it: hero lines slide in through masks word by word, neve
 
 ## What fails the bar
 
+Footage never pushes, kicks or bounces on a reveal or a clip change (owner, 2026-12-14, after jerks across a whole video: "like the camera pushed in and bounced back for no reason"). Only the revealed element moves: the card, the ring, the line. The footage window stays at scale 1, with no `.kick`, `.push`, `#cam` pull-out and push-back, or recoil on it. A camera move on footage needs a story cause (what the viewer must see closer) and one clean settle, never a bounce back.
+
 - Footage tiles or panels cut together with no animation between them.
 - A slideshow: one picture, then the next, with a label on each.
 - Type that appears and sits.
