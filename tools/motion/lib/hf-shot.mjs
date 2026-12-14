@@ -108,15 +108,53 @@ export function renderMismatch(got, want, still = false) {
 }
 
 /**
- * Lays the sound of `media` (from its start, at `rate`, pitch kept) under the picture of `video` and writes `out`, cut to
+ * The game sound a designed shot carries, as { media, from, rate } for muxSound, or null. Footage under a shot (Telestrator, a card
+ * piece) is a `video` prop; its own sound goes under the picture with no per-video script. A clip cut without sound names the
+ * source window it came from in `sound: { file: "file:~/source.mp4", from: <seconds in the source> }`, and `sound: false` or
+ * `mute: true` keeps the shot silent. `props` are the resolved props (the media resolver has turned every file: into an _assets/ name).
+ */
+export function gameSound(props) {
+  const s = props?.sound
+  if (s === false || props?.mute === true) return null
+  if (s && typeof s === 'object' && typeof s.file === 'string') return { media: s.file, from: Number(s.from) || 0, rate: 1 }
+  if (typeof props?.video === 'string' && props.video) return { media: props.video, from: 0, rate: Number(props.rate) > 0 ? Number(props.rate) : 1 }
+  return null
+}
+
+/** True when `file` has an audio stream. */
+export function hasSound(file, run = spawnSync) {
+  const probe = run('ffprobe', ['-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0', file], { encoding: 'utf8' })
+  return Boolean(String(probe.stdout ?? '').trim())
+}
+
+/**
+ * Lays the sound of `media` (from `from` seconds in, at `rate`, pitch kept) under the picture of `video` and writes `out`, cut to
  * `seconds`; the picture is copied, not encoded again. Returns false and writes nothing when the media has no sound.
  */
-export function muxSound({ video, media, rate = 1, seconds, out, run = spawnSync }) {
-  const probe = run('ffprobe', ['-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0', media], { encoding: 'utf8' })
-  if (!String(probe.stdout ?? '').trim()) return false
-  const r = run('ffmpeg', ['-v', 'error', '-y', '-i', video, '-i', media, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', ...(rate !== 1 ? ['-af', atempo(rate)] : []), '-c:a', 'aac', '-b:a', '192k', '-t', String(seconds), '-movflags', '+faststart', out], { encoding: 'utf8' })
+export function muxSound({ video, media, rate = 1, from = 0, seconds, out, run = spawnSync }) {
+  if (!hasSound(media, run)) return false
+  const r = run('ffmpeg', ['-v', 'error', '-y', '-i', video, ...(from > 0 ? ['-ss', String(from)] : []), '-i', media, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', ...(rate !== 1 ? ['-af', atempo(rate)] : []), '-c:a', 'aac', '-b:a', '192k', '-t', String(seconds), '-movflags', '+faststart', out], { encoding: 'utf8' })
   if (r.error || r.status !== 0) fail(`the clip's sound could not be laid under the picture: ${firstLines(r.stderr || r.error?.message)}`)
   return true
+}
+
+/**
+ * Gives an already rendered shot its game sound without drawing it again (a render kept from before sound was carried).
+ * Returns true when the file was changed. A file that has sound, or a shot with none to carry, is left alone.
+ */
+export function ensureGameSound({ file, props, publicDir, seconds, run = spawnSync }) {
+  const sound = gameSound(props)
+  if (!sound || hasSound(file, run)) return false
+  const src = path.join(publicDir, sound.media)
+  if (!fs.existsSync(src)) return false
+  const tmp = `${file}.sound${path.extname(file)}`
+  try {
+    if (!muxSound({ video: file, media: src, rate: sound.rate, from: sound.from, seconds, out: tmp, run })) return false
+    fs.renameSync(tmp, file)
+    return true
+  } finally {
+    fs.rmSync(tmp, { force: true })
+  }
 }
 
 // the engine is checked once a run; a missing Chrome is left to the render, which fetches it
@@ -222,13 +260,13 @@ async function renderHfJob({ t, still, profile, hfDir, publicDir, workers, run, 
         if (!Array.isArray(layout.samples)) throw new Error('no measured boxes')
       } catch (e) { layout = { error: firstLines(e.message) } }
     }
-    const sound = built.sound
+    const sound = built.sound ?? gameSound(t.props)
     if (sound && !still) {
       if (!media[sound.media]) fail(`scene ${t.comp} asked for the sound of ${sound.media}, which the shot does not carry`)
       const withSound = `${t.file}.sound${ext}`
       mine.push(withSound)
       live.add(withSound)
-      if (muxSound({ video: part, media: media[sound.media], rate: sound.rate ?? 1, seconds, out: withSound, run })) fs.renameSync(withSound, part)
+      if (muxSound({ video: part, media: media[sound.media], rate: sound.rate ?? 1, from: sound.from ?? 0, seconds, out: withSound, run })) fs.renameSync(withSound, part)
     }
     fs.renameSync(part, t.file)
     if (layout) {
