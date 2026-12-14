@@ -17,7 +17,7 @@ const timeline = timelineRecord({ timelineName: 'Cut 2026-11-15 10:00', fps: 30,
 
 test('judgeMix: an export at -14 LUFS and -1.5 dBTP is all ok', () => {
   const m = { i: -14, tp: -1.5, lra: 5, window: { start: 3, end: 6, s: -12 }, silences: [], samplePeak: -1.8 };
-  assert.deepEqual(judgeMix(m, a, a.mixcheck).map((c) => c.level), ['ok', 'ok', 'ok', 'ok', 'ok', 'ok']);
+  assert.deepEqual(judgeMix(m, a, a.mixcheck).map((c) => c.level), ['ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok']);
 });
 
 test('judgeLength: up to 2 frames or 50 ms off passes (whichever is larger), more fails naming both lengths', () => {
@@ -104,18 +104,28 @@ test('summary: PASS, PASS with warnings, FAIL, with the file and the timeline', 
   assert.equal(summary({ checks: [c('fail'), c('warn')], file: '/e/a.mov', timelineName: 'T' }), 'export check: FAIL (1 fail, 1 warning) for /e/a.mov, timeline "T"');
 });
 
-test('measureMix also returns the momentary loudness frames from the same scan', () => {
+test('measureMix gets loudness frames, silences and dropouts from two scans', () => {
   const lnLog = '{"input_i" : "-14.00", "input_tp" : "-1.50", "input_lra" : "3.00", "input_thresh" : "-24.00", "target_offset" : "0.00"}';
   const scanLog = [
     'Duration: 00:00:10.00, start: 0',
     '[Parsed_ebur128_0 @ 0x1] t: 0.1  TARGET:-23 LUFS    M: -20.0 S: -120.7     I: -20.0 LUFS       LRA:   0.0 LU  FTPK: -9.0 dBFS  TPK: -9.0 dBFS',
     '[Parsed_ebur128_0 @ 0x1] t: 0.2  TARGET:-23 LUFS    M: -inf S: -120.7     I: -20.0 LUFS       LRA:   0.0 LU  FTPK: -9.0 dBFS  TPK: -9.0 dBFS',
+    '[silencedetect@dropouts @ 0x2] silence_start: 0',
+    '[silencedetect@dropouts @ 0x2] silence_end: 2.15 | silence_duration: 2.15',
+    '[silencedetect@dropouts @ 0x2] silence_start: 3.2',
+    '[silencedetect@mix @ 0x3] silence_start: 5',
+    '[silencedetect@dropouts @ 0x2] silence_end: 3.3 | silence_duration: 0.1',
+    '[silencedetect@mix @ 0x3] silence_end: 9 | silence_duration: 4',
+    '[silencedetect@dropouts @ 0x2] silence_start: 11.9',
+    '[silencedetect@dropouts @ 0x2] silence_end: 14 | silence_duration: 2.1',
   ].join('\n');
   let n = 0;
   const spawn = () => ({ status: 0, stderr: n++ === 0 ? lnLog : scanLog });
   const m = measureMix('/x.mov', a, a.mixcheck, spawn);
   assert.equal(n, 2, 'two scans, no third');
   assert.deepEqual(m.frames, [{ t: 0.1, m: -20 }, { t: 0.2, m: null }]);
+  assert.deepEqual(m.silences, [{ start: 5, end: 9, duration: 4 }]);
+  assert.deepEqual(m.dropouts, [{ start: 1.2, end: 1.3, duration: 0.1 }]);
   assert.equal(m.duration, 10);
 });
 

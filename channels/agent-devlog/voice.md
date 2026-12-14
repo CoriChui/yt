@@ -37,6 +37,10 @@ Use everyday English. Let the picture give you the funny observation. Explain th
 
 In 13 outlier videos, about 46,000 caption words: about 2.4 on-screen lines and 1.9 reaction words per 100 words, at most 0.56 technical words, and about 1.2 phrasal verbs. Sentences average about 10 words; half have 8 or fewer. Our first draft had 0.7 on-screen lines, no reaction words and 0.93 technical words per 100. These are style hints from captions, not proof of what keeps viewers watching. `yt voice lint` counts wording cues; the judge checks the actual picture and gives a true, funny observation more credit than a dry explanation.
 
+A line that reacts to the picture in a few words lands. A long explanation reads flat, even with the same delivery (owner, 2026-12-14: "i like how you changed voice for enginners round, its funny and interesting to watch, but the dogs round still flat"). Keep dull rounds short and let the picture talk.
+
+A line must be clear at once. If a viewer has to stop and decode it, cut or rewrite it (owner, 2026-12-14, on the "Rocketeers for a ceiling" line: "what kind of line is this ... i don't get it").
+
 ## Report speech in your own words
 
 Owner, 2026-12-13: "add as a rule never do a direct speech".

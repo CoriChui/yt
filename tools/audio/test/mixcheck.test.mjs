@@ -43,7 +43,7 @@ test('parsers read the ffmpeg logs', () => {
 test('judgeMix: a good mix is all ok; each limit has its own level', () => {
   const mc = a.mixcheck
   const good = { i: -14.2, tp: -1.5, lra: 6, window: { start: 10, end: 13, s: -12 }, silences: [], samplePeak: -2 }
-  assert.deepEqual(judgeMix(good, a, mc).map((c) => c.level), ['ok', 'ok', 'ok', 'ok', 'ok', 'ok'])
+  assert.deepEqual(judgeMix(good, a, mc).map((c) => c.level), ['ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok'])
   const lvl = (m, name) => judgeMix({ ...good, ...m }, a, mc).find((c) => c.name === name).level
   assert.equal(lvl({ i: -8 }, 'integrated'), 'fail')
   assert.equal(lvl({ i: -15.5 }, 'integrated'), 'fail')
@@ -233,7 +233,7 @@ test('--json prints the same data as JSON', { skip }, () => {
   assert.equal(r.status, 1)
   const j = JSON.parse(r.stdout)
   assert.equal(j.pass, false)
-  assert.deepEqual(j.checks.map((c) => c.name), ['integrated', 'truePeak', 'range', 'loudest3s', 'silence', 'clipping'])
+  assert.deepEqual(j.checks.map((c) => c.name), ['integrated', 'truePeak', 'range', 'loudest3s', 'silence', 'dropouts', 'clipping'])
   const integrated = j.checks[0]
   assert.equal(integrated.level, 'fail')
   assert.equal(typeof integrated.value, 'number')
