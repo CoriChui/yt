@@ -347,3 +347,76 @@ test('a big number the trim leaves exact goes through the fix loop after the tri
   assert.equal(systems(g, 'You fix').length, 1, 'a fix that changes nothing ends the loop')
   assert.match(g.text('voice-draft.live.md'), /## Lint left \(2\)[^]*"sixty-one hundred"[^]*"fifty-eight hundred"/)
 })
+
+// yt voice live --restyle and --redo (owner, 2026-12-14: "update yt to always generate lines from the style programmatically enforce it")
+
+const styled = (id, text, extra = {}) => ({ id, text, template: 'live', bank: 'live', method: 'live', style: 'building-games', facts: ['a1'], ...extra })
+const restyleDraft = () => ({
+  version: 1,
+  bankRead: [],
+  beats: [
+    { label: 'a', picked: '1a', words: 'ok', versions: [{ id: '1a', text: 'Old live pick about the plant.', template: 'live', bank: 'live', facts: ['a1', 'b1'], span: ['a', 'b'] }, { id: '1b', text: 'Bank one.', template: 't', bank: 'b001', facts: ['a1'] }, { id: '1c', text: 'Bank two.', template: 't', bank: 'b001', facts: ['a1'] }] },
+    { label: 'b', versions: [] },
+    { label: 'c', picked: '3a', words: 'mine', edited: 'Owner words about the tanks.', versions: [{ id: '3a', text: 'Something else.', template: 't', bank: 'b001', facts: ['c1'] }, { id: '3b', text: 'Another.', template: 't', bank: 'b001', facts: ['c1'] }] },
+    { label: 'e', picked: '5a', words: 'ok', versions: [styled('5a', 'Rex won it in style.')] },
+  ],
+})
+
+test('--restyle rewrites only the off-style pick in the style: the pick stays, owner words pass through, a new stamped version keeps the span, the rest goes to the archive', () => {
+  const f = folder({ draft: restyleDraft() })
+  const before = f.read('voice-draft.json')
+  const r = f.run('live', '--restyle')
+  assert.equal(r.code, 0, r.err + r.out)
+  assert.match(r.out, /restyle: 1 beat: a/)
+  const kinds = f.calls().map((c) => f.system(c))
+  assert.equal(kinds.filter((s) => s.startsWith('You are the narrator')).length, 0, 'no live pass: the lines the video has are the seed')
+  const rewrite = f.calls().find((c) => f.system(c).startsWith('You turn'))
+  assert.match(rewrite.user, /Old live pick about the plant\./)
+  assert.doesNotMatch(rewrite.user, /Owner words about the tanks/, 'the owner words are never sent for a rewrite')
+  const d = f.read('voice-draft.json')
+  const a = d.beats.find((b) => b.label === 'a')
+  assert.equal(a.picked, '1a')
+  assert.equal(a.words, 'ok')
+  assert.deepEqual(a.versions[0], before.beats[0].versions[0], 'the picked version is untouched')
+  assert.equal(a.versions.length, 2)
+  const v = a.versions[1]
+  assert.deepEqual([v.method, v.style, v.restyle, v.span], ['live', 'building-games', true, ['a', 'b']])
+  assert.notEqual(v.id, '1a')
+  assert.deepEqual(d.beats.find((b) => b.label === 'c'), before.beats[2], 'the owner beat is untouched')
+  assert.deepEqual(d.beats.find((b) => b.label === 'e'), before.beats[3], 'a pick in style is untouched')
+  const arch = fs.readdirSync(f.root).filter((x) => /^voice-draft\.archive-redo-\d{4}-\d{2}-\d{2}\.json$/.test(x))
+  assert.equal(arch.length, 1)
+  const kept = JSON.parse(fs.readFileSync(path.join(f.root, arch[0]), 'utf8'))
+  assert.deepEqual(kept.beats.map((b) => [b.label, b.versions]), [['a', before.beats[0].versions.slice(1)]], 'the off-style unpicked versions are kept unchanged')
+  assert.match(kept.note, /--restyle/)
+})
+
+test('--redo --beats writes a fresh live line next to the pick, stamped with the style and no restyle mark', () => {
+  const f = folder({ draft: restyleDraft() })
+  const r = f.run('live', '--redo', '--beats', 'a')
+  assert.equal(r.code, 0, r.err + r.out)
+  assert.match(r.out, /redo: 1 beat: a/)
+  assert.equal(f.calls().filter((c) => f.system(c).startsWith('You are the narrator')).length, 1, 'one moment written anew')
+  const a = f.read('voice-draft.json').beats.find((b) => b.label === 'a')
+  assert.equal(a.picked, '1a')
+  const v = a.versions.at(-1)
+  assert.deepEqual([v.method, v.style, v.restyle], ['live', 'building-games', undefined])
+})
+
+test('--restyle --plan names the beats and the archive and calls nothing; --beats needs a mode; nothing to redo when all is in style', () => {
+  const f = folder({ draft: restyleDraft() })
+  const plan = f.run('live', '--restyle', '--plan')
+  assert.equal(plan.code, 0, plan.err)
+  assert.match(plan.out, /restyle: 1 beat: a/)
+  assert.match(plan.out, /archive: "a" 1b, 1c move to voice-draft\.archive-redo-/)
+  assert.equal(f.calls().length, 0)
+  assert.notEqual(f.run('live', '--beats', 'a').code, 0)
+  assert.notEqual(f.run('live', '--redo', '--restyle').code, 0)
+  const clean = restyleDraft()
+  clean.beats = [clean.beats[2], clean.beats[3]]
+  const g = folder({ draft: clean })
+  const none = g.run('live', '--restyle')
+  assert.equal(none.code, 0, none.err)
+  assert.match(none.out, /nothing to redo/)
+  assert.equal(g.calls().length, 0)
+})

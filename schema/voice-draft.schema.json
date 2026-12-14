@@ -58,7 +58,10 @@
         "bank": { "type": "string", "minLength": 1 },
         "facts": { "type": "array", "items": { "type": "string", "minLength": 1 } },
         "span": { "description": "A live line that covers several beats: the labels of the voiced beats it runs over, in cut order, the first one the beat that holds the version. Without it the line is for its own beat only. The facts of every beat in the span can be said; lint times the line against the span's total length.", "type": "array", "minItems": 1, "maxItems": 9, "items": { "type": "string", "minLength": 1 } },
-        "note": { "description": "One short warning for the owner about this version, such as a thing it names that the shot does not show.", "type": "string", "minLength": 1 }
+        "note": { "description": "One short warning for the owner about this version, such as a thing it names that the shot does not show.", "type": "string", "minLength": 1 },
+        "method": { "description": "How the version was made: live (yt voice live), bank (the bank method) or owner (the owner's own words). yt voice live stamps it; a version without it reads as live when its template is live.", "enum": ["live", "bank", "owner"] },
+        "restyle": { "description": "yt voice live --restyle made it: the line the video had, rewritten in the style by the live method's rewrite and checks, with no new live pass.", "type": "boolean" },
+        "style": { "description": "The voice style the version was written in (video.json voice.style). yt voice live stamps it; lint holds it to the video's style.", "type": "string", "minLength": 1 }
       }
     }
   }
