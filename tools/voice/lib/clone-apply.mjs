@@ -7,6 +7,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { splitCaptions, toSrt } from '../../audio/lib/captions.mjs'
+import { writeSource } from '../../audio/lib/source.mjs'
+import { gainBetween, LOUDNESS_NOTE_LU, splice, stretchWords, whyFull } from './clone-incremental.mjs'
 
 const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim()
 const r3 = (x) => +x.toFixed(3)
@@ -110,7 +112,7 @@ export function beforeApply(files, { recordingSec = null } = {}) {
   const words = readJson(files.words)
   if (!Array.isArray(words) || !words.length) return null
   const snap = readJson(files.lines)
-  if (Array.isArray(snap?.lines)) return { lines: snap.lines, words }
+  if (Array.isArray(snap?.lines)) return { lines: snap.lines, words, sec: snap.sec, meta: { settingsKey: snap.settingsKey, gainDb: snap.gainDb, lufs: snap.lufs } }
   // a words file made by hand before this command existed: its lines are the sidecar's, if it is the same length
   const side = readJson(files.sidecar)
   if (side?.mode !== 'read' || !Array.isArray(side.lines) || recordingSec === null || Math.abs(recordingSec - side.sec) > 0.05) return null
@@ -127,32 +129,80 @@ function place(from, to) {
  * Everything after the read. run(args, { allowFail }) runs one yt command in the video folder and returns { status };
  * it throws on a failure unless allowed. chainRun(from, to, filter) runs the chain. Returns { notes, voice }.
  */
-export async function applyAfterRead({ root, cutFile, files, chain, short, before, lines, voiceValue, run, chainRun, seconds, log = () => {} }) {
+export async function applyAfterRead({ root, cutFile, files, chain, short, before, lines, voiceValue, run, chainRun, seconds, deps = null, full = false, log = () => {} }) {
   const notes = []
-  if (chain) {
-    chainRun(files.raw, files.chained, chain)
-    log(`chain: ${chain}`)
-  }
-  run(['audio', 'loudness', files.chained, '--fix'])
   const side = readJson(files.sidecar)
   const now = withTakes(side.lines)
   const list = path.relative(root, cutFile)
+  const settingsKey = deps?.settingsKey
+  const why = whyFull({ full, before, settingsKey, files, deps, seconds })
+  let state = { settingsKey, gainDb: null, lufs: before?.meta?.lufs ?? null }
+  let heard = null
+  if (!why) {
+    try {
+      if (state.lufs == null && deps.measureLufs) state.lufs = deps.measureLufs(files.loud)
+      const r = splice({ files, now, before, chain, gainDb: before.meta.gainDb, deps, chainRun, stretchDir: path.join(path.dirname(files.loud), '.incremental'), sec: side.sec })
+      state.gainDb = r.gainDb
+      heard = r
+      log(`incremental: ${r.changed.length} of ${now.length} lines changed (${r.kept} moved over as they were), only those are chained, levelled and heard again`)
+    } catch (e) {
+      heard = null
+      log(`full rebuild: the short way failed (${e.message})`)
+    }
+  } else log(`full rebuild: ${why}`)
+  if (!heard) {
+    if (chain) {
+      chainRun(files.raw, files.chained, chain)
+      log(`chain: ${chain}`)
+    }
+    run(['audio', 'loudness', files.chained, '--fix'])
+    if (deps?.decode && settingsKey) {
+      try {
+        state.gainDb = chain ? gainBetween(deps.decode(files.chained), deps.decode(files.loud)) : null
+        state.lufs = null
+      } catch { state.gainDb = null }
+    }
+  }
   // what the voice check and the captions hear is the file the cut plays; a Short's is its own voice.wav
   if (short) {
     place(files.loud, files.voice)
     place(files.sidecar, files.voiceSidecar)
   }
-  run(['audio', 'transcribe', files.voice])
   const inVoice = Math.abs(seconds(files.voice) - side.sec) <= 0.05
-  if (!inVoice) notes.push('the finished reading is not as long as the read, so every line has the new transcript\'s words')
-  if (before && inVoice) {
-    const m = mergeWords({ oldLines: before.lines, newLines: now, oldWords: before.words, newWords: readJson(files.words) })
+  if (heard) {
+    const stretchDir = path.join(path.dirname(files.loud), '.incremental')
+    const readWords = (s) => {
+      run(['audio', 'transcribe', s.file, '--out', stretchDir], { allowFail: true })
+      return readJson(path.join(stretchDir, `${path.basename(s.file, '.wav')}.words.json`))
+    }
+    const newWords = stretchWords(heard.stretches, readWords)
+    if (heard.stretches.length && !newWords.length) notes.push('no words were heard in the lines that changed: listen to them')
+    const m = mergeWords({ oldLines: before.lines, newLines: now, oldWords: before.words, newWords })
     fs.writeFileSync(files.words, `${JSON.stringify(m.words, null, 1)}\n`)
     fs.writeFileSync(files.srt, toSrt(splitCaptions(m.words)))
     fs.writeFileSync(files.txt, `${m.words.map((w) => w.word).join(' ')}\n`)
+    writeSource(files.words, files.voice)
+    fs.rmSync(stretchDir, { recursive: true, force: true })
     log(`words: ${m.kept} of ${side.lines.length} lines kept theirs, ${side.lines.length - m.kept} heard again`)
+    // the one whole-file check: a gain taken from the last apply should leave the loudness where it was
+    if (deps.measureLufs) {
+      state.lufsBefore = state.lufs
+      state.lufs = deps.measureLufs(files.voice)
+      const moved = state.lufs - state.lufsBefore
+      if (Number.isFinite(moved) && Math.abs(moved) > LOUDNESS_NOTE_LU) notes.push(`loudness moved by ${Math.abs(moved).toFixed(1)} LU (${state.lufsBefore.toFixed(1)} to ${state.lufs.toFixed(1)}) after the incremental apply: run yt voice clone apply --full to level the whole reading again`)
+    }
+  } else {
+    run(['audio', 'transcribe', files.voice])
+    if (!inVoice) notes.push('the finished reading is not as long as the read, so every line has the new transcript\'s words')
+    if (before && inVoice) {
+      const m = mergeWords({ oldLines: before.lines, newLines: now, oldWords: before.words, newWords: readJson(files.words) })
+      fs.writeFileSync(files.words, `${JSON.stringify(m.words, null, 1)}\n`)
+      fs.writeFileSync(files.srt, toSrt(splitCaptions(m.words)))
+      fs.writeFileSync(files.txt, `${m.words.map((w) => w.word).join(' ')}\n`)
+      log(`words: ${m.kept} of ${side.lines.length} lines kept theirs, ${side.lines.length - m.kept} heard again`)
+    }
   }
-  fs.writeFileSync(files.lines, `${JSON.stringify({ sec: side.sec, lines: now }, null, 1)}\n`)
+  fs.writeFileSync(files.lines, `${JSON.stringify({ sec: side.sec, ...(settingsKey ? { settingsKey, gainDb: state.gainDb, lufs: state.lufs } : {}), lines: now }, null, 1)}\n`)
   if (short) fs.writeFileSync(files.script, `${lines.map((l) => oneLine(l.text)).join('\n\n')}\n`)
   else run(['audio', 'script', list])
   if (run(['audio', 'script-check', files.words, ...(short ? [files.script] : [])], { allowFail: true }).status !== 0) {
