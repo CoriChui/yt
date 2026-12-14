@@ -67,6 +67,15 @@ It exits with 1 while any clip is `moved` or `missing`. Proof frames and `report
 
 `yt cut qa` reads the shot plans in `<output>/focus` and the preview from `yt cut preview --focus`, and writes `<output>/qa/<cut name>-qa.html` and `.json`: a card per flag with the beat, the timeline time, the rule, a still and the evidence. The same inputs give the same flags. It exits with 1 when any error is left. The rules are named in `skills/video-qa/SKILL.md`. Settings are in [tune-qa-rules.md](tune-qa-rules.md).
 
+A plain `yt cut qa` (with or without `--gate` or `--draft`) reads only the beats that changed since the last run and carries the stored flags and waivers of the others into the report, so the counts still cover the whole video. A beat counts as changed when its render, its cut list entry (picture, voice, speed, waiver) or one of its sound cues changed. A retime that only moves a later beat in time does not change it. The rules that compare beats (repeated picture, near-duplicate, replayed footage, continuity, loudness steps) are worked out again for the beats next to a changed one. The first line says what ran, for example `incremental: 3 beats scanned, 117 beats carried over`.
+
+- `--full` reads every beat, like the old run.
+- `--final` always reads every beat, so nothing ships on carried results.
+- `--beats 3,5` reads only those beats.
+- Everything is read again when the QA rules changed, when there is no earlier report, or when the last run was a draft and this one is not (or the other way round).
+- A beat inserted in the middle shifts the numbers of the beats after it, so those are read again too.
+- `yt build --all` runs the gate with `--full`.
+
 An error is something to fix. A warning is something to look at. A note is information. A rule that is new to the framework starts as a warning. `pane-flicker` is an error ([0006](../decisions/0006-pane-flicker-is-an-error.md)).
 
 - `--gate` prints only the errors, and it turns a `stale-preview` warning into an error, so a gate never passes on frames that are not the ones in the timeline. Warnings do not block it.

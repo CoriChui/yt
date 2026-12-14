@@ -267,13 +267,14 @@ test('--beats and --changed look at fewer beats and carry the rest over', { skip
 });
 
 test('yt cut qa --gate exits 1 when the gate closes and 0 when it is open', { skip, timeout: 180000 }, () => {
-  const run = (p, text) => spawnSync('node', [yt, 'cut', 'qa', '--gate'], { cwd: p.root, encoding: 'utf8', env: { ...process.env, YT_OCR_BIN: fake, FAKE_OCR_TEXT: text } });
+  const run = (p, text, more = []) => spawnSync('node', [yt, 'cut', 'qa', '--gate', ...more], { cwd: p.root, encoding: 'utf8', env: { ...process.env, YT_OCR_BIN: fake, FAKE_OCR_TEXT: text } });
   const p = project();
   const open = run(p, 'TIMER 10');
   assert.equal(open.status, 0, open.stdout + open.stderr);
   assert.match(open.stdout, /gate open/);
   fs.rmSync(path.join(p.out, 'qa', 'ocr-content-cache.json'));
-  const closed = run(p, 'path /Users/someone/x');
+  // the picture did not change, only what the stand-in OCR reads in it: a plain run would carry the open result over
+  const closed = run(p, 'path /Users/someone/x', ['--full']);
   assert.equal(closed.status, 1, closed.stdout + closed.stderr);
   assert.match(closed.stdout, /gate closed/);
   assert.match(closed.stdout, /beat 2 "Two" at 0:03\.\d/);
