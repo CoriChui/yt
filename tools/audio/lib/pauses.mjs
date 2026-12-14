@@ -39,6 +39,16 @@ export function snapToPauses(spans, pauses, { windowSec = 1.2, minPauseSec = 0.2
   for (let k = 0; k + 1 < heard.length; k++) {
     const a = heard[k];
     const b = heard[k + 1];
+    // two lines with speech between them (a beat taken out of the cut): each edge snaps only to a pause beside its own
+    // word, never to a pause in the speech that belongs to no beat
+    if (b.from - a.to > 2 * windowSec) {
+      const long = (p) => p.end - p.start >= minPauseSec;
+      const after = pauses.filter((p) => long(p) && p.start > a.from && p.start >= a.to - windowSec && p.start <= a.to + windowSec);
+      if (after.length) a.to = after.reduce((x, y) => (y.end - y.start > x.end - x.start ? y : x)).start;
+      const before = pauses.filter((p) => long(p) && p.end < b.to && p.end >= b.from - windowSec && p.end <= b.from + windowSec);
+      if (before.length) b.from = before.reduce((x, y) => (y.end - y.start > x.end - x.start ? y : x)).end;
+      continue;
+    }
     const lo = Math.min(a.to, b.from) - windowSec;
     const hi = Math.max(a.to, b.from) + windowSec;
     const near = pauses.filter((p) => p.end - p.start >= minPauseSec && p.start < hi && p.end > lo && p.start > a.from && p.end < b.to);
