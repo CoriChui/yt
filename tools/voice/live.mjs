@@ -97,7 +97,12 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
   if (again) {
     targets = only ? redoTargets(only, cutBeats, fail) : staleTargets({ draft, beats: cutBeats, rule, silent, owner: ownerLines(p.root, p.config) })
     if (!targets.size) return console.log(`nothing to redo: every line is live in the style "${s.id}" or is the owner's own`)
-    for (const l of targets) if (silent.has(l)) return fail(`"${l}" is silent on purpose: it gets no line`)
+    for (const l of [...targets]) {
+      if (!silent.has(l)) continue
+      console.log(`skipped: "${l}" is silent on purpose, it gets no line`)
+      targets.delete(l)
+    }
+    if (!targets.size) return console.log('nothing to redo: every named beat is silent on purpose')
     if (redo) {
       for (const l of targets) picked.delete(l)
       beats = redoBeats(cutBeats, targets, new Set(picked.keys()))
@@ -113,7 +118,9 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
   if (!moments.length) return fail('nothing to write: every beat has a line, plays its own sound, is silent on purpose or is covered by a line that runs on')
   const quiet = silentList(items)
   const { slots, clear, archive, problems: slotProblems } = planSlots(draft, moments, { replace, silent: again ? [] : quiet, redo: targets, rule })
-  const blocked = [...silentProblems({ beats, silent, picked, must: mustSayOf(facts) }), ...slotProblems]
+  // a silent beat never blocks a run: its clash is skipped and reported, the other beats go on
+  const skipped = silentProblems({ beats, silent, picked, must: mustSayOf(facts) })
+  const blocked = [...slotProblems]
   const wps = wordsPerSec(s.style)
   const at = new Map(beats.map((b) => [b.label, b]))
   const placed = placeMustSay(mustSayOf(facts), items)
@@ -131,9 +138,11 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
     for (const l of placed.fixed) console.log(`must-say on "${l.beat}", which has a line already: the run checks that line says it`)
     for (const l of placed.lost) console.log(`must-say lost: "${l.beat}": ${l.why}`)
     for (const a of archive) console.log(`archive: "${a.label}" ${a.ids.join(', ')} move to ${basename(archiveFileOf(file, localDate()))}`)
+    for (const b of skipped) console.log(`skipped: ${b}`)
     for (const b of blocked) console.log(`blocked: ${b}`)
     return console.log(`${moments.length} moments over ${moments.reduce((a, m) => a + m.span.length, 0)} beats${quiet.length ? `, ${quiet.length} silent` : ''}; nothing was called`)
   }
+  for (const b of skipped) console.log(`skipped: ${b}`)
   if (blocked.length) return fail(blocked.join('\n'))
 
   const files = styleFiles(s.style, { outputBase: p.config.paths.outputBase })

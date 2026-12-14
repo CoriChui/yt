@@ -95,7 +95,7 @@ test('a talk read back by label; a lost or changed label gives null', () => {
 test('the cold reader\'s issues: a kind it does not know is odd; the kinds are the ones asked for', () => {
   assert.deepEqual(readIssues({ issues: [{ label: 'a', text: 't', kind: 'repeat', why: 'w' }, { label: 'b', text: 't', kind: 'weird', why: 'w' }, null] }).map((i) => i.kind), ['repeat', 'odd'])
   assert.deepEqual(readIssues({}), [])
-  assert.deepEqual(ISSUE_KINDS, ['confusing', 'repeat', 'contradiction', 'jump', 'dull', 'dense', 'odd', 'order', 'merged', 'swapped', 'result', 'names'])
+  assert.deepEqual(ISSUE_KINDS, ['confusing', 'repeat', 'contradiction', 'jump', 'dull', 'dense', 'odd', 'order', 'merged', 'swapped', 'result', 'names', 'unclear'])
 })
 
 test('the cold reader sees the whole talk in order with a screen note under each line, and the match log of every beat with facts', () => {
@@ -368,19 +368,19 @@ test('the writer is told the cap; a piece over it is trimmed last, keeping its m
     trim: (u) => (/Piece \(\d+ words\): w0/.test(u) && /I built the bot/.test(u) && !/w79/.test(u) ? 'Short now, I built the bot.' : long(70)),
   })
   const r = await run(s, { mustSay: [{ beat: 'a', say: 'I built the bot', exact: true, source: 'D25' }] })
-  assert.match(of(s, 'You are the narrator')[0].user, /Say about 29 words, never more than 34\./)
+  assert.match(of(s, 'You are the narrator')[0].user, /Aim for about 29 words and never more than 34/)
   const trims = of(s, 'You shorten')
   assert.ok(trims.every((c) => c.system === TRIM_SYSTEM))
   assert.match(trims[0].user, /word for word: "I built the bot"/)
   assert.match(trims[0].user, /At most 34 words\./)
   assert.equal(said(r)[0], 'Short now, I built the bot.')
   assert.deepEqual(r.caps.trimmed.map((t) => [t.label, t.cap]), [['a', 34], ['d', 49]])
-  assert.deepEqual(r.caps.over.map((o) => [o.label, o.words, o.cap]), [['d', 70, 49]])
+  assert.deepEqual(r.caps.over, [], 'what the trims leave over is cut at the cap')
+  assert.deepEqual(r.caps.hardTrimmed.map((o) => [o.label, o.cap]), [['d', 49]])
   assert.equal(trims.length, 3, 'a and d once, d again: two rounds at most')
   assert.deepEqual(r.must.failed, [])
   const t = liveReport(r, { file: 'voice-draft.json', today: '2026-12-09', model: 'm', style: 's', slots: [], replaced: [] })
-  assert.match(t, /## Word caps \(2 trimmed, 1 still over\)/)
-  assert.match(t, /- still over: d, 70 words in 16\.0 s, cap 49/)
+  assert.match(t, /## Word caps \(2 trimmed, 0 still over\)/)
 })
 
 test('a name twice in a sentence and talk about the edit go through the fix, with a reason that says "it"', async () => {

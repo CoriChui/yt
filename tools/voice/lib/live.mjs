@@ -18,6 +18,8 @@ import { CHECK_SYSTEM, FIX_EFFORT, FIX_SYSTEM, LIVE_CHECK_EXTRA, codesOf, factch
 import { tokens } from './measure.mjs'
 import { beatFacts, mustSayOf } from './sheet.mjs'
 import { metaIn } from './wordlint.mjs'
+import { pictureEvidence } from './picture-facts.mjs'
+import { alternateHint, cutMonologue, hardTrim, monologuePrompt, pictureDigest, roomText, stretchesOf } from './writing.mjs'
 
 export const LIVE_MODEL = `${runtimeName()}-opus-5-5`
 export const LIVE_EFFORT = 'high'
@@ -210,15 +212,15 @@ export const mustText = (must = []) =>
   must.length ? `\nYou must say this here, the owner approved it:\n${must.map((m) => (m.exact ? `- word for word: "${m.say}"` : `- in your own words: ${m.say}`)).join('\n')}\n` : ''
 
 /** One moment's user message: the earlier facts, what was said, this moment's facts and screen notes, what it must say, and the length. */
-export function momentPrompt({ item, before, said, words, must = [], cap = null }) {
+export function momentPrompt({ item, before, said, words, must = [], cap = null, hint = '' }) {
   const earlier = before.flatMap((i) => i.facts.map((f) => f.text)).slice(-EARLIER_FACTS)
   return `Already happened earlier (don't tell these again as new): ${earlier.join('; ') || 'nothing yet'}
 
 What you said so far: ${said.join(' ') || '(nothing yet, the video is starting)'}
 
 Facts for what's on screen now: ${item.facts.map(factText).join('; ') || 'none, just react to the picture'}
-${item.notes.length ? `\nWhat's on screen: ${item.notes.slice(0, MAX_NOTES).join(' | ')}\n` : ''}${mustText(must)}
-Say about ${words} words${cap ? `, never more than ${cap}` : ''}.`
+${item.notes.length ? `\nWhat's on screen: ${item.notes.slice(0, MAX_NOTES).join(' | ')}\n` : ''}${pictureDigest(item.facts)}${mustText(must)}
+${cap ? roomText(item.secs ?? words / 2.5, words, cap) : `Say about ${words} words.`}${hint ? `\n${hint}` : ''}`
 }
 
 /** The talk as the rewrite and the cold reader read it: "[label] text" per piece. */
@@ -360,16 +362,27 @@ export function placeMustSay(must, items) {
  * rejected: [{ label, stage, text, why }], the model replies thrown out for meta text. names: { pairs, fixed, left } (left: the
  * pairs whose two names are both still in the final talk). lintFixed: [{ label, was, now }] from the fix loop after the trim.
  */
-export async function liveRun({ beats, facts: allFacts, style, call, today, about, sample = null, passages = [], rules = '', lexicon = null, picked = new Map(), silent = new Map(), model = LIVE_MODEL, effort = LIVE_EFFORT, log = () => {}, momentSec = MOMENT_SEC, terms = [], root = process.cwd(), items: given = null }) {
+export async function liveRun({ beats, facts: allFacts, style, call, today, about, sample = null, passages = [], rules = '', lexicon = null, picked = new Map(), silent = new Map(), model = LIVE_MODEL, effort = LIVE_EFFORT, log = () => {}, momentSec = MOMENT_SEC, terms = [], root = process.cwd(), items: given = null, monologue = false, take = null, extra = '' }) {
   // a restyle (yt voice live --restyle) gives its own pieces: each moment holds the line the video has now (`seed`), and the live pass is skipped
   const items = given ?? momentsOf(beats, { picked, silent, sec: momentSec })
   const moments = momentList(items)
   if (!moments.length) throw new Error('nothing to write: every beat has a line, plays its own sound, is silent on purpose or is covered by a line that runs on')
   for (const m of moments.filter((x) => x.short)) log(`short moment: "${m.label}" is ${m.secs.toFixed(1)} s between silent beats, with nothing to join`)
   let calls = 0
-  const ask = (system, user, e = effort) => {
+  const ask = (system, user, e = effort, images = []) => {
     calls++
-    return call({ system, user, model, effort: e })
+    return call({ system, user, model, effort: e, ...(images.length ? { images } : {}) })
+  }
+  // the frames of a moment's picture facts, when it has any: the images go with the call and the user text says which is which
+  // (a missing frame is told, not fatal)
+  const framed = (item, user) => {
+    try {
+      const ev = pictureEvidence(item.facts, root)
+      return ev.images.length ? { user: user + ev.note, images: ev.images } : { user, images: [] }
+    } catch (e) {
+      log(`no frames for "${item.label}": ${e.message}`)
+      return { user, images: [] }
+    }
   }
   const facts = beatFacts(allFacts)
   const codes = codesOf(allFacts, terms)
@@ -379,7 +392,7 @@ export async function liveRun({ beats, facts: allFacts, style, call, today, abou
   mustSayOf(allFacts).forEach((m, i) => (checkFacts[m.beat] = [...(checkFacts[m.beat] ?? []), { id: `must${i + 1}`, text: `the owner approved this to be said: ${m.say}`, source: m.source, kind: 'owner' }]))
   const keepByBeat = new Map()
   for (const m of mustSayOf(allFacts)) keepByBeat.set(m.beat, [...(keepByBeat.get(m.beat) ?? []), m])
-  const system = writerSystem({ about, examples: examplesOf(passages, sample), rules })
+  const system = writerSystem({ about, examples: examplesOf(passages, sample), rules: [rules, extra].filter((x) => x && x.trim()).join('\n\n') })
   const wps = wordsPerSec(style)
   // a model reply for a piece that holds a note or other meta text is thrown out: the text before it stays
   const rejected = []
@@ -394,6 +407,11 @@ export async function liveRun({ beats, facts: allFacts, style, call, today, abou
   // the live pass: one call per moment, in order
   const said = []
   const pieces = []
+  // a stretch written as one spoken monologue, then cut onto its beats (monologue: true); a reply that loses a label falls back
+  // to one call per moment for that stretch
+  const stretchOf = new Map()
+  if (monologue) for (const st of stretchesOf(items)) if (st.length > 1 && !st.some((m) => placed.at.get(m.label)?.length)) for (const m of st) stretchOf.set(m.label, st)
+  const done = new Map()
   for (const [i, item] of items.entries()) {
     if (item.kind === 'fixed') {
       said.push(item.text)
@@ -409,7 +427,17 @@ export async function liveRun({ beats, facts: allFacts, style, call, today, abou
       continue
     }
     log(`moment ${pieces.length + 1} of ${moments.length}: ${item.label} (${item.span.length} beat${item.span.length === 1 ? '' : 's'}, about ${words} words)`)
-    let text = unquote(await ask(system, momentPrompt({ item, before: items.slice(0, i), said, words, must, cap })))
+    const st = stretchOf.get(item.label)
+    if (st && !done.has(st)) {
+      const sf = framed({ label: item.label, facts: st.flatMap((m) => m.facts) }, monologuePrompt({ stretch: st, said, earlier: items.slice(0, i).flatMap((x) => x.facts ?? []).map((f) => f.text).slice(-EARLIER_FACTS), factText, wordsOf: (m) => wordsFor(m.secs, wps), capOf: (m) => capFor(m.secs, style), digestOf: (m) => pictureDigest(m.facts) }) + (take ? `\n${alternateHint(take.k, take.n)}` : ''))
+      const back = cutMonologue(await ask(system, sf.user, effort, sf.images), st.map((m) => m.label))
+      done.set(st, back)
+      if (!back) log(`monologue for "${item.label}" and ${st.length - 1} more lost a label: one call per moment instead`)
+    }
+    let text = st && done.get(st) ? unquote(done.get(st).get(item.label)) : unquote(await (() => {
+      const f = framed(item, momentPrompt({ item, before: items.slice(0, i), said, words, must, cap, hint: take ? alternateHint(take.k, take.n) : '' }))
+      return ask(system, f.user, effort, f.images)
+    })())
     // the live pass has no text before it, so its notes are cut out and the reply is kept
     if (!fine(item.label, text, 'live pass')) text = stripMeta(text)
     if (!text) throw new Error(`the writer answered nothing for "${item.label}"`)
@@ -575,7 +603,17 @@ export async function liveRun({ beats, facts: allFacts, style, call, today, abou
   }
   if (lintFixed.length) await hold('lint fix')
 
-  const capped = { trimmed, over: over().map((p) => ({ label: p.label, words: wordCount(p.text), cap: p.cap, secs: p.secs })), mustLong }
+  // a version never leaves the writer over its word cap: what the trims could not bring under is cut at a sentence end
+  const hardTrimmed = []
+  for (const p of pieces) {
+    if (wordCount(p.text) <= p.cap || p.must.length) continue
+    const now = hardTrim(p.text, p.cap)
+    hardTrimmed.push({ label: p.label, was: p.text, now, cap: p.cap })
+    log(`word cap: "${p.label}" cut at ${p.cap} words, the trims left it over`)
+    setText(p, now)
+  }
+
+  const capped = { trimmed, hardTrimmed, over: over().map((p) => ({ label: p.label, words: wordCount(p.text), cap: p.cap, secs: p.secs })), mustLong }
   for (const t of trimmed) t.now = pieces.find((p) => p.label === t.label).text
   for (const f of lintFixed) f.now = pieces.find((p) => p.label === f.label).text
   const names = { pairs, fixed: namesFixed, left: drifting().map((x) => ({ ...x, labels: pieces.filter((p) => saysName(p.text, x.not, x.use)).map((p) => p.label) })) }
@@ -674,7 +712,8 @@ export function restyleItems(beats, draft, targets, { silent = new Map() } = {})
     const d = byLabel.get(b.label)
     const pick = d?.picked !== undefined ? d.versions.find((v) => v.id === d.picked) : null
     const own = d?.edited !== undefined || d?.none?.exact === true || pick?.bank === 'owner' || pick?.template === 'owner'
-    const text = clean(d?.edited ?? pick?.text ?? (d?.none?.exact === true ? d.none.comment : '') ?? '') || clean(b.voice)
+    // the line the cut has now is the one restyled; the stored draft line is only the fallback for a beat the cut has no line on
+    const text = clean(b.voice) || clean(d?.edited ?? pick?.text ?? (d?.none?.exact === true ? d.none.comment : '') ?? '')
     const quiet = silent.get(b.label) ?? b.silent
     if (!text) {
       if (quiet) items.push({ kind: 'silent', label: b.label, beat: b.beat, secs: b.len ?? b.sec, source: quiet, facts: [] })
