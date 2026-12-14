@@ -392,3 +392,22 @@ test('limitedSfx: a sonification cue is held 12 dB under the voice and never abo
   assert.equal(lim.files['tick.wav'], path.join(dir, 'tick.wav'));
   fs.rmSync(dir, { recursive: true });
 });
+
+test('sfxBed: moving one cue renders no piece again; changing one renders that cue only; --full renders all', () => {
+  const dir = tmp();
+  const out = path.join(dir, 'out');
+  fs.mkdirSync(path.join(out, 'memes'), { recursive: true });
+  fixtureTone(path.join(out, 'memes'), 'wow.wav', { vol: 0.5, sec: 0.5 });
+  fixtureTone(path.join(out, 'memes'), 'hey.wav', { vol: 0.5, sec: 0.5, hz: 600 });
+  const voice = fixtureTone(dir, 'voice.wav', { vol: 0.9, hz: 200, sec: 2 });
+  const config = { paths: { output: out }, audio: { sfx: { dir } }, memes: { maxBelowVoiceDb: 6, vault: '~/MemeVault' } };
+  const mk = (a, b, extra = {}) => sfxBed({ sfx: [{ at: a, file: 'wow.wav', gain: 0, pitch: 0, meme: 'wow' }, { at: b, file: 'hey.wav', gain: 0, pitch: 0, meme: 'hey' }] }, { config, voiceFile: voice, timelineStarts: [0], previewStarts: [0], totalSec: 6, out: path.join(dir, 'bed.wav'), ...extra });
+  const a = mk(1, 3);
+  assert.deepEqual([a.pieces.rebuilt, a.pieces.reused], [2, 0]);
+  assert.deepEqual([mk(1, 3).pieces.rebuilt, mk(1, 3).pieces.laid], [0, false]);
+  const moved = mk(1, 4);
+  assert.deepEqual([moved.pieces.rebuilt, moved.pieces.reused, moved.pieces.laid], [0, 2, true]);
+  const full = mk(1, 4, { full: true });
+  assert.deepEqual([full.pieces.rebuilt, full.pieces.reused], [2, 0]);
+  fs.rmSync(dir, { recursive: true });
+});

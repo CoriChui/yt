@@ -31,6 +31,7 @@ import path from 'node:path';
 import { envelopeVolume, musicEnvelope } from '../../audio/lib/music-duck.mjs';
 import { MUSIC_DEFAULTS } from '../../audio/lib/music-library.mjs';
 import { frames } from './fcpxml.mjs';
+import { layPieces, renderPiece } from '../../audio/lib/piece-bed.mjs';
 import { capThreads } from '../../core/lib/ffthreads.mjs';
 
 /**
@@ -202,7 +203,7 @@ export function fileSeconds(file) {
  * musicEnvelope of its placed times and the speech (and, for a dynamic cue, the beats' tags: dynamic is audio.music.dynamic). Returns { file, sec, placed } or null when the cut has no music.
  * Reuses `out` when it was made from the same cues, timings, speech, duck and files.
  */
-export function musicBed(cut, beatsSec, out, { speech = null, duck = MUSIC_DEFAULTS.duck, dynamic = MUSIC_DEFAULTS.dynamic } = {}) {
+export function musicBed(cut, beatsSec, out, { speech = null, duck = MUSIC_DEFAULTS.duck, dynamic = MUSIC_DEFAULTS.dynamic, full = false } = {}) {
   if (!cut.music?.length) return null;
   const files = {};
   for (const c of cut.music) {
@@ -215,12 +216,16 @@ export function musicBed(cut, beatsSec, out, { speech = null, duck = MUSIC_DEFAU
   const sec = beatsSec.reduce((a, b) => a + b, 0);
   const heard = speech ?? [];
   const curves = placed.map((p) => musicEnvelope(p, heard, duck, dynamic));
-  const stamp = JSON.stringify([placed, sec, heard, duck, dynamic, Object.values(files).map((f) => [f, fs.statSync(f).mtimeMs])]);
-  if (!(fs.existsSync(out) && fs.existsSync(`${out}.json`) && fs.readFileSync(`${out}.json`, 'utf8') === stamp)) {
-    renderBed(placed, files, sec, out, curves);
-    fs.writeFileSync(`${out}.json`, stamp);
-  }
-  return { file: out, sec, placed };
+  // each cue alone from time 0 (cached), then laid at its start: shifting or editing one cue renders that cue only
+  const stats = { rebuilt: 0, reused: 0 };
+  const dir = path.join(path.dirname(out), 'music-pieces');
+  const pieces = placed.map((p, i) => {
+    const chain = musicChain({ ...p, startSec: 0 }, curves[i].map((q) => ({ t: q.t - p.startSec, db: q.db })));
+    const src = files[p.src];
+    return { file: renderPiece({ chain, src, dir, name: path.basename(src, path.extname(src)), full, stats }), startSec: p.startSec };
+  });
+  const laid = layPieces(pieces, sec, out, { full, head: [placed, sec, heard] });
+  return { file: out, sec, placed, pieces: { ...stats, laid } };
 }
 
 /** A level as a keyframe value: "-12dB" (form "db"), or the linear gain factor, "0.251189" (form "linear"). */

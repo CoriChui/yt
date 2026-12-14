@@ -7,7 +7,7 @@
 // yt cut focus [cut.json] [--only 8,14] [--plan] [--still] [--final]   push-in and spotlight renders for fx beats
 // yt cut beat [cut.json] --beats 6,24 [--stills]   plan, QA, draft render and a contact sheet for a few beats (no preview, no Resolve)
 // yt cut timeline [cut.json] [--gaps] [--no-captions] [--focus] [--draft] the FCPXML for Resolve and the import hand-off
-// yt cut preview [cut.json] [-o out.mp4] [--focus] [--height 1080] [--no-voice]     one watchable file of the whole cut; --height is the short side (a 9:16 cut is that wide); --no-voice leaves the voice track out (what yt voice booth plays)
+// yt cut preview [cut.json] [-o out.mp4] [--focus] [--height 1080] [--no-voice] [--full]     one watchable (the first line says how many parts were rebuilt and reused; --full rebuilds them all) file of the whole cut; --height is the short side (a 9:16 cut is that wide); --no-voice leaves the voice track out (what yt voice booth plays)
 // yt cut preview <spec.json> [--no-voice]                    the sketch preview: a spec with "options" (not "beats") makes one page to choose between edit options
 // yt cut review [cut.json] [--port N] | --notes [--clear]    phone review notes on a local page, and the saved notes as one numbered batch
 // yt cut review --copy shorts/<name>/cut.json            the phone look copy of a Short: its preview at constant 12 Mbps, review.mp4
@@ -291,11 +291,14 @@ async function runPreviewCmd(args) {
   }
   try {
     const voiceless = args.includes('--no-voice')
-    const r = preview(ctx, { out: oi >= 0 ? args[oi + 1] : join(ctx.config.paths.output, 'preview', `${ctx.file.replace(/^.*\//, '').replace(/\.json$/i, '')}${useFocus ? '-focus' : ''}${voiceless ? '-novoice' : ''}.mp4`), useFocus, voiceless, height: hi >= 0 ? Number(args[hi + 1]) : 1080 })
+    const r = preview(ctx, { out: oi >= 0 ? args[oi + 1] : join(ctx.config.paths.output, 'preview', `${ctx.file.replace(/^.*\//, '').replace(/\.json$/i, '')}${useFocus ? '-focus' : ''}${voiceless ? '-novoice' : ''}.mp4`), useFocus, voiceless, full: args.includes('--full'), height: hi >= 0 ? Number(args[hi + 1]) : 1080 })
     if (r.unfocused?.length) {
       rmSync(r.dest, { force: true })
       fail(`beats ${r.unfocused.slice(0, 12).join(', ')}${r.unfocused.length > 12 ? ', ...' : ''} have an fx crop but no current focus render, so the preview would show the recording's sidebar (not kept). Run yt cut focus --render, then yt cut preview --focus`)
     }
+    const cp = r.cuePieces ?? {}
+    const cueNote = [['music', cp.music], ['sfx', cp.sfx]].filter(([, x]) => x).map(([k, x]) => `${k} cues ${x.rebuilt} rebuilt, ${x.reused} reused`).join('; ')
+    console.log(`${r.parts.rebuilt} parts rebuilt, ${r.parts.reused} reused${cueNote ? ` (${cueNote})` : ''}${args.includes('--full') ? ' (--full: nothing reused)' : ''}`)
     console.log(`yt cut preview: ${r.dest}`)
     console.log(`  ${fmtTimeline(r.seconds)} long, ${r.beats} beats${r.music ? `, ${r.music} music cues` : ''}${r.voice ? `, ${r.voice} voice lines` : ''}`)
     for (const w of r.warnings ?? []) console.log(`  warning: ${w}`)

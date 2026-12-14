@@ -305,7 +305,7 @@ function spliceBase({ lines, voiceId, outDir, decode }) {
   try {
     old = decode(path.join(outDir, 'voice-clone.wav'))
   } catch { /* no reading file to cut from: kept lines are cut from their takes */ }
-  return { byN, old }
+  return { byN, old, saved: side.lines }
 }
 
 /**
@@ -314,15 +314,18 @@ function spliceBase({ lines, voiceId, outDir, decode }) {
  * take was put there). Returns { toMake, cached, chars } on a dry run, else { made, cached, wrote (the reading, or null), missing (line ns) }.
  */
 export async function runRead({ lines, cfg, voiceId, pron = {}, only = null, recut = null, neighbours = false, outDir, dryRun = false, client, decode = decodeFile, gapSec = 0.6, log = () => {} }) {
-  if (only) {
-    const voiced = new Set(lines.map((l) => l.beat))
-    const bad = [...only].filter((b) => !voiced.has(b))
-    if (bad.length) throw new Error(`beat ${bad.join(', ')} has no voice line`)
-  }
-  let items = readItems({ lines, cfg, voiceId, pron })
+  let items = readItems({ lines, cfg, voiceId, pron });
   // a one-line edit costs one line: every other line keeps the take the saved reading has, whatever its neighbours now say.
   // neighbours: true makes a line again when a neighbour's words changed (its key hashes them), the old behaviour.
   const splice = neighbours ? null : spliceBase({ lines, voiceId, outDir, decode })
+  if (only) {
+    const voiced = new Set(lines.map((l) => l.beat))
+    // a beat whose line was deleted: named in --beats, it is dropped from the saved reading (nothing else is touched)
+    const matched = new Set(splice ? [...splice.byN.values()] : [])
+    const dropped = (b) => splice && (splice.saved ?? []).some((e) => e.beat === b && !matched.has(e))
+    const bad = [...only].filter((b) => !voiced.has(b) && !dropped(b))
+    if (bad.length) throw new Error(`beat ${bad.join(', ')} has no voice line`)
+  }
   if (splice) {
     items = items.map((it) => {
       const e = splice.byN.get(it.line.n)
