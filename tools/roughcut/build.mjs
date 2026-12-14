@@ -312,7 +312,11 @@ export async function build({ root, config, file }, opts = {}) {
     // critic (--for-review) renders but hands nothing over: no Resolve import
     if (!shortOf(file, root)) {
       const req = shotReqGate({ root, raw, file })
-      if (!req.ok) {
+      // owner, 2026-12-14: "put to resolve the draft as soon as possible ... it's much faster to fix there": a draft
+      // only warns, so it reaches Resolve before the critic's verdict; the final still needs a fresh verdict
+      if (!req.ok && !opts.final && !opts.forReview) {
+        console.log(`yt build: warning, draft goes on without it: ${req.message}`)
+      } else if (!req.ok) {
         if (!opts.forReview) {
           console.error(`yt build: ${req.message}. To make a preview for the critic only, run yt build --for-review`)
           return false
