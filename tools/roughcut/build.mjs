@@ -25,6 +25,7 @@ import { momentsNote } from '../moments/lib/stale.mjs'
 import { statePaths } from '../rec/lib/state.mjs'
 import { storyboardGate } from '../storyboard/lib/approval.mjs'
 import { shotReqGate } from '../shotreq/lib/gate.mjs'
+import { stepsCodexProblems } from '../codex/lib/provenance.mjs'
 import { voiceClarityGate, voiceSourceGate, voiceStyleCountLine, voiceStyleGate } from '../flow/lib/gates.mjs'
 import { ConfigError, expandHome, loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { defaultList, listConfig, listDir, shortOf } from '../core/lib/short.mjs'
@@ -349,6 +350,13 @@ export async function build({ root, config, file }, opts = {}) {
       }
     }
     if (!shortOf(file, root)) {
+      // the judge, critic and beat-check files must come from Codex when the role says codex: a warning, and a stop on a final
+      const codex = stepsCodexProblems({ root, config, steps: ['idea', 'hook', 'packaging', 'style', 'script', 'storyboard', 'music', 'sfx', 'build', 'data'], final: Boolean(opts.final) })
+      for (const w of codex.warn) console.log(`yt build: warning: ${w}`)
+      if (codex.stop.length) {
+        console.error(`yt build: ${codex.stop.join('; ')}`)
+        return false
+      }
       let source
       try { source = voiceSourceGate(root, raw, { config, final: Boolean(opts.final) }) } catch (e) { source = { ok: !opts.final, message: `the source of the voice lines could not be checked: ${e.message}` } }
       if (!source.ok) {

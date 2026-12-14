@@ -10,6 +10,7 @@ import { stepCheck } from '../../rules/lib/step-check.mjs'
 import { splitStep } from '../../rules/lib/judgment.mjs'
 import { effectiveVerdicts } from '../../rules/lib/verdicts.mjs'
 import { settledBefore } from './legacy.mjs'
+import { isFinal, stepsCodexProblems } from '../../codex/lib/provenance.mjs'
 
 /** The stages that show the owner options, and the rules steps whose options they are: the judge scores them first. */
 /** The thumbnail and the title are one packaging step, judged in one file; each stage stands on its own part of it. */
@@ -30,8 +31,18 @@ export function stageSteps(stageId, rulesDir = RULES_DIR) {
  * Why a stage can't be accepted yet (yt flow end of a done stage, yt flow accept): its rules check is missing, stale or has a
  * YouTuber fail without the owner's waiver, or its options are not judged as they are now. [] when nothing stands in the way.
  */
-export function stageBlockers({ root, config, stageId, rulesDir = RULES_DIR, foundationRoot }) {
-  return stageSteps(stageId, rulesDir).flatMap((step) => stepCheck({ root, config, step, rulesDir, foundationRoot }).problems)
+export function stageBlockers({ root, config, stageId, rulesDir = RULES_DIR, foundationRoot, final = isFinal() }) {
+  return [...stageSteps(stageId, rulesDir).flatMap((step) => stepCheck({ root, config, step, rulesDir, foundationRoot }).problems), ...codexStage({ root, config, stageId, rulesDir, final }).stop]
+}
+
+/**
+ * { warn, stop } for the Codex stamp of the judge, critic or beat-check file a stage stands on. A file with no stamp warns;
+ * it stops only when the role says codex in `yt models` and this is a final (YT_FINAL=1, or yt build --final).
+ */
+export function codexStage({ root, config, stageId, rulesDir = RULES_DIR, final = isFinal() }) {
+  const steps = stageSteps(stageId, rulesDir).map((s) => splitStep(s).step)
+  if (stageId === 'data' || stageId === 'build') steps.push(stageId)
+  return stepsCodexProblems({ root, config, steps, final })
 }
 
 /** Who writes rules/<step>.json for a step: the agent named in a reopened stage's how. */

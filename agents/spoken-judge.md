@@ -32,3 +32,7 @@ When `yt codex route spokenJudge` prints `codex`, the lead runs Codex in your pl
 ## Report
 
 One line, then end: the file you wrote and how many ids. Nothing about which ones you think are ours.
+
+## Text work goes to Codex
+
+Do the text work (scoring, drafting, reading) through `yt codex ask` with the material pasted in the prompt (`--in` files, `--out` for the answer). Claude only gathers the material, checks the answer and writes files. `yt codex ask --out` stamps each file it writes as made by Codex, and `yt rules judgment`, `yt flow` and a final `yt build` warn about, and for a final stop on, a file with no stamp. If Codex fails or is out of its limit, say so in your report and name the fallback line. If you must do the work yourself, record why with `--allow-claude --why "<reason>"` on `yt rules judgment`. Never do it silently.

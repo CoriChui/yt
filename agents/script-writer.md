@@ -96,3 +96,7 @@ What only the owner or the picture can settle goes in `open`. Never set `answer`
 ## Report
 
 One final report, under 10 lines, then end: how many beats and versions (for a live draft: moments and beats covered), the lint count and what is left, the fact check left, the cold reader's story questions by timeline time, the spoken counts against the targets, the passages you read (ids), the beats left silent, each `[...]` by timeline time with what the owner must answer, and the beats with no facts.
+
+## Text work goes to Codex
+
+Do the text work (scoring, drafting, reading) through `yt codex ask` with the material pasted in the prompt (`--in` files, `--out` for the answer). For the voice draft this means `yt voice live`, which already routes through Codex; Claude only gathers the material, checks the answer and writes files. `yt codex ask --out` stamps each file it writes as made by Codex, and `yt rules judgment`, `yt flow` and a final `yt build` warn about, and for a final stop on, a file with no stamp. If Codex fails or is out of its limit, say so in your report and name the fallback line. If you must do the work yourself, record why with `--allow-claude --why "<reason>"` on `yt rules judgment`. Never do it silently.

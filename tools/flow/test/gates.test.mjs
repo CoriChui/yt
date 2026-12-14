@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { writeStamp } from '../../codex/lib/provenance.mjs'
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -22,7 +23,10 @@ function video(t, { flow = {}, files = {}, voice } = {}) {
   for (const [p, v] of Object.entries({ 'cut.json': CUT, 'hook/outliers/outliers.md': 'x', 'brief.md': BRIEF, ...files })) f.put(p, v)
   f.env = { ...process.env, YT_PROJECT: '', HOME: f.base }
   f.yt = (...a) => spawnSync(process.execPath, [yt, ...a], { cwd: f.root, encoding: 'utf8', env: f.env })
-  f.checked = (more = {}) => f.put('flow/data-check.json', { beats: beatsSource(f.root, f.config).hash, sources: ['x'], findings: [], ...more })
+  f.checked = (more = {}) => {
+    f.put('flow/data-check.json', { beats: beatsSource(f.root, f.config).hash, sources: ['x'], findings: [], ...more })
+    writeStamp(join(f.root, 'flow/data-check.json'), { engine: 'codex', model: 'm', promptHash: 'h' })
+  }
   f.gate = () => storyboardInputsGate(f.root, f.config)
   return f
 }

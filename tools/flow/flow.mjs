@@ -17,7 +17,7 @@ import { leaseHolder } from './lib/lease.mjs'
 import { overCap, runSpent, totalsOf, transcriptsOf, units } from './lib/spend.mjs'
 import { boundaryAt, endRun, ensureBaseline, isStage, newestHandoff, noteSpent, readState, startRun, writeState } from './lib/state.mjs'
 import { nextStep, ORDER, readStages, RETRY_ONLY } from './lib/stages.mjs'
-import { rulesWarnings, stageBlockers } from './lib/rules-check.mjs'
+import { codexStage, rulesWarnings, stageBlockers } from './lib/rules-check.mjs'
 import { flowText } from './lib/text.mjs'
 import { RULES_DIR } from '../rules/lib/bank.mjs'
 
@@ -65,6 +65,7 @@ export function main(argv, { cwd = process.cwd(), env = process.env, log = conso
     else {
       log(flowText(stages, { baseline, paused: state.paused, over, boundary, max: 6000 }))
       for (const w of rulesWarnings({ root, config, stages, rulesDir })) log(w)
+      for (const st of stages.filter((x) => x.state === 'done')) for (const w of codexStage({ root, config, stageId: st.id, rulesDir }).warn) log(`warning: ${w}`)
       const stale = staleLine(previewStateOf(root, config))
       if (stale) log(`warning: ${stale}`)
       log(`spent by the flow: ${units(totals.between)} of ${units(flow.cap.between)} since the owner's last message, ${units(totals.video)} of ${units(flow.cap.video)} on this video`)
@@ -92,6 +93,7 @@ export function main(argv, { cwd = process.cwd(), env = process.env, log = conso
     // a stage that reads as done (or was done and reopened for its rules) is accepted by this end: its rules check and the judge's scores must stand first
     const blockers = rest[1] === '--failed' || (stage.state !== 'done' && !stage.reopened) ? [] : stageBlockers({ root, config, stageId: stage.id, rulesDir })
     if (blockers.length) throw fail(`${stage.title} is not ended: ${blockers.join('; ')}`)
+    for (const w of codexStage({ root, config, stageId: stage.id, rulesDir }).warn) log(`warning: ${w}`)
     let r
     const ended = writeState(root, (s) => { r = endRun(s, stage, { failed: rest[2]?.trim() ?? null, session, now }) })
     if (r.error) throw fail(r.error)
@@ -125,6 +127,7 @@ export function main(argv, { cwd = process.cwd(), env = process.env, log = conso
     if (RETRY_ONLY.has(stage.id) && stage.state === 'stale') throw fail(`${stage.title} is stale: run it again`)
     const blockers = stageBlockers({ root, config, stageId: stage.id, rulesDir })
     if (blockers.length) throw fail(`${stage.title} is not accepted: ${blockers.join('; ')}`)
+    for (const w of codexStage({ root, config, stageId: stage.id, rulesDir }).warn) log(`warning: ${w}`)
     writeState(root, (s) => {
       s.accepted[stage.id] = { hash: stage.hash, words: rest[1].trim(), at: new Date(now).toISOString() }
       delete s.mismatch[stage.id]

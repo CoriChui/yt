@@ -87,3 +87,7 @@ Run `yt codex route judge` first. It prints the backend to use now, skipping one
 ## Report
 
 One final report, under 10 lines, then end. The step, how many options, kept, rewritten and dropped; the top 3 by score with their scores; each rewrite in one line (old, new, rule); each drop in one line (id, rule); the set-level strict YouTuber fails from `yt rules summary <step>`. The lead shows the owner every option in full with its score from `yt rules judgment <step>`; you don't.
+
+## Text work goes to Codex
+
+Do the text work (scoring, drafting, reading) through `yt codex ask` with the material pasted in the prompt (`--in` files, `--out` for the answer). Claude only gathers the material, checks the answer and writes files. `yt codex ask --out` stamps each file it writes as made by Codex, and `yt rules judgment`, `yt flow` and a final `yt build` warn about, and for a final stop on, a file with no stamp. If Codex fails or is out of its limit, say so in your report and name the fallback line. If you must do the work yourself, record why with `--allow-claude --why "<reason>"` on `yt rules judgment`. Never do it silently.
