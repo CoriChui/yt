@@ -22,7 +22,7 @@ Lines under "Clashes", "Gaps" and "Suggested" headings, and the "Dropped:" list 
 
 ## The machine checks the data can answer
 
-Existing rules (`footage-push`, `camera-kick`, `highlight-off-object`, `loss-mark-pile`, `overlay-covers-footage`, `heading-overlap` and others) plus three added for this: `footage-full-width` (game footage not cropped to the frame width), `repeat-mark` (the same mark on the same subject in the next beat) and `label-repeat` (a label already shown within two beats). All three are warnings.
+Existing rules (`footage-push`, `camera-kick`, `highlight-off-object`, `loss-mark-pile`, `overlay-covers-footage`, `heading-overlap` and others) plus three added for this: `footage-full-width` (game footage not cropped to the frame width), `repeat-mark` (the same kind and colour of mark on the same subject again within the next 3 beats, boxes and keyed marks included) and `label-repeat` (a label already shown within two beats). All three are warnings.
 
 ## The judgment stage
 

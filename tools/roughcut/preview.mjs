@@ -45,6 +45,7 @@ import { PREVIEW_CLOCK, cutStampOf, writeStamp } from './lib/stamp.mjs';
 import { PREVIEW_FPS, beatWhere, fmtTimeline, previewSpans, timelineStarts } from './lib/timeline.mjs';
 import { piecePlaces, voiceFile, voiceMixArgs, voicePlan } from './lib/voice-mix.mjs';
 import { capThreads } from '../core/lib/ffthreads.mjs';
+import { COLOUR_ENC, COLOUR_FILTER, isPreviewColour, probeTags } from './lib/qa-colour.mjs';
 
 export { atempo };
 
@@ -77,6 +78,12 @@ function checkPart(part, frames, len, where) {
   const got = Object.fromEntries(r.stdout.split('\n').filter(Boolean).map((l) => l.split(',').slice(0, 2)));
   // a file ffprobe cannot read at all is a test's stand-in for ffmpeg's output, not a part to judge
   if (r.status !== 0 || !Object.keys(got).length) return;
+  // every part is bt709 tv, footage and designed shots alike: a player decodes yuvj420p/bt470bg footage other than a bt709 render (C300)
+  const tags = probeTags(part);
+  if (tags && !isPreviewColour(tags)) {
+    fs.rmSync(part, { force: true });
+    throw new Error(`${where}: its preview part is ${tags.pix_fmt}/${tags.color_range}/${tags.color_space}, not yuv420p/tv/bt709; a player would show it brighter or darker than the shots next to it. Nothing was joined.`);
+  }
   if (!got.video || !got.audio) {
     fs.rmSync(part, { force: true });
     throw new Error(`${where}: its preview part has no ${got.video ? 'sound' : 'picture'}; that would slip every later beat. Nothing was joined.`);
@@ -151,6 +158,7 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
   const overlayKey = overlay && fs.existsSync(`${overlay.file}.key`) ? fs.readFileSync(`${overlay.file}.key`, 'utf8') : '';
   const files = [];
   const pictures = [];
+  const unfocused = [];
   fs.rmSync(picturesPath(dest), { force: true });
   cut.beats.forEach((b, i) => {
     // a draft's picture for this beat (a shot's render or still) is read like a focus render: from 0, for the beat's length.
@@ -164,6 +172,8 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
     // a slowed footage beat plays the RIFE clip yt build made for it (yt rife), as the timeline does
     const smooth = !picture && !pick && !slate && wantsRife(b, config.rife) ? smoothClip(b, cut.media[b.src], config) : null;
     const focused = !!pick || !!slate || !!picture || !!smooth;
+    // footage with an fx crop that plays raw shows the recording's sidebar: the QA rule preview-unfocused reads this list from the stamp
+    if (!portrait && b.kind === 'clip' && b.fx && !pick && !slate && !picture) unfocused.push(i + 1);
     const src = picture ? picture.file : slate ?? (pick ? pick.file : smooth ?? cut.media[b.src]);
     // a picture shorter than its beat (a short render, footage that ends early) holds its last frame to the full beat length (tpad, then trim),
     // so the part is always exactly its frames long, in picture and in sound, and the beats after it never move
@@ -182,10 +192,10 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
     if (over && !fs.existsSync(over.file)) throw new Error(`${beatWhere(cut, i, starts)}: its overlay file is missing: ${over.file}`);
     // a Short's render and a draft's picture are silent; an ownSound beat keeps its own file's sound over them
     const own = picture && playsOwnFile(cut, i) && fs.existsSync(cut.media[b.src]) && hasAudio(cut.media[b.src]) ? cut.media[b.src] : null;
-    const key = segmentKey([src, fs.statSync(src).mtimeMs, inSec, readSec, speed, label, height, 'pad2', 'frames', frames, ...(short ? ['short', overlayKey, starts[i].start] : []), b.mute || picture ? 'mute' : '', ...(own ? ['own', own, fs.statSync(own).mtimeMs, b.inSec, b.durSec, b.speed ?? 1] : []), ...(still ? ['loop'] : []), ...(memeGain ? ['meme', memeGain] : []), ...(portrait ? ['portrait', width, h] : []), ...(over ? ['overlay', over.file, fs.statSync(over.file).mtimeMs, over.at] : [])]);
+    const key = segmentKey([src, fs.statSync(src).mtimeMs, inSec, readSec, speed, label, height, 'pad2', 'colour709', 'frames', frames, ...(short ? ['short', overlayKey, starts[i].start] : []), b.mute || picture ? 'mute' : '', ...(own ? ['own', own, fs.statSync(own).mtimeMs, b.inSec, b.durSec, b.speed ?? 1] : []), ...(still ? ['loop'] : []), ...(memeGain ? ['meme', memeGain] : []), ...(portrait ? ['portrait', width, h] : []), ...(over ? ['overlay', over.file, fs.statSync(over.file).mtimeMs, over.at] : [])]);
     const part = path.join(parts, `${key}.mov`);
     if (!fs.existsSync(part)) {
-      const v = `setpts=(PTS-STARTPTS)/${speed},scale=${width}:${h}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${width}:${h}:(ow-iw)/2:(oh-ih)/2:color=${pad},fps=${PREVIEW_FPS},tpad=stop_mode=clone:stop_duration=${len},trim=end_frame=${frames},format=yuv420p`;
+      const v = `setpts=(PTS-STARTPTS)/${speed},scale=${width}:${h}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${width}:${h}:(ow-iw)/2:(oh-ih)/2:color=${pad},fps=${PREVIEW_FPS},tpad=stop_mode=clone:stop_duration=${len},trim=end_frame=${frames},${COLOUR_FILTER}`;
       // the finished picture goes two ways: hashed as it is (lib/picture-id.mjs), and with the label into the part
       const labelOf = (text) => `drawtext=text='${drawtextEscape(text)}':x=24:y=h-th-18:fontsize=${Math.round(height / 54)}:fontcolor=0x7c7c8c:box=1:boxcolor=${pad}@0.7:boxborderw=8`;
       const out2 = short ? ',split=2[pic][v]' : `,split=2[pic][raw];[raw]${labelOf(label)}[v]`;
@@ -205,7 +215,7 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
       const vgraph = !layers.length ? `[0:v]${v}${out2}`
         : [`[0:v]${v}[b0]`, ...layers.map((l, k) => `${l}[o${k}];[b${k}][o${k}]overlay=eof_action=pass:format=auto${k === layers.length - 1 ? `,format=yuv420p${out2}` : `[b${k + 1}]`}`)].join(';');
       args.push('-filter_complex', `${vgraph};${audio ? `[0:a]${atempo(speed)},${memeGain ? `volume=${Number(memeGain.toFixed(2))}dB,` : ''}aresample=48000,aformat=channel_layouts=stereo,apad,atrim=end_sample=${samples}[a]` : `[1:a]${own ? `asetpts=PTS-STARTPTS,${atempo(b.speed ?? 1)},aresample=48000,aformat=channel_layouts=stereo,` : ''}apad,atrim=end_sample=${samples}[a]`}`, ...pictureOutput(part), '-map', '[v]', '-map', '[a]');
-      const enc = ['-c:v', 'libx264', '-crf', '20', '-preset', 'veryfast'];
+      const enc = ['-c:v', 'libx264', '-crf', '20', '-preset', 'veryfast', ...COLOUR_ENC];
       args.push(...enc, '-c:a', 'pcm_s16le', '-y', part);
       dropPartPicture(part);
       run(capThreads(args));
@@ -272,8 +282,8 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
     })));
   } else run(capThreads(['-v', 'error', '-f', 'concat', '-safe', '0', '-i', listTxt, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-y', dest]));
   // which cut list this was made from, and on which clock; yt cut qa refuses a preview whose stamp is not the cut list's now
-  writeStamp(dest, cutStampOf({ raw, file: listFile, root }), { cut: listFile, clock: PREVIEW_CLOCK, voiceless, shortCaptions: short ? !!overlay : null });
+  writeStamp(dest, cutStampOf({ raw, file: listFile, root }), { cut: listFile, clock: PREVIEW_CLOCK, voiceless, shortCaptions: short ? !!overlay : null, unfocused });
   writePictures(dest, pictures, { fps: PREVIEW_FPS });
   if (!voiceOverride) fs.rmSync(draftSide, { force: true });
-  return { dest, seconds: t, partStarts, partLens: lens, beats: files.length, music: bed?.placed.length ?? 0, sfx: cues?.placed.length ?? 0, voice: voice?.pieces.length ?? 0, warnings: [...(voice?.warnings ?? []), ...(memes.notes), ...(cues?.notes ?? [])] };
+  return { dest, unfocused, seconds: t, partStarts, partLens: lens, beats: files.length, music: bed?.placed.length ?? 0, sfx: cues?.placed.length ?? 0, voice: voice?.pieces.length ?? 0, warnings: [...(voice?.warnings ?? []), ...(memes.notes), ...(cues?.notes ?? [])] };
 }

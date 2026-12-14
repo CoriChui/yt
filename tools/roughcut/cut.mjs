@@ -22,7 +22,7 @@
 // yt cut notes [--last 2]                                       the last rounds of editor-notes.md and the earlier headings in one line
 // yt cut calibrate-still [--labels file]                         the still-picture limit against labelled clips
 // The cut list defaults to cut.json in the video folder. yt build runs these in order.
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -285,9 +285,17 @@ async function runPreviewCmd(args) {
   const oi = args.indexOf('-o')
   const hi = args.indexOf('--height')
   const useFocus = args.includes('--focus')
+  // the owner never gets a preview that shows the recording's sidebar: a cut with cropped footage is previewed with --focus only
+  if (!useFocus && !shortOf(ctx.file, ctx.root) && (c => c.height <= c.width && c.beats.some((b) => b.kind === 'clip' && b.fx))(readCut(ctx.raw, { config: ctx.config }))) {
+    fail('this cut has footage with an fx crop; a preview without --focus plays the raw recording and shows its sidebar. Run yt cut focus --render, then yt cut preview --focus (yt build does both)')
+  }
   try {
     const voiceless = args.includes('--no-voice')
     const r = preview(ctx, { out: oi >= 0 ? args[oi + 1] : join(ctx.config.paths.output, 'preview', `${ctx.file.replace(/^.*\//, '').replace(/\.json$/i, '')}${useFocus ? '-focus' : ''}${voiceless ? '-novoice' : ''}.mp4`), useFocus, voiceless, height: hi >= 0 ? Number(args[hi + 1]) : 1080 })
+    if (r.unfocused?.length) {
+      rmSync(r.dest, { force: true })
+      fail(`beats ${r.unfocused.slice(0, 12).join(', ')}${r.unfocused.length > 12 ? ', ...' : ''} have an fx crop but no current focus render, so the preview would show the recording's sidebar (not kept). Run yt cut focus --render, then yt cut preview --focus`)
+    }
     console.log(`yt cut preview: ${r.dest}`)
     console.log(`  ${fmtTimeline(r.seconds)} long, ${r.beats} beats${r.music ? `, ${r.music} music cues` : ''}${r.voice ? `, ${r.voice} voice lines` : ''}`)
     for (const w of r.warnings ?? []) console.log(`  warning: ${w}`)
