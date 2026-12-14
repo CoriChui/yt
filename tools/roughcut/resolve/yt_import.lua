@@ -93,6 +93,51 @@ local ok, err = pcall(function()
   if from then log("switched_from", from) end
   log("project", proj:GetName())
   local mp = proj:GetMediaPool()
+  -- An update of the timeline Resolve already has (spec.patch, from lib/resolve-patch.mjs): each changed beat's clip plays a new
+  -- file, put in with MediaPoolItem:ReplaceClip, so its place, in point and length stay. Only a clip that sits where the
+  -- build says and plays the old file is touched. Anything that does not match, or any refusal, is logged as patch=failed and
+  -- the import below goes on as a full import (a new timeline), so a half-updated timeline is never the answer.
+  if spec.patch then
+    local okp, why = pcall(function()
+      local target
+      for i = 1, proj:GetTimelineCount() do
+        local t = proj:GetTimelineByIndex(i)
+        if t and t:GetName() == spec.patch.timeline then target = t end
+      end
+      if not target then return "Resolve has no timeline named " .. spec.patch.timeline end
+      local startF = target:GetStartFrame()
+      local found = {}
+      for ti = 1, (target:GetTrackCount("video") or 0) do
+        for _, it in pairs(target:GetItemListInTrack("video", ti) or {}) do
+          if type(it) == "userdata" and ti == 1 then
+            local m = it:GetMediaPoolItem()
+            found[it:GetStart() - startF] = m
+          end
+        end
+      end
+      local items = {}
+      for _, c in ipairs(spec.patch.clips) do
+        local m = found[c.frame]
+        if not m then return "no clip on V1 at frame " .. c.frame .. " (beat " .. c.beat .. ")" end
+        if (m:GetClipProperty("File Path") or "") ~= c.oldFile then return "beat " .. c.beat .. " plays another file than the last import" end
+        items[#items + 1] = { m = m, c = c }
+      end
+      for _, x in ipairs(items) do
+        if not x.m:ReplaceClip(x.c.newFile) then return "Resolve refused to replace the media of beat " .. x.c.beat end
+      end
+      proj:SetCurrentTimeline(target)
+      log("timeline", target:GetName())
+      log("patched", #items)
+      return nil
+    end)
+    if okp and why == nil then
+      log("patch", "ok")
+      pm:SaveProject()
+      return
+    end
+    log("patch", "failed")
+    log("patch_error", tostring(okp and why or why):gsub("\n", " "))
+  end
   local name = freeName(proj, spec.timelineName)
   if name ~= spec.timelineName then log("renamed_from", spec.timelineName) end
   local tl = mp:ImportTimelineFromFile(spec.fcpxml, { timelineName = name, importSourceClips = true })

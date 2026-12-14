@@ -6,7 +6,7 @@
 // yt cut verify [cut.json] [--only 2,5] [--write] [--sweep]   text on screen, OCR for voiced clips, safe ranges
 // yt cut focus [cut.json] [--only 8,14] [--plan] [--still] [--final]   push-in and spotlight renders for fx beats
 // yt cut beat [cut.json] --beats 6,24 [--stills]   plan, QA, draft render and a contact sheet for a few beats (no preview, no Resolve)
-// yt cut timeline [cut.json] [--gaps] [--no-captions] [--focus] [--draft] the FCPXML for Resolve and the import hand-off
+// yt cut timeline [cut.json] [--gaps] [--no-captions] [--focus] [--draft] [--full] the FCPXML for Resolve and the import hand-off
 // yt cut preview [cut.json] [-o out.mp4] [--focus] [--height 1080] [--no-voice] [--full]     one watchable (the first line says how many parts were rebuilt and reused; --full rebuilds them all) file of the whole cut; --height is the short side (a 9:16 cut is that wide); --no-voice leaves the voice track out (what yt voice booth plays)
 // yt cut preview <spec.json> [--no-voice]                    the sketch preview: a spec with "options" (not "beats") makes one page to choose between edit options
 // yt cut review [cut.json] [--port N] | --notes [--clear]    phone review notes on a local page, and the saved notes as one numbered batch
@@ -245,7 +245,7 @@ async function runFocusCmd(args) {
   const oi = args.indexOf('--only')
   const only = oi >= 0 ? String(args[oi + 1] ?? '').split(',').map(Number).filter(Boolean) : null
   try {
-    await focus(ctx, { only, plan: args.includes('--plan'), still: args.includes('--still'), final: args.includes('--final') })
+    await focus(ctx, { only, plan: args.includes('--plan'), still: args.includes('--still'), final: args.includes('--final'), full: args.includes('--full') })
   } catch (e) {
     fail(e.message)
   }

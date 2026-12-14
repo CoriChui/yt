@@ -5,6 +5,7 @@
 // checks the FCPXML against the pinned DTD, and writes <outputBase>/next-import.lua (the main cut, cut.json) or next-import-<list name>.lua
 // (any other list) for the Resolve menu script, which imports the timeline and adds a marker per beat (Resolve ignores FCPXML markers
 // and clip names). Returns the timeline name.
+import { selectionLine, selectUpdates, stateOf } from './lib/resolve-patch.mjs'
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -236,7 +237,7 @@ export function lutHandoff(cut, config) {
   return config.resolve?.lut?.terminals === true ? { lut: LUT_NAME, lutFiles: lutFilesOf(cut) } : { lut: '', lutFiles: [] }
 }
 
-export function runTimeline({ root, config, file, raw }, { gaps = false, noCaptions = false, focus = null, now = new Date(), draft: draftBuild = false, final: finalBuild = false } = {}) {
+export function runTimeline({ root, config, file, raw }, { gaps = false, noCaptions = false, focus = null, now = new Date(), draft: draftBuild = false, final: finalBuild = false, full = false } = {}) {
   // slates, retimes and the music render with ffmpeg: never while OBS records
   if (isRecording(config, root)) throw new Error(RECORDING)
   // the temporary voice never goes into a timeline, final or not: stop before anything is written
@@ -349,7 +350,23 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   if (!check.ok) throw new Error(`the FCPXML does not match the FCPXML 1.9 DTD, so Resolve may misread it:\n  ${check.errors.join('\n  ')}`)
 
   const overlays = cut.beats.filter(b => b.overlay).length
-  const timelineName = timelineNameFor({ cut, config, now, draft: draftBuild })
+  // what Resolve already has: the clips that changed since the last import are swapped in its timeline, unless --full or a change
+  // the API cannot make in place (tools/roughcut/lib/resolve-patch.mjs); the state of this build is kept for the import to record
+  const project = config.resolve.project ?? config.slug
+  const stateFile = path.join(out, 'resolve-state.json')
+  let prevState = null
+  try { prevState = JSON.parse(fs.readFileSync(stateFile, 'utf8')) } catch { /* no earlier import */ }
+  const builtName = timelineNameFor({ cut, config, now, draft: draftBuild })
+  const nextState = stateOf({
+    timeline: builtName, project, fps: cut.fps, width: cut.width, height: cut.height,
+    beats: cut.beats.map((b, i) => ({ file: b.kind === 'clip' ? cut.media[b.src] : `placeholder ${i}`, inSec: b.inSec ?? 0, durFrames: Math.max(1, toFrames(b.durSec, cut.fps)) })),
+    audioFiles: [voice?.file, captions?.file, ...music.clips.map(m => m.file), ...(clip?.files ?? []).map(c => c.file), ...cues.map(c => ({ file: c.file, at: c.startFrame, len: c.durFrames }))].filter(Boolean),
+  })
+  // a draft and a final never share a timeline, and the final is never patched into a draft
+  const selection = selectUpdates(prevState && prevState.final === finalBuild && Boolean(prevState.draft) === draftBuild ? prevState : null, nextState, { full: full || finalBuild })
+  const timelineName = selection.mode === 'full' ? builtName : prevState.timeline
+  fs.writeFileSync(path.join(out, 'resolve-state-next.json'), JSON.stringify({ ...nextState, timeline: timelineName, final: finalBuild, draft: draftBuild, selection }, null, 1))
+  console.log(`  ${selectionLine(selection)}`)
   // the end of the hook (the first beat marked hookEnd), for the optional hook audio check
   const hookProblem = hookEndProblem(raw, config.resolve.hookAudioCheck)
   if (hookProblem) throw new Error(hookProblem)
@@ -371,7 +388,7 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
     fcpxml: outFile, timelineName, project: config.resolve.project ?? config.slug, createProject: config.resolve.createProject === true, markers, report: path.join(out, 'resolve-report.txt'),
     hookAudioCheck: config.resolve.hookAudioCheck, hookEndFrame, musicFiles: [...new Set(music.clips.map(m => path.basename(m.file)))], clipSoundFiles: [...new Set((clip?.files ?? []).map(c => path.basename(c.file)))], cutHash: cutStampOf({ raw, file, root }),
     masterPreset: config.resolve.masterPreset ?? null, width: cut.width, height: cut.height,
-    render,
+    render, patch: selection.mode === 'patch' ? { timeline: timelineName, clips: selection.clips } : null,
     ...lutHandoff(cut, config),
     // the beat overlays' lane, named in Resolve (lane 1 is V2, lane 2 over the captions is V3)
     ...(overlays ? { videoTrackNames: { [captions ? 3 : 2]: 'Kinetic type' } } : {}),

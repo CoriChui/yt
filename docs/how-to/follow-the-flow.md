@@ -19,6 +19,12 @@ After an approved storyboard and after a finished build the session writes a han
 
 The stages are read from the files the tools already write (`tools/flow/lib/stages.mjs`), so nothing is ticked by hand: start, thumbnail, title, hook, story brief, data check, recording, moments, cut, voice style, voice draft, voice lines, storyboard, voice, music and effects, build and final watch, readings. Each one is done, stale, missing, failed, skipped, or waiting for you. A video planned in another file than `cut.json` names it in `flow.beats`.
 
+## Resolve early
+
+The draft goes into Resolve as soon as the first cut and preview exist, and every later round updates Resolve too, not only the mp4 (owner, 2026-12-14: "I want to put to resolve the draft as soon as possible in the yt pipeline, since it's much faster to fix there, since one shot is being fixed not the full video"). So `yt build --draft --resolve` is not held back for the build stage: the session runs it right after the cut, before the voice and sound stages are finished, and again after each of your note rounds. The build stage still reads "a draft" until the final build; the final watch is still yours. The flow's stage list is unchanged, only when the draft import happens.
+
+The import is incremental. Resolve's scripting API can swap the media of a clip (`MediaPoolItem:ReplaceClip`), which keeps its place, in point and length. It cannot ripple or re-time a clip or change the audio lanes. So when only some beats were re-rendered, yt swaps just those clips in the existing timeline (`tools/roughcut/lib/resolve-patch.mjs` picks them). A changed beat length or count, another in point, a new voice, music, sound or caption file, a new project or format, a final build, or `yt build --full` gives a new timeline as before. If Resolve refuses the swap, the same click falls back to a full import. Because the media is replaced in the media pool, older timelines that play the same file change with it. This was written without running it against Resolve: check the first patched round by eye.
+
 ## Why the thumbnail comes second
 
 The thumbnail is the first thing after the idea, then the title, then the hook (owner, 2026-12-09: "I also want thumbnail to be second important in the order after idea, then title"). Three reasons:

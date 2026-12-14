@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// yt build [cut.json] [--final | --draft] [--all] [--resolve] [--no-verify] [--why "text"]
+// yt build [cut.json] [--final | --draft] [--all] [--resolve] [--full] [--no-verify] [--why "text"]
 //
 // --draft: a round before the owner has recorded or approved the voice. The first-person check (an "I" with no owner
 // event) and the voice-approved QA rule warn instead of failing; every other step and check runs as usual. The timeline
@@ -46,7 +46,7 @@ export const INSTALLED = path.join(os.homedir(), 'Library', 'Caches', 'yt', 'res
 export const FAIL_TAIL = 15
 
 /** The steps of one round, in order: [{ name, argv }] (argv for node), or { name, resolve: true }. */
-export function buildSteps(cutFile, { config, root, final = false, draft = false, all = false, resolve = false, verify = true }) {
+export function buildSteps(cutFile, { config, root, final = false, draft = false, all = false, resolve = false, verify = true, full = false }) {
   if (draft && final) throw new Error('use --draft or --final, not both: a draft timeline never counts as final')
   const y = (...a) => [YT, 'cut', ...a]
   const d = draft ? ['--draft'] : []
@@ -81,7 +81,7 @@ export function buildSteps(cutFile, { config, root, final = false, draft = false
   if (shortShot) steps.push({ name: 'short-render', argv: [YT, 'motion', 'render', motionListFor(cutFile, root).file, '--only', shortShot.name, ...(final ? ['--final'] : [])] })
   steps.push(
     // captions.overlay false: no caption track on the timeline (the srt is still made, for the upload)
-    { name: 'timeline', argv: y('timeline', cutFile, '--focus', ...(config.captions?.overlay === false ? ['--no-captions'] : []), ...(final ? ['--final'] : []), ...d) },
+    { name: 'timeline', argv: y('timeline', cutFile, '--focus', ...(config.captions?.overlay === false ? ['--no-captions'] : []), ...(final ? ['--final'] : []), ...(full ? ['--full'] : []), ...d) },
     { name: 'preview', argv: y('preview', cutFile, '--focus', '--for-review') },
     { name: 'qa', argv: y('qa', cutFile, ...(all ? ['--full'] : ['--changed']), '--gate', ...(final ? ['--final', ...(all ? ['--full-scan'] : [])] : []), ...d) },
   )
@@ -277,8 +277,19 @@ export async function importStep({ file, root, config, mineText, log }, {
   }
   // only now is the built timeline in Resolve, so only now may yt export check use its record (under the name Resolve gave it)
   if (r.ok) markTimelineImported(config, h.timelineName, new Date(), r.timeline ?? null)
+  // remember what Resolve has now, so the next round swaps only the clips that change (lib/resolve-patch.mjs)
+  const patched = r.ok && /^patch=ok$/m.test(r.output)
+  if (r.ok) {
+    try {
+      const next = JSON.parse(fs.readFileSync(path.join(config.paths.output, 'resolve-state-next.json'), 'utf8'))
+      fs.writeFileSync(path.join(config.paths.output, 'resolve-state.json'), JSON.stringify({ ...next, timeline: r.timeline ?? next.timeline }, null, 1))
+    } catch { /* no state: the next round imports a whole timeline */ }
+    const failed = /^patch_error=(.*)$/m.exec(r.output)
+    const note = patched ? `Resolve: updated ${/^patched=(\d+)$/m.exec(r.output)?.[1] ?? '?'} clips in the existing timeline "${r.timeline}", no new timeline` : failed ? `Resolve could not update the clips in place (${failed[1]}), so it imported a whole new timeline` : null
+    if (note) r = { ...r, output: `${r.output}\n${note}`, notes: [...(r.notes ?? []), note] }
+  }
   // resolve.prune.afterImport: drop the older timelines (the newest keepNewest per name prefix stay) once this one is in
-  if (r.ok && config.resolve.prune?.afterImport === true) {
+  if (r.ok && !patched && config.resolve.prune?.afterImport === true) {
     const lines = []
     let code = 1
     try { code = await prune({ root, config, log: (l) => lines.push(l) }) } catch (e) { lines.push(`prune failed: ${e.message}`) }
@@ -394,7 +405,7 @@ export async function main(args) {
   const lock = acquireBuildLock(config, { wait: !args.includes('--no-wait') })
   if (lock.busy) { console.error(`yt build: another build is running on this video (${lock.busy}). Wait for it to end, or run again without --no-wait to queue.`); return false }
   try {
-    return await build({ root, config: listCfg, file }, { final: args.includes('--final'), draft: args.includes('--draft'), all: args.includes('--all'), resolve: args.includes('--resolve'), forReview: args.includes('--for-review'), verify: !args.includes('--no-verify') })
+    return await build({ root, config: listCfg, file }, { final: args.includes('--final'), draft: args.includes('--draft'), all: args.includes('--all'), resolve: args.includes('--resolve'), full: args.includes('--full'), forReview: args.includes('--for-review'), verify: !args.includes('--no-verify') })
   } finally {
     lock.release()
   }
