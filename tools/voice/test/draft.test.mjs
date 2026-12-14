@@ -275,3 +275,14 @@ test('repeat-line: short lines and lines with different content are left alone',
   assert.ok(!ids(talk(['Red has the lead.', 'Red has the lead.', 'The tanks roll out.'])).includes('repeat-line'))
   assert.ok(!ids(talk(SENTENCES)).includes('repeat-line'))
 })
+
+test('a project word in a line is a project-word warning, with its plain name', async () => {
+  const { lineWarnings } = await import('../lib/draft.mjs')
+  const { termsOf } = await import('../../core/lib/speech.mjs')
+  const terms = termsOf({ projectWords: [{ word: 'showdown', plain: 'final round' }] })
+  const w = lineWarnings('Then the showdown begins.', { terms })
+  assert.equal(w.length, 1)
+  assert.equal(w[0].id, 'project-word')
+  assert.match(w[0].detail, /say "final round"/)
+  assert.deepEqual(lineWarnings('Then the final round begins.', { terms }), [])
+})

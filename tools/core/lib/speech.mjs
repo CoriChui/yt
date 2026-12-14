@@ -36,14 +36,29 @@ export function scriptedIn(text, speech) {
   }).map((g) => g.text)
 }
 
-/** Words a line says that the video calls something else: [{ said, say }]. terms: voice.terms, [{ say, not: [...] }]. */
+/**
+ * The video's voice.terms plus its voice.projectWords as terms. A project word is one only the project uses ("showdown",
+ * "auto-send timer", "slot"): a first-time viewer has not heard it, so a line that says it is flagged, with its plain name when
+ * the entry has one. An entry is a string or { word, plain }. Terms from projectWords carry project: true.
+ */
+export function termsOf(voice) {
+  const words = (voice?.projectWords ?? []).map((w) => (typeof w === 'string' ? { word: w } : w)).filter((w) => w?.word)
+  return [...(voice?.terms ?? []), ...words.map((w) => ({ say: w.plain ?? '', not: [w.word], project: true }))]
+}
+
+/** Words a line says that the video calls something else: [{ said, say, project }]. terms: voice.terms, [{ say, not: [...] }], or termsOf's. */
 export function termsIn(text, terms) {
   return (terms ?? []).flatMap((t) => {
     // the right name often holds the wrong one ("special attack" and "special"), so it is taken out first
-    const rest = String(text ?? '').replace(new RegExp(`(^|[^a-z0-9])${escape(t.say)}s?(?=$|[^a-z0-9])`, 'gi'), '$1')
-    return hits(rest, t.not).map((said) => ({ said, say: t.say }))
+    const rest = t.say ? String(text ?? '').replace(new RegExp(`(^|[^a-z0-9])${escape(t.say)}s?(?=$|[^a-z0-9])`, 'gi'), '$1') : String(text ?? '')
+    return hits(rest, t.not).map((said) => ({ said, say: t.say, ...(t.project ? { project: true } : {}) }))
   })
 }
+
+/** What to tell about a termsIn hit: a project word, or another name for a thing the video names. */
+export const termDetail = (x) => (x.project
+  ? `"${x.said}" is a project word a first-time viewer has not heard; ${x.say ? `say "${x.say}"` : 'say what it is in plain words'}`
+  : `"${x.said}" is "${x.say}" in this video`)
 
 /** The things a line names (voice.terms with thing: true) that `picture`, the cut's words for the shot, does not mention. */
 export function notShown(text, picture, terms) {

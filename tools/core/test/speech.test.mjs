@@ -99,3 +99,16 @@ test('a channel config with no recap or negative lists runs neither check', () =
   const { recapPhrases, negativeWords, ...rest } = opening
   assert.deepEqual(openingProblems('In the previous episode it was boring.', rest), [])
 })
+
+test('termsOf adds the project words as terms, strings and { word, plain } alike', async () => {
+  const { termsIn, termsOf, termDetail } = await import('../lib/speech.mjs')
+  const t = termsOf({ terms: [{ say: 'tank', not: ['panzer'] }], projectWords: ['showdown', { word: 'auto-send timer', plain: 'countdown' }, {}] })
+  assert.equal(t.length, 3)
+  const hit = termsIn('The showdown starts and the auto-send timer runs out. A panzer.', t)
+  assert.deepEqual(hit.map((x) => x.said), ['panzer', 'showdown', 'auto-send timer'])
+  assert.deepEqual(hit.map((x) => Boolean(x.project)), [false, true, true])
+  assert.match(termDetail(hit[2]), /project word.*say "countdown"/)
+  assert.match(termDetail(hit[1]), /say what it is in plain words/)
+  assert.match(termDetail(hit[0]), /is "tank" in this video/)
+  assert.deepEqual(termsOf(undefined), [])
+})

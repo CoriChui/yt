@@ -7,6 +7,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 
 import { expandHome } from '../core/lib/project.mjs'
+import { termsOf } from '../core/lib/speech.mjs'
 import { validate } from '../core/lib/validate.mjs'
 import { draftProblems } from './lib/draft.mjs'
 import { modelCall, modelCallStep } from './lib/model-call.mjs'
@@ -65,7 +66,7 @@ export async function runFactcheck(args, { fail, project, call = modelCall }) {
   try {
     const keep = new Map()
     for (const m of mustSayOf(facts)) keep.set(m.beat, [...(keep.get(m.beat) ?? []), m])
-    r = await factcheck({ draft, facts: beatFacts(facts), fix, call, today, model, keep, root: p.root, terms: p.config.voice?.terms ?? [], onFix: (d) => writeFileSync(file, `${JSON.stringify(d, null, 2)}\n`) })
+    r = await factcheck({ draft, facts: beatFacts(facts), fix, call, today, model, keep, root: p.root, terms: termsOf(p.config.voice), onFix: (d) => writeFileSync(file, `${JSON.stringify(d, null, 2)}\n`) })
   } catch (e) {
     if (e instanceof AllOutError) {
       console.error(`yt voice factcheck: ${e.message}`)
