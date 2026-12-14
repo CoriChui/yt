@@ -92,8 +92,10 @@ export const clipFilter = (points) => (points.some((p) => Math.abs(p.db) > 1e-9)
  * clipPoints: the clip sound's curve on the preview clock (lib/clip-sound.mjs maskedPoints), the same envelope the
  * timeline's baked files carry; without it (audio.clipSound off) the clips drop by duckDb while a piece plays.
  * shapePoints: the beats' own gains and fades on the same clock (lib/clip-sound.mjs shapeCurve), before the duck.
+ * concat: read input 0 as an ffmpeg concat list (the preview's parts, joined in this one pass with the picture copied, so no
+ * joined copy of the whole picture is written first). subs: a subtitle file muxed in as the default subtitle track.
  */
-export function voiceMixArgs({ joined, voice, pieces, fps, previewStarts, timelineStarts: startFrames, duckDb, out, bed = null, sfx = null, clipPoints = null, shapePoints = null }) {
+export function voiceMixArgs({ joined, concat = false, subs = null, voice, pieces, fps, previewStarts, timelineStarts: startFrames, duckDb, out, bed = null, sfx = null, clipPoints = null, shapePoints = null }) {
   const places = piecePlaces(pieces, { fps, previewStarts, timelineStarts: startFrames });
   const parts = [`[0:a]${shapePoints ? `${clipFilter(shapePoints)},` : ''}${clipPoints ? clipFilter(clipPoints) : duckFilter(places, duckDb)}[art]`];
   const labels = ['[art]'];
@@ -108,10 +110,11 @@ export function voiceMixArgs({ joined, voice, pieces, fps, previewStarts, timeli
   if (bed) labels.push(`[${next++}:a]`);
   if (sfx) labels.push(`[${next++}:a]`);
   parts.push(`${labels.join('')}amix=inputs=${labels.length}:normalize=0:duration=first[a]`);
-  const args = ['-v', 'error', '-i', joined];
+  const args = ['-v', 'error', ...(concat ? ['-f', 'concat', '-safe', '0'] : []), '-i', joined];
   if (places.length) args.push('-i', voice);
   if (bed) args.push('-i', bed);
   if (sfx) args.push('-i', sfx);
-  args.push('-filter_complex', parts.join(';'), '-map', '0:v', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-y', out);
+  if (subs) args.push('-i', subs);
+  args.push('-filter_complex', parts.join(';'), '-map', '0:v', '-map', '[a]', ...(subs ? ['-map', `${next}:s`, '-c:s', 'mov_text', '-disposition:s:0', 'default'] : []), '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-y', out);
   return args;
 }
