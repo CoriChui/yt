@@ -64,6 +64,7 @@ import { renderHtml } from './lib/qa-report.mjs';
 import { beatTextFromFrames, mergeBeatText, renderTranscript, textFile, timelineWords } from './lib/qa-transcript.mjs';
 import { voiceFile } from './lib/voice-mix.mjs';
 import { checkColourMix, checkPreviewFocus, previewPartFiles, probeTags } from './lib/qa-colour.mjs';
+import { hhmm, previewBuiltAt, stalePreview } from './lib/preview-fresh.mjs';
 import { PREVIEW_CLOCK, checkStamp, cutStampOf, oldClock, readStamp } from './lib/stamp.mjs';
 import { applySeverity, rulesKey } from './lib/qa-state.mjs';
 import { applyWaivers, changedWaivers, checkWaivers, sourceSignature, waivedErrorLines } from './lib/qa-waivers.mjs';
@@ -268,7 +269,7 @@ export function bandOnScreen(samples, t, { th, frame } = {}) {
 }
 
 /** Rules whose flags belong to the cut as a whole; a --changed run works them out again instead of carrying them over. */
-const GLOBAL_RULES = new Set(['artifact-silent', 'design-voice-end', 'design-overflow', 'raw-id-on-screen', 'highlight-off-object', 'camera-reversal', 'camera-no-cause', 'camera-budget', 'loss-mark-pile', 'loss-mark-on-building', 'video-rule', 'stale-preview', 'voice-cut', 'voice-overlap', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'unexplained-code', 'one-stagger', 'illustration-label', 'replayed-footage', 'replayed-footage-family', 'footage-push', 'footage-full-width', 'preview-unfocused', 'colour-mix', 'repeat-mark', 'label-repeat', 'inner-source-cut', 'same-moment-zoom', 'recording-rewind', 'recording-skip', 'recording-flash', 'recording-cut-edge', 'chapter-ahead', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'draft-speech-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
+const GLOBAL_RULES = new Set(['artifact-silent', 'design-voice-end', 'design-overflow', 'raw-id-on-screen', 'highlight-off-object', 'camera-reversal', 'camera-no-cause', 'camera-budget', 'loss-mark-pile', 'loss-mark-on-building', 'video-rule', 'stale-preview', 'preview-stale', 'voice-cut', 'voice-overlap', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'unexplained-code', 'one-stagger', 'illustration-label', 'replayed-footage', 'replayed-footage-family', 'footage-push', 'footage-full-width', 'preview-unfocused', 'colour-mix', 'repeat-mark', 'label-repeat', 'inner-source-cut', 'same-moment-zoom', 'recording-rewind', 'recording-skip', 'recording-flash', 'recording-cut-edge', 'chapter-ahead', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'draft-speech-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
 
 /**
  * The key of what a beat shows: the render's key, or for raw footage the clip, its cut and the recording
@@ -336,9 +337,13 @@ export function collect({ root, config, file, raw }, opts = {}) {
   const previewDir = path.join(config.paths.output, 'preview');
   const previewFile = opts.preview ?? [path.join(previewDir, `${cutBase}-focus.mp4`), path.join(previewDir, `${cutBase}.mp4`)].find((f) => fs.existsSync(f)) ?? path.join(previewDir, `${cutBase}-focus.mp4`);
   const captions = path.resolve(root, expandHome(config.captions?.srt ?? 'captions.srt'));
+  const stamp = cutStampOf({ raw, file, root });
+  // a preview from another cut list (or with no stamp) is never read: every layer sees no file, one error says why (previewStale)
+  const previewRead = previewFile;
+  const previewStale = opts.layoutOnly ? null : stalePreview(previewRead, stamp);
   return {
-    stamp: cutStampOf({ raw, file, root }),
-    root, config, raw, th, frame, file, cutBase, dir, focus, motion, shortShot, block, shots, picks, keys, last, only, changed, statePath, previewFile, rules, rulesChanged,
+    stamp, previewRead, previewStale,
+    root, config, raw, th, frame, file, cutBase, dir, focus, motion, shortShot, block, shots, picks, keys, last, only, changed, statePath, previewFile: previewStale ? `${previewRead}.stale-skipped` : previewFile, rules, rulesChanged,
     captionsFile: captions, statePathBase: path.join(dir, `${cutBase}-qa`), ...lay, opts,
     shotFor: shotsByBeat(motion?.shots ?? [], lay.beats, raw?.media),
     sel: (b) => !only || only.has(b.n),
@@ -770,6 +775,13 @@ function planChecks(I, flag, byN) {
   return { plans, fxTargets };
 }
 
+/** The first lines of the qa output: which preview was read and when it was built, loud when it is stale. */
+export function previewLines({ previewRead, previewStale }) {
+  if (previewStale) return [`  PREVIEW IS STALE: built ${hhmm(previewStale.builtAt)} from an older cut (${path.basename(previewRead)}); preview rules skipped. Run yt cut preview --focus --for-review`];
+  if (!fs.existsSync(previewRead)) return [`  preview: none at ${previewRead}`];
+  return [`  preview read: ${previewRead}, built ${hhmm(previewBuiltAt(previewRead))}`];
+}
+
 /** Layer 2: the pixel checks on the preview. Returns what the report needs to draw thumbnails. */
 async function pixelChecks(I, flag, plans, fxTargets, meta) {
   const { beats, th, frame, cut, picks, config, total } = I;
@@ -777,6 +789,10 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
   const out = { thumbs: null, frameFiles: [], tmp: null, stale: null, perBeat: null };
   // the beat loop (yt cut beat) checks the layout data of a few beats and never rebuilds the preview: no pixel layer, and an old preview is not a fault there
   if (I.opts.layoutOnly) return out;
+  if (I.previewStale) {
+    flag(beats[0], 'preview-stale', 'error', `the preview ${path.basename(I.previewRead)} was built ${hhmm(I.previewStale.builtAt)} from an older cut and was not read: ${I.previewStale.reason}`, 0);
+    return out;
+  }
   if (!fs.existsSync(preview)) {
     flag(beats[0], 'stale-preview', 'error', `no preview at ${preview} (run yt cut preview --focus); pixel checks skipped`, 0);
     return out;
@@ -1447,7 +1463,7 @@ export function report(I, { flags, meta, pixels }) {
   // waivers whose beat's source changed since the last gate; a gate run records the files it saw
   const waiversChanged = changedWaivers(beats, I.last?.waivers ?? {});
   const result = {
-    meta: { ...meta, cutHash: I.stamp, counts, waived: waived.length, stale: pixels.stale ?? undefined, draft: opts.draft ? true : undefined },
+    meta: { ...meta, cutHash: I.stamp, previewFile: I.previewRead, previewBuiltAt: I.previewStale?.builtAt ?? (fs.existsSync(I.previewRead) ? previewBuiltAt(I.previewRead) : null), previewStale: I.previewStale ? true : undefined, counts, waived: waived.length, stale: pixels.stale ?? undefined, draft: opts.draft ? true : undefined },
     flags: kept.map(place).map(clean),
     waived: waived.map(place).map(clean),
     waiversChanged: waiversChanged.map((w) => ({ ...w, where: place({ beat: w.beat, t: byN.get(w.beat).start }).where })),
@@ -1499,6 +1515,7 @@ export async function runQa(ctx, opts = {}) {
   const waivedErrors = waivedErrorLines(r.waived);
   writeStepStats({ qa: { errors: c.error, warnings: c.warn, rules: errorsByRule(r.flags), mode: r.meta.mode, waivedErrors } });
   console.log(`yt cut qa${opts.gate ? ' --gate' : ''}${opts.draft ? ' --draft' : ''}: ${c.error} errors, ${c.warn} warnings, ${c.info} notes, ${r.meta.waived} waived (${r.meta.mode}, ${secs} s)`);
+  for (const l of previewLines({ previewRead: r.meta.previewFile, previewStale: r.meta.previewStale ? { builtAt: r.meta.previewBuiltAt ? new Date(r.meta.previewBuiltAt) : null } : null })) console.log(l);
   const listWaivers = () => {
     for (const w of r.waiversChanged) console.log(`  waiver to re-check: ${w.where}: "${w.allow.join('", "')}" (${w.why}); ${w.reason}`);
   };

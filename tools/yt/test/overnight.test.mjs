@@ -188,3 +188,23 @@ test('the night skill tells every step to skip what night todo says is done, and
   assert.match(s, /Skip music when `night todo` says SKIP music/)
   assert.match(s, /re-fit with `yt audio music follow --write`, never proposed again/)
 })
+
+test('the check says PREVIEW STALE when cut.json is over 20 min newer than the newest focused preview', () => {
+  const n = night()
+  const pdir = mkdtempSync(join(tmpdir(), 'yt-night-prev-'))
+  mkdirSync(join(n.d, 'video'))
+  const cut = join(n.d, 'video', 'cut.json')
+  writeFileSync(cut, '{}')
+  const prev = join(pdir, 'cut-focus.mp4')
+  writeFileSync(prev, 'x')
+  const env = { ...process.env, YT_NIGHT_PREVIEW_DIR: pdir }
+  const tick = () => spawnSync('python3', ['-I', NIGHT, 'tick', n.d], { encoding: 'utf8', env }).stdout
+  const t0 = Date.now() / 1000
+  utimesSync(prev, t0, t0)
+  utimesSync(cut, t0 + 19 * 60, t0 + 19 * 60)
+  assert.doesNotMatch(tick(), /PREVIEW STALE/)
+  utimesSync(cut, t0 + 25 * 60, t0 + 25 * 60)
+  assert.match(tick(), /PREVIEW STALE 25: .*yt cut preview --focus --for-review/)
+  utimesSync(prev, t0 + 30 * 60, t0 + 30 * 60)
+  assert.doesNotMatch(tick(), /PREVIEW STALE/)
+})

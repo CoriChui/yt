@@ -87,6 +87,7 @@ A fresh agent that made none of the shots does each. A report that says all is c
 
 `night tick N`, then act on every line it prints before anything else:
 
+- `PREVIEW STALE <minutes>`: cut.json is newer than the newest focused preview by that many minutes. Rebuild it first (`yt cut preview --focus --for-review`), no other work before it. Every QA reading and frame check is about that file.
 - `STALLED` (nothing recorded for 20 min), `STUCK FILE` (a watched file older than its `--max-min`, 20 unless set), `LONG` (a step `doing` for 30 min): look at the process, its log and the helper. Restart once. Then the table above.
 - `OPEN QUESTION`: answer it now with `pick --id`.
 - `SIMPLER`, `PLACEHOLDER`, `FIX`: do that.

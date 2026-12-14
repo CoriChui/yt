@@ -10,6 +10,8 @@
 // owner looks. A still takes no render lock; the review copy does.
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
+import { stalePreview } from './preview-fresh.mjs'
+import { cutStampOf } from './stamp.mjs'
 import path from 'node:path'
 
 import { shortOf } from '../../core/lib/short.mjs'
@@ -62,6 +64,9 @@ function previewOf(ctx) {
   const base = path.basename(ctx.file).replace(/\.json$/i, '')
   const found = [`${base}-focus.mp4`, `${base}.mp4`].map((f) => path.join(dir, f)).find((f) => fs.existsSync(f))
   if (!found) throw new Error(`no preview of this Short yet (${path.join(dir, `${base}-focus.mp4`)}): run yt build first`)
+  // a preview made from another cut list is never shown as this Short's
+  const stale = stalePreview(found, cutStampOf({ raw: ctx.raw, file: ctx.file, root: ctx.root }), { allowUnstamped: true })
+  if (stale) throw new Error(stale.reason)
   return found
 }
 

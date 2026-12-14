@@ -70,6 +70,7 @@ It exits with 1 while any clip is `moved` or `missing`. Proof frames and `report
 An error is something to fix. A warning is something to look at. A note is information. A rule that is new to the framework starts as a warning. `pane-flicker` is an error ([0006](../decisions/0006-pane-flicker-is-an-error.md)).
 
 - `--gate` prints only the errors, and it turns a `stale-preview` warning into an error, so a gate never passes on frames that are not the ones in the timeline. Warnings do not block it.
+- A preview built from another cut list (or with no stamp) is never read: one error `preview-stale`, no findings from the old file, and the first line of the qa output says `PREVIEW IS STALE: built HH:MM ...`. A current run starts with `preview read: <file>, built HH:MM`.
 - `--changed` checks only the beats whose render changed since the last run. The other beats keep the flags of their last run, so the report still covers the whole cut. A beat that is new, renamed or checked for the first time counts as changed. All beats are checked again when the QA code or its settings changed.
 - `--beats 8,13` picks beats by hand and drops the flags of the others. `yt build --all` checks every beat.
 - `--baseline` stores a few frames per beat in `<output>/qa/baseline/` once a cut looks right. Later runs compare against them and list beats that changed, so a fix for one beat that quietly changed another shows up. Run it again after a change you meant to make.

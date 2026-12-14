@@ -18,7 +18,7 @@ export const RULES = [
   'edge-cut', 'floating-pane', 'stuck', 'in-beat-jump', 'source-choppy', 'frame-drops', 'orphan', 'still-picture', 'black', 'near-duplicate', 'changed',
   'privacy-account', 'privacy-path', 'privacy-leak', 'privacy-text', 'privacy-props', 'privacy-final',
   // the cut as a whole
-  'gap', 'offline', 'no-render', 'stale-preview', 'length', 'markers', 'structure', 'continuity', 'hook-audio', 'highlight-voice', 'voice-approved',
+  'gap', 'offline', 'no-render', 'stale-preview', 'preview-stale', 'length', 'markers', 'structure', 'continuity', 'hook-audio', 'highlight-voice', 'voice-approved',
   // motion scenes and focus props
   'premature-mark', 'mark-order', 'glyph-artifact', 'highlight-late', 'highlight-style',
   // guards
