@@ -200,3 +200,28 @@ test('scene code: a helper the scene imports from outside its folder counts in i
   assert.equal(withHelper('export const h = 1;\n'), withHelper('export const h = 1;\n'));
   assert.notEqual(withHelper('export const h = 1;\n'), withHelper('export const h = 2;\n'));
 });
+
+test('a change to a file the scene does not import keeps its key, a change to one it imports changes it', () => {
+  // the hash is kept per path for the run, so each variant is its own fresh tree
+  const a = fresh();
+  fs.mkdirSync(path.join(a.dir, 'tools', 'doctor'), { recursive: true });
+  fs.writeFileSync(path.join(a.dir, 'tools', 'doctor', 'checks.mjs'), 'export const x = 1;\n');
+  const b = fresh();
+  fs.mkdirSync(path.join(b.dir, 'tools', 'doctor'), { recursive: true });
+  fs.writeFileSync(path.join(b.dir, 'tools', 'doctor', 'checks.mjs'), 'export const x = 2;\n');
+  fs.writeFileSync(path.join(b.hf, 'Other', 'scene.mjs'), 'export const build = () => 3;\n');
+  assert.equal(key(b.hf), key(a.hf));
+  const c = fresh();
+  fs.writeFileSync(path.join(c.hf, 'Scene', 'helper.mjs'), 'export const p = 9;\n');
+  assert.notEqual(key(c.hf), key(a.hf));
+});
+
+test('the real Focus scene is keyed by motion and core code only, never by the doctor, audio or roughcut tools', async () => {
+  const { hfSceneFiles } = await import('../lib/cache.mjs');
+  const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..', '..');
+  const hfDir = path.join(repo, 'tools', 'motion', 'hf');
+  for (const scene of fs.readdirSync(hfDir).filter((n) => fs.statSync(path.join(hfDir, n)).isDirectory())) {
+    const outside = hfSceneFiles(hfDir, scene).map((f) => path.relative(repo, f)).filter((f) => !/^(tools\/(motion|core)\/|config\/)/.test(f));
+    assert.deepEqual(outside, [], `${scene} reaches code outside tools/motion and tools/core: ${outside.join(', ')}`);
+  }
+});
