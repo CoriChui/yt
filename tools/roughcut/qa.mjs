@@ -76,7 +76,11 @@ import { checkOverlay, sampleOverlay } from './lib/qa-overlay.mjs';
 import { checkHeadingOverlap } from './lib/qa-heading.mjs';
 import { checkReplay, checkRepeatedPictures } from './lib/qa-replay.mjs';
 import { checkSameMoment } from './lib/qa-same-moment.mjs';
-import { checkRecordingJoins } from './lib/qa-jerk.mjs';
+import { checkRecordingJoins, recordingOf } from './lib/qa-jerk.mjs';
+import { checkFootagePush } from './lib/qa-footage-push.mjs';
+import { checkInnerSourceCuts } from './lib/qa-inner-cut.mjs';
+import { sceneCuts } from './lib/source-cuts.mjs';
+import { checkReplayFamily } from './lib/qa-replay.mjs';
 import { checkKickFootage } from './lib/qa-kick-footage.mjs';
 import { checkSpeedNotes } from './lib/qa-speed.mjs';
 import { checkFlash, colourMeans } from './lib/qa-flash.mjs';
@@ -262,7 +266,7 @@ export function bandOnScreen(samples, t, { th, frame } = {}) {
 }
 
 /** Rules whose flags belong to the cut as a whole; a --changed run works them out again instead of carrying them over. */
-const GLOBAL_RULES = new Set(['artifact-silent', 'design-voice-end', 'design-overflow', 'raw-id-on-screen', 'highlight-off-object', 'camera-reversal', 'camera-no-cause', 'camera-budget', 'loss-mark-pile', 'loss-mark-on-building', 'video-rule', 'stale-preview', 'voice-cut', 'voice-overlap', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'unexplained-code', 'one-stagger', 'illustration-label', 'replayed-footage', 'same-moment-zoom', 'recording-rewind', 'recording-skip', 'recording-flash', 'recording-cut-edge', 'chapter-ahead', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'draft-speech-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
+const GLOBAL_RULES = new Set(['artifact-silent', 'design-voice-end', 'design-overflow', 'raw-id-on-screen', 'highlight-off-object', 'camera-reversal', 'camera-no-cause', 'camera-budget', 'loss-mark-pile', 'loss-mark-on-building', 'video-rule', 'stale-preview', 'voice-cut', 'voice-overlap', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'unexplained-code', 'one-stagger', 'illustration-label', 'replayed-footage', 'replayed-footage-family', 'footage-push', 'inner-source-cut', 'same-moment-zoom', 'recording-rewind', 'recording-skip', 'recording-flash', 'recording-cut-edge', 'chapter-ahead', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'draft-speech-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
 
 /**
  * The key of what a beat shows: the render's key, or for raw footage the clip, its cut and the recording
@@ -628,6 +632,28 @@ function voiceCutChecks(I, flag, byN) {
   }
 }
 
+/** Camera cuts per recording inside the footage windows of these beats: cut.sourceCuts, plus ffmpeg scene detection cached in the qa folder (by file, its size and mtime, and the window). */
+function windowCuts(I, list, cut) {
+  const file = path.join(qaDir(I.config), 'source-cuts.json');
+  const cache = readJson(file, {});
+  const out = {};
+  let dirty = false;
+  for (const [k, v] of Object.entries(cut.sourceCuts ?? {})) out[k] = [...v];
+  for (const b of list) {
+    if (!b.src || !Number.isFinite(b.inSec) || !(b.durSec > 0)) continue;
+    const r = recordingOf(b.src, cut.media, cut.excerpts);
+    if (!fs.existsSync(r.rec) || cut.sourceCuts?.[r.rec] || cut.sourceCuts?.[b.src]) continue;
+    const from = +(r.off + b.inSec).toFixed(3);
+    const to = +(from + b.durSec).toFixed(3);
+    const st = fs.statSync(r.rec);
+    const key = `${r.rec}|${st.size}|${Math.round(st.mtimeMs)}|${from}|${to}|${I.th.innerCut.sceneLevel}|${I.th.innerCut.w}`;
+    if (!cache[key]) { cache[key] = sceneCuts(r.rec, from, to, I.th.innerCut); dirty = true; }
+    out[r.rec] = [...new Set([...(out[r.rec] ?? []), ...cache[key]])];
+  }
+  if (dirty) fs.writeFileSync(file, JSON.stringify(cache));
+  return out;
+}
+
 function cutChecks(I, flag, byN) {
   const { beats, cut, motion } = I;
   for (const b of beats) {
@@ -650,7 +676,14 @@ function cutChecks(I, flag, byN) {
   for (const f of checkSameMoment(framed, I.th.sameMoment)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   // jerks inside one continuous recording: a rewind, a small skip, an A-B-A flash, a window right after a source cut (lib/qa-jerk.mjs)
   const joinBeats = beats.map((b) => ({ n: b.n, kind: b.kind, src: b.src, inSec: b.b?.inSec, durSec: b.b?.durSec, speed: b.speed, refrain: b.refrain, flashOk: b.flashOk, start: b.start }));
-  for (const f of checkRecordingJoins(joinBeats, { media: cut.media, excerpts: cut.excerpts, sourceCuts: cut.sourceCuts }, I.th.jerk)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence, f.t);
+  // the camera cuts inside each footage window (ffmpeg scene detection, cached): the cut list's own sourceCuts win
+  const footageBeats = joinBeats.map((b, i) => ({ ...b, footage: beats[i].type !== 'graphic' }));
+  const sourceCuts = windowCuts(I, footageBeats.filter((b) => b.kind === 'clip' && b.footage && I.sel(byN.get(b.n))), cut);
+  for (const f of checkRecordingJoins(joinBeats, { media: cut.media, excerpts: cut.excerpts, sourceCuts }, I.th.jerk)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence, f.t);
+  for (const f of checkInnerSourceCuts(footageBeats, { media: cut.media, excerpts: cut.excerpts, sourceCuts }, I.th.innerCut)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence, f.t);
+  // a slow push on footage (fx.drift over config motion.drift), and the same moment through another key or camera of one game
+  for (const f of checkFootagePush(beats.map((b) => ({ n: b.n, kind: b.kind, footage: b.type !== 'graphic', fx: b.fx, start: b.start })), { drift: I.config.motion?.drift ?? 0 })) flag(byN.get(f.beat), f.rule, f.severity, f.evidence, f.t);
+  for (const f of checkReplayFamily(clips, { media: cut.media, excerpts: cut.excerpts }, I.th.replay)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   // a speed that tighten or retime set, past the limits: a note
   for (const f of checkSpeedNotes(beats, I.th.speedNote)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   // the picture shows a later chapter of its film than the voice names
