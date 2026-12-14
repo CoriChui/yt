@@ -44,6 +44,7 @@ import { runTimeline } from './build-timeline.mjs'
 import { focus, focusDir, pickFocus } from './focus.mjs'
 import { beatLoop, parseBeats } from './beat.mjs'
 import { preview } from './preview.mjs'
+import { shotReqGate } from '../shotreq/lib/gate.mjs'
 import { fmtTimeline } from './lib/timeline.mjs'
 import { installMenuScript } from './lib/resolve-task.mjs'
 import { runQa } from './qa.mjs'
@@ -275,6 +276,11 @@ async function runPreviewCmd(args) {
     const { runSketch } = await import('./sketch.mjs')
     if (!(await runSketch(ctx, { voice: !args.includes('--no-voice') }))) process.exit(1)
     return
+  }
+  // the owner's shot requirements hold before a preview is made for them (yt build passes --for-review: it gated already)
+  if (!args.includes('--for-review') && !shortOf(ctx.file, ctx.root)) {
+    const req = shotReqGate({ root: ctx.root, raw: ctx.raw, file: ctx.file })
+    if (!req.ok) fail(`${req.message}. For the critic only: yt cut preview --for-review`)
   }
   const oi = args.indexOf('-o')
   const hi = args.indexOf('--height')

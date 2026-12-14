@@ -78,6 +78,7 @@ import { checkReplay, checkRepeatedPictures } from './lib/qa-replay.mjs';
 import { checkSameMoment } from './lib/qa-same-moment.mjs';
 import { checkRecordingJoins, recordingOf } from './lib/qa-jerk.mjs';
 import { checkFootagePush } from './lib/qa-footage-push.mjs';
+import { checkFullWidth, checkMarkRepeats } from './lib/qa-shotreq.mjs';
 import { checkInnerSourceCuts } from './lib/qa-inner-cut.mjs';
 import { sceneCuts } from './lib/source-cuts.mjs';
 import { checkReplayFamily } from './lib/qa-replay.mjs';
@@ -266,7 +267,7 @@ export function bandOnScreen(samples, t, { th, frame } = {}) {
 }
 
 /** Rules whose flags belong to the cut as a whole; a --changed run works them out again instead of carrying them over. */
-const GLOBAL_RULES = new Set(['artifact-silent', 'design-voice-end', 'design-overflow', 'raw-id-on-screen', 'highlight-off-object', 'camera-reversal', 'camera-no-cause', 'camera-budget', 'loss-mark-pile', 'loss-mark-on-building', 'video-rule', 'stale-preview', 'voice-cut', 'voice-overlap', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'unexplained-code', 'one-stagger', 'illustration-label', 'replayed-footage', 'replayed-footage-family', 'footage-push', 'inner-source-cut', 'same-moment-zoom', 'recording-rewind', 'recording-skip', 'recording-flash', 'recording-cut-edge', 'chapter-ahead', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'draft-speech-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
+const GLOBAL_RULES = new Set(['artifact-silent', 'design-voice-end', 'design-overflow', 'raw-id-on-screen', 'highlight-off-object', 'camera-reversal', 'camera-no-cause', 'camera-budget', 'loss-mark-pile', 'loss-mark-on-building', 'video-rule', 'stale-preview', 'voice-cut', 'voice-overlap', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'unexplained-code', 'one-stagger', 'illustration-label', 'replayed-footage', 'replayed-footage-family', 'footage-push', 'footage-full-width', 'repeat-mark', 'label-repeat', 'inner-source-cut', 'same-moment-zoom', 'recording-rewind', 'recording-skip', 'recording-flash', 'recording-cut-edge', 'chapter-ahead', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'draft-speech-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
 
 /**
  * The key of what a beat shows: the render's key, or for raw footage the clip, its cut and the recording
@@ -695,6 +696,8 @@ function cutChecks(I, flag, byN) {
   });
   for (const f of [...checkCardRows(shotItems, I.frame.width, I.th.cardRow), ...checkRealFootage(beats, I.th.realFootage)]) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   for (const f of checkHeadingOverlap(shotItems)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+  // lines of shot-requirements.md the data answers: full-width footage, the same mark or label again (lib/qa-shotreq.mjs)
+  for (const f of [...checkFullWidth(beats.map((b) => ({ n: b.n, kind: b.kind, footage: b.type !== 'graphic', src: b.src, start: b.start, terminal: b.terminal })), cut.screens, I.frame), ...checkMarkRepeats(shotItems)]) flag(byN.get(f.beat), f.rule, f.severity, f.evidence, f.t);
   for (const b of beats) {
     if (b.type !== 'graphic' && !I.shotFor.has(b.n)) continue;
     const file = I.picks.get(b.n)?.file ?? cut.media[b.src];

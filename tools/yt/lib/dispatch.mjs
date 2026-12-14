@@ -44,6 +44,7 @@ export const TOOLS = {
   obs: 'obs/obs.mjs',
   outliers: 'outliers/outliers.mjs',
   pace: 'pace/pace.mjs',
+  shotreq: 'shotreq/shotreq.mjs',
   packaging: 'packaging/packaging.mjs',
   pitch: 'init/pitch.mjs',
   prompt: 'prompt/prompt.mjs',

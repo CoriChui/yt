@@ -66,6 +66,8 @@ export const RULES = [
   'shorts-safe-zone', 'shorts-caption-type', 'shorts-text-block', 'shorts-block-over-ui', 'shorts-label-offset', 'shorts-label-zone', 'shorts-length', 'shorts-voice-start', 'shorts-first-frame', 'shorts-ends-on-result', 'shorts-crop-scale',
   'shorts-text-size', 'shorts-follow-moves', 'shorts-edge-text', 'shorts-white-flash', 'shorts-inset-text',
   'shorts-illustration-run', 'shorts-footage-share', 'shorts-panel-fill', 'shorts-hold-motion', 'shorts-encode', 'shorts-render',
+  // lines of shot-requirements.md the data can answer (lib/qa-shotreq.mjs)
+  'footage-full-width', 'repeat-mark', 'label-repeat',
   // the waiver rules themselves
   'waiver',
 ];
