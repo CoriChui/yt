@@ -46,7 +46,7 @@ export function realWriter({ root, opts, say, work, beats = [], stats = new Map(
       copyFileSync(join(root, 'voice-draft.json'), join(dir, 'voice-draft.json'))
       writeFileSync(join(dir, 'video.json'), `${JSON.stringify(video, null, 2)}\n`)
       const t0 = Date.now()
-      const r = await withLimitRetry(() => spawnP(YT(), ['voice', 'live', '--redo', '--beats', g.map((l) => beats.findIndex((b) => b.label === l) + 1).join(','), '--take', `${t + 1}/${opts.versions}`, '--monologue', ...extra], { cwd: dir }))
+      const r = await withLimitRetry(() => spawnP(YT(), ['voice', 'live', '--redo', '--beats', g.map((l) => beats.findIndex((b) => b.label === l) + 1).join(','), '--take', `${t + 1}/${opts.versions}`, '--monologue', '--no-critic', ...extra], { cwd: dir }))
       waited += r.waited
       ms += Date.now() - t0
       // a must-say line the run could not keep (any beat of the cut) exits non-zero after the draft is written; only that is let through

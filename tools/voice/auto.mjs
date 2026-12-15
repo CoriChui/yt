@@ -140,7 +140,7 @@ export function realDeps({ root, style, opts, say, lintOf, beatsByLabel, verdict
       mkdirSync(dir)
       for (const e of readdirSync(root)) if (e !== 'voice-draft.json') { try { symlinkSync(join(root, e), join(dir, e)) } catch { /* a name that cannot link is not needed */ } }
       copyFileSync(join(root, 'voice-draft.json'), join(dir, 'voice-draft.json'))
-      const r = await spawnP(YT(), ['voice', 'live', '--redo', '--beats', g.join(','), '--take', `${t + 1}/${n}`, ...(opts.monologue ? ['--monologue'] : []), ...(opts.writerModel ? ['--model', opts.writerModel] : [])], { cwd: dir })
+      const r = await spawnP(YT(), ['voice', 'live', '--redo', '--beats', g.join(','), '--take', `${t + 1}/${n}`, '--no-critic', ...(opts.monologue ? ['--monologue'] : []), ...(opts.writerModel ? ['--model', opts.writerModel] : [])], { cwd: dir })
       if (r.code) say(`writer batch ${k + 1} take ${t + 1} failed: ${r.out.trim().split('\n').slice(-2).join(' ')}`)
       return r.code ? null : { k, out: JSON.parse(readFileSync(join(dir, 'voice-draft.json'), 'utf8')) }
     })
