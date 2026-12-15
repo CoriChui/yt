@@ -23,3 +23,4 @@ A cue is placed with an `sfx` list in the cut list. See [add-sound-cues](../../d
 ## To fetch
 
 The Kenney packs this list once named (Interface Sounds, Impact Sounds, Digital Audio) are in the sound library now.
+- mixkit-fast-whoosh-transition-1490-short.wav | https://mixkit.co/license/#sfxFree | Mixkit Sound Effects Free License (mixkit id 1490, library id d1fdb6d332e2; the 0.15 to 0.78 s part of mixkit-fast-whoosh-transition-1490.wav, d6eab29c6e46, with short fades) | 2026-12-15
