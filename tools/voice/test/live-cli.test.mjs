@@ -8,6 +8,8 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
+import { runtimeName } from '../../core/lib/foundation.mjs'
+const RT = runtimeName()
 const VOICE = fileURLToPath(new URL('../voice.mjs', import.meta.url))
 const FAKE = fileURLToPath(new URL('./fixtures/fake-model.mjs', import.meta.url))
 const FACTS = {
@@ -419,4 +421,27 @@ test('--restyle --plan names the beats and the archive and calls nothing; --beat
   assert.equal(none.code, 0, none.err)
   assert.match(none.out, /nothing to redo/)
   assert.equal(g.calls().length, 0)
+})
+
+test('voice.critic and voice.rewriter add a critic pass over the new versions; --no-critic skips it', () => {
+  const setup = () => {
+    const f = folder()
+    const v = f.read('video.json')
+    f.put('video.json', { ...v, voice: { ...v.voice, critic: `${RT}:${RT}-opus-5-5@high`, rewriter: `${RT}:${RT}-sonnet-5-5@low` } })
+    fs.writeFileSync(path.join(f.fake, 'live-1.txt'), '"Rex built a power plant, and Max built a barracks."')
+    return f
+  }
+  const on = setup()
+  const r = on.run('live', '--about', 'Rex and Max command armies')
+  assert.equal(r.code, 0, r.err)
+  assert.match(r.out, new RegExp(`critic ${RT}:${RT}-opus-5-5@high: flagged \\d+, rewrote \\d+ with ${RT}:${RT}-sonnet-5-5@low`))
+  const critics = on.calls().filter((c) => /strict critic/.test(on.system(c)))
+  assert.ok(critics.length >= 1)
+  assert.equal(on.arg(critics[0], '--model'), `${RT}-opus-5-5`)
+  assert.equal(on.arg(critics[0], '--effort'), 'high')
+  const off = setup()
+  const q = off.run('live', '--about', 'x', '--no-critic')
+  assert.equal(q.code, 0, q.err)
+  assert.doesNotMatch(q.out, new RegExp(`critic ${RT}:`))
+  assert.equal(off.calls().filter((c) => /strict critic/.test(off.system(c))).length, 0)
 })

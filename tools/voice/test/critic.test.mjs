@@ -105,3 +105,56 @@ test('sharedWriter: one critic pass is shared, each rewriter fixes only the flag
   assert.ok(costOf('gpt-6.3-astra', s.tallies.get('x')) > 0)
   assert.equal(costOf('mystery', s.tallies.get('x')), null)
 })
+
+import { criticParts, criticPass } from '../lib/critic-run.mjs'
+
+const dv = (id, text, extra = {}) => ({ id, text, template: 't', bank: 'b', facts: ['f'], method: 'live', ...extra })
+const items = [{ kind: 'moment', label: 'A', facts: ['x'], notes: ['pic'] }]
+
+test('criticParts: both keys or none, a bad spec throws', () => {
+  assert.equal(criticParts({}), null)
+  assert.equal(criticParts({ critic: `${RT}:m@high` }), null)
+  const p = criticParts({ critic: `${RT}:${RT}-opus-5-5@high`, rewriter: 'codex:gpt-6.1-terra@low' })
+  assert.equal(p.critic.effort, 'high')
+  assert.equal(p.rewriter.kind, 'codex')
+  assert.throws(() => criticParts({ critic: 'nope', rewriter: 'codex:x' }), /voice.critic/)
+})
+
+const parts = criticParts({ critic: `${RT}:${RT}-opus-5-5@high`, rewriter: 'codex:gpt-6.1-terra@low' })
+const ask = async (o) => {
+  if (/strict critic/.test(o.system)) return { text: '{"flags":[{"id":"1a","why":"flat"}]}' }
+  return { text: 'Short fix.' }
+}
+
+test('criticPass: a flagged version gets a new version while there is room, the critic reason on both', async () => {
+  const draft = { version: 1, bankRead: [], beats: [{ label: 'A', versions: [dv('1a', 'Long flat line here.'), dv('1b', 'Fine one.')] }] }
+  const r = await criticPass({ draft, put: [{ label: 'A', id: '1a' }, { label: 'A', id: '1b' }], items, parts, ask })
+  assert.equal(r.flagged, 1)
+  assert.equal(r.rewritten, 1)
+  const vs = r.draft.beats[0].versions
+  assert.deepEqual(vs.map((v) => v.id), ['1a', '1b', '1c'])
+  assert.equal(vs[0].text, 'Long flat line here.')
+  assert.equal(vs[0].critic.why, 'flat')
+  assert.equal(vs[2].text, 'Short fix.')
+  assert.deepEqual(vs[2].critic, { why: 'flat', from: '1a' })
+})
+
+test('criticPass: at the 3-version cap the flagged version is replaced', async () => {
+  const draft = { version: 1, bankRead: [], beats: [{ label: 'A', versions: [dv('1a', 'Long flat line here.'), dv('1b', 'Two.'), dv('1c', 'Three.')] }] }
+  const r = await criticPass({ draft, put: [{ label: 'A', id: '1a' }], items, parts, ask })
+  const vs = r.draft.beats[0].versions
+  assert.equal(vs.length, 3)
+  assert.equal(vs[0].text, 'Short fix.')
+  assert.equal(vs[0].critic.was, 'Long flat line here.')
+})
+
+test('criticPass: the owner words, old versions and failed calls are left alone', async () => {
+  const draft = { version: 1, bankRead: [], beats: [{ label: 'A', edited: 'mine', versions: [dv('1a', 'Long flat line here.')] }, { label: 'B', versions: [dv('2a', 'Own words.', { method: 'owner' }), dv('2b', 'Old one.')] }] }
+  const calls = []
+  const r = await criticPass({ draft, put: [{ label: 'A', id: '1a' }, { label: 'B', id: '2a' }], items, owner: (_l, d) => d?.edited !== undefined, parts, ask: async (o) => { calls.push(o); return { text: '{"flags":[]}' } } })
+  assert.equal(calls.length, 0)
+  assert.deepEqual(r.draft, draft)
+  const down = await criticPass({ draft: { version: 1, bankRead: [], beats: [{ label: 'A', versions: [dv('1a', 'Keep.')] }] }, put: [{ label: 'A', id: '1a' }], items, parts, ask: async () => { throw new Error('down') } })
+  assert.equal(down.draft.beats[0].versions[0].text, 'Keep.')
+  assert.equal(down.flagged, 0)
+})

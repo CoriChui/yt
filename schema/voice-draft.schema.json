@@ -74,6 +74,7 @@
         "note": { "description": "One short warning for the owner about this version, such as a thing it names that the shot does not show.", "type": "string", "minLength": 1 },
         "method": { "description": "How the version was made: live (yt voice live), bank (the bank method) or owner (the owner's own words). yt voice live stamps it; a version without it reads as live when its template is live.", "enum": ["live", "bank", "owner"] },
         "restyle": { "description": "yt voice live --restyle made it: the line the video had, rewritten in the style by the live method's rewrite and checks, with no new live pass.", "type": "boolean" },
+        "critic": { "description": "yt voice live critic pass (video.json voice.critic): why the critic flagged this version. from: the flagged version this one was rewritten from. was: the text it replaced when the beat had no room for a new version.", "type": "object", "required": ["why"], "additionalProperties": false, "properties": { "why": { "type": "string" }, "from": { "type": "string", "pattern": "^[0-9]+[a-z]$" }, "was": { "type": "string" } } },
         "style": { "description": "The voice style the version was written in (video.json voice.style). yt voice live stamps it; lint holds it to the video's style.", "type": "string", "minLength": 1 }
       }
     }

@@ -25,12 +25,13 @@ import { archiveFileOf, draftOffStyle, ownerBeat, staleLines, styleRuleOf, withA
 import { ownerLines } from '../roughcut/lib/voice-source.mjs'
 import { AllOutError, LIMIT_EXIT } from '../codex/lib/route.mjs'
 import { goldFor } from './gold.mjs'
+import { criticParts, criticPass } from './lib/critic-run.mjs'
 import { modelCall, modelCallStep } from './lib/model-call.mjs'
 import { readStyle, styleFiles } from './lib/styles.mjs'
 import { fmtTimeline } from '../roughcut/lib/timeline.mjs'
 import { localDate } from '../core/lib/local-date.mjs'
 
-const USAGE = 'usage: yt voice live [--style <id>] [--model <id>] [--effort <e>] [--about "<one line>"] [--replace <id>[,<id>] | live] [--restyle | --redo [--beats <labels or numbers>]] [--monologue] [--no-funny] [--plan]'
+const USAGE = 'usage: yt voice live [--style <id>] [--model <id>] [--effort <e>] [--about "<one line>"] [--replace <id>[,<id>] | live] [--restyle | --redo [--beats <labels or numbers>]] [--monologue] [--no-funny] [--no-critic] [--plan]'
 
 export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf, sampleOf, passagesFor, call = modelCall }) {
   let model = LIVE_MODEL
@@ -45,6 +46,7 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
   let only = null
   let monologue = false
   let funny = true
+  let critic = true
   let takeOf = null
   for (let i = 0; i < args.length; i++) {
     const take = () => args[++i] ?? fail(USAGE)
@@ -60,6 +62,7 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
     else if (args[i] === '--restyle') restyle = true
     else if (args[i] === '--monologue') monologue = true
     else if (args[i] === '--no-funny') funny = false
+    else if (args[i] === '--no-critic') critic = false
     else if (args[i] === '--take') {
       const m = /^(\d+)\/(\d+)$/.exec(args[++i] ?? '')
       if (!m) fail(USAGE)
@@ -180,7 +183,25 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
     }
     return fail(e.message)
   }
-  const { draft: out, put } = withLive(draft, r, slots, { clear, archive, style: s.id, restyle })
+  let { draft: out, put } = withLive(draft, r, slots, { clear, archive, style: s.id, restyle })
+  // the critic pass (video.json voice.critic + voice.rewriter): one critic read of the versions this run made, then a rewrite of the flagged ones
+  let crit = null
+  if (critic) {
+    let parts = null
+    try {
+      parts = criticParts(video.voice)
+    } catch (e) {
+      return fail(e.message)
+    }
+    if (parts) {
+      try {
+        crit = await criticPass({ draft: out, put, items: r.items ?? items, owner: (_l, d) => ownerBeat(d), parts })
+        out = crit.draft
+      } catch (e) {
+        console.log(`warning: critic pass skipped: ${e.message}`)
+      }
+    }
+  }
   const bad2 = validate('voice-draft', out)
   if (bad2.length) return fail(`the live draft is not a valid voice draft: ${bad2[0]}`)
   if (archive.length) {
@@ -201,6 +222,10 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
   const left = r.check2.last.length
   console.log(`live draft: ${put.filter((x) => !x.funny).length} moments written${put.some((x) => x.funny) ? ` (+${put.filter((x) => x.funny).length} funny)` : ''} to ${basename(file)} (${r.calls} model calls)${quiet.length ? `, ${quiet.length} beat${quiet.length === 1 ? '' : 's'} left silent` : ''}`)
   console.log(`rewrite ${r.rewrite.applied ? 'done' : `skipped: ${r.rewrite.why}`}; fact check: ${r.check.first.length} problem${r.check.first.length === 1 ? '' : 's'} at the start, ${left} left; viewer: ${r.cold.issues.length} issue${r.cold.issues.length === 1 ? '' : 's'}, ${r.coldFixed.length} piece${r.coldFixed.length === 1 ? '' : 's'} fixed`)
+  if (crit) {
+    console.log(`critic ${video.voice.critic}: flagged ${crit.flagged}, rewrote ${crit.rewritten} with ${video.voice.rewriter}`)
+    for (const n of crit.notes) console.log(`  ${n.label} / ${n.id}: ${n.action}: ${n.why}`)
+  }
   console.log(`story questions for the owner: ${r.story.length}`)
   for (const i of r.story) console.log(`  ${i.label} (${i.kind}): ${i.why}`)
   console.log(`word caps: ${r.caps.trimmed.length} piece${r.caps.trimmed.length === 1 ? '' : 's'} trimmed, ${r.caps.over.length} still over${r.caps.over.length ? `: ${r.caps.over.map((o) => `${o.label} (${o.words} of ${o.cap})`).join(', ')}` : ''}`)
