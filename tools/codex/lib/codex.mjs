@@ -129,8 +129,8 @@ export function askArgs({ dir, instructions, model, effort, schemaFile, images =
 }
 
 /** The arguments of a code task in one worktree: its tools on, writes only inside the worktree (and the addDirs, e.g. the git folders of a task that may commit). */
-export function taskArgs({ dir, model, effort, addDirs = [] }) {
-  const a = ['exec', '--json', '-s', 'workspace-write', '-C', dir]
+export function taskArgs({ dir, model, effort, addDirs = [], skipGitCheck = false }) {
+  const a = ['exec', '--json', ...(skipGitCheck ? ['--skip-git-repo-check'] : []), '-s', 'workspace-write', '-C', dir]
   for (const d of addDirs) a.push('--add-dir', d)
   a.push('-c', `model_reasoning_effort=${pickEffort(effort)}`)
   a.push('-m', pickModel(model))

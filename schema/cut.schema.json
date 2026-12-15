@@ -505,6 +505,16 @@
             "minimum": 0,
             "maximum": 30
           },
+          "quiet": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Why this beat is a planned quiet hold with no voice line (story rule long-silence). A written reason."
+          },
+          "silent": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Why this reply or quote card has no voice line on purpose (qa rule reply-card-silent). A written reason, not true."
+          },
           "voiceSpan": {
             "type": "integer",
             "minimum": 1,

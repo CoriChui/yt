@@ -53,7 +53,7 @@ export function buildSteps(cutFile, { config, root, final = false, draft = false
   const d = draft ? ['--draft'] : []
   const steps = [
     { name: 'lint', argv: y('lint', cutFile) },
-    { name: 'story', argv: y('story', cutFile) },
+    { name: 'story', argv: y('story', cutFile, ...(final ? ['--final'] : [])) },
     { name: 'coverage', argv: y('coverage', cutFile) },
   ]
   // the story check reads the text verify found on screen; with no report yet (a first build, a run that stopped), verify goes first

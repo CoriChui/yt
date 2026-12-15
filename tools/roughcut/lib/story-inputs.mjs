@@ -95,7 +95,7 @@ function motionShotsFor(file, root) {
  * starts is the timeline start of each beat, shots is the motion list's shots. Throws when the cut does not read.
  * A motion.json or report.json that is broken is named on stderr and left out.
  */
-export function analyzeCut(raw, { config, file, root }) {
+export function analyzeCut(raw, { config, file, root, final = false }) {
   let starts
   try {
     starts = timelineStarts(readCut(raw, { config }))
@@ -126,7 +126,7 @@ export function analyzeCut(raw, { config, file, root }) {
   } catch {
     // a cut that does not read was refused above; a free-take voice that does not time is left to yt audio script
   }
-  const found = analyzeStory(spoken, { ...storyOptions(config), starts, shownText, readText, cardIds, tooFast, maxWpm, voiceWpm: config.preview?.voice?.wpm, voiceLead: config.audio?.lead })
+  const found = analyzeStory(spoken, { ...storyOptions(config), starts, shownText, readText, cardIds, tooFast, maxWpm, voiceWpm: config.preview?.voice?.wpm, voiceLead: config.audio?.lead, final })
   const result = isFree(config) ? warnOnly(found) : found
   // a cut that grows with no brief behind it is how a story drifts: say so, never block
   const open = unansweredSpine(root)

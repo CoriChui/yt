@@ -18,3 +18,11 @@ test('collects rules from each source and validates complete answers', () => {
   verdicts.pop()
   assert.equal(verdictProblems({ verdicts }, rules, ['0.png']).length, 2)
 })
+
+test('a pass judged from the text alone may carry no frame; a fail or a wrong frame may not', () => {
+  const rules = checklist({ rules: '- One' })
+  const v = (o) => ({ verdicts: [{ id: 'qa:1', reason: 'ok', ...o }] })
+  assert.deepEqual(verdictProblems(v({ verdict: 'pass', frame: null, needsFrame: false }), rules, ['0.png']), [])
+  assert.equal(verdictProblems(v({ verdict: 'fail', frame: null, needsFrame: false }), rules, ['0.png']).length, 1)
+  assert.equal(verdictProblems(v({ verdict: 'pass', frame: 'qa:1', needsFrame: false }), rules, ['0.png']).length, 1)
+})

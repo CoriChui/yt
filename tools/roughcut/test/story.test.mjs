@@ -24,7 +24,7 @@ const lvl = (r, rule) => find(r, rule)?.level;
 // a cut that passes everything
 // these fixtures are long beats with short lines, so the dead-opening checks stay off (openingSec 0); they have their own tests below
 const good = () => ({
-  story: { ...story, thresholds: { openingSec: 0 } },
+  story: { ...story, thresholds: { openingSec: 0, silenceLongSec: 0 } },
   beats: [
     clip({ label: 'a', dur: 10, voice: 'It works because we built it, but the first try failed, so we fixed it, then it ran, which was the goal.', goal: true, built: true, peak: 'reveal', fx: { zoom: 1 } }),
     clip({ label: 'b', dur: 10, voice: 'Then it broke, so we tried again, but it kept failing because of the wall.', peak: 'fail', fx: { chips: [['X', 'a']] } }),
@@ -593,4 +593,21 @@ test('pace: a cut\'s own story.thresholds win over the pace', () => {
 
 test('pace: options without a pace (no storyOptions) keep the old behaviour and add no warning', () => {
   assert.deepEqual(shotLen(analyzeStory({ story, beats: longBeats() })), []);
+});
+
+test('long-silence: a stretch with no voice over 3 s warns in a draft, errors in a final, and a quiet reason clears it', () => {
+  const mk = (extra = {}) => ({
+    story: { ...story, thresholds: { openingSec: 0 } },
+    beats: [
+      clip({ label: 'a', dur: 3, voice: 'It runs.' }),
+      clip({ label: 'b', dur: 5, ...extra }),
+      clip({ label: 'c', dur: 3, voice: 'Done.' }),
+    ],
+  });
+  const draft = analyze(mk(), config.story);
+  assert.equal(lvl(draft, 'long-silence'), 'warn');
+  assert.match(find(draft, 'long-silence').detail, /no voice line/);
+  assert.equal(lvl(analyze(mk(), { ...config.story, final: true }), 'long-silence'), 'error');
+  assert.equal(find(analyze(mk({ quiet: 'the result sits on screen' }), config.story), 'long-silence'), undefined);
+  assert.equal(find(analyze(mk({ voice: 'And then this happens right here in the middle of it.' }), config.story), 'long-silence'), undefined);
 });

@@ -26,7 +26,7 @@
       "readBaseSec": 2, "readWordsPerSec": 3, "hookPhraseSec": 20, "endingEarlySec": 30, "promiseFirstBy": 10, "sentenceWordsMax": 25, "lixMax": 45, "readingMinWords": 50, "longWordLetters": 7,
       "shotMedianMaxSec": null, "shortShotMinPct": null, "shortShotSec": 2,
       "fragmentPctMax": 25, "fragmentMinSentences": 10, "gagSubjectsMin": 3, "fitRunBeats": 8, "fitWordsMax": 8, "fitSpreadSec": 0.5,
-      "captionPctMax": 50, "captionWordsMax": 12, "openingSec": 60, "silenceMaxSec": 1, "staticShotMaxSec": 2, "staticSrcPattern": "(^|[-_.])(still|freeze|frozen)([-_.]|$)", "talkMinLines": 6, "talkMinWpm": 90, "talkSilentMaxSec": 30, "repeatSimilarity": 0.6, "repeatLookback": 40, "repeatMinWords": 3
+      "captionPctMax": 50, "captionWordsMax": 12, "openingSec": 60, "silenceLongSec": 3, "silenceMaxSec": 1, "staticShotMaxSec": 2, "staticSrcPattern": "(^|[-_.])(still|freeze|frozen)([-_.]|$)", "talkMinLines": 6, "talkMinWpm": 90, "talkSilentMaxSec": 30, "repeatSimilarity": 0.6, "repeatLookback": 40, "repeatMinWords": 3
     },
     "paces": {
       "fallback": "medium",
@@ -258,7 +258,9 @@
       }
     },
     "batch": { "enabled": false, "adapter": null, "keychain": null, "lookFrames": 4, "maxFrames": 400 },
-    "stillPicture": { "provisional": true, "measure": "content", "maxSec": 3, "cardMaxSec": 6, "area": 0.04, "contentArea": 0.03, "contentLevel": 24, "minContentShare": 0.01, "revealHoldMaxSec": 4 }
+    "stillPicture": { "provisional": true, "measure": "content", "maxSec": 3, "cardMaxSec": 6, "area": 0.04, "contentArea": 0.03, "contentLevel": 24, "minContentShare": 0.01, "revealHoldMaxSec": 4 },
+    "replyVoice": { "provisional": true, "scenes": ["MsgCard", "DeadlineMsg", "ReplyOverlay"], "why": { "scenes": "owner C394: a reply card with no voice. A shot of these scenes with a rec header is a reply or quote card" } },
+    "frozenFrame": { "provisional": true, "warnSec": 1, "errorSec": 2, "maxPx": 2, "why": { "warnSec": "owner C395: a 2.3 s repeated last frame read as frozen; still-picture only starts at 3 s", "maxPx": "a few stray pixels of compression noise are not a change" } }
   },
   "loudness": { "maxStepLu": null, "windowSec": 3 },
   "voice": {

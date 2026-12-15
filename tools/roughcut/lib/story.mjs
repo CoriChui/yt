@@ -20,6 +20,7 @@ export const SHOWS = ['artifact', 'process', 'explain', 'card', 'person'];
 export const PEAKS = ['reveal', 'fail', 'twist', 'difference', 'joke', 'quote'];
 // Every rule id analyzeStory can raise. A test keeps this list and the add() calls in step, so a bracket in the rules can name one.
 export const STORY_RULES = [
+  'long-silence',
   'story-missing', 'bad-field', 'untagged', 'artifact-share', 'artifact-first', 'built-first', 'artifact-last', 'end-card',
   'ends-on-artifact', 'length', 'goal-early', 'peaks', 'status-line', 'connectives', 'number-without-picture',
   'plain-footage-narration', 'explain-designed', 'reading-time', 'hook-phrase', 'promise-first', 'ending-phrase', 'long-sentence', 'reading-level', 'voice-stock', 'speech-opening', 'speech-banned', 'shot-length',
@@ -224,7 +225,7 @@ export function phraseHits(text, phrases) {
 const pct = (x) => Math.round(x * 10) / 10;
 
 /** Checks the story of a cut list. Returns { stats, findings }; each finding is { rule, level, beats: [{n, start, label}], detail }. */
-export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = null, numberAllow = [], shownText = {}, readText = {}, hookPhrases = [], endingPhrases = [], stockPhrases = [], speech = null, cardIds = null, tooFast = [], maxWpm = null, voiceWpm = null, voiceLead = null, pace = null } = {}) {
+export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = null, numberAllow = [], shownText = {}, readText = {}, hookPhrases = [], endingPhrases = [], stockPhrases = [], speech = null, cardIds = null, tooFast = [], maxWpm = null, voiceWpm = null, voiceLead = null, pace = null, final = false } = {}) {
   const allowRes = numberAllowRes(numberAllow);
   const story = cut.story ?? {};
   // the video's pace (yt pace) sits over the channel's numbers; a cut's own story.thresholds still win
@@ -595,6 +596,35 @@ export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = 
     const statics = bs.filter((b) => b.start < win && b.len > maxStill + 1e-6 && isStill(b));
     if (statics.length) {
       add('opening-static', 'warn', `${statics.length} still picture(s) held over ${maxStill} s in the first ${Math.round(win)} s (owner: "the shots are static, nothing happening on the screen"); replace each with moving footage or a designed shot, punch in (fx.zoom and fx.target, then yt cut focus), or cut it to ${maxStill} s or less`, statics);
+    }
+  }
+
+  // 24 long silences over the whole cut (owner, 2026-12-15, C397: "we need to shorten those super silences ... and all
+  // such too unnecessary too long silences"). A stretch with no voice line (estimated as in 23) longer than
+  // silenceLongSec. A beat with `quiet: "<why>"`, a `held` label or a tagged `peak` and no line is a planned quiet hold and is not counted as silence. A warning in a
+  // draft, an error in a final (yt cut story --final, yt build --final). The video's pace can change silenceLongSec.
+  if (typeof T.silenceLongSec === 'number' && T.silenceLongSec > 0) {
+    const wpm = voiceWpm > 0 ? voiceWpm : 165;
+    const lead = typeof voiceLead === 'number' ? voiceLead : 0.25;
+    // planned quiet: `quiet: "<why>"`, a result held on screen (`held`), or a tagged peak (reveal, fail, twist ...) with no line of its own
+    const planned = (b) => (typeof b.quiet === 'string' && b.quiet.trim() !== '') || (typeof b.held === 'string' && b.held.trim() !== '') || (!!b.peak && !(b.voice ?? '').trim());
+    const talking = bs.filter((b) => (b.voice ?? '').trim()).map((b) => {
+      const from = b.start + (typeof b.voiceAt === 'number' ? b.voiceAt : lead);
+      return [from, from + (spokenWords(b.voice) * 60) / wpm];
+    });
+    const covered = [...talking, ...bs.filter(planned).map((b) => [b.start, b.start + b.len])].sort((a, c) => a[0] - c[0]);
+    const quiet = [];
+    let at = 0;
+    for (const [from, to] of covered) {
+      if (from > at) quiet.push([at, from]);
+      at = Math.max(at, to);
+    }
+    if (at < total) quiet.push([at, total]);
+    const long = quiet.filter(([from, to]) => to - from > T.silenceLongSec + 1e-6);
+    stats.longSilences = long.map(([from, to]) => ({ from: Math.round(from * 10) / 10, to: Math.round(to * 10) / 10 }));
+    for (const [from, to] of long) {
+      const under = bs.filter((b) => b.start < to - 1e-6 && b.start + b.len > from + 1e-6);
+      add('long-silence', final ? 'error' : 'warn', `${secText(to - from)} with no voice line from ${mmss(from)} to ${mmss(to)}, over the ${T.silenceLongSec} s limit (owner: "too long silences"); add or stretch a line, cut the stretch, or mark a planned quiet hold with "quiet": "<why>"`, under);
     }
   }
 

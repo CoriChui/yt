@@ -53,7 +53,7 @@ export function verdictProblems(answer, rules, frames, { textOnly = false } = {}
     seen.add(v.id)
     if (!['pass', 'fail', 'n.a.'].includes(v.verdict)) errors.push(`invalid verdict for ${v.id}`)
     if (typeof v.reason !== 'string' || !v.reason.trim() || /[\r\n]/.test(v.reason)) errors.push(`invalid reason for ${v.id}`)
-    if (v.verdict !== 'n.a.' && !(textOnly && v.frame === null && v.needsFrame === false) && !available.has(v.frame)) errors.push(`invalid frame for ${v.id}`)
+    if (v.verdict !== 'n.a.' && !((textOnly || v.verdict === 'pass') && v.frame === null && v.needsFrame === false) && !available.has(v.frame)) errors.push(`invalid frame for ${v.id}`)
     if (v.verdict === 'n.a.' && v.frame !== null && !available.has(v.frame)) errors.push(`invalid frame for ${v.id}`)
   }
   for (const id of ids) if (!seen.has(id)) errors.push(`missing rule ${id}`)

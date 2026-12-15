@@ -45,6 +45,8 @@ import { ocrContentCache } from './lib/ocr.mjs';
 import { fmtSource, fmtTimeline, previewSpans, timelineStarts } from './lib/timeline.mjs';
 import { beatLoudness, integratedLufs, predictMix, readLoudness } from './lib/loudness.mjs';
 import * as xt from './lib/qa-extra.mjs';
+import { frozenRun, frozenVerdict } from './lib/qa-frozen.mjs';
+import { checkReplyCardVoice, replyCardItems } from './lib/qa-reply-voice.mjs';
 import { checkFocusProps, lateHighlights } from './lib/qa-focus.mjs';
 import { finalLeakScan, leakScanSetup } from './lib/qa-final-scan.mjs';
 import { scanProps } from './lib/qa-leaks.mjs';
@@ -68,7 +70,7 @@ import { hhmm, previewBuiltAt, stalePreview } from './lib/preview-fresh.mjs';
 import { PREVIEW_CLOCK, checkStamp, cutStampOf, oldClock, readStamp } from './lib/stamp.mjs';
 import { applySeverity, rulesKey } from './lib/qa-state.mjs';
 import { beatSig, modeLine, withMode } from './lib/qa-incremental.mjs';
-import { applyWaivers, changedWaivers, checkWaivers, sourceSignature, waivedErrorLines } from './lib/qa-waivers.mjs';
+import { applyWaivers, changedWaivers, checkWaivers, lapseWaivers, beatFingerprint, sourceSignature, waivedErrorLines } from './lib/qa-waivers.mjs';
 import { measureStill } from './lib/still.mjs';
 import { checkSound, cuesOnPreview, soundRows } from './lib/qa-sound.mjs';
 import { checkCamera, checkCaptionZone, declaresCamera, fitMove, grayOfFile, linesInCaptionZone } from './lib/qa-camera.mjs';
@@ -136,7 +138,7 @@ export function layout({ raw, config }) {
       n: i + 1, i, label: b.label, scene: b.scene, kind: b.kind, type: r.type ?? 'footage', refrain: !!r.refrain, slowmo: !!r.slowmo, flashOk: !!r.flashOk, fx: b.fx, verify: b.verify,
       speed: b.speed ?? 1, speedBy: b.speedBy ?? null, src: b.src, b, start, len, end: start + len, tlStart: starts[i].start, tlEnd: starts[i].end,
       held: r.held ?? null, evidence: r.evidence ?? null, about: r.about ?? '', shows: r.shows ?? null, peak: r.peak ?? null, voice: r.voice ?? '',
-      allow: [].concat(r.qa?.allow ?? []), why: r.qa?.why ?? '', source: b.kind === 'clip' ? cut.media[b.src] : null,
+      fp: beatFingerprint(r, b), allow: [].concat(r.qa?.allow ?? []), why: r.qa?.why ?? '', source: b.kind === 'clip' ? cut.media[b.src] : null,
     };
     return o;
   });
@@ -270,7 +272,7 @@ export function bandOnScreen(samples, t, { th, frame } = {}) {
 }
 
 /** Rules whose flags belong to the cut as a whole; a --changed run works them out again instead of carrying them over. */
-const GLOBAL_RULES = new Set(['artifact-silent', 'design-voice-end', 'design-overflow', 'raw-id-on-screen', 'highlight-off-object', 'camera-reversal', 'camera-no-cause', 'camera-budget', 'loss-mark-pile', 'loss-mark-on-building', 'video-rule', 'stale-preview', 'preview-stale', 'voice-cut', 'voice-overlap', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'unexplained-code', 'one-stagger', 'illustration-label', 'replayed-footage', 'replayed-footage-family', 'footage-push', 'footage-full-width', 'preview-unfocused', 'colour-mix', 'repeat-mark', 'label-repeat', 'inner-source-cut', 'same-moment-zoom', 'recording-rewind', 'recording-skip', 'recording-flash', 'recording-cut-edge', 'chapter-ahead', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'draft-speech-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
+const GLOBAL_RULES = new Set(['reply-card-silent', 'artifact-silent', 'design-voice-end', 'design-overflow', 'raw-id-on-screen', 'highlight-off-object', 'camera-reversal', 'camera-no-cause', 'camera-budget', 'loss-mark-pile', 'loss-mark-on-building', 'video-rule', 'stale-preview', 'preview-stale', 'voice-cut', 'voice-overlap', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'unexplained-code', 'one-stagger', 'illustration-label', 'replayed-footage', 'replayed-footage-family', 'footage-push', 'footage-full-width', 'preview-unfocused', 'colour-mix', 'repeat-mark', 'label-repeat', 'inner-source-cut', 'same-moment-zoom', 'recording-rewind', 'recording-skip', 'recording-flash', 'recording-cut-edge', 'chapter-ahead', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'draft-speech-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
 
 /**
  * The key of what a beat shows: the render's key, or for raw footage the clip, its cut and the recording
@@ -713,6 +715,8 @@ function cutChecks(I, flag, byN) {
   });
   for (const f of [...checkCardRows(shotItems, I.frame.width, I.th.cardRow), ...checkRealFootage(beats, I.th.realFootage)]) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   for (const f of checkHeadingOverlap(shotItems)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+  // a reply or quote card with no voice on it (lib/qa-reply-voice.mjs)
+  for (const f of checkReplyCardVoice(replyCardItems(motion?.shots ?? [], beats, I.raw?.media ?? cut.media, shotItems), I.raw?.beats ?? [], I.th.replyVoice)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   // lines of shot-requirements.md the data answers: full-width footage, the same mark or label again (lib/qa-shotreq.mjs)
   for (const f of [...checkFullWidth(beats.map((b) => ({ n: b.n, kind: b.kind, footage: b.type !== 'graphic', src: b.src, start: b.start, terminal: b.terminal })), cut.screens, I.frame), ...checkMarkRepeats(shotItems)]) flag(byN.get(f.beat), f.rule, f.severity, f.evidence, f.t);
   for (const b of beats) {
@@ -1037,6 +1041,9 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
         const st = measureStill(gray, k0, k1, th);
         const v = xt.stillVerdict(b, { ...st, t: st.t - b.start }, xt.heldOnScreen(b.held, samples), th);
         if (v) flag(b, 'still-picture', v.severity, v.evidence);
+        // a repeated or held frame, shorter than the still-picture window (lib/qa-frozen.mjs)
+        const fv = frozenVerdict(b, frozenRun(gray, k0, k1, { level: th.inBeat.changedLevel, maxPx: th.frozenFrame?.maxPx }), xt.heldOnScreen(b.held, samples), th);
+        if (fv) flag(b, 'frozen-frame', fv.severity, fv.evidence);
       }
       // a name the video lists as cut, still on a designed shot (qa.cutNames)
       if (b.type === 'graphic') for (const f of checkCutNames(samples.map((s) => ({ t: s.t, lines: px.pictureLines(s.lines, P) })), th.cutNames)) flag(b, f.rule, f.severity, f.evidence, f.t);
@@ -1463,7 +1470,9 @@ export function report(I, { flags, meta, pixels }) {
 
   // a draft build (yt build --draft) warns on the voice rules the owner's recording settles; it never counts as final
   const severe = applySeverity(flags, I.th.severity);
-  const { flags: kept, waived } = applyWaivers(opts.draft ? draftFlags(severe) : severe, beats);
+  // a still or freeze waiver lapses when its beat's picture changed since the gate that saw it (lib/qa-waivers.mjs)
+  const lapsed = lapseWaivers(beats, I.last?.waivers ?? {});
+  const { flags: kept, waived } = applyWaivers(opts.draft ? draftFlags(severe) : severe, lapsed.beats);
   const counts = { error: 0, warn: 0, info: 0 };
   for (const f of kept) counts[f.severity]++;
   if (pixels.attachThumbs) pixels.attachThumbs(kept);
@@ -1483,6 +1492,7 @@ export function report(I, { flags, meta, pixels }) {
     meta: { ...meta, cutHash: I.stamp, previewFile: I.previewRead, previewBuiltAt: I.previewStale?.builtAt ?? (fs.existsSync(I.previewRead) ? previewBuiltAt(I.previewRead) : null), previewStale: I.previewStale ? true : undefined, counts, waived: waived.length, stale: pixels.stale ?? undefined, draft: opts.draft ? true : undefined },
     flags: kept.map(place).map(clean),
     waived: waived.map(place).map(clean),
+    waiversLapsed: lapsed.lapsed.map((w) => ({ ...w, where: place({ beat: w.beat, t: byN.get(w.beat).start }).where })),
     waiversChanged: waiversChanged.map((w) => ({ ...w, where: place({ beat: w.beat, t: byN.get(w.beat).start }).where })),
   };
   const html = renderHtml(result, kept, pixels.thumbs, opts.now ?? new Date());
@@ -1503,7 +1513,7 @@ export function report(I, { flags, meta, pixels }) {
     }
     if (opts.gate) {
       state.waivers = {};
-      for (const b of beats) if (b.allow.length) state.waivers[b.n] = { label: b.label, ...sourceSignature(b.source) };
+      for (const b of beats) if (b.allow.length) state.waivers[b.n] = { label: b.label, fp: b.fp, ...sourceSignature(b.source) };
     }
     fs.writeFileSync(I.statePath, JSON.stringify(state, null, 1) + '\n');
   }
@@ -1534,6 +1544,7 @@ export async function runQa(ctx, opts = {}) {
   console.log(`yt cut qa${opts.gate ? ' --gate' : ''}${opts.draft ? ' --draft' : ''}: ${r.meta.modeLine ?? r.meta.mode}: ${c.error} errors, ${c.warn} warnings, ${c.info} notes, ${r.meta.waived} waived (${secs} s)`);
   for (const l of previewLines({ previewRead: r.meta.previewFile, previewStale: r.meta.previewStale ? { builtAt: r.meta.previewBuiltAt ? new Date(r.meta.previewBuiltAt) : null } : null })) console.log(l);
   const listWaivers = () => {
+    for (const w of r.waiversLapsed ?? []) console.log(`  waiver lapsed: ${w.where}: "${w.rules.join('", "')}" (${w.why}); ${w.reason}; the rule counts again`);
     for (const w of r.waiversChanged) console.log(`  waiver to re-check: ${w.where}: "${w.allow.join('", "')}" (${w.why}); ${w.reason}`);
   };
   if (r.meta.mix) console.log(`  ${r.meta.mix.text}`);
