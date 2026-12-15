@@ -14,6 +14,12 @@ export const esc = (s) =>
 
 /** Seconds -> whole frames at fps (floor, so a clip never asks for media past its end). */
 export const frames = (sec, fps) => Math.floor(sec * fps + 1e-6);
+/**
+ * A video file's length in whole frames, rounded. The container duration is a sum of frame times that lands a hair under the
+ * frame count (5.133008 s * 60 = 307.98 for 308 frames), so flooring it made the asset one frame shorter than the clip using it
+ * and Resolve showed a black frame. Rounding gives the real frame count; the clip itself still floors.
+ */
+export const assetFrames = (sec, fps) => Math.round(sec * fps);
 /** Frames -> FCPXML rational time. */
 export const rt = (n, fps) => (n === 0 ? '0s' : `${n}/${fps}s`);
 
@@ -63,7 +69,7 @@ export function buildFcpxml(cut, probes, overlay = null, voice = null, { cues = 
     const srcFps = p.fps || fps;
     res.push(`    <format id="${fmtId}" frameDuration="1/${Math.round(srcFps)}s" width="${p.width}" height="${p.height}"/>`);
     const audio = p.audioChannels ? ` hasAudio="1" audioSources="1" audioChannels="${p.audioChannels}" audioRate="${p.audioRate || 48000}"` : '';
-    res.push(`    <asset id="${id}" name="${esc(path.basename(cut.media[key]))}" start="0s" duration="${rt(frames(p.durationSec, fps), fps)}" hasVideo="1" format="${fmtId}"${audio}>`);
+    res.push(`    <asset id="${id}" name="${esc(path.basename(cut.media[key]))}" start="0s" duration="${rt(assetFrames(p.durationSec, fps), fps)}" hasVideo="1" format="${fmtId}"${audio}>`);
     res.push(`      <media-rep kind="original-media" src="${esc(pathToFileURL(cut.media[key]).href)}"/>`);
     res.push('    </asset>');
   }
@@ -120,7 +126,7 @@ export function buildFcpxml(cut, probes, overlay = null, voice = null, { cues = 
     const fmtId = `r${next++}`;
     overlayId[key] = `r${next++}`;
     res.push(`    <format id="${fmtId}" frameDuration="1/${Math.round(p.fps || fps)}s" width="${p.width}" height="${p.height}"/>`);
-    res.push(`    <asset id="${overlayId[key]}" name="${esc(path.basename(cut.media[key]))}" start="0s" duration="${rt(frames(p.durationSec, fps), fps)}" hasVideo="1" format="${fmtId}">`);
+    res.push(`    <asset id="${overlayId[key]}" name="${esc(path.basename(cut.media[key]))}" start="0s" duration="${rt(assetFrames(p.durationSec, fps), fps)}" hasVideo="1" format="${fmtId}">`);
     res.push(`      <media-rep kind="original-media" src="${esc(pathToFileURL(cut.media[key]).href)}"/>`);
     res.push('    </asset>');
   }

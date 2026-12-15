@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { expandHome, loadConfig } from '../../core/lib/project.mjs';
 import { parseTime, readCut, overruns } from '../lib/cut.mjs';
 import { buildFcpxml, frames, rt, esc } from '../lib/fcpxml.mjs';
-import { validateFcpxml } from '../lib/fcpxml-validate.mjs';
+import { validateFcpxml, assetOverruns } from '../lib/fcpxml-validate.mjs';
 import { fileSeconds, musicClips, placeMusic } from '../lib/music.mjs';
 import { dbAt, musicEnvelope } from '../../audio/lib/music-duck.mjs';
 
@@ -344,4 +344,22 @@ test('fcpxml: the master gain goes on every sound, a muted beat stays muted, and
     assert.deepEqual(validateFcpxml(file, { dtd }).errors ?? [], []);
   }
   assert.equal(buildFcpxml(c, probes, null, voice, { ...extras, masterGainDb: 0 }).xml, buildFcpxml(c, probes, null, voice, extras).xml);
+});
+
+test('fcpxml: an asset is as long as the real frame count, not a frame short (5.133008 s = 308 frames at 60 fps)', () => {
+  const c = readCut({ media: { M: '/m/x.mp4' }, beats: [{ label: 'x', src: 'M', in: 0, dur: 308 / 60 }] });
+  const { xml } = buildFcpxml(c, { M: { width: 3840, height: 2160, fps: 60, durationSec: 5.133008, audioChannels: 0 } });
+  assert.match(xml, /<asset id="r3"[^>]* duration="308\/60s"/);
+  assert.deepEqual(assetOverruns(xml), []);
+});
+
+test('assetOverruns: a clip asking past its asset is reported, one inside is not', () => {
+  const xml = [
+    '<asset id="r3" name="a.mp4" start="0s" duration="307/60s" hasVideo="1"/>',
+    '<asset-clip ref="r3" name="long" offset="5310/60s" start="0s" duration="308/60s"/>',
+    '<asset-clip ref="r3" name="ok" offset="0s" start="1/60s" duration="306/60s"/>',
+  ].join('\n');
+  const r = assetOverruns(xml);
+  assert.equal(r.length, 1);
+  assert.match(r[0], /"long".*1\.0 frames/);
 });

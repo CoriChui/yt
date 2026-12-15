@@ -28,7 +28,7 @@ import { addCurves, bakeClipSound, clipDuck, clipEnvelope, clipSoundOn, duckedBe
 import { overruns, readCut } from './lib/cut.mjs'
 import { masterGain } from './lib/loudness.mjs'
 import { buildFcpxml, frames as toFrames } from './lib/fcpxml.mjs'
-import { validateFcpxml } from './lib/fcpxml-validate.mjs'
+import { validateFcpxml, assetOverruns } from './lib/fcpxml-validate.mjs'
 import { memeBeatGains } from './lib/meme-levels.mjs'
 import { beatTags, belowVoiceNotes, fileSeconds, musicClips, placeMusic } from './lib/music.mjs'
 import { beatMarkers, importFile, importFileName } from './lib/resolve.mjs'
@@ -348,6 +348,9 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   fs.writeFileSync(outFile, xml)
   const check = validateFcpxml(outFile, { dtd: expandHome(config.fcpxml.dtd.file) })
   if (!check.ok) throw new Error(`the FCPXML does not match the FCPXML 1.9 DTD, so Resolve may misread it:\n  ${check.errors.join('\n  ')}`)
+
+  const past = assetOverruns(xml)
+  if (past.length) throw new Error(`${past.length} clip(s) in the FCPXML run past the end of their media, so Resolve would show black:\n  ${past.join('\n  ')}`)
 
   const overlays = cut.beats.filter(b => b.overlay).length
   // what Resolve already has: the clips that changed since the last import are swapped in its timeline, unless --full or a change
