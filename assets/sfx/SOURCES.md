@@ -19,8 +19,8 @@ A cue is placed with an `sfx` list in the cut list. See [add-sound-cues](../../d
 - kenney-impact-sounds-impactsoft-heavy-000.ogg | https://kenney.nl/assets/impact-sounds | CC0 1.0 | 2026-12-11
 - sonniss-epic-stock-media-board-game-sound-set-kit-for-tabletop-and-digital-games.wav | https://sonniss.com/gameaudiogdc | Sonniss #GameAudioGDC Bundle Licensing Agreement (royalty-free, commercial, no attribution, no AI training) | 2026-12-11
 - kenney-impact-sounds-impactsoft-heavy-003.ogg | https://kenney.nl/assets/impact-sounds | CC0 1.0 | 2026-12-13
+- mixkit-fast-whoosh-transition-1490-short.wav | https://mixkit.co/license/#sfxFree | Mixkit Sound Effects Free License (mixkit id 1490, library id d1fdb6d332e2; the 0.15 to 0.78 s part of mixkit-fast-whoosh-transition-1490.wav, d6eab29c6e46, with short fades) | 2026-12-15
 
 ## To fetch
 
 The Kenney packs this list once named (Interface Sounds, Impact Sounds, Digital Audio) are in the sound library now.
-- mixkit-fast-whoosh-transition-1490-short.wav | https://mixkit.co/license/#sfxFree | Mixkit Sound Effects Free License (mixkit id 1490, library id d1fdb6d332e2; the 0.15 to 0.78 s part of mixkit-fast-whoosh-transition-1490.wav, d6eab29c6e46, with short fades) | 2026-12-15
