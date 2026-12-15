@@ -30,7 +30,7 @@ import { readStyle, styleFiles } from './lib/styles.mjs'
 import { fmtTimeline } from '../roughcut/lib/timeline.mjs'
 import { localDate } from '../core/lib/local-date.mjs'
 
-const USAGE = 'usage: yt voice live [--style <id>] [--model <id>] [--effort <e>] [--about "<one line>"] [--replace <id>[,<id>] | live] [--restyle | --redo [--beats <labels or numbers>]] [--monologue] [--plan]'
+const USAGE = 'usage: yt voice live [--style <id>] [--model <id>] [--effort <e>] [--about "<one line>"] [--replace <id>[,<id>] | live] [--restyle | --redo [--beats <labels or numbers>]] [--monologue] [--no-funny] [--plan]'
 
 export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf, sampleOf, passagesFor, call = modelCall }) {
   let model = LIVE_MODEL
@@ -43,6 +43,7 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
   let restyle = false
   let only = null
   let monologue = false
+  let funny = true
   let takeOf = null
   for (let i = 0; i < args.length; i++) {
     const take = () => args[++i] ?? fail(USAGE)
@@ -57,6 +58,7 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
     else if (args[i] === '--redo') redo = true
     else if (args[i] === '--restyle') restyle = true
     else if (args[i] === '--monologue') monologue = true
+    else if (args[i] === '--no-funny') funny = false
     else if (args[i] === '--take') {
       const m = /^(\d+)\/(\d+)$/.exec(args[++i] ?? '')
       if (!m) fail(USAGE)
@@ -169,7 +171,7 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
   }
   let r
   try {
-    r = await liveRun({ beats, facts, style: s.style, call, today, about: about ?? `"${title}"`, sample, passages, rules, lexicon, picked, silent, model, effort, root: p.root, terms: termsOf(p.config.voice), log: (m) => console.log(m), items: restyle ? items : null, monologue, take: takeOf, extra: [examplesText(allVerdicts(p.root, p.config)), goldFor(p.config)].filter(Boolean).join('\n\n') })
+    r = await liveRun({ beats, facts, style: s.style, call, today, about: about ?? `"${title}"`, sample, passages, rules, lexicon, picked, silent, model, effort, root: p.root, terms: termsOf(p.config.voice), log: (m) => console.log(m), items: restyle ? items : null, monologue, funny, take: takeOf, extra: [examplesText(allVerdicts(p.root, p.config)), goldFor(p.config)].filter(Boolean).join('\n\n') })
   } catch (e) {
     if (e instanceof AllOutError) {
       console.error(`yt voice live: ${e.message}`)
@@ -196,7 +198,7 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
   writeFileSync(`${base}.live.md`, liveReport(r, { file: basename(file), today, model, style: s.id, slots, replaced }))
   writeFileSync(`${base}.live-talk.txt`, talkFile(r.pieces))
   const left = r.check2.last.length
-  console.log(`live draft: ${put.length} moments written to ${basename(file)} (${r.calls} model calls)${quiet.length ? `, ${quiet.length} beat${quiet.length === 1 ? '' : 's'} left silent` : ''}`)
+  console.log(`live draft: ${put.filter((x) => !x.funny).length} moments written${put.some((x) => x.funny) ? ` (+${put.filter((x) => x.funny).length} funny)` : ''} to ${basename(file)} (${r.calls} model calls)${quiet.length ? `, ${quiet.length} beat${quiet.length === 1 ? '' : 's'} left silent` : ''}`)
   console.log(`rewrite ${r.rewrite.applied ? 'done' : `skipped: ${r.rewrite.why}`}; fact check: ${r.check.first.length} problem${r.check.first.length === 1 ? '' : 's'} at the start, ${left} left; viewer: ${r.cold.issues.length} issue${r.cold.issues.length === 1 ? '' : 's'}, ${r.coldFixed.length} piece${r.coldFixed.length === 1 ? '' : 's'} fixed`)
   console.log(`story questions for the owner: ${r.story.length}`)
   for (const i of r.story) console.log(`  ${i.label} (${i.kind}): ${i.why}`)

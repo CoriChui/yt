@@ -1,11 +1,14 @@
 // The live method (lib/live.mjs): moments, prompts, word targets, the run with a stand-in model, the slots in the draft. Never the real model.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { validate } from '../../core/lib/validate.mjs'
 import { draftProblems } from '../lib/draft.mjs'
 import { FIX_SYSTEM } from '../lib/factcheck.mjs'
-import { CAP_TOLERANCE, ISSUE_KINDS, MAX_MOMENT_BEATS, MUST_CHECK_SYSTEM, RESTORE_SYSTEM, TRIM_SYSTEM, capFor, coldFixPrompt, coldSystem, STORY_KINDS, coldPrompt, hasExact, normSay, placeMustSay, examplesOf, namePairs, saysName, stripMeta, liveReport, liveRun, momentList, momentPrompt, momentsOf, parseTalk, planSlots, readIssues, wordTargets, wordsFor, withLive, writerSystem } from '../lib/live.mjs'
+import { FUNNY_SYSTEM, CAP_TOLERANCE, ISSUE_KINDS, MAX_MOMENT_BEATS, MUST_CHECK_SYSTEM, RESTORE_SYSTEM, TRIM_SYSTEM, capFor, coldFixPrompt, coldSystem, STORY_KINDS, coldPrompt, hasExact, normSay, placeMustSay, examplesOf, namePairs, saysName, stripMeta, liveReport, liveRun, momentList, momentPrompt, momentsOf, parseTalk, planSlots, readIssues, wordTargets, wordsFor, withLive, writerSystem } from '../lib/live.mjs'
 
 const fact = (id, text, kind) => ({ id, text, source: 's', ...(kind ? { kind } : {}) })
 let n = 0
@@ -450,4 +453,71 @@ test('name pairs from the viewer: "not" or a short text; a name inside the other
   assert.equal(saysName('the sentry gun falls', 'gun', 'sentry gun'), false)
   assert.equal(saysName('two sentry guns', 'sentry gun'), true)
   assert.equal(stripMeta('Rex won. [Note: 3 words] (Note: kept)'), 'Rex won.')
+})
+
+// ---- the funny pass ----------------------------------------------------------------------------------------------------
+
+const framed = () => {
+  const root = mkdtempSync(join(tmpdir(), 'yt-funny-'))
+  const src = ['s', 'm', 'e'].map((x) => `${x}.png`)
+  for (const f of src) writeFileSync(join(root, f), 'x')
+  return { root, src }
+}
+const funnyRun = async ({ funnyText = 'The tank just sits there, proud of itself.', over = {}, withFrames = true } = {}) => {
+  const { root, src } = framed()
+  const s = stand()
+  const call = async (o) => {
+    if (o.system === FUNNY_SYSTEM) {
+      s.calls.push({ ...o, funny: true })
+      return typeof funnyText === 'function' ? funnyText(o) : funnyText
+    }
+    return s.call(o)
+  }
+  const beats = cut()
+  const facts = Object.fromEntries(beats.map((b) => [b.label, b.facts]))
+  if (withFrames) beats[0].facts = facts.a = [...facts.a, { id: 'p1', text: 'a tank in a field', source: src, kind: 'picture' }]
+  const r = await liveRun({ beats, facts, style, call, today: '2026-12-15', about: '"Test video"', root, ...over })
+  return { r, s, beats }
+}
+
+test('the funny pass: one call per moment with frames, with the images, the line and the facts; the version joins the beat and the main line stays', async () => {
+  const { r, s } = await funnyRun()
+  const fc = s.calls.filter((c) => c.funny)
+  assert.equal(fc.length, 1, 'only the moment that has frames is asked')
+  assert.equal(fc[0].images.length, 3)
+  assert.match(fc[0].user, /The line now: Okay so line 1 about it\./)
+  assert.match(fc[0].user, /Max built a barracks/)
+  assert.equal(r.pieces[0].text, 'Okay so line 1 about it.', 'it never replaces the main line')
+  assert.deepEqual(r.funnies.map((f) => [f.label, f.version.text]), [['a', 'The tank just sits there, proud of itself.']])
+  const draft = { version: 1, bankRead: ['x'], beats: [{ label: 'a', versions: [] }] }
+  const { slots } = planSlots(draft, momentList(r.items))
+  const { draft: out, put } = withLive(draft, r, slots)
+  assert.deepEqual(put, [{ label: 'a', id: '1a' }, { label: 'd', id: '4a' }, { label: 'a', id: '1b', funny: true }])
+  const a = out.beats.find((b) => b.label === 'a')
+  assert.deepEqual(a.versions.map((x) => x.text), ['Okay so line 1 about it.', 'The tank just sits there, proud of itself.'])
+  assert.match(a.versions[1].note, /Funny pass/)
+  assert.deepEqual(validate('voice-draft', out), [])
+})
+
+test('the funny pass is off with funny: false, and skips a moment with no frames', async () => {
+  const off = await funnyRun({ over: { funny: false } })
+  assert.equal(off.s.calls.filter((c) => c.funny).length, 0)
+  assert.deepEqual(off.r.funnies, [])
+  const none = await funnyRun({ withFrames: false })
+  assert.equal(none.s.calls.filter((c) => c.funny).length, 0)
+})
+
+test('the funny pass leaves out a reply that repeats the line, runs over the cap or holds a note; a full beat takes no funny version', async () => {
+  assert.deepEqual((await funnyRun({ funnyText: 'Okay so line 1 about it.' })).r.funnies, [])
+  const long = Array.from({ length: 80 }, () => 'word').join(' ')
+  const l = await funnyRun({ funnyText: long })
+  assert.deepEqual(l.r.funnies, [])
+  assert.ok(l.r.rejected.some((x) => x.stage === 'funny pass'))
+  assert.deepEqual((await funnyRun({ funnyText: 'Funny one [note: ha]' })).r.funnies, [])
+  const { r } = await funnyRun()
+  const v = (id) => ({ id, text: `Bank ${id}.`, template: 't', bank: 'b001', facts: ['f1'] })
+  const draft = { version: 1, bankRead: ['x'], beats: [{ label: 'a', versions: [v('1a'), v('1c'), v('1d')] }] }
+  const { slots } = planSlots(draft, momentList(r.items), { replace: new Set(['1a']) })
+  const { draft: out } = withLive(draft, r, slots)
+  assert.equal(out.beats.find((b) => b.label === 'a').versions.length, 3)
 })
