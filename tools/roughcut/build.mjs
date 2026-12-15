@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// yt build [cut.json] [--final | --draft] [--all] [--resolve] [--full] [--no-verify] [--qa] [--why "text"]
+// yt build [cut.json] [--final | --draft] [--all] [--resolve] [--full] [--no-verify] [--qa] [--wordframes] [--why "text"]
 //
 // --draft: a round before the owner has recorded or approved the voice. The first-person check (an "I" with no owner
 // event) and the voice-approved QA rule warn instead of failing; every other step and check runs as usual. The timeline
@@ -47,7 +47,7 @@ export const INSTALLED = path.join(os.homedir(), 'Library', 'Caches', 'yt', 'res
 export const FAIL_TAIL = 15
 
 /** The steps of one round, in order: [{ name, argv }] (argv for node), or { name, resolve: true }. */
-export function buildSteps(cutFile, { config, root, final = false, draft = false, all = false, resolve = false, verify = true, full = false, qa = false }) {
+export function buildSteps(cutFile, { config, root, final = false, draft = false, all = false, resolve = false, verify = true, full = false, qa = false, wordframes = false }) {
   if (draft && final) throw new Error('use --draft or --final, not both: a draft timeline never counts as final')
   const y = (...a) => [YT, 'cut', ...a]
   const d = draft ? ['--draft'] : []
@@ -88,7 +88,8 @@ export function buildSteps(cutFile, { config, root, final = false, draft = false
     { name: 'timeline', argv: y('timeline', cutFile, '--focus', ...(config.captions?.overlay === false ? ['--no-captions'] : []), ...(final ? ['--final'] : []), ...(full ? ['--full'] : []), ...d) },
     { name: 'preview', argv: y('preview', cutFile, '--focus', '--for-review') },
     // each key word of a voiced line against the frame on screen at that word (cold judge): an error in a final, a warning in a draft
-    { name: 'wordframes', argv: y('wordframes', cutFile, ...(final ? ['--final'] : [])), ...(final ? {} : { warnOnly: true }) },
+    // owner, 2026-12-16 ("turn it off for drafts"): only a final runs it; a draft skips it unless --wordframes or config wordframes.draft asks
+    ...(draft && !wordframes && !config.wordframes?.draft ? [] : [{ name: 'wordframes', argv: y('wordframes', cutFile, ...(final ? ['--final'] : [])), ...(final ? {} : { warnOnly: true }) }]),
     // a draft only warns on QA errors too, so it reaches Resolve where one shot is fixed at a time; the final still stops
     // owner, 2026-12-15: a draft skips the QA gate (it only warned and nobody reads it before Resolve); --qa runs it, the final always does
     ...(draft && !qa ? [] : [{ name: 'qa', argv: y('qa', cutFile, ...(all ? ['--full'] : ['--changed']), '--gate', ...(final ? ['--final', ...(all ? ['--full-scan'] : [])] : []), ...d), ...(final ? {} : { warnOnly: true }) }]),
@@ -393,6 +394,7 @@ export async function build({ root, config, file }, opts = {}) {
   let steps
   try { steps = buildSteps(file, { config, root, ...opts }) } catch (e) { console.error(`yt build: ${e.message}`); return false }
   console.log(`yt build ${label}: ${steps.map(s => s.name).join(', ')}  (logs in ${logDir})`)
+  if (opts.draft && !steps.some(s => s.name === 'wordframes')) console.log('yt build: wordframes skipped in a draft (only a final runs it; --wordframes or config wordframes.draft: true turns it on)')
   // the hand-off as this build's timeline step wrote it: another video's build may write the shared file
   // while this one previews and gates, so it is put back just before the click, and the report must name it
   let mine = null
@@ -436,7 +438,7 @@ export async function main(args) {
   const lock = acquireBuildLock(config, { wait: !args.includes('--no-wait') })
   if (lock.busy) { console.error(`yt build: another build is running on this video (${lock.busy}). Wait for it to end, or run again without --no-wait to queue.`); return false }
   try {
-    return await build({ root, config: listCfg, file }, { final: args.includes('--final'), draft: args.includes('--draft'), all: args.includes('--all'), resolve: args.includes('--resolve'), full: args.includes('--full'), forReview: args.includes('--for-review'), verify: !args.includes('--no-verify'), qa: args.includes('--qa') })
+    return await build({ root, config: listCfg, file }, { final: args.includes('--final'), draft: args.includes('--draft'), all: args.includes('--all'), resolve: args.includes('--resolve'), full: args.includes('--full'), forReview: args.includes('--for-review'), verify: !args.includes('--no-verify'), qa: args.includes('--qa'), wordframes: args.includes('--wordframes') })
   } finally {
     lock.release()
   }

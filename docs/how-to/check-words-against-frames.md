@@ -15,7 +15,7 @@
 - partly: a note, never an error.
 - shows: nothing.
 
-yt build runs it as the `wordframes` step after `preview`: a draft build only warns, `--final` stops on an error. With no real timed voice it says so and passes.
+yt build runs it as the `wordframes` step after `preview`: `--final` stops on an error, and a draft build skips it with one line saying so (add `--wordframes`, or set `wordframes.draft: true` in config, to run it in a draft, where it only warns). With no real timed voice it says so and passes.
 
 ## Waiving one
 
