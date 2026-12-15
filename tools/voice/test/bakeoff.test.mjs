@@ -147,3 +147,10 @@ test('bakeoffRun: waits from a writer reach the result', async () => {
   const r = await bakeoffRun({ writers: ['codex', RT], labels: ['A'], beats, write: async (n) => ({ lines: w[n], waited: n === 'codex' ? 3 : 0 }), lint: () => new Map(), judge: async () => ({ scores: new Map(), models: null }) })
   assert.deepEqual(r.waits, { codex: 3 })
 })
+
+test('withLimitRetry: the 5-hour limit and the all-backends-out wording count as limits', async () => {
+  for (const out of ["model call: You've hit your 5-hour limit", 'every backend for scriptWriter is out of its limit (codex until 2']) {
+    const r = await withLimitRetry(async () => ({ code: 1, out }), { max: 1, sleep: async () => {} })
+    assert.equal(r.waited, 1)
+  }
+})
