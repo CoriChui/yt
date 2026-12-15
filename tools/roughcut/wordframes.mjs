@@ -3,10 +3,11 @@
 // The voice-to-picture check for words: per voiced beat, the frame on screen at each key noun or verb of its line, laid on one
 // contact sheet (at most 1280x720), and a cold judge (Codex first, wordFrames step) that says shows / partly / does not show.
 // "does not show" is a warning in a draft build and an error with --final, unless the beat waives it (qa.allow "word-not-shown"
-// with a qa.why). Verdicts are cached per beat by line, word times and preview stamp, so only changed beats are judged again.
+// with a qa.why). Verdicts are cached per beat by line, word times inside the beat and the content of its own frames, so only changed beats are judged again.
 // Needs a real timed voice and the cut's current preview (yt build runs it after the preview step).
 // docs/how-to/check-words-against-frames.md
 import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -20,7 +21,6 @@ import { findPreview, reviewBeats } from './review.mjs';
 import { applyWaivers, checkWaivers, waivedErrorLines } from './lib/qa-waivers.mjs';
 import { voiceFile } from './lib/voice-mix.mjs';
 import { BATCH, RULE, SYSTEM, batchPrompt, beatHash, findings, parseReply, planWordFrames } from './lib/wordframes.mjs';
-import { cutStampOf } from './lib/stamp.mjs';
 
 const TILE = [640, 360];
 
@@ -36,6 +36,14 @@ export function makeSheet(preview, times, out, tmp) {
   const r = ffmpeg(['-framerate', '1', '-i', path.join(tmp, '%d.jpg'), '-vf', `tile=2x${Math.ceil(times.length / 2)}:padding=0`, '-frames:v', '1', '-q:v', '3', out]);
   if (r.status !== 0 || !fs.existsSync(out)) throw new Error(`ffmpeg could not make the sheet ${out}: ${r.stderr.trim().split('\n').pop()}`);
   return out;
+}
+
+/** A content hash of the frame at second t of a video: a small grey copy, so a re-encode's noise does not matter but a changed picture does. */
+export function frameHash(video, t) {
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-threads', '2', '-ss', String(Math.max(0, t)), '-i', video, '-frames:v', '1', '-vf', 'scale=32:18,format=gray,eq=contrast=1', '-f', 'rawvideo', '-'], { maxBuffer: 1 << 20 });
+  if (r.status !== 0 || !r.stdout?.length) throw new Error(`ffmpeg could not read a frame at ${t} s from ${video}: ${String(r.stderr).trim().split('\n').pop()}`);
+  // 16 grey levels per pixel
+  return crypto.createHash('sha256').update(Buffer.from(Array.from(r.stdout, (v) => v >> 4))).digest('hex').slice(0, 12);
 }
 
 const readWords = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -56,8 +64,7 @@ export async function runWordFrames(ctx, { final = false, cache: useCache = true
   const cacheFile = path.join(dir, 'cache.json');
   let cache = { beats: {} };
   if (useCache && fs.existsSync(cacheFile)) { try { cache = JSON.parse(fs.readFileSync(cacheFile, 'utf8')); } catch { /* start over */ } }
-  const stamp = String(cutStampOf({ raw, file, root }));
-  const keyed = plan.map((b) => ({ ...b, hash: beatHash(b, stamp) }));
+  const keyed = plan.map((b) => ({ ...b, hash: beatHash(b, b.words.map((w) => frameHash(preview, w.preview))) }));
   const todo = keyed.filter((b) => !cache.beats[b.hash]);
   const callFn = call ?? ((o) => modelCallStep({ config, step: 'wordFrames', root, say, model: CHECK_MODEL, effort: 'high', ...o }).then((r) => r.text));
   fs.mkdirSync(dir, { recursive: true });

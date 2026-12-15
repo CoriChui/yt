@@ -60,7 +60,7 @@ export function planWordFrames({ raw, placed, previewBeats, scriptWordTimes, max
       if (!hit) continue;
       const tl = piece.toTimeline(hit.start);
       const rel = Math.min(Math.max(0, tl - pb.tlStart), Math.max(0, pb.len - 0.05));
-      words.push({ word: k.word, tl: round3(tl), preview: round3(pb.pStart + rel * (pb.pLen && pb.len ? pb.pLen / pb.len : 1)) });
+      words.push({ word: k.word, tl: round3(tl), rel: round3(rel), preview: round3(pb.pStart + rel * (pb.pLen && pb.len ? pb.pLen / pb.len : 1)) });
     }
     if (words.length) out.push({ n: i + 1, label: b.label ?? '', line, words });
   });
@@ -69,8 +69,12 @@ export function planWordFrames({ raw, placed, previewBeats, scriptWordTimes, max
 
 const round3 = (x) => Math.round(x * 1000) / 1000;
 
-/** One beat's cache key: its line, its word times and a stamp of the preview the frames come from. */
-export const beatHash = (beat, previewStamp) => crypto.createHash('sha256').update(JSON.stringify([beat.line, beat.words.map((w) => [w.word, w.tl]), previewStamp])).digest('hex').slice(0, 16);
+/**
+ * One beat's cache key: its line, its words with their time inside the beat (not on the timeline, so a beat that only moved keeps
+ * its verdict) and a hash of the frames it is judged on (frames: one content hash per word, see frameHash). The whole preview's
+ * stamp is not in it: that changes on every build.
+ */
+export const beatHash = (beat, frames) => crypto.createHash('sha256').update(JSON.stringify([beat.line, beat.words.map((w) => [w.word, w.rel ?? w.tl]), frames])).digest('hex').slice(0, 16);
 
 export const SYSTEM = `You check a voice-over against the picture, cold. For each beat you get the spoken line and, for some words in it, one frame taken at the moment that word is said (the frames of a beat are tiles of one image, two columns, left to right then top to bottom). Say for each word whether that frame shows what the word names or does: "shows" (it is plainly on screen), "partly" (something close, or only a hint), or "does not show". Judge only the frame. A word that names an idea, a feeling or a connector rather than a thing or an action is "shows" when the picture is not at odds with it. Reply with only JSON: {"words":[{"beat":3,"word":"tanks","verdict":"shows"|"partly"|"does not show","why":"what the frame shows instead, in a few words"}]}.`;
 
