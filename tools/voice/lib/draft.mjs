@@ -17,6 +17,7 @@ import { codeContext, wordFindings } from './wordlint.mjs'
 import { fillerIn, spokenFindings, trackLines } from './spoken.mjs'
 import { unintroducedDetail, unintroducedNames } from './clarity.mjs'
 import { pictureFindings } from './picture.mjs'
+import { withoutRecordQuotes } from './quotes.mjs'
 
 /** `picked` when the owner kept the line the cut has; the line itself is in `edited`, so the pick never means an older wording. */
 export const NOW = 'now'
@@ -38,8 +39,10 @@ const QUOTED_SPEECH = /["“][^"“”\r\n]+["”]|(?<![\p{L}\p{N}])['‘](?=\S)
 const SPEECH_COLON = /\b(?:says?|said|reads?|writes?|wrote|repl(?:y|ies|ied)|responds?|responded|tells?|told|prints?|printed|announces?|announced|states?|stated)(?:\s+(?:me|us|this|that|the following|these words))*\s*:\s*\S/i
 
 // Apostrophes inside words are not quote marks. A colon needs a reporting verb and words after it.
-function directSpeech(text) {
-  if (!QUOTED_SPEECH.test(text) && !SPEECH_COLON.test(text)) return null
+// An exact quote of a sentence mined from the models' own replies (yt voice quotes, quotes.json) is allowed (owner, 2026-12-15, C367).
+function directSpeech(text, allowed = null) {
+  const t = withoutRecordQuotes(text, allowed)
+  if (!QUOTED_SPEECH.test(t) && !SPEECH_COLON.test(t)) return null
   return { id: 'direct-speech', detail: 'report what was said in your own words; cards on screen keep the real words' }
 }
 
@@ -92,7 +95,7 @@ export function earLine(text, ear = {}) {
  * to the by-ear checks as one track, and each line's pace over its slot against maxWpm (audio.maxWpm, as yt audio script).
  * Returns [{ id, n, slug, detail }].
  */
-export function lintLines(lines, { ear = {}, maxWpm = 180, picture = null } = {}) {
+export function lintLines(lines, { ear = {}, maxWpm = 180, picture = null, quotes = null } = {}) {
   const out = []
   const sorted = [...lines].sort((a, b) => a.n - b.n)
   const { problems } = earProblems(trackSentences(sorted.map((l) => ({ text: l.text, at: l }))), ear)
@@ -101,7 +104,7 @@ export function lintLines(lines, { ear = {}, maxWpm = 180, picture = null } = {}
     else out.push({ id: p.id, n: p.at.n, slug: p.at.slug, detail: `"${p.text}": ${p.detail}` })
   }
   for (const l of sorted) {
-    const speech = directSpeech(l.text)
+    const speech = directSpeech(l.text, quotes)
     if (speech) out.push({ ...speech, n: l.n, slug: l.slug })
     const sec = l.slotEnd - l.slotStart
     const n = countWords(l.text)
@@ -198,7 +201,7 @@ export function lineWarnings(text, { speech, terms, picture = '' } = {}) {
 const openers = (text) => sentences(text).map((s) => (LEAD_INS.has(s[0]) ? s[1] : s[0])).filter((w) => OPENERS.has(w)).length
 
 /** [{ id, beat, version, detail }]. bank null skips the bank checks and says so once. beats: sheetBeats. */
-export function lintDraft({ draft, beats, bank, opening, ear = {}, speech, terms, spoken = null, passages = null, picture = null }) {
+export function lintDraft({ draft, beats, bank, opening, ear = {}, speech, terms, spoken = null, passages = null, picture = null, quotes = null }) {
   const out = []
   const add = (id, beat, version, detail) => out.push({ id, beat, version, detail })
   const byLabel = new Map(beats.map((b) => [b.label, b]))
@@ -224,7 +227,7 @@ export function lintDraft({ draft, beats, bank, opening, ear = {}, speech, terms
     if (findEmDashes(t).length) add('em-dash', b.label, id, 'has an em-dash')
     const um = fillerIn(t)
     if (um) add('filler', b.label, id, `"${um}" is never scripted; the creators cut most of them, so say it without`)
-    const quoted = directSpeech(t)
+    const quoted = directSpeech(t, quotes)
     if (quoted) add(quoted.id, b.label, id, quoted.detail)
     for (const n of numberFindings(t)) add(n.id, b.label, id, n.detail)
     for (const w of wordFindings(t, { codes })) add(w.id, b.label, id, w.detail)
