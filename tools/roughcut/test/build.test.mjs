@@ -373,8 +373,11 @@ test('playback is stopped before the click', async () => {
 })
 
 test('a draft round passes --draft to honesty, timeline and qa, and runs every other step as usual', () => {
-  const steps = buildSteps('/v/cut.json', { config, root: '/v', draft: true, resolve: true })
+  const steps = buildSteps('/v/cut.json', { config, root: '/v', draft: true, resolve: true, qa: true })
   assert.deepEqual(names(steps), ['lint', 'story', 'coverage', 'verify', 'honesty', 'focus', 'retime-check', 'captions', 'picture', 'times', 'timeline', 'preview', 'qa', 'resolve'])
+  assert.ok(!names(steps).includes('wordframes'), 'a draft skips the word-frame judge')
+  assert.ok(names(buildSteps('/v/cut.json', { config, root: '/v', draft: true, wordframes: true })).includes('wordframes'), '--wordframes turns it on')
+  assert.ok(names(buildSteps('/v/cut.json', { config: { ...config, wordframes: { draft: true } }, root: '/v', draft: true })).includes('wordframes'), 'config wordframes.draft turns it on')
   assert.deepEqual(args(steps, 'honesty'), ['cut', 'honesty', '/v/cut.json', '--draft'])
   assert.deepEqual(args(steps, 'timeline'), ['cut', 'timeline', '/v/cut.json', '--focus', '--draft'])
   assert.deepEqual(args(steps, 'qa'), ['cut', 'qa', '/v/cut.json', '--changed', '--gate', '--draft'])
