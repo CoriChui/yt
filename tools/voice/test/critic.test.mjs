@@ -158,3 +158,39 @@ test('criticPass: the owner words, old versions and failed calls are left alone'
   assert.equal(down.draft.beats[0].versions[0].text, 'Keep.')
   assert.equal(down.flagged, 0)
 })
+
+test('rewriter prompt (C385): about the same length, replace screen description, never just delete, silence only on a factless fight beat', async () => {
+  const { REWRITE_SYSTEM } = await import('../lib/critic.mjs')
+  assert.match(REWRITE_SYSTEM, /about the same length as the original \(within maxWords\)/)
+  assert.doesNotMatch(REWRITE_SYSTEM, /no longer than the original/)
+  assert.match(REWRITE_SYSTEM, /only describes what is on screen, replace that part with something the picture can't show/)
+  assert.match(REWRITE_SYSTEM, /an AI's reason or reply, the stakes, what it means for the round/)
+  assert.match(REWRITE_SYSTEM, /Never just delete it/)
+  assert.match(REWRITE_SYSTEM, /silence only on a fight beat with no facts, and only when the reason asks for quiet/)
+  assert.match(REWRITE_SYSTEM, /Keep the facts true/)
+  assert.match(REWRITE_SYSTEM, /A real quote from the record may stay/)
+})
+
+test('yt voice rewrite: reruns only the rewrite step from saved inputs, sends the exact payload, keeps old answers', async () => {
+  const { mkdtempSync, readFileSync, writeFileSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const { runRewrite } = await import('../rewrite.mjs')
+  const dir = mkdtempSync(join(tmpdir(), 'rw-'))
+  const input = { picture: 'p', facts: [{ id: 'f', text: 'x' }], line: 'The storm is coming.', reason: 'only describes the screen', maxWords: 4 }
+  writeFileSync(join(dir, 'in.json'), JSON.stringify([{ n: 1, input, terra_out: 'Storm.' }]))
+  writeFileSync(join(dir, 'video.json'), JSON.stringify({ voice: { rewriter: `${RT}:${RT}-opus-5-5@low` } }))
+  const seen = []
+  const ask = async (o) => { seen.push(o); return { text: 'It aimed at the reactor.' } }
+  await runRewrite(['--inputs', join(dir, 'in.json'), '--out', join(dir, 'out.json')], { fail: (m) => { throw new Error(m) }, ask, cwd: dir })
+  assert.equal(seen.length, 1)
+  assert.deepEqual(JSON.parse(seen[0].user), input)
+  assert.equal(seen[0].effort, 'low')
+  assert.equal(seen[0].model, `${RT}-opus-5-5`)
+  const out = JSON.parse(readFileSync(join(dir, 'out.json'), 'utf8'))
+  assert.equal(out.entries[0].out, 'It aimed at the reactor.')
+  assert.equal(out.entries[0].terra_out, 'Storm.')
+  const md = readFileSync(join(dir, 'out.md'), 'utf8')
+  assert.match(md, /old terra \(1\): Storm\./)
+  assert.match(md, /new \(5\): It aimed at the reactor\./)
+})
