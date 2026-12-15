@@ -161,3 +161,52 @@ test('the rules judge: skipping facts is no fail, only a stated claim the facts 
   assert.equal(r.panel['1a'].ok, true)
   assert.equal(r.panel['1b'].ok, false)
 })
+
+// ---- clone read-aloud check ----
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { checkRead, readChecker } from '../lib/readaloud.mjs'
+
+const wd = (text, step = 0.4, gaps = {}) => {
+  let t = 0
+  return text.split(' ').map((word, i) => { t += gaps[i] ?? 0; const w = { word, start: t, end: t + step }; t += step; return w })
+}
+const rd = (text, o) => { const w = wd(text, 0.4, o); return { sec: w[w.length - 1].end, words: w } }
+
+test('checkRead: a clean reading passes; garbled name, long read and stall fail', () => {
+  assert.equal(checkRead('The Gemini tank dies fast.', rd('The Gemini tank dies fast'), { roomSec: 4 }).ok, true)
+  assert.match(checkRead('The Gemini tank dies fast.', rd('The Jemini tank dies fast'), { roomSec: 4 }).fails.join(), /names: gemini/)
+  assert.match(checkRead('Tanks roll out now.', rd('Tanks roll out now'), { roomSec: 0.2 }).fails.join(), /length/)
+  assert.match(checkRead('Tanks roll out now.', rd('Tanks roll out now', { 2: 1.5 }), { roomSec: 9 }).fails.join(), /stall/)
+  assert.match(checkRead('Tanks roll out now today again.', rd('Tanks'), { roomSec: 9 }).fails.join(), /transcript/)
+})
+
+test('readChecker: caches by line, mocks the clone and the transcriber', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ra-'))
+  let spoke = 0
+  const chk = readChecker({ speak: async () => { spoke++; return Buffer.from('x') }, transcribe: async () => wd('Tanks roll out'), dir: path.join(dir, 'c'), key: { voiceId: 'v' }, tmp: dir })
+  assert.equal((await chk('Tanks roll out.', { roomSec: 5 })).ok, true)
+  const again = await chk('Tanks roll out.', { roomSec: 5 })
+  assert.equal(again.cached, true)
+  assert.equal(spoke, 1)
+})
+
+test('autoRun: a top version that fails the read-aloud check drops behind the second; the owner pick is never read', async () => {
+  const d = { version: 1, beats: [{ label: 'a', versions: [v('1a', 'Cloud tank.'), v('1b', 'Plain tank.')] }] }
+  const j = async () => ({ scores: panel({ a: { 'a#1a': sc(9), 'a#1b': sc(8) }, b: { 'a#1a': sc(9), 'a#1b': sc(8) }, c: { 'a#1a': sc(9), 'a#1b': sc(8) } }), file: 'f', models: 'm' })
+  const seen = []
+  const readAloud = async (text) => { seen.push(text); return text.startsWith('Cloud') ? { ok: false, fails: ['names: gemini not heard'] } : { ok: true, fails: [] } }
+  const r = await autoRun({ draft: d, beats: [beat('a')], write: async (_, x) => x, lint: () => new Map(), judge: j, readAloud })
+  assert.equal(r.rows[0].picked, '1b')
+  assert.deepEqual(seen.sort(), ['Cloud tank.', 'Plain tank.'])
+  const off = await autoRun({ draft: d, beats: [beat('a')], write: async (_, x) => x, lint: () => new Map(), judge: j })
+  assert.equal(off.rows[0].picked, '1a')
+})
+
+test('autoRun: a failed reading call does not move the pick', async () => {
+  const d = { version: 1, beats: [{ label: 'a', versions: [v('1a', 'One.'), v('1b', 'Two.')] }] }
+  const j = async () => ({ scores: panel({ a: { 'a#1a': sc(9), 'a#1b': sc(8) } }), file: 'f', models: 'm' })
+  const r = await autoRun({ draft: d, beats: [beat('a')], write: async (_, x) => x, lint: () => new Map(), judge: j, readAloud: async () => { throw new Error('no key') } })
+  assert.equal(r.rows[0].picked, '1a')
+})
