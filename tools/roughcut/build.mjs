@@ -67,6 +67,8 @@ export function buildSteps(cutFile, { config, root, final = false, draft = false
   // the timeline puts captions.srt on its own track, so a captions script rebuilds it from this cut first:
   // "yt <tool> ..." runs a yt command (the default, yt audio captions), anything else is a node script
   const script = config.captions?.script
+  // the voice was timed for the lines the cut has now (yt audio retime-check); a changed line is named and stops the build
+  steps.push({ name: 'retime-check', argv: [YT, 'audio', 'retime-check', cutFile] })
   if (script) {
     const ytCommand = /^yt\s+/.test(script) ? script.trim().split(/\s+/).slice(1) : null
     steps.push({ name: 'captions', argv: ytCommand ? [YT, ...ytCommand, cutFile] : [path.resolve(root, expandHome(script)), cutFile] })

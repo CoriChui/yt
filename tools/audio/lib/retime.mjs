@@ -111,6 +111,24 @@ export function changedLines(raw, saved) {
 }
 
 /**
+ * How the cut's voice lines differ from the ones the voice was timed for: { changed: [beat], added: [beat], removed: n }.
+ * Beats are 1-based. With equal line counts it names the lines whose text changed; with unequal counts it walks both lists
+ * (a line the saved timing doesn't have is "added", saved lines left over are "removed"), so a message can name the beats.
+ */
+export function staleLines(raw, saved) {
+  const voiced = voicedBeats(raw.beats ?? []);
+  if (voiced.length === saved.length) return { changed: changedLines(raw, saved), added: [], removed: 0 };
+  const left = saved.map((s) => oneLine(s.voice));
+  const added = [];
+  for (const v of voiced) {
+    const k = left.indexOf(v.voice);
+    if (k >= 0) left.splice(k, 1);
+    else added.push(v.i + 1);
+  }
+  return { changed: [], added, removed: left.length };
+}
+
+/**
  * The speed (up to 4 decimals, 6 when 4 can't hit it) at which durSec of source takes exactly `frames` whole timeline frames,
  * the way beatFrames counts them. Rounded so the picture is never a frame short of the line it was slowed for.
  */
