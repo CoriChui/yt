@@ -123,7 +123,7 @@ function runStory(args) {
   const { root, config, file, raw } = context(args)
   let result
   try {
-    ;({ result } = analyzeCut(raw, { config, file, root }))
+    ;({ result } = analyzeCut(raw, { config, file, root, final: args.includes('--final') }))
   } catch (e) {
     fail(e.message)
   }

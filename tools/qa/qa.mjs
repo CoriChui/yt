@@ -87,7 +87,7 @@ export async function run(opts, { cwd = process.cwd(), out = console.log, say = 
     }
     const slice = range.spans.map(s => ({ ...s, data: raw.beats[s.beat - 1] }))
     const packet = JSON.stringify({ rules, cut: slice, frames }, null, 2)
-    const system = 'Judge each rule using the supplied cut and frames. Return only JSON {"verdicts":[{"id":"...","verdict":"pass|fail|n.a.","frame":"frame name or null","reason":"one line"}]}. Give exactly one verdict per rule. Use n.a. when evidence is insufficient. Taste is a candidate, never a pass.'
+    const system = 'Judge each rule using the supplied cut and frames. Return only JSON {"verdicts":[{"id":"...","verdict":"pass|fail|n.a.","frame":"frame name or null","needsFrame":true|false,"reason":"one line"}]}. A frame name is one of the names in frames, never a rule id. A rule judged from the cut text alone gets frame null and needsFrame false. Give exactly one verdict per rule. Use n.a. when evidence is insufficient. Taste is a candidate, never a pass.'
     const cfg = { ...config, models: { ...config.models, judge: 'balance' } }
     let answer, backend, model
     for (const spec of routeOf(cfg, 'judge')) {
@@ -95,7 +95,7 @@ export async function run(opts, { cwd = process.cwd(), out = console.log, say = 
       try {
         say(`judging QA on ${spec.backend}`)
         if (spec.backend === 'codex') {
-          const args = taskArgs({ dir: stage, model: spec.model, effort: spec.effort })
+          const args = taskArgs({ dir: stage, model: spec.model, effort: spec.effort, skipGitCheck: true })
           for (const f of frames) args.push('-i', join(stage, f.name))
           args.push('-')
           const result = await runCodex({ args, cwd: stage, user: `${system}\n${packet}`, tools: true })

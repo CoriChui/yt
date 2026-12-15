@@ -128,7 +128,7 @@ export function checkApprovedVoice(beats, approved) {
 }
 
 /** The QA rules that judge a voice the owner has not recorded or approved yet: a draft build (yt build --draft) warns on them. */
-export const DRAFT_WARN_RULES = new Set(['voice-approved']);
+export const DRAFT_WARN_RULES = new Set(['voice-approved', 'reply-card-silent']);
 
 /** The flags of a draft build: an error of a DRAFT_WARN_RULES rule becomes a warning marked "draft:". Every other flag is kept as it is. */
 export function draftFlags(flags) {
