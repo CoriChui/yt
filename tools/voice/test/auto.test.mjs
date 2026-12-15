@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { autoRun, blindRound, decide, inputHash, targetsOf } from '../lib/auto.mjs'
+import { packetFor } from '../auto.mjs'
 import { withUndoAuto } from '../lib/pick.mjs'
 import { validate } from '../../core/lib/validate.mjs'
 
@@ -160,4 +161,12 @@ test('the rules judge: skipping facts is no fail, only a stated claim the facts 
   assert.equal(r.id, '1a')
   assert.equal(r.panel['1a'].ok, true)
   assert.equal(r.panel['1b'].ok, false)
+})
+
+test('the judge packet lists must-say lines apart from the facts, which are not required', () => {
+  const b = beat('a', { mustSay: [{ beat: 'a', say: 'the dogs show up' }] })
+  const t = packetFor([{ label: 'a', cands: [{ id: '1a', text: 'Scouts go out.' }] }], new Map([['a', b]]), '')
+  assert.match(t, /none required/)
+  assert.match(t, /must say \(required, only these\):\n- the dogs show up/)
+  assert.match(packetFor([{ label: 'a', cands: [] }], new Map([['a', beat('a')]]), ''), /must say \(required, only these\):\n- \(none\)/)
 })
