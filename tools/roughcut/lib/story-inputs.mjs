@@ -12,6 +12,7 @@ import { capturePaths, readCards } from '../../capture/lib/store.mjs'
 import { analyzeStory, storyOptions } from './story.mjs'
 import { timelineStarts } from './timeline.mjs'
 import { voiceoverScript } from '../../audio/lib/script.mjs'
+import { realVoiceIntervals } from './voice-real.mjs'
 
 // One warning line on stderr: a broken input is said once, never skipped silently.
 function warn(file, why) {
@@ -126,7 +127,9 @@ export function analyzeCut(raw, { config, file, root, final = false }) {
   } catch {
     // a cut that does not read was refused above; a free-take voice that does not time is left to yt audio script
   }
-  const found = analyzeStory(spoken, { ...storyOptions(config), starts, shownText, readText, cardIds, tooFast, maxWpm, voiceWpm: config.preview?.voice?.wpm, voiceLead: config.audio?.lead, final })
+  // the heard words of each line on the timeline, when the voice is timed; the estimate stays for any beat without one
+  const voiceReal = freeMap ? null : realVoiceIntervals(raw, { config, root })
+  const found = analyzeStory(spoken, { ...storyOptions(config), starts, voiceReal, shownText, readText, cardIds, tooFast, maxWpm, voiceWpm: config.preview?.voice?.wpm, voiceLead: config.audio?.lead, final })
   const result = isFree(config) ? warnOnly(found) : found
   // a cut that grows with no brief behind it is how a story drifts: say so, never block
   const open = unansweredSpine(root)

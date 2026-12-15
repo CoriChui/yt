@@ -18,7 +18,7 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'yt-build-'))
 
 test('a round runs every check in the spec order, honesty after verify so it has the OCR text', () => {
   const steps = buildSteps('/v/cut.json', { config, root: '/v' })
-  assert.deepEqual(names(steps), ['lint', 'story', 'coverage', 'verify', 'honesty', 'focus', 'captions', 'picture', 'times', 'timeline', 'preview', 'wordframes', 'qa'])
+  assert.deepEqual(names(steps), ['lint', 'story', 'coverage', 'verify', 'honesty', 'focus', 'retime-check', 'captions', 'picture', 'times', 'timeline', 'preview', 'wordframes', 'qa'])
   assert.deepEqual(args(steps, 'timeline'), ['cut', 'timeline', '/v/cut.json', '--focus'])
   assert.deepEqual(args(steps, 'preview'), ['cut', 'preview', '/v/cut.json', '--focus', '--for-review'])
   assert.deepEqual(args(steps, 'qa'), ['cut', 'qa', '/v/cut.json', '--changed', '--gate'])
@@ -39,7 +39,7 @@ test('with no verify report yet, verify runs before story, which reads the text 
 
 test('options: finals, a full gate, no verify, and the Resolve import last', () => {
   const steps = buildSteps('/v/cut.json', { config, root: '/v', final: true, all: true, verify: false, resolve: true })
-  assert.deepEqual(names(steps), ['lint', 'story', 'coverage', 'honesty', 'focus', 'captions', 'picture', 'times', 'timeline', 'preview', 'wordframes', 'qa', 'resolve'])
+  assert.deepEqual(names(steps), ['lint', 'story', 'coverage', 'honesty', 'focus', 'retime-check', 'captions', 'picture', 'times', 'timeline', 'preview', 'wordframes', 'qa', 'resolve'])
   assert.ok(args(steps, 'focus').includes('--final'))
   assert.ok(!args(steps, 'qa').includes('--changed'))
   assert.ok(args(steps, 'qa').includes('--final'), 'the final scan runs in a final build')
@@ -52,7 +52,7 @@ test('options: finals, a full gate, no verify, and the Resolve import last', () 
 
 test('a video with a captions script rebuilds its captions right before the timeline', () => {
   const steps = buildSteps('/v/cut.json', { config: { ...config, captions: { ...config.captions, script: 'subs.mjs' } }, root: '/v' })
-  assert.deepEqual(names(steps).slice(5, 8), ['focus', 'captions', 'picture'])
+  assert.deepEqual(names(steps).slice(5, 9), ['focus', 'retime-check', 'captions', 'picture'])
   assert.deepEqual(steps.find(s => s.name === 'captions').argv, ['/v/subs.mjs', '/v/cut.json'])
 })
 
@@ -73,7 +73,7 @@ test('captions.overlay false keeps the captions step but builds the timeline wit
 
 test('the voice-to-picture check runs after the captions and before the timeline, whatever the voice (it decides itself)', () => {
   const steps = buildSteps('/v/cut.json', { config, root: '/v' })
-  assert.deepEqual(names(steps).slice(5, 10), ['focus', 'captions', 'picture', 'times', 'timeline'])
+  assert.deepEqual(names(steps).slice(5, 11), ['focus', 'retime-check', 'captions', 'picture', 'times', 'timeline'])
   assert.deepEqual(args(steps, 'picture'), ['audio', 'picture', '/v/cut.json'])
 })
 
@@ -374,7 +374,7 @@ test('playback is stopped before the click', async () => {
 
 test('a draft round passes --draft to honesty, timeline and qa, and runs every other step as usual', () => {
   const steps = buildSteps('/v/cut.json', { config, root: '/v', draft: true, resolve: true })
-  assert.deepEqual(names(steps), ['lint', 'story', 'coverage', 'verify', 'honesty', 'focus', 'captions', 'picture', 'times', 'timeline', 'preview', 'qa', 'resolve'])
+  assert.deepEqual(names(steps), ['lint', 'story', 'coverage', 'verify', 'honesty', 'focus', 'retime-check', 'captions', 'picture', 'times', 'timeline', 'preview', 'qa', 'resolve'])
   assert.deepEqual(args(steps, 'honesty'), ['cut', 'honesty', '/v/cut.json', '--draft'])
   assert.deepEqual(args(steps, 'timeline'), ['cut', 'timeline', '/v/cut.json', '--focus', '--draft'])
   assert.deepEqual(args(steps, 'qa'), ['cut', 'qa', '/v/cut.json', '--changed', '--gate', '--draft'])
