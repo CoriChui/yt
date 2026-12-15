@@ -1,4 +1,4 @@
-// yt voice bakeoff [--beats <count | labels or numbers>] [--writers codex,claude] [--versions N] [--judges N|a,b,c] [--judge-model <id>] [--jobs N] [--seed N] [--dry-run]
+// yt voice bakeoff [--beats <count | labels or numbers>] [--writers codex,<runtime>] [--versions N] [--judges N|a,b,c] [--judge-model <id>] [--jobs N] [--seed N] [--dry-run]
 // Owner request (C360 item 5): which writer model writes the better lines? For N beats (default 20) every writer writes versions from the
 // same facts, frames and style (yt voice live --redo in a scratch copy, so the real draft is never touched). The versions are pooled,
 // shuffled and renamed, and the Codex panel of yt voice auto scores them blind. The ranked report goes to <video>/bakeoffs/.
@@ -11,7 +11,7 @@ import { FOUNDATION_ROOT } from '../core/lib/foundation.mjs'
 import { validate } from '../core/lib/validate.mjs'
 import { fmtTimeline } from '../roughcut/lib/timeline.mjs'
 import { BATCH, targetsOf } from './lib/auto.mjs'
-import { bakeoffRun, parseArgs, reportMd, spread, WRITERS } from './lib/bakeoff.mjs'
+import { bakeoffRun, parseArgs, parseWriter, reportMd, spread, WRITERS } from './lib/bakeoff.mjs'
 import { draftProblems } from './lib/draft.mjs'
 import { allVerdicts } from './lib/verdict-run.mjs'
 import { goldFor } from './gold.mjs'
@@ -20,31 +20,41 @@ import { pool, realDeps, spawnP } from './auto.mjs'
 const YT = () => process.env.YT_AUTO_YT || join(FOUNDATION_ROOT, 'bin', 'yt')
 const chunks = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n))
 
-/** The real writer step: one writer's versions for the labels, as Map(label -> [version]). Runs yt voice live in scratch copies. */
+/** The real writer step: one writer's versions for the labels, { lines: Map(label -> [version]), ms, why }. Runs yt voice live in scratch copies. */
 export function realWriter({ root, opts, say, work }) {
   const base = JSON.parse(readFileSync(join(root, 'video.json'), 'utf8'))
   const draft0 = JSON.parse(readFileSync(join(root, 'voice-draft.json'), 'utf8'))
+  let n = 0
   return async (writer, labels) => {
-    const video = { ...base, models: { ...(base.models ?? {}), scriptWriter: [WRITERS[writer]] } }
+    const w = parseWriter(writer)
+    const video = { ...base, models: { ...(base.models ?? {}), scriptWriter: [WRITERS[w.kind]] }, ...(w.kind === 'codex' && (w.model || w.effort) ? { codex: { ...(base.codex ?? {}), ...(w.model ? { model: w.model } : {}), ...(w.effort ? { effort: w.effort } : {}) } } : {}) }
+    const extra = w.kind === 'runtime' ? [...(w.model ? ['--model', w.model] : []), ...(w.effort ? ['--effort', w.effort] : [])] : []
     const groups = chunks(labels, BATCH)
     const runs = groups.flatMap((g, k) => Array.from({ length: opts.versions }, (_, t) => ({ g, k, t })))
-    say(`writer ${writer}: ${labels.length} beats, ${runs.length} run${runs.length === 1 ? '' : 's'}`)
+    const id = n++
     const out = new Map(labels.map((l) => [l, []]))
-    await pool(runs, opts.jobs, async ({ g, k, t }) => {
-      const dir = join(work, `${writer}-${k}-${t}`)
+    const fails = []
+    let ms = 0
+    await pool(runs, opts.writerJobs, async ({ g, k, t }) => {
+      const dir = join(work, `${id}-${k}-${t}`)
       mkdirSync(dir)
       for (const e of readdirSync(root)) if (e !== 'voice-draft.json' && e !== 'video.json') { try { symlinkSync(join(root, e), join(dir, e)) } catch { /* a name that cannot link is not needed */ } }
       copyFileSync(join(root, 'voice-draft.json'), join(dir, 'voice-draft.json'))
       writeFileSync(join(dir, 'video.json'), `${JSON.stringify(video, null, 2)}\n`)
-      const r = await spawnP(YT(), ['voice', 'live', '--redo', '--beats', g.join(','), '--take', `${t + 1}/${opts.versions}`, '--monologue'], { cwd: dir })
-      if (r.code) return say(`writer ${writer} batch ${k + 1} take ${t + 1} failed: ${r.out.trim().split('\n').slice(-2).join(' ')}`)
+      const t0 = Date.now()
+      const r = await spawnP(YT(), ['voice', 'live', '--redo', '--beats', g.join(','), '--take', `${t + 1}/${opts.versions}`, '--monologue', ...extra], { cwd: dir })
+      ms += Date.now() - t0
+      if (r.code) {
+        fails.push(r.out.trim().split('\n').slice(-2).join(' '))
+        return say(`writer ${writer} batch ${k + 1} take ${t + 1} failed: ${fails.at(-1).slice(0, 160)}`)
+      }
       const got = JSON.parse(readFileSync(join(dir, 'voice-draft.json'), 'utf8'))
       for (const label of g) {
         const had = new Set((draft0.beats.find((d) => d.label === label)?.versions ?? []).map((v) => v.id))
         for (const v of got.beats.find((d) => d.label === label)?.versions ?? []) if (!had.has(v.id)) out.get(label).push(v)
       }
     })
-    return out
+    return { lines: out, ms, why: fails[0] ?? 'no lines written' }
   }
 }
 
@@ -79,16 +89,17 @@ export async function runBakeoff(args, { fail, project, loadBeats, styleFor, roo
   })()
   let r
   try {
-    r = await bakeoffRun({ writers: opts.writers, labels, beats, write: real.write, lint: (d) => lintOf(p, s, d, beats), judge: real.judge, seed: opts.seed })
+    r = await bakeoffRun({ writers: opts.writers, labels, beats, write: real.write, lint: (d) => lintOf(p, s, d, beats), judge: real.judge, seed: opts.seed, concurrency: opts.concurrency, say })
   } finally {
     real.done?.()
   }
   const at0 = new Date().toISOString()
-  const md = reportMd(r.ranked, { at: at0, writers: opts.writers, skipped: [], beatCount: r.set.items.length, versions: opts.versions, seed: opts.seed })
+  const md = reportMd(r.ranked, { at: at0, writers: r.ranked.table.map((x) => x.writer), refused: r.refused, pictures: Object.fromEntries(labels.map((l) => [l, beatsByLabel.get(l)?.picture || beatsByLabel.get(l)?.note || ''])), beatCount: r.set.items.length, versions: opts.versions, seed: opts.seed })
   const dir = join(p.root, 'bakeoffs')
   mkdirSync(dir, { recursive: true })
   const out = join(dir, `${at0.slice(0, 10)}-writer-bakeoff.md`)
   writeFileSync(out, md)
-  for (const x of r.ranked.table) console.log(`${x.writer}: mean ${x.mean?.toFixed(2) ?? 'n/a'}, best-per-beat ${x.bestMean?.toFixed(2) ?? 'n/a'}, wins ${x.wins.toFixed(1)}/${r.ranked.beatRows.length}, clean ${x.clean}/${x.written}`)
+  for (const x of r.refused) console.log(`not run: ${x.writer}: ${x.why}`)
+  for (const x of r.ranked.table) console.log(`${x.writer}: mean ${x.mean?.toFixed(2) ?? 'n/a'}, min ${x.min?.toFixed(1) ?? 'n/a'}, words ${x.words?.toFixed(1) ?? 'n/a'}, ${x.secPerLine?.toFixed(0) ?? 'n/a'} s/line, best-per-beat ${x.bestMean?.toFixed(2) ?? 'n/a'}, wins ${x.wins.toFixed(1)}/${r.ranked.beatRows.length}, clean ${x.clean}/${x.written}`)
   console.log(`report: ${out}\nit informs --writer-model; no line was picked and voice-draft.json is unchanged`)
 }
