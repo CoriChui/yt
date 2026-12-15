@@ -102,7 +102,7 @@ export function packetFor(items, beatsByLabel, context) {
 }
 
 /** The model-calling steps for a video folder; tests pass their own instead. */
-export function realDeps({ root, style, opts, say, lintOf, beatsByLabel, verdictList = [], real = [], gold = '' }) {
+export function realDeps({ root, style, opts, say, lintOf, beatsByLabel, verdictList = [], real = [], gold = '', judgeName = 'voice-auto' }) {
   const work = mkdtempSync(join(tmpdir(), 'yt-auto-'))
   const write = async (labels, draft) => {
     const merged = structuredClone(draft)
@@ -156,11 +156,11 @@ export function realDeps({ root, style, opts, say, lintOf, beatsByLabel, verdict
     })
     // a judge that answered nothing is not on the panel
     for (const [n, m] of [...scores]) if (!m.size) scores.delete(n)
-    const file = join(root, 'judge', 'voice-auto.json')
+    const file = join(root, 'judge', `${judgeName}.json`)
     mkdirSync(join(root, 'judge'), { recursive: true })
     const models = `codex panel: ${[...scores.keys()].join(', ')}${opts.judgeModel ? ` (${opts.judgeModel})` : ''}`
-    writeFileSync(file, `${JSON.stringify({ step: 'voice-auto', at: new Date().toISOString(), judges: [...scores.keys()], model: opts.judgeModel ?? 'codex default', raw }, null, 2)}\n`)
-    return { scores, file: 'judge/voice-auto.json', models }
+    writeFileSync(file, `${JSON.stringify({ step: judgeName, at: new Date().toISOString(), judges: [...scores.keys()], model: opts.judgeModel ?? 'codex default', raw }, null, 2)}\n`)
+    return { scores, file: `judge/${judgeName}.json`, models }
   }
   const ANSWERS = { type: 'object', required: ['answers'], additionalProperties: false, properties: { answers: { type: 'array', items: { type: 'object', required: ['id', 'verdict'], additionalProperties: false, properties: { id: { type: 'string' }, verdict: { type: 'string', enum: ['real', 'model'] } } } } } }
   let round = 0

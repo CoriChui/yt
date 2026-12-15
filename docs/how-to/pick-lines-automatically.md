@@ -46,3 +46,9 @@ Owner, 2026-12-15. These rules apply to `yt voice auto` and `yt voice live`.
 - Blind check. With `--apply`, a sample of the new lines is mixed with real passages and read by a model that is not told which is which. A line it calls model-written gets one more rewrite and a new panel pass. What it still calls model-written is reported.
 - The rules judge does not fail a line for skipping facts (owner: the facts are truth, not wording). The listed facts are what a line may say, not a checklist. Only a must-say fact can fail for being missing; a line that states something the facts do not hold (an invented action or feeling) still fails.
 - `--beats` tops a beat up: a named beat with fewer than `--versions` versions gets new takes written and appended (the owner's pick and the old versions stay), then the panel judges all of them. Without `--beats`, only beats with no versions get a writer pass.
+
+## Which writer model writes better lines
+
+    yt voice bakeoff [--beats 20 | a,b] [--writers codex,claude] [--versions 4] [--dry-run]
+
+A blind bakeoff of the writer models. For N beats (default 20, spread over the cut) each writer writes versions from the same facts, frames and style (`yt voice live --redo` in a scratch copy, so `voice-draft.json` is never touched; the writer is set by `models.scriptWriter` in the scratch copy). The versions are pooled, shuffled and renamed, the lint gate drops what it drops, and the same Codex panel as `yt voice auto` scores them without the writer names. The ranked report (mean per writer, mean of each beat's best line, wins per beat, lint drops and judge fails) goes to `bakeoffs/<date>-writer-bakeoff.md` in the video folder, and the judge answers to `judge/voice-bakeoff.json`. It informs the default `--writer-model`. It picks no line.
