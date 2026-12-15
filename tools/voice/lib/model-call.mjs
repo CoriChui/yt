@@ -120,7 +120,23 @@ function runtimeTextCall({ model, effort = 'medium', system, user, readDir = nul
   })
 }
 
-/** The JSON object in a reply (the model may wrap it in a fence or a sentence). Throws when there is none. */
+/** The first balanced {...} in text from index a, or null (braces inside strings are skipped). */
+function balancedFrom(text, a) {
+  let depth = 0
+  let inStr = false
+  for (let i = a; i < text.length; i++) {
+    const c = text[i]
+    if (inStr) {
+      if (c === '\\') i++
+      else if (c === '"') inStr = false
+    } else if (c === '"') inStr = true
+    else if (c === '{') depth++
+    else if (c === '}' && --depth === 0) return text.slice(a, i + 1)
+  }
+  return null
+}
+
+/** The JSON object in a reply (the model may wrap it in a fence or a sentence, or add a second object or a note after it). Throws when there is none. */
 export function jsonIn(text) {
   const a = text.indexOf('{')
   const b = text.lastIndexOf('}')
@@ -128,6 +144,11 @@ export function jsonIn(text) {
   try {
     return JSON.parse(text.slice(a, b + 1))
   } catch (e) {
+    for (let i = a; i >= 0 && i < text.length; i = text.indexOf('{', i + 1)) {
+      const part = balancedFrom(text, i)
+      if (!part) continue
+      try { return JSON.parse(part) } catch { /* try the next opening brace */ }
+    }
     throw new Error(`the reply's JSON does not parse: ${e.message}`)
   }
 }

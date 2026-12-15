@@ -66,3 +66,10 @@ test('criticRewrite: the call gets the step, and the prompts carry the shared ru
     assert.doesNotMatch(system, /no direct speech/i)
   }
 })
+
+test('jsonIn: a reply with a second object or a note after the JSON still parses the first', async () => {
+  const { jsonIn } = await import('../lib/model-call.mjs')
+  assert.deepEqual(jsonIn('{"a":1}\n\n{"note":"x"}'), { a: 1 })
+  assert.deepEqual(jsonIn('Here: {"a":"} brace"} done {not json}'), { a: '} brace' })
+  assert.throws(() => jsonIn('{nope} {also nope}'), /does not parse/)
+})
