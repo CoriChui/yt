@@ -383,7 +383,7 @@ test('times with no voice says so in one line and writes nothing', () => {
   assert.ok(!existsSync(join(v.out, 'word-times.json')))
 })
 
-test('sfx list names a file with no SOURCES line, check names a cue file the library lacks', () => {
+test('sfx list is fine with a file with no SOURCES line, check names a cue file the library lacks', () => {
   const v = videoFolder()
   const lib = join(v.dir, 'sfx')
   mkdirSync(lib)
@@ -391,8 +391,8 @@ test('sfx list names a file with no SOURCES line, check names a cue file the lib
   writeFileSync(join(lib, 'SOURCES.md'), '## In the library\n\n## To fetch\n')
   writeFileSync(join(v.root, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p1' }, paths: { output: join(v.dir, 'out') }, audio: { model: join(v.dir, 'model.bin'), sfx: { dir: lib, sources: join(lib, 'SOURCES.md') } } }))
   const l = v.run('sfx', 'list')
-  assert.equal(l.status, 1)
-  assert.match(l.stdout, /tick.wav  NO SOURCES LINE/)
+  assert.equal(l.status, 0)
+  assert.ok(!/NO SOURCES LINE/.test(l.stdout))
   writeFileSync(join(v.root, 'cut.json'), JSON.stringify({ name: 'C', fps: 30, media: {}, beats: [{ label: 'A', placeholder: 3 }], sfx: [{ at: 1, file: 'gone.wav' }] }))
   const c = v.run('sfx', 'check')
   assert.equal(c.status, 1)

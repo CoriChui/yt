@@ -259,22 +259,8 @@ test('a broken house.json still serves the page, with the message; the routes th
   }
 });
 
-test('the page checks the licence record on a star and the index version at the start', { skip, timeout: 120000 }, async () => {
+test('the page checks the index version at the start', { skip, timeout: 120000 }, async () => {
   const s = setup();
-  s.index.entries[0].licence = '';
-  s.index.entries[1] = { ...s.index.entries[1], source: 'freesound', licence: 'CC BY 4.0' };
-  fs.writeFileSync(path.join(s.lib, 'index.json'), JSON.stringify(s.index));
-  const r = await startHouse(s.ctx, { port: 0, idleMinutes: 5, log: () => {} });
-  try {
-    for (const [id, why] of [['e1', 'licence record incomplete'], ['e2', 'Freesound sound is not CC0']]) {
-      const x = await post(`${r.url}star`, { id, kind: 'tap', on: true });
-      assert.equal(x.status, 400, id);
-      assert.match((await x.json()).error, new RegExp(`has an incomplete licence record \\(${why}\\); run yt audio sfx index again`));
-    }
-    assert.equal(fs.existsSync(path.join(s.lib, 'house.json')), false);
-  } finally {
-    await r.close();
-  }
   fs.writeFileSync(path.join(s.lib, 'index.json'), JSON.stringify({ ...s.index, version: INDEX_VERSION - 1 }));
   await assert.rejects(startHouse(s.ctx, { port: 0, idleMinutes: 5, log: () => {} }), /the library index is from an older version; run yt audio sfx index again/);
 });

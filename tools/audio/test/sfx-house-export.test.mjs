@@ -265,10 +265,7 @@ test('a pipe or a newline in a licence stays on one SOURCES line', () => {
   assert.equal(lines[1], '- tap-2.wav | https://x/p q | CC0 1.0   custom terms | 2026-11-13 | library e1 (a/beep.ogg)');
 });
 
-test('the export checks the licence record itself and the index version, writing nothing', () => {
-  refuses((s) => { s.index.entries[0].licence = ''; }, /tap: beep\.ogg has an incomplete licence record \(licence record incomplete\); run yt audio sfx index again/);
-  refuses((s) => { Object.assign(s.index.entries[0], { source: 'freesound', licence: 'CC BY 4.0' }); }, /tap: beep\.ogg has an incomplete licence record \(Freesound sound is not CC0\); run yt audio sfx index again/);
-  refuses((s) => { Object.assign(s.index.entries[0], { pageUrl: '', licenceUrl: '' }); }, /incomplete licence record/);
+test('the export checks the index version, writing nothing', () => {
   refuses((s) => { s.index.version = 1; }, /the library index is from an older version; run yt audio sfx index again/);
   refuses((s) => { delete s.index.version; }, /the library index is from an older version/);
 });

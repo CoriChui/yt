@@ -59,7 +59,7 @@ test('buildIndex: offers recorded playable files, names the rest', () => {
   const dir = library(['kenney/click.wav', 'mixkit/mixkit-pop-2358.wav', 'odd/no-record.wav', 'kenney/readme.aif'], [rec('kenney/click.wav'), rec('mixkit/mixkit-pop-2358.wav'), rec('gone/missing.wav'), rec('kenney/readme.aif')]);
   fs.writeFileSync(path.join(dir, 'inbox', 'notes.txt'), 'x');
   const { entries, notOffered } = buildIndex({ libraryDir: dir, measure: fakeMeasure, regionsOf: noRegions });
-  assert.equal(entries.length, 2);
+  assert.equal(entries.length, 3, 'a file with no record is offered too');
   const e = entries.find((x) => x.file === 'kenney/click.wav');
   assert.equal(e.source, 'kenney');
   assert.equal(e.pack, 'pack');
@@ -71,10 +71,9 @@ test('buildIndex: offers recorded playable files, names the rest', () => {
   assert.equal(e.durSec, 0.2);
   assert.deepEqual(e.words, ['kenney', 'click']);
   const why = (f) => notOffered.find((n) => n.file === f)?.why;
-  assert.match(why('odd/no-record.wav'), /no licence record/);
   assert.match(why('gone/missing.wav'), /file missing/);
   assert.match(why('kenney/readme.aif'), /not a playable format/);
-  assert.equal(notOffered.length, 3);
+  assert.equal(notOffered.length, 2);
 });
 
 test('buildIndex: a file with takes gives one entry per take, same file', () => {
@@ -245,29 +244,14 @@ test('buildIndex: the index has a version; an index of an older version (or none
   assert.equal(measured, 2, 'older version: measured again');
 });
 
-test('buildIndex: a licence record without a licence or any URL, and a Freesound sound that is not CC0, are not offered', () => {
-  const files = ['k/no-licence.wav', 'k/no-urls.wav', 'k/page-only.wav', 'k/licence-url-only.wav', 'freesound/by.wav', 'freesound/zero.wav', 'k/by.wav'];
+test('buildIndex: a record without a licence or URL, or a Freesound sound that is not CC0, is still offered (owner, 2026-12-15)', () => {
+  const files = ['k/no-licence.wav', 'k/no-urls.wav', 'freesound/by.wav'];
   const dir = library(files, [
     rec('k/no-licence.wav', { licence: undefined }),
     rec('k/no-urls.wav', { page_url: undefined, licence_url: '' }),
-    rec('k/page-only.wav', { licence_url: undefined }),
-    rec('k/licence-url-only.wav', { page_url: undefined }),
     rec('freesound/by.wav', { licence: 'CC BY 4.0' }),
-    rec('freesound/zero.wav'),
-    rec('k/by.wav', { licence: 'CC BY 4.0' }),
   ]);
   const { entries, notOffered } = buildIndex({ libraryDir: dir, measure: fakeMeasure, regionsOf: noRegions });
-  assert.deepEqual(entries.map((e) => e.file).sort(), ['freesound/zero.wav', 'k/by.wav', 'k/licence-url-only.wav', 'k/page-only.wav']);
-  const why = Object.fromEntries(notOffered.map((n) => [n.file, n.why]));
-  assert.deepEqual(why, { 'k/no-licence.wav': 'licence record incomplete', 'k/no-urls.wav': 'licence record incomplete', 'freesound/by.wav': 'Freesound sound is not CC0' });
-});
-
-test('buildIndex: a reused file whose record lost its CC0 licence is not offered either', () => {
-  const dir = library(['freesound/x.wav'], [rec('freesound/x.wav')]);
-  const first = buildIndex({ libraryDir: dir, measure: fakeMeasure, regionsOf: noRegions });
-  assert.equal(first.entries.length, 1);
-  fs.writeFileSync(path.join(dir, 'inbox', 'manifest.json'), JSON.stringify([rec('freesound/x.wav', { licence: 'CC BY-NC 4.0' })]));
-  const second = buildIndex({ libraryDir: dir, measure: fakeMeasure, regionsOf: noRegions, previous: first });
-  assert.deepEqual(second.entries, []);
-  assert.deepEqual(second.notOffered, [{ file: 'freesound/x.wav', why: 'Freesound sound is not CC0' }]);
+  assert.deepEqual(entries.map((e) => e.file).sort(), [...files].sort());
+  assert.deepEqual(notOffered, []);
 });

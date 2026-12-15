@@ -15,7 +15,7 @@
 // yt audio sfx house [--max-len S] [--fade S] [--port N]   a local page to star the channel's house sounds by kind, in order
 // yt audio sfx house export <folder> [--kinds a,b] [--max-len S]   the starred sounds as <kind>-<n>.wav (48 kHz) plus SOURCES.md, for another project; never overwrites
 //
-// The library holds licensed files only (AGENTS.md: generated effects only through sfx gen, with a licence record (owner, 2026-12-05); no other agent-made sound, except a data-sonification tone, kept in the video's audio/sonification folder, not here). Every
+// The library holds sound files; no licence record is required (owner, 2026-12-15). (AGENTS.md: generated effects only through sfx gen (owner, 2026-12-05); no other agent-made sound, except a data-sonification tone, kept in the video's audio/sonification folder, not here). Every
 // file has a SOURCES line: name | URL | licence | date.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -103,17 +103,8 @@ export function parseSources(text) {
 
 /** Problems of a library: files is the folder's listing, lines what SOURCES.md says. */
 export function libraryProblems(files, lines) {
-  const sounds = files.filter((f) => SOUND.test(f));
-  const out = [];
-  for (const f of sounds) if (!lines.some((l) => l.file === f)) out.push(`${f} has no line in SOURCES.md`);
-  for (const l of lines) {
-    if (!sounds.includes(l.file)) out.push(`${l.file} is in SOURCES.md but not in the folder`);
-    if (!/^https?:\/\//.test(l.url)) out.push(`${l.file}: the URL is missing`);
-    if (!l.licence) out.push(`${l.file}: the licence is missing`);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(l.date)) out.push(`${l.file}: the date must be YYYY-MM-DD`);
-  }
-  // a line for a file that is not in the folder was already named above; a bad line has no file to name
-  return [...new Set(out)];
+  // SOURCES.md is an optional note file now (owner, 2026-12-15): nothing in it is required
+  return [];
 }
 
 function listing(config) {
@@ -168,7 +159,7 @@ export function sfx(baseCtx, argv, { fail, readCutFile, voiceFile }) {
     console.log(`${sounds.length} sound(s) in ${l.dir}`);
     for (const f of sounds) {
       const line = l.lines.find((x) => x.file === f);
-      console.log(`  ${f}  ${line ? `${line.licence}, ${line.date}` : 'NO SOURCES LINE'}`);
+      console.log(`  ${f}  ${line ? `${line.licence}, ${line.date}` : ''}`);
     }
     for (const p of l.problems) console.log(`problem: ${p}`);
     if (l.problems.length) fail(`${l.problems.length} problem(s) in the sound library`);
@@ -189,17 +180,14 @@ export function sfx(baseCtx, argv, { fail, readCutFile, voiceFile }) {
     const { peak: voicePeak, assumed } = voicePeakFor(voiceFile(ctx), ctx.config);
     const ceiling = cueCeilingDb(voicePeak, s.maxBelowVoiceDb);
     console.log(`${cut.sfx.length} cue(s); ${assumed ? `no voice recording yet, so cues are held under ${ceiling.toFixed(1)} dB, as under a voice brought to its usual peak of ${voicePeak.toFixed(1)} dB` : `voice peak ${voicePeak.toFixed(1)} dB, cues held under ${ceiling.toFixed(1)} dB`}`);
-    let bad = 0;
     for (const c of cut.sfx) {
       const peak = peakDb(path.join(l.dir, c.file));
       const at = peak + c.gain;
       const turn = ceiling !== null && at > ceiling ? `, the mix turns it down ${(at - ceiling).toFixed(1)} dB` : '';
       const lic = l.lines.find((x) => x.file === c.file);
-      if (!lic) bad++;
-      console.log(`  ${c.at.toFixed(2)} s  ${c.file}  peak ${at.toFixed(1)} dB${turn}${lic ? '' : '  NO SOURCES LINE'}`);
+      console.log(`  ${c.at.toFixed(2)} s  ${c.file}  peak ${at.toFixed(1)} dB${turn}`);
     }
     budgetLines(raw.sfx, cut, ctx.config).forEach((x) => console.log(x));
-    if (bad) fail(`${bad} cue(s) use a file with no SOURCES line`);
     return;
   }
   if (sub === 'moments') {

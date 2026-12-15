@@ -78,10 +78,7 @@ export function regionPeakDb(file, region) {
  * Works on Entry field names (licence, pageUrl, licenceUrl, source).
  */
 export function licenceProblem(e) {
-  if (!e.licence || (!e.pageUrl && !e.licenceUrl)) return 'licence record incomplete';
-  // an Epidemic record has no page of its own: it needs the track page, or the proof text that names its id
-  if (e.source === 'epidemic' && !e.pageUrl && !String(e.proof ?? '').trim()) return 'licence record incomplete';
-  if (e.source === 'freesound' && e.licence !== 'CC0 1.0') return 'Freesound sound is not CC0';
+  // owner, 2026-12-15 (C369): no licence requirement ("remove this license feature we are 30 subs channel")
   return null;
 }
 
@@ -113,13 +110,9 @@ export function buildIndex({ libraryDir, measure = defaultMeasure, regionsOf = d
   const entries = [];
   const notOffered = [];
   for (const file of onDisk) {
-    const rec = manifest.get(file.normalize('NFC'));
+    const rec = manifest.get(file.normalize('NFC')) ?? {}; // no record is fine (owner, 2026-12-15)
     if (!PLAYABLE.test(file)) {
       notOffered.push({ file, why: 'not a playable format' });
-      continue;
-    }
-    if (!rec) {
-      notOffered.push({ file, why: 'no licence record' });
       continue;
     }
     const problem = licenceProblem({ licence: rec.licence, pageUrl: rec.page_url, licenceUrl: rec.licence_url, source: rec.source, proof: rec.licence_proof });

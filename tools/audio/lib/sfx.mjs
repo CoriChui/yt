@@ -128,7 +128,6 @@ export function readSfx(list, { config = null, dir = sfxDir(config), has = (f) =
       else if (!hasMeme(c.file)) bad(`meme file "${c.file}" at ${c.at} is not in the meme folder (${memeDir}); run yt meme get`);
     } else if (typeof c.file !== 'string' || !c.file || c.file !== path.basename(c.file)) bad('file must be a name in the library folder, with no path');
     else if (!has(c.file)) bad(`file "${c.file}" is not in the sound library (${dir}); see ${sfxSources(config)}`);
-    else if (sourced && !sourced.has(c.file)) bad(`file "${c.file}" has no line in ${sfxSources(config)}: a sound with no licence record (a loose or agent-made file) can't be a cue; file it through the library (yt audio sfx index, then apply)`);
     const num = (v, d, name, lo, hi) => {
       if (v === undefined) return d;
       if (typeof v !== 'number' || !Number.isFinite(v) || v < lo || v > hi) bad(`${name} is out of range (${lo} to ${hi})`);
