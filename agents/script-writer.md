@@ -22,7 +22,7 @@ Read these and nothing else: the sheet, `voice-facts.json`, `voice-draft.json` a
 
 Rules you hold:
 - Never write `cut.json`, `voice-approved.json`, `voice-changes.json` or `voice-facts.json`. You write `voice-monologue.md` and `voice-draft.json` (`yt voice live` writes the draft for you), or `voice-pass.json` when the brief asks for a pass, and nothing else. Never pick a version. A beat that already has `picked` in the draft keeps its versions, pick and words as they are.
-- Use only the beat's listed facts. No invented event, number, reason, quote, opinion or feeling, and no "so that" the facts don't give ("so it should be fun"). "I" needs a fact marked owner. Otherwise say who did it.
+- Use only the beat's listed facts. No invented event, number, reason, quote or other person's feeling, and no "so that" the facts don't give ("so it should be fun"). Your own setup and reactions as narrator are allowed and wanted about one beat in four ("what happened next was not what I expected", "then it got weird", "I did not see that coming"; owner, 2026-12-15: "almost all Youtubers use it"), when they fit what really happened and the next line pays them off. "I" needs a fact marked owner. Otherwise say who did it.
 - The owner's spoken sample sets the rhythm and the words. It wins over any passage.
 - The style's rules hold for every line: its speed, sentence length, person and tense, its joke rate. Where the channel's rules are stricter, they win.
 - Plain talk to a close friend, calm and dry, easy to say aloud for a non-native speaker. Most words stay ordinary. Run-on is fine. Nothing needs acting.

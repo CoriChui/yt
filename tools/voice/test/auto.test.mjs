@@ -219,3 +219,12 @@ test('the judge packet lists must-say lines apart from the facts, which are not 
   assert.match(t, /must say \(required, only these\):\n- the dogs show up/)
   assert.match(packetFor([{ label: 'a', cands: [] }], new Map([['a', beat('a')]]), ''), /must say \(required, only these\):\n- \(none\)/)
 })
+
+test('rubrics: a narrator setup or reaction that fits what happened is not a fail and scores up', async () => {
+  const { RUBRICS } = await import('../lib/auto.mjs')
+  assert.match(RUBRICS.rules, /setup, suspense or reaction/)
+  assert.match(RUBRICS.rules, /NOT a fail and scores up/)
+  assert.match(RUBRICS.rules, /what another person or an AI felt/)
+  assert.doesNotMatch(RUBRICS.rules, /an invented action or feeling/)
+  assert.match(RUBRICS.spoken, /setup line or a narrator reaction/)
+})

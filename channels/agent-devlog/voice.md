@@ -34,7 +34,13 @@ A new rule from 2026-11-30, for lines mode only. The owner read scripts built fo
 
 Owner, 2026-12-13: "the simpler, in place funnier the lines, the more interesting it is to watch. Use day to day english, with more phrasal verbs" and "we need more lines more about funny observation, instead of technical explanation".
 
-Use everyday English. Let the picture give you the funny observation. Explain the workings only when the viewer needs them to follow it. A reaction to the picture is fine; never invent the owner's feelings or an event.
+Use everyday English. Let the picture give you the funny observation. Explain the workings only when the viewer needs them to follow it. A reaction to the picture is fine; never invent an event, or what the owner or anyone else felt or said.
+
+## Setup, suspense and reactions
+
+owner, 2026-12-15 (C366): "This is much better like almost all Youtubers use it and you think this is bad why and that's why your prompts and your lines are weak".
+
+The narrator may set a moment up and react to it, the way YouTubers do: "what happened next was not what I expected", "and then it got weird", "I did not see that coming". About one beat in four. Honesty still holds: no invented events, results, counts, quotes or other people's feelings, and the reaction must fit what really happened. Say a surprise only where the result was really unusual, and say a setup only where a payoff follows.
 
 In 13 outlier videos, about 46,000 caption words: about 2.4 on-screen lines and 1.9 reaction words per 100 words, at most 0.56 technical words, and about 1.2 phrasal verbs. Sentences average about 10 words; half have 8 or fewer. Our first draft had 0.7 on-screen lines, no reaction words and 0.93 technical words per 100. These are style hints from captions, not proof of what keeps viewers watching. `yt voice lint` counts wording cues; the judge checks the actual picture and gives a true, funny observation more credit than a dry explanation.
 
@@ -69,7 +75,7 @@ Where this comes from (2026-11-23): the auto-captions of 22 outlier videos on AI
 ## In a build video
 
 - The voice is a free take (`yt voice free`, `docs/how-to/talk-over-the-picture.md`) when `voice.mode` is `free`. With no mode set, it's lines.
-- The owner is not a native speaker and not an emotional talker. Never plan the voice around live or acted emotion. The reactions come from the owner's typed words to the agents (on the record, with times, on the capture cards), the picture, the game's own sound and the cut's timing. A calm short verdict is fine. The voice bakeoff that settled this is in the nes-rebuild ep2 folder, `bakeoffs/2026-11-26-voice-capture.md` (free take over a hybrid and a live voice).
+- The owner is not a native speaker and not an emotional talker. Never plan the voice around live or acted emotion in the delivery. The narrator's setup and reactions in the words are fine (see "Setup, suspense and reactions"). The reactions come from the owner's typed words to the agents (on the record, with times, on the capture cards), the picture, the game's own sound and the cut's timing. A calm short verdict is fine. The voice bakeoff that settled this is in the nes-rebuild ep2 folder, `bakeoffs/2026-11-26-voice-capture.md` (free take over a hybrid and a live voice).
 - The same sound from one session to the next: normal volume with the mic close (ep1 sounded muffled from mic distance). Never push louder; `yt audio level` and `yt audio loudness --fix` set the level. Don't force the pronunciation: redo the one line, not the take. Same mic spot, chair and gain, and one sitting per video.
 - Follow-up, untested: `yt voice clone revoice` with the channel's clone would make every session sound the same. `docs/how-to/clone-the-voice.md` covers `read` and the booth's `revoice` only, not a free take. It needs a test of 3 or 4 lines first. Any cloned line is marked `synthetic`.
 

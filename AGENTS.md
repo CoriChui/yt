@@ -21,7 +21,7 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 ## Honesty
 
 - Never invent events, results, counts or quotes.
-- Feelings and the owner's lines come only from the record: their typed words, decisions, counts and times. Never write how something felt.
+- The owner's own lines and other people's feelings come only from the record: their typed words, decisions, counts and times. Never write how someone else felt or what the owner said or did without a record. The narrator's own setup, suspense and reactions to what happened ("what happened next was not what I expected", "and then it got weird", "I did not see that coming") are allowed and encouraged, the way YouTubers use them (owner, 2026-12-15 (C366): "This is much better like almost all Youtubers use it and you think this is bad why and that's why your prompts and your lines are weak"). A reaction must fit what really happened: a surprise only where the result was really unusual. It never adds an event, result, count or quote.
 - Joke pictures from an image tool need no line in the description. A photo-real one gets the upload box (see Disclosure). Never name the tool.
 - A number is spoken only when the picture shows it. [yt build: story]
 
