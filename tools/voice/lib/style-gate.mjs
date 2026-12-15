@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { ownerLines } from '../../roughcut/lib/voice-source.mjs'
-import { draftOffStyle, ownerBeat, staleLines, styleRuleOf } from './provenance.mjs'
+import { draftOffStyle, keptPick, offStyle, ownerBeat, staleLines, styleRuleOf } from './provenance.mjs'
 
 const arr = (v) => (Array.isArray(v) ? v : [])
 
@@ -59,4 +59,14 @@ export function offStyleToRead({ root, config, raw, beats = null }) {
   const index = new Map(arr(raw?.beats).map((b, i) => [String(b?.label ?? ''), i + 1]))
   const off = lines.map((l) => ({ label: l.label, beat: index.get(l.label), why: l.why })).filter((l) => !beats || beats.has(l.beat))
   return { rule, off }
+}
+
+/** The picks the owner kept though they are off style: [{ label, version, words, date }], for lint to say "kept by the owner". */
+export const keptOffStyle = (draft, rule) => {
+  if (!rule?.style) return []
+  return arr(draft?.beats).flatMap((d) => {
+    const k = keptPick(d)
+    const v = k && arr(d.versions).find((x) => x.id === k.version)
+    return v && !ownerBeat(d) && offStyle(v, rule) ? [{ label: d.label, ...k }] : []
+  })
 }
