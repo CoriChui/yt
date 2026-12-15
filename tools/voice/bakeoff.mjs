@@ -11,7 +11,7 @@ import { FOUNDATION_ROOT } from '../core/lib/foundation.mjs'
 import { validate } from '../core/lib/validate.mjs'
 import { fmtTimeline } from '../roughcut/lib/timeline.mjs'
 import { BATCH, targetsOf } from './lib/auto.mjs'
-import { bakeoffRun, linesMd, parseArgs, parseWriter, reportMd, spread, WRITERS } from './lib/bakeoff.mjs'
+import { bakeoffRun, linesMd, withLimitRetry, parseArgs, parseWriter, reportMd, spread, WRITERS } from './lib/bakeoff.mjs'
 import { criticRewrite } from './lib/critic.mjs'
 import { modelCallFull } from './lib/model-call.mjs'
 import { draftProblems } from './lib/draft.mjs'
@@ -37,6 +37,7 @@ export function realWriter({ root, opts, say, work, beats = [] }) {
     const out = new Map(labels.map((l) => [l, []]))
     const fails = []
     let ms = 0
+    let waited = 0
     await pool(runs, opts.writerJobs, async ({ g, k, t }) => {
       const dir = join(work, `${id}-${k}-${t}`)
       mkdirSync(dir)
@@ -44,7 +45,8 @@ export function realWriter({ root, opts, say, work, beats = [] }) {
       copyFileSync(join(root, 'voice-draft.json'), join(dir, 'voice-draft.json'))
       writeFileSync(join(dir, 'video.json'), `${JSON.stringify(video, null, 2)}\n`)
       const t0 = Date.now()
-      const r = await spawnP(YT(), ['voice', 'live', '--redo', '--beats', g.map((l) => beats.findIndex((b) => b.label === l) + 1).join(','), '--take', `${t + 1}/${opts.versions}`, '--monologue', ...extra], { cwd: dir })
+      const r = await withLimitRetry(() => spawnP(YT(), ['voice', 'live', '--redo', '--beats', g.map((l) => beats.findIndex((b) => b.label === l) + 1).join(','), '--take', `${t + 1}/${opts.versions}`, '--monologue', ...extra], { cwd: dir }))
+      waited += r.waited
       ms += Date.now() - t0
       // a must-say line the run could not keep (any beat of the cut) exits non-zero after the draft is written; only that is let through
       const draftKept = /missing from the live draft; the draft and the report are written/.test(r.out) && !/^yt voice: (?!must-say missing|\d+ must-say line)/m.test(r.out)
@@ -64,9 +66,9 @@ export function realWriter({ root, opts, say, work, beats = [] }) {
       const c = await criticRewrite({ lines: out, beats, criticEffort: w.criticEffort, rewriteEffort: w.effort, call: ({ effort, system, user }) => modelCallFull({ backend: 'default', model: w.model, effort, system, user }).then((x) => x.text) })
       ms += Date.now() - t0
       say(`writer ${writer}: critic flagged ${c.flagged}, rewrote ${c.rewritten}`)
-      return { lines: c.lines, ms, why: fails[0] ?? 'no lines written' }
+      return { lines: c.lines, ms, waited, why: fails[0] ?? 'no lines written' }
     }
-    return { lines: out, ms, why: fails[0] ?? 'no lines written' }
+    return { lines: out, ms, waited, why: fails[0] ?? 'no lines written' }
   }
 }
 
@@ -106,7 +108,7 @@ export async function runBakeoff(args, { fail, project, loadBeats, styleFor, roo
     real.done?.()
   }
   const at0 = new Date().toISOString()
-  const md = reportMd(r.ranked, { at: at0, writers: r.ranked.table.map((x) => x.writer), refused: r.refused, pictures: Object.fromEntries(labels.map((l) => [l, beatsByLabel.get(l)?.picture || beatsByLabel.get(l)?.note || ''])), beatCount: r.set.items.length, versions: opts.versions, seed: opts.seed })
+  const md = reportMd(r.ranked, { at: at0, writers: r.ranked.table.map((x) => x.writer), refused: r.refused, waits: r.waits, pictures: Object.fromEntries(labels.map((l) => [l, beatsByLabel.get(l)?.picture || beatsByLabel.get(l)?.note || ''])), beatCount: r.set.items.length, versions: opts.versions, seed: opts.seed })
   const dir = join(p.root, 'bakeoffs')
   mkdirSync(dir, { recursive: true })
   const out = join(dir, `${at0.slice(0, 10)}-writer-bakeoff.md`)

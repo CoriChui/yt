@@ -23,6 +23,22 @@ export function parseWriter(spec) {
 }
 export const DEFAULT_COUNT = 20
 
+const LIMIT = /usage limit|limit reached|hit your limit|rate.limit|too many requests|\b429\b|overloaded/i
+
+/**
+ * Runs run() -> { code, out }; while the output names a usage or rate limit, waits (30 s, doubling, at most 5 min) and runs it again, up to max retries.
+ * Returns { ...result, waited }: waited is how many times it backed off. sleep is passed in for tests.
+ */
+export async function withLimitRetry(run, { max = 8, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), base = 30000 } = {}) {
+  let waited = 0
+  for (;;) {
+    const r = await run()
+    if (!r.code || !LIMIT.test(r.out ?? '') || waited >= max) return { ...r, waited }
+    await sleep(Math.min(base * 2 ** waited, 300000))
+    waited++
+  }
+}
+
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null)
 const lower = (s) => String(s ?? '').toLowerCase()
 
@@ -153,6 +169,7 @@ export function reportMd({ table, beatRows, judges }, info) {
   L.push(`# Writer bakeoff, ${info.at}`, '')
   L.push(`Blind: ${info.beatCount} beats, writers ${info.writers.join(', ')}, ${info.versions} takes per writer per beat.`)
   if (info.refused?.length) L.push(`Not run (model refused or no lines): ${info.refused.map((x) => `${x.writer} (${x.why})`).join('; ')}`)
+  if (info.waits && Object.keys(info.waits).length) L.push(`Waited on a rate limit and retried: ${Object.entries(info.waits).map(([w, n]) => `${w} (${n}x)`).join(', ')}`)
   L.push(`Panel: ${judges.join(', ')} (Codex). Writer names were hidden from the judges and the order was shuffled (seed ${info.seed}).`)
   L.push('This informs the default --writer-model. It picks no line.', '')
   L.push('## Ranking (by mean score of clean lines; a strict fail makes a line not clean, so the judged-line mean beside it counts every line the panel scored)', '')
@@ -231,6 +248,7 @@ export async function bakeoffRun({ writers, labels, beats, write, lint, judge, s
   const written = {}
   const timing = {}
   const refused = []
+  const waits = {}
   let next = 0
   await Promise.all(Array.from({ length: Math.min(concurrency, writers.length) }, async () => {
     while (next < writers.length) {
@@ -250,6 +268,7 @@ export async function bakeoffRun({ writers, labels, beats, write, lint, judge, s
         continue
       }
       written[w] = lines
+      if (r.waited) waits[w] = r.waited
       timing[w] = { ms: r.ms ?? Date.now() - t0, lines: count }
       say(`writer ${w} done: ${count} lines`)
     }
@@ -265,6 +284,6 @@ export async function bakeoffRun({ writers, labels, beats, write, lint, judge, s
   const ranked = rank({ writers: ran, items: set.items, key: set.key, scores: scored.scores, dropped, timing })
   const lintText = new Map()
   for (const d of set.draft.beats) for (const x of d.versions) { const why = dropped.get(d.label)?.get(x.id); if (why) lintText.set(`${d.label}#${lower(x.text)}`, String(why).slice(0, 160)) }
-  return { ranked, set, models: scored.models, refused, timing, written, dropped, lintText }
+  return { ranked, set, models: scored.models, refused, timing, written, dropped, lintText, waits }
 }
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { runtimeName } from '../../core/lib/foundation.mjs'
-import { bakeoffRun, blindSet, linesMd, parseArgs, parseWriter, rank, reportMd, spread } from '../lib/bakeoff.mjs'
+import { bakeoffRun, blindSet, linesMd, withLimitRetry, parseArgs, parseWriter, rank, reportMd, spread } from '../lib/bakeoff.mjs'
 
 const RT = runtimeName()
 const v = (id, text) => ({ id, text, template: 't', bank: 'live', facts: ['f1'] })
@@ -127,4 +127,23 @@ test('linesMd: per beat time, picture and every writer under its name, lint reas
   assert.match(md, /- codex: Codex line one\./)
   assert.match(md, /Other line one\. \(lint: too fast\)/)
   assert.doesNotMatch(md, /Codex on B/)
+})
+
+test('withLimitRetry: backs off on a rate limit and retries, passes other failures through', async () => {
+  const slept = []
+  let n = 0
+  const r = await withLimitRetry(async () => (++n < 3 ? { code: 1, out: 'usage limit reached' } : { code: 0, out: 'ok' }), { sleep: async (ms) => slept.push(ms), base: 10 })
+  assert.equal(r.code, 0)
+  assert.equal(r.waited, 2)
+  assert.deepEqual(slept, [10, 20])
+  const bad = await withLimitRetry(async () => ({ code: 1, out: 'model_not_found' }), { sleep: async () => { throw new Error('no wait') } })
+  assert.equal(bad.waited, 0)
+  const stuck = await withLimitRetry(async () => ({ code: 1, out: 'rate limit' }), { max: 2, sleep: async () => {} })
+  assert.equal(stuck.waited, 2)
+})
+
+test('bakeoffRun: waits from a writer reach the result', async () => {
+  const w = { codex: new Map([['A', [v('x1', 'One.')]]]), [RT]: new Map([['A', [v('y1', 'Two.')]]]) }
+  const r = await bakeoffRun({ writers: ['codex', RT], labels: ['A'], beats, write: async (n) => ({ lines: w[n], waited: n === 'codex' ? 3 : 0 }), lint: () => new Map(), judge: async () => ({ scores: new Map(), models: null }) })
+  assert.deepEqual(r.waits, { codex: 3 })
 })
