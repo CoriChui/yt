@@ -20,7 +20,7 @@ export const SHOWS = ['artifact', 'process', 'explain', 'card', 'person'];
 export const PEAKS = ['reveal', 'fail', 'twist', 'difference', 'joke', 'quote'];
 // Every rule id analyzeStory can raise. A test keeps this list and the add() calls in step, so a bracket in the rules can name one.
 export const STORY_RULES = [
-  'long-silence',
+  'long-silence', 'voice-overlap',
   'story-missing', 'bad-field', 'untagged', 'artifact-share', 'artifact-first', 'built-first', 'artifact-last', 'end-card',
   'ends-on-artifact', 'length', 'goal-early', 'peaks', 'status-line', 'connectives', 'number-without-picture',
   'plain-footage-narration', 'explain-designed', 'reading-time', 'hook-phrase', 'promise-first', 'ending-phrase', 'long-sentence', 'reading-level', 'voice-stock', 'speech-opening', 'speech-banned', 'shot-length',
@@ -225,7 +225,7 @@ export function phraseHits(text, phrases) {
 const pct = (x) => Math.round(x * 10) / 10;
 
 /** Checks the story of a cut list. Returns { stats, findings }; each finding is { rule, level, beats: [{n, start, label}], detail }. */
-export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = null, numberAllow = [], shownText = {}, readText = {}, hookPhrases = [], endingPhrases = [], stockPhrases = [], speech = null, cardIds = null, tooFast = [], maxWpm = null, voiceWpm = null, voiceLead = null, pace = null, final = false } = {}) {
+export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = null, numberAllow = [], shownText = {}, readText = {}, hookPhrases = [], endingPhrases = [], stockPhrases = [], speech = null, cardIds = null, tooFast = [], maxWpm = null, voiceWpm = null, voiceLead = null, voiceReal = null, pace = null, final = false } = {}) {
   const allowRes = numberAllowRes(numberAllow);
   const story = cut.story ?? {};
   // the video's pace (yt pace) sits over the channel's numbers; a cut's own story.thresholds still win
@@ -567,6 +567,7 @@ export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = 
     // what already moves or sounds with no voice: a designed shot, the artifact's own sound, an overlay card, a meme
     const alive = (b) => isMotion(b) || b.ownSound === true || b.overlay !== undefined || b.meme !== undefined;
     const talking = bs.filter((b) => (b.voice ?? '').trim()).map((b) => {
+      if (voiceReal?.[b.n]) return voiceReal[b.n];
       const from = b.start + (typeof b.voiceAt === 'number' ? b.voiceAt : lead);
       return [from, from + (spokenWords(b.voice) * 60) / wpm];
     });
@@ -609,6 +610,7 @@ export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = 
     // planned quiet: `quiet: "<why>"`, a result held on screen (`held`), or a tagged peak (reveal, fail, twist ...) with no line of its own
     const planned = (b) => (typeof b.quiet === 'string' && b.quiet.trim() !== '') || (typeof b.held === 'string' && b.held.trim() !== '') || (!!b.peak && !(b.voice ?? '').trim());
     const talking = bs.filter((b) => (b.voice ?? '').trim()).map((b) => {
+      if (voiceReal?.[b.n]) return voiceReal[b.n];
       const from = b.start + (typeof b.voiceAt === 'number' ? b.voiceAt : lead);
       return [from, from + (spokenWords(b.voice) * 60) / wpm];
     });
@@ -625,6 +627,21 @@ export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = 
     for (const [from, to] of long) {
       const under = bs.filter((b) => b.start < to - 1e-6 && b.start + b.len > from + 1e-6);
       add('long-silence', final ? 'error' : 'warn', `${secText(to - from)} with no voice line from ${mmss(from)} to ${mmss(to)}, over the ${T.silenceLongSec} s limit (owner: "too long silences"); add or stretch a line, cut the stretch, or mark a planned quiet hold with "quiet": "<why>"`, under);
+    }
+  }
+
+  // 25 two lines talking at once. Only with the real timed voice (voiceReal: the heard words of each line on the timeline,
+  // from yt audio retime): the estimate has no real overlap to find. A warning in a draft, an error in a final.
+  if (voiceReal && T.voiceOverlapSec !== 0) {
+    const maxOverlap = typeof T.voiceOverlapSec === 'number' ? T.voiceOverlapSec : 0.15;
+    const real = bs.filter((b) => voiceReal[b.n]).sort((a, c) => voiceReal[a.n][0] - voiceReal[c.n][0]);
+    for (let k = 1; k < real.length; k++) {
+      const prev = real[k - 1];
+      const cur = real[k];
+      const over = voiceReal[prev.n][1] - voiceReal[cur.n][0];
+      if (over > maxOverlap + 1e-6) {
+        add('voice-overlap', final ? 'error' : 'warn', `the voice of beat ${prev.n} runs ${secText(over)} into the line of beat ${cur.n} at ${mmss(voiceReal[cur.n][0])}, over the ${maxOverlap} s limit (two lines talking at once); lengthen beat ${prev.n}, shorten its line, or run yt audio retime again`, [prev, cur]);
+      }
     }
   }
 

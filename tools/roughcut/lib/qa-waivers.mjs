@@ -68,6 +68,8 @@ export const RULES = [
   'shorts-illustration-run', 'shorts-footage-share', 'shorts-panel-fill', 'shorts-hold-motion', 'shorts-encode', 'shorts-render',
   // lines of shot-requirements.md the data can answer (lib/qa-shotreq.mjs)
   'footage-full-width', 'repeat-mark', 'label-repeat',
+  // the word-frame judge (yt cut wordframes)
+  'word-not-shown',
   // the waiver rules themselves
   'waiver',
 ];

@@ -58,13 +58,14 @@ import { finalCaptions } from './lib/final-captions.mjs';
 import { shortBlockWords, shortCaptionsJson, shortCues } from './lib/chunks.mjs';
 import { isBlock } from '../motion/lib/short-block.mjs';
 import { tightenPlan, measureMovement } from './lib/tighten.mjs';
-import { cloneReadSpans, loadTiming, matchSpans, pausesOf, retimePlan, timingFile, voicePieces, voiceSpans } from './lib/retime.mjs';
+import { cloneReadSpans, loadTiming, matchSpans, pausesOf, retimePlan, staleLines, timingFile, voicePieces, voiceSpans } from './lib/retime.mjs';
 import { driftWarnings, joinDrift } from './lib/pauses.mjs';
 import { sidecarFor } from '../voice/lib/clone.mjs';
 import { isRecording as sameRecording, readSource, sha256File, sourceFile, writeSource } from './lib/source.mjs';
 import { protect } from '../rec/lib/protect.mjs';
 import { voiceFile } from '../roughcut/lib/voice-mix.mjs';
 import { readCut } from '../roughcut/lib/cut.mjs';
+import { placeVoiceOf } from './lib/place-voice.mjs';
 import { voiceoverScript } from './lib/script.mjs';
 import { checkGlossary, parseGlossary, wordsFromWhisper } from './lib/whisper.mjs';
 import { beatWhere, fmtTimeline, timelineStarts } from '../roughcut/lib/timeline.mjs';
@@ -83,7 +84,7 @@ import { shotView } from '../roughcut/lib/shot-view.mjs';
 import { ocrCache } from '../roughcut/lib/ocr.mjs';
 import { sampleText } from '../roughcut/verify.mjs';
 
-const USAGE = 'usage: yt audio artifact build|wire|verify [cut.json] [--json] | script [cut.json] | cleanup <in> [--deess] | shape <file> [--tempo X] [--lift Y] [--pace pace.json] | level <file> | calibrate <voice> <words.json> | loudness <file> [--fix] | clicks <voice> [words.json] [--fix] | mixcheck <export> [--json] | transcribe <voice> [--glossary file] [--out folder] | script-check <words.json> [script.txt] | said <words.json> [cut.json] | retime <words.json> [cut.json] [--write] | tighten [cut.json] [--write] | captions [words.json] [cut.json] | picture [cut.json] [--draft] | times [cut.json] [--draft] | sfx list|check [cut.json]|index|inbox [<zip|folder>]|gen "<prompt>"|find <words...> [--limit N]|apply [cut.json] [--write]|studio [cut.json] [--port N] | music add|inbox|index|find|spots [cut.json] [--json]|apply [cut.json] [--write]|stems <id> [--from <bundle>] [--keep a,b]|extend <id> --sec S';
+const USAGE = 'usage: yt audio artifact build|wire|verify [cut.json] [--json] | script [cut.json] | cleanup <in> [--deess] | shape <file> [--tempo X] [--lift Y] [--pace pace.json] | level <file> | calibrate <voice> <words.json> | loudness <file> [--fix] | clicks <voice> [words.json] [--fix] | mixcheck <export> [--json] | transcribe <voice> [--glossary file] [--out folder] | script-check <words.json> [script.txt] | said <words.json> [cut.json] | retime <words.json> [cut.json] [--write] | tighten [cut.json] [--write] | captions [words.json] [cut.json] | retime-check [cut.json] | picture [cut.json] [--draft] | times [cut.json] [--draft] | sfx list|check [cut.json]|index|inbox [<zip|folder>]|gen "<prompt>"|find <words...> [--limit N]|apply [cut.json] [--write]|studio [cut.json] [--port N] | music add|inbox|index|find|spots [cut.json] [--json]|apply [cut.json] [--write]|stems <id> [--from <bundle>] [--keep a,b]|extend <id> --sec S';
 
 function fail(msg) {
   console.error(`yt audio: ${msg}`);
@@ -381,6 +382,41 @@ function scriptCheck(ctx, argv) {
   const r = compare(words, fs.readFileSync(script, 'utf8'));
   console.log(formatCompare(r));
   process.exitCode = r.changed.length + r.missing.length + r.extra.length ? 1 : 0;
+}
+
+// yt build runs this before the captions: the voice was timed for the lines the cut has now. A line changed after
+// yt audio retime would sit at the old line's time, so this names the beats and stops (a changed line needs a new
+// recording and a new transcript, which no build step can make). With no real voice timed it passes with one line.
+function retimeCheck(ctx, argv) {
+  const { pos } = parseArgs(argv, {});
+  if (pos.length > 1) fail('usage: yt audio retime-check [cut.json]');
+  const { file, raw } = readCutFile(ctx, pos[0]);
+  ctx = listCtx(ctx, file);
+  if (!voiceFile(ctx)) {
+    console.log('yt audio retime-check: no real voice (voice.file is not set), nothing to compare');
+    return;
+  }
+  let timing;
+  try {
+    timing = loadTiming(ctx.config, { voiceFile: voiceFile(ctx) });
+  } catch (e) {
+    fail(e.message);
+  }
+  if (!timing) {
+    console.log(`yt audio retime-check: the voice is not timed yet (no ${timingFile(ctx.config)}), nothing to compare`);
+    return;
+  }
+  const { changed, added, removed } = staleLines(raw, timing.spans);
+  if (!changed.length && !added.length && !removed) {
+    console.log('yt audio retime-check: every voice line is the one the voice was timed for');
+    return;
+  }
+  const list = (xs) => xs.map((n) => `beat ${n}`).join(', ');
+  const parts = [];
+  if (changed.length) parts.push(`the line changed at ${list(changed)}`);
+  if (added.length) parts.push(`no timing for the line at ${list(added)}`);
+  if (removed) parts.push(`${removed} timed line${removed > 1 ? 's' : ''} no longer in the cut`);
+  fail(`the voice was timed for other lines than the cut has now: ${parts.join('; ')}. Record or clone those lines, transcribe, and run yt audio retime <words.json> --write again`);
 }
 
 // The context for this cut list: a Short (shorts/<name>/cut.json) gets its own output folder, size and
@@ -842,20 +878,11 @@ async function voiceWords(ctx, raw, make) {
 
 /** The voice pieces on the cut's timeline, and per beat the heard words of its line: { read, starts, beats, pieces, byBeat, heard }. */
 function placeVoice(ctx, raw, v) {
-  const a = ctx.config.audio;
-  let read, pieces;
   try {
-    read = readCut(raw, { config: ctx.config });
-    const spans = v.timing ? matchSpans(raw, v.timing.spans, { config: ctx.config }) : voiceSpans(v.words, raw.beats.map((b) => b.voice ?? ''), raw.beats);
-    pieces = voicePieces(raw, read, spans, { lead: v.timing?.lead ?? a.lead, tail: v.timing?.tail ?? a.tail, joinGap: a.joinGapSec });
+    return placeVoiceOf({ config: ctx.config, raw }, v);
   } catch (e) {
     fail(e.message);
   }
-  const starts = timelineStarts(read);
-  const beats = read.beats.map((b, i) => ({ n: i + 1, label: b.label ?? '', start: starts[i].start, end: starts[i].end, kind: b.kind }));
-  const byBeat = raw.beats.map((_, i) => pieces.find((p) => p.beat === i + 1) ?? null);
-  const heard = byBeat.map((p) => (p ? v.words.filter((w) => w.start >= p.from - 0.011 && w.end <= p.to + 0.011) : null));
-  return { read, starts, beats, pieces, byBeat, heard };
 }
 
 // yt build runs this after the captions step. With a real timed voice a miss is an error; without one it checks
@@ -965,7 +992,7 @@ function said(ctx, argv) {
   if (bad) fail(`${bad} line${bad === 1 ? '' : 's'} to look at in ${file}`);
 }
 
-const COMMANDS = { artifact, shape, level, calibrate, tighten, times, sfx: (ctx, argv) => sfx(ctx, argv, { fail, readCutFile, voiceFile }), music: (ctx, argv) => music(ctx, argv, { fail, readCutFile }), picture, script, retime, captions, cleanup, loudness, clicks, mixcheck, transcribe, 'script-check': scriptCheck, said };
+const COMMANDS = { artifact, shape, level, calibrate, tighten, times, sfx: (ctx, argv) => sfx(ctx, argv, { fail, readCutFile, voiceFile }), music: (ctx, argv) => music(ctx, argv, { fail, readCutFile }), picture, script, retime, 'retime-check': retimeCheck, captions, cleanup, loudness, clicks, mixcheck, transcribe, 'script-check': scriptCheck, said };
 
 const [cmd, ...rest] = process.argv.slice(2);
 if (!Object.hasOwn(COMMANDS, cmd ?? '')) {
