@@ -3,10 +3,11 @@
 // yt voice bank [--part N | --situation <name>] | sheet [cut.json] | lint [voice-draft.json] | spoken [voice-draft.json] | pick [voice-draft.json] [--port N] | talk | pass | swap
 // The steps before a recording: the phrase bank, the sheet (the writer's in lines mode, a talking sheet in free mode), the
 // warnings about a draft and the page the owner picks on (pick.mjs). None of them touches cut.json. See docs/how-to/draft-the-voice.md.
-import { offStyleVersions, restyleCommand, ruleIn } from './lib/style-gate.mjs'
+import { keptOffStyle, offStyleVersions, restyleCommand, ruleIn } from './lib/style-gate.mjs'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
+import { localDate } from '../core/lib/local-date.mjs'
 import { FOUNDATION_ROOT } from '../core/lib/foundation.mjs'
 import { isFree } from '../core/lib/free-voice.mjs'
 import { expandHome, loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
@@ -195,6 +196,8 @@ export function runLint(args) {
   console.log(`${found.length} warning${found.length === 1 ? '' : 's'} on ${n} version${n === 1 ? '' : 's'}`)
   // every line an agent writes is made by yt voice live in the video's style (owner, 2026-12-14); the owner's own words are exempt
   const off = offStyleVersions(draft, ruleIn(p.root, p.config))
+  const kept = keptOffStyle(draft, ruleIn(p.root, p.config))
+  for (const k of kept) console.log(`kept by the owner: ${at.get(k.label) ?? ''} "${k.label}" ${k.version} is off style, kept (${k.date}: "${k.words}")`.replace(/: {2}/, ': '))
   for (const x of off) console.log(`error: ${at.get(x.label) ?? ''} "${x.label}" ${x.id} is ${x.why}; fix: ${restyleCommand([x.label])}`.replace(/error:  /, 'error: '))
   if (off.length) {
     console.log(`${off.length} error${off.length === 1 ? '' : 's'}: version${off.length === 1 ? '' : 's'} not in the style "${ruleIn(p.root, p.config).style}"; fix them all with ${restyleCommand([...new Set(off.map((x) => x.label))])}`)
@@ -303,6 +306,31 @@ const VERDICT_USAGE = 'usage: yt voice verdict <beat label | "line"> like|reject
  * yt voice verdict: the owner's gold lines and rejects (owner, 2026-12-15). unclear and untrue are hard rejects, the line never
  * comes back; flat and funny are one vote each. Stored in voice-verdicts.json (video) and the channel's file.
  */
+const KEEP_USAGE = 'usage: yt voice keep --all-picked --words "<the owner\'s words>" | yt voice keep --beats <label,...> --words "<the owner\'s words>"'
+
+/** yt voice keep: the owner keeps the picked lines that are off style (owner, 2026-12-15, C387). Only the current pick is exempt, and only while it stays the pick. */
+export async function runKeep(args) {
+  const { keepPicks } = await import('./lib/provenance.mjs')
+  const flag = (n) => { const i = args.indexOf(n); return i < 0 ? undefined : args[i + 1] }
+  const words = flag('--words')
+  if (!words || words.startsWith('--')) fail(`--words "<the owner's words>" is required: a keep is the owner's call\n${KEEP_USAGE}`)
+  const all = args.includes('--all-picked')
+  const list = flag('--beats')
+  if (all === !!list) fail(KEEP_USAGE)
+  const p = project()
+  const rule = ruleIn(p.root, p.config)
+  if (!rule.style) fail('no voice style is picked for this video, so nothing is off style')
+  const file = join(p.root, 'voice-draft.json')
+  if (!existsSync(file)) fail('no voice-draft.json here')
+  const draft = readJson(file, 'the voice draft')
+  const beats = list ? list.split(',').map((x) => x.trim()).filter(Boolean) : null
+  const skip = new Set((flag('--except') ?? '').split(',').map((x) => x.trim()).filter(Boolean))
+  const labels = beats ?? draft.beats.map((d) => d.label).filter((l) => !skip.has(l))
+  const done = keepPicks(draft, rule, { beats: labels, words, date: localDate() })
+  writeFileSync(file, `${JSON.stringify(draft, null, 2)}\n`)
+  console.log(`kept ${done.length} off-style pick${done.length === 1 ? '' : 's'}: ${words}`)
+}
+
 export async function runVerdict(args) {
   const v = await import('./lib/verdicts.mjs')
   const r = await import('./lib/verdict-run.mjs')

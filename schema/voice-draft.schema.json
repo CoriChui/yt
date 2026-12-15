@@ -14,7 +14,7 @@
         "type": "object",
         "required": ["label", "versions"],
         "additionalProperties": false,
-        "dependencies": { "picked": ["words"], "words": ["picked"], "edited": ["picked"] },
+        "dependencies": { "picked": ["words"], "words": ["picked"], "edited": ["picked"], "keep": ["picked"] },
         "if": { "required": ["none"], "properties": { "none": { "type": "object", "required": ["exact"], "properties": { "exact": { "const": true } } } } },
         "else": { "properties": { "versions": { "not": { "type": "array", "minItems": 1, "maxItems": 1, "items": { "not": { "type": "object", "required": ["bank"], "properties": { "bank": { "const": "live" } } } } } } } },
         "properties": {
@@ -29,6 +29,7 @@
             "properties": { "comment": { "type": "string" }, "exact": { "type": "boolean" }, "answered": { "type": "boolean" } }
           },
           "picked": { "description": "The id of the version the owner picked, or now when they kept the line the cut has (its text is in edited).", "type": "string", "minLength": 1 },
+          "keep": { "description": "The owner keeps the current pick though it is off style (yt voice keep, owner 2026-12-15 C387). Exempts only the version named here, only while it is the pick.", "type": "object", "required": ["version", "words", "date"], "additionalProperties": false, "properties": { "version": { "type": "string", "minLength": 1 }, "words": { "type": "string", "minLength": 1 }, "date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" } } },
           "edited": { "description": "The picked line after the owner's edit.", "type": "string", "minLength": 1 },
           "words": { "description": "What the owner said when they picked it, in their own words, or (picked on the page) when they picked on yt voice pick and typed nothing.", "type": "string", "minLength": 1 },
           "history": {

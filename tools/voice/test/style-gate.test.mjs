@@ -10,7 +10,8 @@ import { fileURLToPath } from 'node:url'
 
 import { voiceStyleCountLine, voiceStyleGate } from '../../flow/lib/gates.mjs'
 import { pickView } from '../lib/pick.mjs'
-import { offStyleVersions, restyleCommand, ruleIn, styleCheck } from '../lib/style-gate.mjs'
+import { keepPicks, staleLines } from '../lib/provenance.mjs'
+import { keptOffStyle, offStyleVersions, restyleCommand, ruleIn, styleCheck } from '../lib/style-gate.mjs'
 
 const VOICE = fileURLToPath(new URL('../voice.mjs', import.meta.url))
 const STYLE = 'building-games'
@@ -142,4 +143,42 @@ test('the build opens with the count of lines not in style, and says nothing whe
   assert.equal(voiceStyleCountLine(f.root, raw, { config }), 'yt build: 2 voice lines not in style (yt voice live --restyle --beats b,c)')
   const clean = { ...raw, beats: [raw.beats[0]] }
   assert.equal(voiceStyleCountLine(f.root, clean, { config }), null)
+})
+
+test('an owner keep exempts the kept pick only, only while it is the pick', () => {
+  const rule = { style: STYLE, method: 'live' }
+  const mk = () => ({ beats: [
+    { label: 'a', versions: [bank('1a', 'Old.'), bank('1b', 'Other old.')], picked: '1a' },
+    { label: 'b', versions: [bank('2a', 'Old too.')], picked: '2a' },
+  ] })
+  const draft = mk()
+  assert.deepEqual(offStyleVersions(draft, rule).map((x) => x.id), ['1a', '1b', '2a'])
+  const done = keepPicks(draft, rule, { beats: ['a'], words: 'keep it', date: '2026-12-15' })
+  assert.deepEqual(done, [{ label: 'a', version: '1a' }])
+  assert.deepEqual(draft.beats[0].keep, { version: '1a', words: 'keep it', date: '2026-12-15' })
+  assert.deepEqual(offStyleVersions(draft, rule).map((x) => x.id), ['1b', '2a'], 'unpicked off-style version on the kept beat still counts')
+  assert.deepEqual(keptOffStyle(draft, rule).map((k) => k.label), ['a'])
+  const beats = [{ label: 'a', voice: 'Old.' }, { label: 'b', voice: 'Old too.' }]
+  assert.deepEqual(staleLines({ draft, beats, rule }).map((l) => l.label), ['b'])
+  draft.beats[0].picked = '1b'
+  assert.deepEqual(staleLines({ draft, beats, rule }).map((l) => l.label), ['a', 'b'], 'another pick drops the keep')
+  assert.throws(() => keepPicks(mk(), rule, { words: '  ', date: 'd' }), /--words/)
+})
+
+test('yt voice keep writes the keep, needs --words, and lint reports it', (t) => {
+  const draft = { version: 1, bankRead: [], beats: [{ label: 'a', versions: [bank('1a', 'Old line here.'), bank('1b', 'Older line.')], picked: '1a', words: 'ok' }, { label: 'b', versions: [bank('2a', 'Left out.'), bank('2b', 'Left too.')], picked: '2a', words: 'ok' }] }
+  const f = folder(t, { draft })
+  const no = f.run('keep', '--all-picked')
+  assert.notEqual(no.status, 0)
+  assert.match(no.stderr + no.stdout, /--words/)
+  assert.notEqual(f.run('lint').status, 0)
+  const ok = f.run('keep', '--all-picked', '--except', 'b', '--words', "let's keep it")
+  assert.equal(ok.status, 0, ok.stderr)
+  assert.match(ok.stdout, /kept 1 off-style pick/)
+  const lint = f.run('lint')
+  assert.ok(lint.stdout, lint.stderr)
+  assert.match(lint.stdout, /kept by the owner/)
+  assert.match(lint.stdout, /error:[^\n]*"b" 2a is/)
+  assert.doesNotMatch(lint.stdout, /error:[^\n]*"a" 1a is/)
+  assert.match(lint.stdout, /error:[^\n]*"a" 1b is/, 'an unpicked off-style version on a kept beat still counts')
 })

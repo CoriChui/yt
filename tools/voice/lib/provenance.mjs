@@ -45,11 +45,17 @@ export function offStyle(v, rule) {
 /** A beat whose current line is the owner's own: an edited pick, or the owner's exact words. */
 export const ownerBeat = (d) => d?.edited !== undefined || d?.none?.exact === true
 
-/** Every version of the draft not in style: [{ label, id, why, picked }]. A version on a beat whose pick the owner edited still counts. */
+/**
+ * The owner's keep on a beat (owner, 2026-12-15, C387: "let's keep it then all"): `keep: { version, words, date }`. It exempts
+ * the one version that is the current pick, and only while it stays the pick; any other pick drops it. Returns the keep, or null.
+ */
+export const keptPick = (d) => (d?.keep?.version && d.picked === d.keep.version ? d.keep : null)
+
+/** Every version of the draft not in style that is not exempt: [{ label, id, why, picked }]. A version on a beat whose pick the owner edited still counts; a kept pick does not. */
 export function draftOffStyle(draft, rule) {
   if (!rule?.style) return []
   return arr(draft?.beats).flatMap((d) => arr(d.versions).flatMap((v) => {
-    const why = offStyle(v, rule)
+    const why = keptPick(d) && d.picked === v.id ? null : offStyle(v, rule)
     return why ? [{ label: d.label, id: v.id, why, picked: d.picked === v.id }] : []
   }))
 }
@@ -69,7 +75,7 @@ export function staleLines({ draft, beats, rule, owner = [] }) {
     if (ownerBeat(d)) continue
     const pick = d?.picked !== undefined ? arr(d.versions).find((v) => v.id === d.picked) : null
     if (pick) {
-      const why = offStyle(pick, rule)
+      const why = keptPick(d) ? null : offStyle(pick, rule)
       if (why) out.push({ label: b.label, line: pick.text, why: `the pick ${pick.id} is ${why}` })
       continue
     }
@@ -94,6 +100,24 @@ export function withArchived(archive, moved, note) {
     let b = out.beats.find((x) => x.label === m.label)
     if (!b) out.beats.push((b = { label: m.label, versions: [] }))
     b.versions.push(...m.versions)
+  }
+  return out
+}
+
+/**
+ * Record the owner's keep on picked beats that are off style: [{ label, version }] for each. beats: labels, or null for every
+ * picked beat. A beat with no pick, an owner beat or a pick already in style needs none. Mutates the draft; words are required.
+ */
+export function keepPicks(draft, rule, { beats = null, words, date }) {
+  if (!String(words ?? '').trim()) throw new Error('--words "<the owner\'s words>" is required: a keep is the owner\'s call')
+  const out = []
+  for (const d of arr(draft?.beats)) {
+    if (beats && !beats.includes(d.label)) continue
+    if (ownerBeat(d) || d.picked === undefined) continue
+    const v = arr(d.versions).find((x) => x.id === d.picked)
+    if (!v || !offStyle(v, rule)) continue
+    d.keep = { version: v.id, words: String(words).trim(), date }
+    out.push({ label: d.label, version: v.id })
   }
   return out
 }
