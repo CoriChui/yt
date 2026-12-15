@@ -73,3 +73,35 @@ test('jsonIn: a reply with a second object or a note after the JSON still parses
   assert.deepEqual(jsonIn('Here: {"a":"} brace"} done {not json}'), { a: '} brace' })
   assert.throws(() => jsonIn('{nope} {also nope}'), /does not parse/)
 })
+
+test('parseArgs: shared critic mode names the draft plus the rewriters as the writers', async () => {
+  const { parseArgs } = await import('../lib/bakeoff.mjs')
+  const fail = (m) => { throw new Error(m) }
+  const o = parseArgs(['--shared-critic', `${RT}:opus@high`, '--rewriters', `codex:astra,${RT}:sonnet@low`, '--beats', '1,2'], fail)
+  assert.deepEqual(o.writers, ['draft', 'codex:astra', `${RT}:sonnet@low`])
+  assert.throws(() => parseArgs(['--shared-critic', `${RT}:opus@high`], fail), /go together/)
+  assert.throws(() => parseArgs(['--shared-critic', 'codex:x@nope', '--rewriters', 'codex:y'], fail), /no critic/)
+})
+
+test('sharedWriter: one critic pass is shared, each rewriter fixes only the flagged lines, the draft stays', async () => {
+  const { sharedWriter, costOf } = await import('../bakeoff.mjs')
+  const seen = []
+  const ask = async (o) => {
+    seen.push(o.backend + ':' + (o.model ?? o.codexModel))
+    if (/critic/.test(o.system)) return { text: '{"flags":[{"id":"b","why":"flat"}]}' }
+    return { text: `fixed by ${o.model ?? o.codexModel}` }
+  }
+  const draft = { beats: [{ label: 'A', versions: [v('old', 'older'), v('a', 'Fine one.')] }, { label: 'B', versions: [v('b', 'Long flat line is here.')] }] }
+  const s = sharedWriter({ draft, beats: [], critic: { kind: 'runtime', model: 'opus', effort: 'high' }, rewriters: [{ name: 'x', kind: 'codex', model: 'astra', effort: 'low' }, { name: 'y', kind: 'runtime', model: 'sonnet', effort: 'low' }], ask })
+  const labels = ['A', 'B']
+  const [d, x, y] = await Promise.all([s.write('draft', labels), s.write('x', labels), s.write('y', labels)])
+  assert.equal(d.lines.get('B')[0].text, 'Long flat line is here.')
+  assert.deepEqual(x.lines.get('A').map((q) => q.text), ['Fine one.'])
+  assert.equal(x.lines.get('B')[0].text, 'fixed by astra')
+  assert.equal(y.lines.get('B')[0].text, 'fixed by sonnet')
+  assert.equal(seen.filter((q) => q === 'default:opus').length, 2)
+  assert.deepEqual(s.tallies.get('critic').calls, { claude: 2, codex: 0 })
+  assert.deepEqual(s.tallies.get('x').calls, { claude: 0, codex: 1 })
+  assert.ok(costOf('gpt-6.3-astra', s.tallies.get('x')) > 0)
+  assert.equal(costOf('mystery', s.tallies.get('x')), null)
+})

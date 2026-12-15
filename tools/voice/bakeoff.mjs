@@ -11,8 +11,8 @@ import { FOUNDATION_ROOT } from '../core/lib/foundation.mjs'
 import { validate } from '../core/lib/validate.mjs'
 import { fmtTimeline } from '../roughcut/lib/timeline.mjs'
 import { BATCH, targetsOf } from './lib/auto.mjs'
-import { bakeoffRun, linesMd, withLimitRetry, parseArgs, parseWriter, reportMd, spread, WRITERS } from './lib/bakeoff.mjs'
-import { criticRewrite } from './lib/critic.mjs'
+import { bakeoffRun, linesMd, withLimitRetry, parseArgs, parsePart, parseWriter, reportMd, spread, WRITERS } from './lib/bakeoff.mjs'
+import { critique, criticRewrite, rewriteFlagged } from './lib/critic.mjs'
 import { modelCallFull } from './lib/model-call.mjs'
 import { draftProblems } from './lib/draft.mjs'
 import { allVerdicts } from './lib/verdict-run.mjs'
@@ -83,6 +83,45 @@ export function realWriter({ root, opts, say, work, beats = [], stats = new Map(
   }
 }
 
+/** API prices in USD per 1M tokens, in / out, by model name part (owner, 2026-12-15). */
+export const PRICES = [['opus', 4, 20], ['sonnet', 2, 10], ['astra', 8, 40], ['terra', 1, 5]]
+export const priceOf = (model) => PRICES.find(([k]) => String(model).includes(k)) ?? null
+const tok = (s) => Math.ceil(String(s).length / 4)
+
+/** One call of a part ({ kind, model, effort }), with the counts of calls and of estimated tokens (characters / 4) added to tally. */
+export function partCall(part, tally, ask = modelCallFull) {
+  return async ({ system, user }) => {
+    const r = await ask(part.kind === 'codex' ? { backend: 'codex', codexModel: part.model, codexEffort: part.effort, effort: part.effort, system, user } : { backend: 'default', model: part.model, effort: part.effort, system, user })
+    tally.calls[part.kind === 'codex' ? 'codex' : 'claude']++
+    tally.tokIn += tok(system) + tok(user)
+    tally.tokOut += tok(r.text)
+    return r.text
+  }
+}
+const newTally = () => ({ calls: { claude: 0, codex: 0 }, tokIn: 0, tokOut: 0 })
+export const costOf = (model, t) => { const p = priceOf(model); return p ? (t.tokIn * p[1] + t.tokOut * p[2]) / 1e6 : null }
+
+/**
+ * Shared critic mode: write(writer, labels) -> lines. 'draft' is the draft's newest line per beat, unchanged. A rewriter fixes only the lines
+ * the one shared critic pass flagged, at its own model and effort. Returns { write, flags(), tallies } (tallies: Map name -> tally, 'critic' too).
+ */
+export function sharedWriter({ draft, beats, critic, rewriters, ask }) {
+  const tallies = new Map([['critic', newTally()], ...rewriters.map((r) => [r.name, newTally()])])
+  const newest = (labels) => new Map(labels.map((l) => { const vs = draft.beats.find((d) => d.label === l)?.versions ?? []; return [l, vs.length ? [vs.at(-1)] : []] }))
+  let shared = null
+  const flagsOf = (labels) => (shared ??= critique({ lines: newest(labels), beats, effort: critic.effort, call: ({ step: _s, ...o }) => partCall(critic, tallies.get('critic'), ask)(o) }))
+  const write = async (writer, labels) => {
+    const lines = newest(labels)
+    if (writer === 'draft') return { lines, ms: 0 }
+    const r = rewriters.find((x) => x.name === writer)
+    const flags = await flagsOf(labels)
+    const t0 = Date.now()
+    const c = await rewriteFlagged({ lines, beats, flags, effort: r.effort, call: ({ step: _s, ...o }) => partCall(r, tallies.get(r.name), ask)(o) })
+    return { lines: c.lines, ms: Date.now() - t0 }
+  }
+  return { write, flags: flagsOf, tallies }
+}
+
 export async function runBakeoff(args, { fail, project, loadBeats, styleFor, roomOf, lintOf, rulesTextOf, passagesFor = () => [], deps = null }) {
   const opts = parseArgs(args, fail)
   const p = project()
@@ -97,7 +136,8 @@ export async function runBakeoff(args, { fail, project, loadBeats, styleFor, roo
   const { beats } = loadBeats(p, join(p.root, 'cut.json'), 'auto', { wordsPerSec: roomOf(s) })
   const at = new Map(beats.map((b) => [b.label, `${fmtTimeline(b.start)} ${b.label}`]))
   const { need } = targetsOf({ draft, beats, only: opts.list ? opts.list.map((x) => (/^\d+$/.test(x) ? beats[Number(x) - 1]?.label : beats.find((b) => b.label === x)?.label) ?? fail(`no beat "${x}" in the cut`)) : null })
-  const labels = opts.list ? need : spread(need.filter((l) => beats.find((b) => b.label === l)?.facts?.length), opts.count)
+  const listed = opts.list?.map((x) => (/^\d+$/.test(x) ? beats[Number(x) - 1]?.label : beats.find((b) => b.label === x)?.label)).filter((l) => draft.beats.find((d) => d.label === l)?.versions?.length)
+  const labels = opts.sharedCritic && listed ? listed : opts.list ? need : spread(need.filter((l) => beats.find((b) => b.label === l)?.facts?.length), opts.count)
   if (!labels.length) return fail('no beat to try: every beat is silent, covered, or the owner\'s own words')
   const say = (m) => console.log(m)
   if (opts.dry) {
@@ -109,9 +149,12 @@ export async function runBakeoff(args, { fail, project, loadBeats, styleFor, roo
   const stats = new Map()
   const verdictList = allVerdicts(p.root, p.config)
   const autoOpts = { judges: opts.judges, judgeModel: opts.judgeModel, jobs: opts.jobs, versions: opts.versions, monologue: true, writerModel: null }
+  const criticPart = opts.sharedCritic ? parsePart(opts.sharedCritic, 'high') : null
+  const rewritePart = (n) => ({ name: n, ...parsePart(n, 'low') })
+  const shared = criticPart ? sharedWriter({ draft, beats, critic: criticPart, rewriters: opts.rewriters.map(rewritePart) }) : null
   const real = deps ?? (() => {
     const d = realDeps({ root: p.root, style: { rulesText: rulesTextOf?.(p, s) }, opts: autoOpts, say, lintOf, beatsByLabel, verdictList, real: [], gold: goldFor(p.config), judgeName: 'voice-bakeoff' })
-    return { write: realWriter({ root: p.root, opts, say, work, beats, stats }), judge: d.judge, done: () => { d.done?.(); rmSync(work, { recursive: true, force: true }) } }
+    return { write: shared ? shared.write : realWriter({ root: p.root, opts, say, work, beats, stats }), judge: d.judge, done: () => { d.done?.(); rmSync(work, { recursive: true, force: true }) } }
   })()
   let r
   try {
@@ -128,8 +171,26 @@ export async function runBakeoff(args, { fail, project, loadBeats, styleFor, roo
   const sbs = join(dir, `${at0.slice(0, 10)}-writer-lines.md`)
   writeFileSync(sbs, linesMd({ written: r.written, lintText: r.lintText, info: { at: at0, writers: opts.writers, skipped: r.refused.map((x) => `${x.writer} (refused or no lines)`), beats: labels.filter((l) => r.set.items.some((i) => i.label === l)).map((l) => ({ label: l, time: fmtTimeline(beatsByLabel.get(l).start), picture: beatsByLabel.get(l)?.picture || beatsByLabel.get(l)?.note || '' })) } }))
   console.log(`side by side: ${sbs}`)
+  if (shared) {
+    const flags = await shared.flags(labels)
+    const rows = [['draft', null, null], ...opts.rewriters.map((n) => [n, n.replace(/^[^:]+:/, '').replace(/@.*/, ''), shared.tallies.get(n)])]
+    const lineCount = (w) => [...(r.written[w]?.values() ?? [])].reduce((n, x) => n + x.length, 0)
+    const crit = shared.tallies.get('critic')
+    const critCost = costOf(criticPart.model, crit)
+    const L = [`# Shared critic pass, ${at0}`, '', `One ${opts.sharedCritic} pass over the newest line of each beat, then each rewriter (low) fixed only the flagged lines. The unchanged draft is the baseline.`, '', '## Critique (flags per beat)', '']
+    for (const l of labels) { const m = flags.get(l); L.push(`- ${at.get(l)}: ${m?.size ? [...m].map(([id, why]) => `${id}: ${why}`).join('; ') : 'no flag'}`) }
+    L.push('', `Critic: ${crit.calls.claude} Claude calls, ${crit.calls.codex} Codex calls, about ${crit.tokIn} tokens in and ${crit.tokOut} out (estimated, characters / 4), about $${critCost?.toFixed(4) ?? 'n/a'}.`, '', '## Calls and cost (estimated from prompt and reply length, characters / 4; no real token counts are kept)', '')
+    for (const [n, m, t] of rows.slice(1)) {
+      const c = costOf(m, t)
+      const nl = lineCount(n)
+      L.push(`- ${n}: ${t.calls.claude} Claude calls, ${t.calls.codex} Codex calls, about ${t.tokIn} in / ${t.tokOut} out, rewrite $${c?.toFixed(4) ?? 'n/a'}, per line $${c != null && nl ? (c / nl).toFixed(5) : 'n/a'}, per line with the critic's share $${c != null && nl ? ((c + (critCost ?? 0)) / nl).toFixed(5) : 'n/a'}`)
+    }
+    writeFileSync(join(dir, `${at0.slice(0, 10)}-shared-critic.md`), `${L.join('\n')}\n`)
+    for (const x of L.slice(L.indexOf('## Calls and cost (estimated from prompt and reply length, characters / 4; no real token counts are kept)') + 2)) console.log(x)
+    console.log(`critic: ${crit.calls.claude} Claude calls, $${critCost?.toFixed(4)}`)
+  }
   for (const x of r.refused) console.log(`not run: ${x.writer}: ${x.why}`)
   for (const x of r.ranked.table) console.log(`${x.writer}: mean ${x.mean?.toFixed(2) ?? 'n/a'}, min ${x.min?.toFixed(1) ?? 'n/a'}, words ${x.words?.toFixed(1) ?? 'n/a'}, ${x.secPerLine?.toFixed(0) ?? 'n/a'} s/line, best-per-beat ${x.bestMean?.toFixed(2) ?? 'n/a'}, wins ${x.wins.toFixed(1)}/${r.ranked.beatRows.length}, clean ${x.clean}/${x.written}`)
-  for (const [w, x] of stats) console.log(`${w}: draft runs ${x.draftRuns} (${x.draftBackend}), critic+rewrite calls claude ${x.claudeCalls}, codex ${x.codexCalls}`)
+  for (const [w, x] of shared ? [] : stats) console.log(`${w}: draft runs ${x.draftRuns} (${x.draftBackend}), critic+rewrite calls claude ${x.claudeCalls}, codex ${x.codexCalls}`)
   console.log(`report: ${out}\nit informs --writer-model; no line was picked and voice-draft.json is unchanged`)
 }
