@@ -48,6 +48,17 @@ A line that reacts to the picture in a few words lands. A long explanation reads
 
 A line must be clear at once. If a viewer has to stop and decode it, cut or rewrite it (owner, 2026-12-14, on the "Rocketeers for a ceiling" line: "what kind of line is this ... i don't get it").
 
+## Patterns from the top outliers
+
+Owner request C367, 2026-12-15. Read from the captions of 4 outlier videos: Mortal Kombat with two AI models (107x), ChatGPT plays Pokémon (2032x) and 4 AIs in Buckshot Roulette (25x), plus the Stellaris video for what to avoid. A small sample, so a lead and not proof. The line writer's rules and the spoken judge's rubric carry them.
+
+- The opening says the premise in one breath, plus a narrator reaction: "I put the four smartest AIs in the world in Buckshot Roulette, a game where you shoot people... led to an ending that blew my mind."
+- Explain only what the picture can't show, short and concrete: "Nobody's holding a controller here. The game pauses five times a second." Never describe what is visible.
+- A round's rules go as a short numbered list with stakes: "Rule number three, if we wipe, the run is over. No resets, no excuses."
+- One fairness line where it fits: "To keep things honest, ChatGPT had its own referee check over all of it."
+- Stay quiet during the action. A fight beat may have no line, and the game's own sound carries it.
+- Don't read out lists of settings or specs. That was the flattest stretch in the Stellaris video.
+
 ## Report speech in your own words
 
 Owner, 2026-12-13: "add as a rule never do a direct speech".
