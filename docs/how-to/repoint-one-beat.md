@@ -28,3 +28,5 @@ Both are warnings, not problems: a reuse that is meant and marked is fine.
 ## Shot ids after a scenario rewrite
 
 The clash this guards against: a rewrite keeps the built clips of S02 for another day and also writes a new S02-01. The new beat points at `shots/S02-01.mp4`, which is the old picture, and the storyboard shows it as if it were the new shot. The safe pattern is in `agents/scenario-writer.md` (Shot ids after a rewrite): reuse lines name the built id, new clips are built in their own folder, and new beats carry `"standin": "new shot not built yet"` and a key of their own. The storyboard then draws those beats a stand-in tile (`docs/how-to/judge-a-storyboard.md`).
+
+See also `docs/how-to/drop-beats.md` (take beats out and keep sfx, music and voice spans in step) and `docs/how-to/unmark-a-beat.md` (a marked Telestrator clip back to its raw footage).
