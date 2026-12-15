@@ -52,11 +52,12 @@ export async function modelCallStep({ config, step, root = null, say, ...o }) {
 
 /**
  * Like modelCall, but resolves { text, model }: model is the one that answered (for an output file's model field).
- * backend 'codex' sends the call to Codex with codexModel and codexEffort (null: Codex's own default); `model` and `bin` are then unused.
+ * backend 'codex' sends the call to Codex; `model` and `bin` are then unused. Effort there: YT_CODEX_EFFORT, else config codex.effort,
+ * else the step's own `effort` (the writer's medium, the judges' high), else DEFAULT_EFFORT. Model: codexModel, else YT_CODEX_MODEL, else DEFAULT_MODEL.
  */
 export async function modelCallFull({ backend = 'default', codexModel = null, codexEffort = null, timeoutMs = DEFAULT_TIMEOUT_MS, ...o }) {
   if (backend === 'codex') {
-    const r = await codexAsk({ system: o.system, user: o.user, images: o.images, model: codexModel, effort: codexEffort ?? o.effort ?? null, timeoutMs })
+    const r = await codexAsk({ system: o.system, user: o.user, images: o.images, model: codexModel, effort: process.env.YT_CODEX_EFFORT || codexEffort || o.effort || null, timeoutMs })
     return { text: r.text, model: r.model }
   }
   return { text: await runtimeCall({ ...o, timeoutMs }), model: o.model }

@@ -29,7 +29,7 @@ import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { LIMIT_EXIT, AllOutError, activeBackend, clock, markOut, noteUsed, routeOf, usesBalance } from './lib/route.mjs'
 import { promptHash, recordFallback, writeStamp } from './lib/provenance.mjs'
 import { show as showModels } from './models.mjs'
-import { CodexLimitError, NO_TOOLS, agentBody, codexAsk, codexHome, inlineRefs, jsonOf, limitLines, newestLimits, runCodex, schemaProblems, taskArgs } from './lib/codex.mjs'
+import { CodexLimitError, DEFAULT_EFFORT, DEFAULT_MODEL, NO_TOOLS, agentBody, codexAsk, codexBin, codexHome, codexVersion, versionProblem, inlineRefs, jsonOf, limitLines, newestLimits, runCodex, schemaProblems, taskArgs } from './lib/codex.mjs'
 
 const USAGE = 'usage: yt codex ask ["<prompt>"] [--in <file>]... [--agent <name>] [--schema [<part>=]<file>]... [--out [<part>=]<file>]... [--model-field [<part>:]<path>]\n       yt codex task --dir <worktree> [--commit] "<task>"\n       yt codex status [--refresh]\n       yt codex route [<step>]\n       (ask --step <step> follows the order of that step)'
 
@@ -269,6 +269,10 @@ export async function task(argv, { out = console.log } = {}) {
 
 export async function status(argv, { out = console.log } = {}) {
   const o = parseArgs(argv)
+  const info = codexVersion(codexBin(), { fresh: true })
+  out(`codex binary: ${info.path}, ${info.version ? info.version.join('.') : `version unknown (${info.text || 'no output'})`}; default model ${DEFAULT_MODEL} at ${DEFAULT_EFFORT}`)
+  const problem = versionProblem(info)
+  if (problem) throw new Error(problem)
   if (o.flags.has('refresh')) {
     const r = await codexAsk({ system: 'Reply with the single word ok.', user: 'ok?', effort: 'low', timeoutMs: 120_000 })
     if (r.rateLimits) return limitLines({ rateLimits: r.rateLimits, at: new Date().toISOString() }).forEach((l) => out(l))

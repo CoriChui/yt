@@ -51,7 +51,7 @@ echo "fake codex wrote v-a.png"
 
 test('the codex call: the prompt on stdin with a trailing "-", the model, the effort, the sandbox and every reference', () => {
   const args = codexArgs({ dir: '/v/p', refs: ['/v/p/refs/ref1.png', '/v/p/refs/ref2.png'] })
-  assert.deepEqual(args, ['exec', '-m', 'gpt-6.1-sol', '-c', 'model_reasoning_effort=high', '--sandbox', 'workspace-write', '--skip-git-repo-check', '-C', '/v/p', '-i', '/v/p/refs/ref1.png', '-i', '/v/p/refs/ref2.png', '-'])
+  assert.deepEqual(args, ['exec', '-m', 'gpt-6.2-sol', '-c', 'model_reasoning_effort=high', '--sandbox', 'workspace-write', '--skip-git-repo-check', '-C', '/v/p', '-i', '/v/p/refs/ref1.png', '-i', '/v/p/refs/ref2.png', '-'])
   const p = defaultPrompt({ brief: '/v/p/brief.md', refs: ['/v/p/refs/ref1.png'], dir: '/v/p' })
   assert.match(p, /Read brief\.md in this folder in full and follow it exactly/)
   assert.match(p, /If it names a guide or another file to read, read that in full too/)
@@ -70,7 +70,7 @@ test('thumbgen shrinks a 4K reference to 1280, runs codex with the prompt on std
   assert.equal(size(join(out, 'refs', 'ref1-frame.png')), '1280x720')
   const argv = readFileSync(join(out, 'argv.txt'), 'utf8').trim().split('\n')
   assert.equal(argv.at(-1), '-', 'the trailing - makes codex read the prompt from stdin')
-  assert.deepEqual(argv.slice(0, 5), ['exec', '-m', 'gpt-6.1-sol', '-c', 'model_reasoning_effort=high'])
+  assert.deepEqual(argv.slice(0, 5), ['exec', '-m', 'gpt-6.2-sol', '-c', 'model_reasoning_effort=high'])
   assert.ok(argv.includes('--skip-git-repo-check') && argv.includes(join(out, 'refs', 'ref1-frame.png')))
   assert.match(readFileSync(join(out, 'stdin.txt'), 'utf8'), /Read brief\.md in this folder in full/)
   assert.ok(existsSync(join(out, 'brief.md')), 'the brief is copied next to the outputs')
@@ -95,7 +95,7 @@ test('thumbgen: a codex that fails exits 1 and names the log; --dry-run runs not
   assert.match(r.stderr, /codex exited 1; see .*run\.log/)
   const dry = run(dir, ['thumbgen', 'brief.md', '--ref', 'frame.png', '--out', join(dir, 'dry'), '--dry-run'], { PATH: '/nonexistent' })
   assert.equal(dry.status, 0, dry.stderr)
-  assert.match(dry.stdout, /codex exec -m gpt-6\.1-sol .* -i .*ref1-frame\.png -$/m)
+  assert.match(dry.stdout, /codex exec -m gpt-6\.2-sol .* -i .*ref1-frame\.png -$/m)
   assert.ok(!existsSync(join(dir, 'dry', 'refs')), 'a dry run writes no references')
   assert.equal(run(dir, ['thumbgen'], {}).status, 1)
   assert.match(run(dir, ['thumbgen', 'nope.md'], {}).stderr, /templates\/thumbnail-brief\.md/)

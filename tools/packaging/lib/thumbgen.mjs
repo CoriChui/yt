@@ -8,7 +8,9 @@ import { spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 
-export const DEFAULTS = { model: 'gpt-6.1-sol', effort: 'high', refMax: 1280, timeoutMin: 40 }
+import { DEFAULT_EFFORT, DEFAULT_MODEL, assertCodexVersion } from '../../codex/lib/codex.mjs'
+
+export const DEFAULTS = { model: DEFAULT_MODEL, effort: DEFAULT_EFFORT, refMax: 1280, timeoutMin: 40 }
 export const IMAGE = /\.(png|jpe?g|webp)$/i
 export const REFS_DIR = 'refs'
 export const ROUNDS_DIR = 'rounds'
@@ -98,6 +100,12 @@ export const changedSince = (dir, before) => topImages(dir).filter((f) => before
  */
 export function runCodex({ bin = process.env.YT_CODEX_BIN || 'codex', args, prompt, dir, timeoutMin = DEFAULTS.timeoutMin, echo = null }) {
   const log = path.join(dir, 'run.log')
+  try {
+    assertCodexVersion(bin)
+  } catch (e) {
+    fs.appendFileSync(log, `\nyt packaging thumbgen: ${e.message}\n`)
+    return Promise.resolve({ code: 127, signal: null, timedOut: false, log, error: e.message })
+  }
   const out = fs.openSync(log, 'a')
   return new Promise((resolve) => {
     let timedOut = false

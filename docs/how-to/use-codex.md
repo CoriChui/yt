@@ -19,6 +19,14 @@ With no `models` block, every step runs Codex first and the default backend seco
 
 `yt voice factcheck` and `yt voice facts picture` follow their orders on their own. `yt voice live` follows `scriptWriter` the same way. The judge, critic and spoken judge run `yt codex route <step>` and follow the Codex part of their own agent file (`agents/judge.md`, `agents/critic.md`, `agents/spoken-judge.md`). The files they write stay the same.
 
+## Model, effort and version
+
+- The default model is `gpt-6.2-sol` (OpenAI's Codex guide lists it as the Sol option; `gpt-6.3-sol` is refused on the owner's login). The default effort is `high`. Override with `YT_CODEX_MODEL` and `YT_CODEX_EFFORT` in the env, `--model` and `--effort` on `yt codex`, or `codex.model` and `codex.effort` in `video.json`. In a step call, `YT_CODEX_EFFORT` wins over config, and config wins over the step's own effort.
+- Effort per step (owner 2026-12-15: high to research, check and judge, low or medium to write):
+  - high: the judges, the spoken judge, the critic, the beat checker, the age panel, `yt voice factcheck` and its check of every line, the picture describer, the cold reader and the must-say check inside `yt voice live`, the `yt voice auto` panel and its blind check, `yt voice quotes`, QA, `yt codex task`, thumbnails.
+  - medium: the script writer's lines (`yt voice live`: the stretch monologues, one moment, the whole-talk rewrite) and every rewrite of a flagged line (fact-check fix, cold-read fix, names fix, trim, funny pass, restore). `yt voice live --effort <e>` sets both the writing and the checks.
+- The codex binary must be 0.177 or newer. `yt codex status` prints its path and version, and every call checks it once before the first ask. An older one stops with its path and the fix: `npm install -g @openai/codex@latest`. A binary that prints no readable version (a test fake) passes.
+
 ## Switch between Codex and the default backend
 
 When a backend hits its usage limit, the step goes on with the next one in its order and prints one line, like `codex hit its limit, judge continues on default`. Any other error stops the step as before. When every backend in the order is out, the step exits 3 and names the reset time when it is known.

@@ -89,7 +89,7 @@ test('backendFor: missing goes to codex, default stays default, codex and codex:
 
 test('askArgs: read-only, the instructions file, the shell off, the default model and effort when none is set', () => {
   const a = askArgs({ dir: '/d', instructions: '/d/i.md' })
-  assert.equal(a[a.indexOf('-m') + 1], process.env.YT_CODEX_MODEL || 'gpt-6.1-sol')
+  assert.equal(a[a.indexOf('-m') + 1], process.env.YT_CODEX_MODEL || 'gpt-6.2-sol')
   assert.ok(a.includes(`model_reasoning_effort=${process.env.YT_CODEX_EFFORT || 'high'}`))
   assert.equal(askArgs({ dir: '/d', instructions: '/d/i.md', model: 'm2', effort: 'low' })[askArgs({ dir: '/d', instructions: '/d/i.md', model: 'm2' }).indexOf('-m') + 1], 'm2')
   assert.equal(a[a.indexOf('-s') + 1], 'read-only')

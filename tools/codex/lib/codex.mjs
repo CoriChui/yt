@@ -3,7 +3,7 @@
 // Codex's own instructions, no project docs, no web search. A task (yt codex task) is the opposite: workspace-write in one
 // linked worktree, with its tools. The binary is `codex`, or YT_CODEX_BIN (the tests' fake). The model Codex served is read
 // from its session file (CODEX_HOME/sessions), which also holds the plan's rate limits that yt codex status prints.
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
@@ -14,9 +14,11 @@ import { LIMIT_RE, LimitError, resetFrom } from './route.mjs'
 
 export { codexHome, newestLimits, readRollout, rollouts }
 
+export const codexBin = (env = process.env) => env.YT_CODEX_BIN || 'codex'
+
 export const DEFAULT_TIMEOUT_MS = 15 * 60 * 1000
 
-/** Codex features that add tools or hidden text. All off for an ask. Checked against Codex 0.163.0. */
+/** Codex features that add tools or hidden text. All off for an ask. Checked against Codex 0.177.4. */
 export const OFF_FEATURES = ['apps', 'browser_use', 'browser_use_external', 'computer_use', 'goals', 'image_generation',
   'multi_agent', 'plugins', 'remote_plugin', 'shell_tool', 'unified_exec', 'sleep_tool', 'skill_search',
   'tool_suggest', 'view_image', 'code_mode_host', 'hooks', 'in_app_browser']
@@ -49,14 +51,56 @@ const limitError = (msg, threadId, env) => {
   return new CodexLimitError(msg, reset)
 }
 
-export const codexBin = (env = process.env) => env.YT_CODEX_BIN || 'codex'
-
 // The model and effort every yt Codex step uses unless the step, the video or the env names another (owner 2026-12-13:
-// "use sol at high"). The Codex default (no reasoning) stopped builds halfway.
-export const DEFAULT_MODEL = 'gpt-6.1-sol'
+// "use sol at high"; 2026-12-15: gpt-6.2-sol is the Sol option in OpenAI's Codex model guide, gpt-6.3-sol is not served).
+// The Codex default (no reasoning) stopped builds halfway. A step that writes or rewrites spoken lines passes its own
+// lower effort (WRITE_EFFORT in tools/voice/lib/live.mjs); judges, fact checks, the critic and research stay at DEFAULT_EFFORT.
+export const DEFAULT_MODEL = 'gpt-6.2-sol'
 export const DEFAULT_EFFORT = 'high'
+/** Codex takes minimal, low, medium, high and xhigh. The runtime's "max" is Codex's "xhigh". */
+export const codexEffort = (e) => (e === 'max' ? 'xhigh' : e)
 export const pickModel = (model, env = process.env) => model || env.YT_CODEX_MODEL || DEFAULT_MODEL
-export const pickEffort = (effort, env = process.env) => effort || env.YT_CODEX_EFFORT || DEFAULT_EFFORT
+export const pickEffort = (effort, env = process.env) => codexEffort(effort || env.YT_CODEX_EFFORT || DEFAULT_EFFORT)
+
+/** The oldest Codex yt supports: 0.177 serves gpt-6.2-sol; 0.163 does not. */
+export const MIN_CODEX = [0, 177, 0]
+const FIX_CODEX = 'npm install -g @openai/codex@latest'
+const versions = new Map()
+
+/** The version a `codex --version` line names as [major, minor, patch], or null (a fake binary, an unknown build). */
+export const parseVersion = (text) => {
+  const m = /(\d+)\.(\d+)\.(\d+)/.exec(String(text ?? ''))
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null
+}
+
+const older = (a, b) => {
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] < b[i]
+  return false
+}
+
+/** The version the binary reports, as { bin, path, version, text }. version is null when it prints none yt can read. Cached per binary. */
+export function codexVersion(bin = codexBin(), { fresh = false } = {}) {
+  if (!fresh && versions.has(bin)) return versions.get(bin)
+  const r = spawnSync(bin, ['--version'], { encoding: 'utf8', timeout: 20_000 })
+  if (r.error) throw new Error(`could not run ${bin}: ${r.error.message}. Install it with ${FIX_CODEX}`)
+  const text = `${r.stdout ?? ''}${r.stderr ?? ''}`.trim()
+  const where = spawnSync('/usr/bin/which', [bin], { encoding: 'utf8' }).stdout.trim() || bin
+  const info = { bin, path: where, version: parseVersion(text), text }
+  versions.set(bin, info)
+  return info
+}
+
+/** The one-line refusal for a codex older than MIN_CODEX, or null when it is new enough (or prints no version). */
+export function versionProblem(info) {
+  if (!info.version || !older(info.version, MIN_CODEX)) return null
+  return `the codex binary ${info.path} is ${info.version.join('.')}, yt needs ${MIN_CODEX.slice(0, 2).join('.')} or newer (older ones do not serve ${DEFAULT_MODEL}). Fix: ${FIX_CODEX}`
+}
+
+/** Throws the refusal when the binary is too old. Checked once per binary, before its first call. */
+export function assertCodexVersion(bin = codexBin()) {
+  const problem = versionProblem(codexVersion(bin))
+  if (problem) throw new Error(problem)
+}
 
 /** The arguments of one locked-down ask. `instructions` is the file that replaces Codex's own instructions. */
 export function askArgs({ dir, instructions, model, effort, schemaFile, images = [] }) {
@@ -90,6 +134,11 @@ export function taskArgs({ dir, model, effort, addDirs = [] }) {
  */
 export function runCodex({ args, user, cwd, tools = false, bin = codexBin(), timeoutMs = DEFAULT_TIMEOUT_MS, env = process.env, onEvent = () => {} }) {
   return new Promise((resolve, reject) => {
+    try {
+      assertCodexVersion(bin)
+    } catch (e) {
+      return reject(e)
+    }
     let p
     try {
       p = spawn(bin, args, { cwd, detached: true, stdio: ['pipe', 'pipe', 'pipe'], env })
