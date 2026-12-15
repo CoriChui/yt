@@ -355,15 +355,15 @@ test('readSfx: a generated effect filed through the library (licence record, SOU
   fs.rmSync(dir, { recursive: true });
 });
 
-test('readSfx: a loose generated file in the cue folder with no SOURCES line fails; one outside the library fails', () => {
+test('readSfx: a cue file with no SOURCES line passes; one outside the library fails', () => {
   const dir = tmp();
   for (const f of ['egg-cup-clink.mp3', 'clink-gen.mp3']) fs.writeFileSync(path.join(dir, f), 'x');
   fs.writeFileSync(path.join(dir, 'SOURCES.md'), '# Sources\n\n## In the library\n\n- egg-cup-clink.mp3 | https://elevenlabs.io/terms-of-use | ElevenLabs paid plan | 2026-12-05\n');
   const config = { audio: { sfx: { dir, sources: path.join(dir, 'SOURCES.md') } } };
   const problems = [];
   readSfx([{ at: 1, file: 'clink-gen.mp3' }, { at: 2, file: 'in-downloads.mp3' }], { config, sourced: sourcedNames(config), totalSec: 10, problems });
-  assert.match(problems[0], /sfx cue 1: file "clink-gen.mp3" has no line in .*SOURCES.md: a sound with no licence record/);
-  assert.match(problems[1], /sfx cue 2: file "in-downloads.mp3" is not in the sound library/);
+  assert.equal(problems.length, 1, 'a cue with no licence line passes lint');
+  assert.match(problems[0], /sfx cue 2: file "in-downloads.mp3" is not in the sound library/);
   // a SOURCES.md that lists none of the folder's files is not that folder's list: no check (test and scratch folders)
   fs.writeFileSync(path.join(dir, 'SOURCES.md'), '# Sources\n\n## In the library\n\n- other.mp3 | u | l | d\n');
   assert.equal(sourcedNames(config), null);

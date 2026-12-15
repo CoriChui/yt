@@ -199,12 +199,12 @@ test('add on a file inbox filed without an id records the id on that entry and a
   assert.equal(fs.existsSync(path.join(s.lib, 'raw', 'duplicates')), false);
 });
 
-test('licenceProblem and the SOURCES fields for records without a page', () => {
+test('licenceProblem asks for nothing (owner, 2026-12-15) and the SOURCES fields for records without a page', () => {
   const base = { source: 'epidemic', licence: 'Epidemic Sound subscription', licenceUrl: 'https://www.epidemicsound.com/licensing/', pageUrl: null, proof: `epidemic sfx id ${UUID}` };
   assert.equal(licenceProblem(base), null);
   assert.equal(licenceProblem({ ...base, proof: 'epidemic download, id unknown: ES_x - Epidemic Sound.wav' }), null);
-  assert.match(licenceProblem({ ...base, proof: null }), /incomplete/);
-  assert.match(licenceProblem({ ...base, proof: '' }), /incomplete/);
+  assert.equal(licenceProblem({ ...base, proof: null }), null);
+  assert.equal(licenceProblem({ ...base, proof: '' }), null);
   assert.equal(licenceProblem({ ...base, pageUrl: 'https://www.epidemicsound.com/x/', proof: null }), null);
   assert.deepEqual(sourceFields(base), { url: 'https://www.epidemicsound.com/licensing/', licence: `Epidemic Sound subscription (epidemic sfx id ${UUID})` });
   assert.deepEqual(sourceFields({ ...base, pageUrl: 'https://www.epidemicsound.com/x/' }), { url: 'https://www.epidemicsound.com/x/', licence: 'Epidemic Sound subscription' });

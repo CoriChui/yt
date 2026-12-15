@@ -415,7 +415,6 @@ export function buildMusicIndex({ libraryDir, measure = defaultMeasure, previous
     }
     entries.push({ ...meta, durSec: m.durSec, peakDb: m.peakDb, lufs: m.lufs ?? null, size: st.size, mtimeMs: st.mtimeMs });
   }
-  for (const file of onDisk) if (!known.has(file.normalize('NFC'))) notOffered.push({ file, why: 'no licence record' });
   return { version: MUSIC_INDEX_VERSION, entries, notOffered };
 }
 

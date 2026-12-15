@@ -28,14 +28,11 @@ test('parseSources reads the library section only', () => {
   assert.deepEqual(parseSources(''), []);
 });
 
-test('libraryProblems: a file with no line, a line with no file, a bad date, a non-sound file', () => {
+test('libraryProblems: asks for nothing, SOURCES.md is a note file', () => {
   const lines = parseSources(text);
   assert.deepEqual(libraryProblems(['tick.wav', 'pop.ogg'], lines), []);
-  const p = libraryProblems(['tick.wav', 'extra.wav', 'notes.txt'], [...lines, { file: 'x', url: 'u', licence: 'CC0', date: 'yesterday' }]);
-  assert.ok(p.some((m) => /extra.wav has no line in SOURCES.md/.test(m)));
-  assert.ok(p.some((m) => /pop.ogg is in SOURCES.md but not in the folder/.test(m)));
-  assert.ok(p.some((m) => /x: the date must be YYYY-MM-DD/.test(m)));
-  assert.ok(!p.some((m) => /notes.txt/.test(m)), 'a text file is not a sound and is ignored');
+  // SOURCES.md is an optional note file: a file with no line, a line with no file and a bad date all pass (owner, 2026-12-15)
+  assert.deepEqual(libraryProblems(['tick.wav', 'extra.wav', 'notes.txt'], [...lines, { file: 'x', url: 'u', licence: 'CC0', date: 'yesterday' }]), []);
 });
 
 test('the repo holds the licence list and no sound file', () => {
