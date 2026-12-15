@@ -1,0 +1,196 @@
+// yt voice bakeoff: the pieces that need no model and no disk (tests run them with the model calls mocked).
+// A blind bakeoff of writer models. Each writer writes versions for the same beats; the versions are pooled, shuffled and given
+// fresh ids, so the Codex judge panel (lib/auto.mjs) scores them without knowing who wrote what. It informs --writer-model; it never picks a line.
+import { RUBRIC_ORDER, RUBRICS } from './auto.mjs'
+import { mergeRuns } from './writing.mjs'
+
+/** The writers yt can run: name -> the backend of config models.scriptWriter. */
+export const WRITERS = { codex: 'codex', claude: 'default' }
+export const DEFAULT_COUNT = 20
+
+const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null)
+const lower = (s) => String(s ?? '').toLowerCase()
+
+/** A small seeded random generator (mulberry32). */
+export function rng(seed) {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+export function shuffle(list, seed) {
+  const r = rng(seed)
+  const a = [...list]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1))
+    ;[a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
+
+/** N beats spread evenly over the eligible ones (all of them when there are fewer). */
+export function spread(labels, n) {
+  if (labels.length <= n) return [...labels]
+  return Array.from({ length: n }, (_, i) => labels[Math.floor(((i + 0.5) * labels.length) / n)])
+}
+
+/**
+ * The blind set. written: { writer: Map(label -> [version]) }, beats: [{ label, beat }].
+ * Returns { draft, items, key }: draft has every pooled version under a fresh id (for the lint gate), items is
+ * [{ label, cands: [{ id, text }] }] in shuffled order, key maps "label#id" to the writer (never shown to a judge).
+ */
+export function blindSet({ written, beats, seed = 11 }) {
+  const draft = { version: 1, bankRead: [], beats: [] }
+  const items = []
+  const key = new Map()
+  for (const b of beats) {
+    const pool = []
+    const seen = new Set()
+    for (const [writer, m] of Object.entries(written)) {
+      for (const v of m.get(b.label) ?? []) {
+        if (seen.has(lower(v.text))) continue
+        seen.add(lower(v.text))
+        pool.push({ writer, v })
+      }
+    }
+    if (!pool.length) continue
+    const mixed = shuffle(pool, seed + b.label.length * 31 + (b.beat ?? 0))
+    const vs = mergeRuns(b.beat ?? 1, [], [mixed.map((x) => x.v)])
+    const byText = new Map(mixed.map((x) => [lower(x.v.text), x.writer]))
+    for (const v of vs) key.set(`${b.label}#${v.id}`, byText.get(lower(v.text)))
+    draft.beats.push({ label: b.label, versions: vs })
+    items.push({ label: b.label, cands: vs.map((v) => ({ id: v.id, text: v.text })) })
+  }
+  return { draft, items, key }
+}
+
+/**
+ * The ranking. scores: Map(judge -> Map("label#id" -> { score, fails })). dropped: Map(label -> Map(id -> why)) from the lint gate.
+ * A line counts as clean when every judge scored it and none gave a strict fail. Wins: the best clean line of a beat
+ * (highest mean) gives its writer one win, split when writers tie; a beat where no clean line exists gives none.
+ */
+export function rank({ writers, items, key, scores, dropped = new Map() }) {
+  const judges = [...scores.keys()]
+  const stat = Object.fromEntries(writers.map((w) => [w, { writer: w, written: 0, lintDropped: 0, failed: 0, clean: 0, means: [], best: [], wins: 0, beatsWritten: 0 }]))
+  const beatRows = []
+  for (const { label, cands } of items) {
+    const rows = []
+    const had = new Set()
+    for (const c of cands) {
+      const w = key.get(`${label}#${c.id}`)
+      if (!w || !stat[w]) continue
+      stat[w].written++
+      had.add(w)
+      if (dropped.get(label)?.has(c.id)) {
+        stat[w].lintDropped++
+        continue
+      }
+      const per = judges.map((j) => scores.get(j)?.get(`${label}#${c.id}`))
+      const ok = judges.length > 0 && per.every((x) => x && Number.isFinite(x.score) && !(x.fails ?? []).length)
+      if (!ok) {
+        stat[w].failed++
+        continue
+      }
+      const m = mean(per.map((x) => x.score))
+      stat[w].clean++
+      stat[w].means.push(m)
+      rows.push({ writer: w, id: c.id, text: c.text, mean: m })
+    }
+    for (const w of had) stat[w].beatsWritten++
+    for (const w of writers) {
+      const mine = rows.filter((r) => r.writer === w)
+      if (mine.length) stat[w].best.push(Math.max(...mine.map((r) => r.mean)))
+    }
+    const top = rows.length ? Math.max(...rows.map((r) => r.mean)) : null
+    const winners = top === null ? [] : [...new Set(rows.filter((r) => Math.abs(r.mean - top) < 1e-9).map((r) => r.writer))]
+    for (const w of winners) stat[w].wins += 1 / winners.length
+    const bestOf = (w) => {
+      const m = rows.filter((r) => r.writer === w)
+      return m.length ? m.sort((a, b) => b.mean - a.mean)[0] : null
+    }
+    beatRows.push({ label, winners, per: Object.fromEntries(writers.map((w) => [w, bestOf(w)])) })
+  }
+  const table = writers.map((w) => {
+    const s = stat[w]
+    return { writer: w, written: s.written, lintDropped: s.lintDropped, failed: s.failed, clean: s.clean, mean: mean(s.means), bestMean: mean(s.best), wins: s.wins, beats: s.beatsWritten }
+  }).sort((a, b) => (b.mean ?? -1) - (a.mean ?? -1) || b.wins - a.wins)
+  return { table, beatRows, judges }
+}
+
+const f1 = (x) => (x === null || x === undefined ? 'n/a' : x.toFixed(2))
+
+/** The report as markdown. info: { video, at, writers, skipped, beatCount, judges, versions, seed }. */
+export function reportMd({ table, beatRows, judges }, info) {
+  const L = []
+  L.push(`# Writer bakeoff, ${info.at}`, '')
+  L.push(`Blind: ${info.beatCount} beats, writers ${info.writers.join(', ')}, ${info.versions} takes per writer per beat.`)
+  L.push(`Panel: ${judges.join(', ')} (Codex). Writer names were hidden from the judges and the order was shuffled (seed ${info.seed}).`)
+  L.push('This informs the default --writer-model. It picks no line.', '')
+  L.push('## Ranking (by mean score of clean lines)', '')
+  table.forEach((r, i) => {
+    L.push(`${i + 1}. ${r.writer}: mean ${f1(r.mean)}, mean of each beat's best ${f1(r.bestMean)}, wins ${f1(r.wins)} of ${beatRows.length}, lines ${r.written} (clean ${r.clean}, lint-dropped ${r.lintDropped}, judge fail ${r.failed})`)
+  })
+  L.push('', '## Per beat (best clean line of each writer, mean score)', '')
+  for (const b of beatRows) {
+    L.push(`- ${b.label}: ${Object.entries(b.per).map(([w, r]) => `${w} ${r ? f1(r.mean) : 'none'}`).join(', ')}; ${b.winners.length ? `wins: ${b.winners.join(' + ')}` : 'no clean line'}`)
+    for (const [w, r] of Object.entries(b.per)) if (r) L.push(`    ${w}: ${r.text}`)
+  }
+  return `${L.join('\n')}\n`
+}
+
+export const USAGE = 'usage: yt voice bakeoff [--beats <count | labels or numbers>] [--writers codex,claude] [--versions N] [--judges N|a,b,c] [--judge-model <id>] [--jobs N] [--seed N] [--dry-run]'
+
+export function parseArgs(args, fail) {
+  const o = { count: DEFAULT_COUNT, list: null, writers: ['codex', 'claude'], versions: 4, judges: 3, judgeModel: null, jobs: 4, seed: 11, dry: false }
+  for (let i = 0; i < args.length; i++) {
+    const take = () => args[++i] ?? fail(USAGE)
+    const a = args[i]
+    if (a === '--beats') {
+      const v = take()
+      if (/^\d+$/.test(v)) o.count = Number(v)
+      else o.list = v.split(',').map((x) => x.trim()).filter(Boolean)
+    } else if (a === '--writers') o.writers = take().split(',').map((x) => x.trim()).filter(Boolean)
+    else if (a === '--versions') o.versions = Number(take())
+    else if (a === '--judges') {
+      const v = take()
+      o.judges = /^\d+$/.test(v) ? Number(v) : v.split(',').map((x) => x.trim()).filter(Boolean)
+    } else if (a === '--judge-model') o.judgeModel = take()
+    else if (a === '--jobs') o.jobs = Number(take())
+    else if (a === '--seed') o.seed = Number(take())
+    else if (a === '--dry-run') o.dry = true
+    else fail(USAGE)
+  }
+  const names = Array.isArray(o.judges) ? o.judges : RUBRIC_ORDER.slice(0, o.judges)
+  if (names.length < 3) fail('the panel is at least 3 judges')
+  for (const n of names) if (!RUBRICS[n]) fail(`no rubric "${n}": ${RUBRIC_ORDER.join(', ')}`)
+  o.judges = names
+  for (const w of o.writers) if (!WRITERS[w]) fail(`no writer "${w}": ${Object.keys(WRITERS).join(', ')}`)
+  if (o.writers.length < 2) fail('a bakeoff needs at least two writers that yt can run (codex, claude)')
+  if (!Number.isInteger(o.count) || o.count < 1) fail('--beats needs a count of 1 or more, or a list of beats')
+  if (!Number.isInteger(o.versions) || o.versions < 1 || o.versions > 12) fail('--versions needs a whole number from 1 to 12')
+  if (!Number.isInteger(o.jobs) || o.jobs < 1) fail('--jobs needs a whole number of 1 or more')
+  return o
+}
+
+/**
+ * The whole run with the model steps passed in (mocked in tests):
+ *   write(writer, labels) -> Map(label -> [version]);  lint(draft) -> Map(label -> Map(id -> why));  judge(draft, items) -> { scores, models }
+ */
+export async function bakeoffRun({ writers, labels, beats, write, lint, judge, seed = 11 }) {
+  const written = {}
+  for (const w of writers) written[w] = await write(w, labels)
+  const byLabel = new Map(beats.map((b) => [b.label, b]))
+  const set = blindSet({ written, beats: labels.map((l) => byLabel.get(l)).filter(Boolean), seed })
+  if (!set.items.length) throw new Error('no writer wrote a line for any beat')
+  const dropped = lint(set.draft)
+  const keep = set.items.map((i) => ({ label: i.label, cands: i.cands.filter((c) => !dropped.get(i.label)?.has(c.id)) })).filter((i) => i.cands.length)
+  const scored = keep.length ? await judge(set.draft, keep) : { scores: new Map(), models: null }
+  const ranked = rank({ writers, items: set.items, key: set.key, scores: scored.scores, dropped })
+  return { ranked, set, models: scored.models }
+}
+

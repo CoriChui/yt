@@ -329,4 +329,5 @@ export async function runVerdict(args) {
 }
 
 export const runGold = async (args) => (await import('./gold.mjs')).runGold(args, { ...helpers, styleFor })
+export const runBakeoff = async (args) => (await import('./bakeoff.mjs')).runBakeoff(args, { ...helpers, styleFor, roomOf, lintOf, rulesTextOf, passagesFor })
 export const runAuto = async (args) => (await import('./auto.mjs')).runAuto(args, { ...helpers, styleFor, roomOf, lintOf, rulesTextOf, passagesFor })
