@@ -42,7 +42,7 @@ export const RULES = [
   // sound cues (provisional)
   'sound-off', 'artifact-silent', 'reply-card-silent',
   // repeated footage
-  'replayed-footage', 'replayed-footage-family', 'same-moment-zoom', 'footage-push', 'colour-mix', 'preview-unfocused', 'inner-source-cut',
+  'replayed-footage', 'replayed-footage-family', 'same-moment-zoom', 'frozen-tail', 'same-game-moment', 'clock-step-back', 'backdrop-before-event', 'footage-push', 'colour-mix', 'preview-unfocused', 'inner-source-cut',
   // jerks in one recording and camera kicks in designed shots (lib/qa-jerk.mjs)
   'recording-rewind', 'recording-skip', 'recording-flash', 'recording-cut-edge', 'camera-kick', 'camera-bounce',
   // a whole-frame flash, the picture looping back inside a beat, held frames in slow-mo

@@ -81,6 +81,9 @@ import { checkOverlay, sampleOverlay } from './lib/qa-overlay.mjs';
 import { checkHeadingOverlap } from './lib/qa-heading.mjs';
 import { checkReplay, checkRepeatedPictures } from './lib/qa-replay.mjs';
 import { checkSameMoment } from './lib/qa-same-moment.mjs';
+import { checkFrozenTail, movingReader } from './lib/qa-moving-tail.mjs';
+import { checkGameClock, momentOf } from './lib/qa-game-clock.mjs';
+import { checkBackdropEvent, backdropItems } from './lib/qa-backdrop-event.mjs';
 import { checkRecordingJoins, recordingOf } from './lib/qa-jerk.mjs';
 import { checkFootagePush } from './lib/qa-footage-push.mjs';
 import { checkFullWidth, checkMarkRepeats } from './lib/qa-shotreq.mjs';
@@ -694,12 +697,24 @@ function cutChecks(I, flag, byN) {
   // neighbours that show the same moment through nearly the same window (a zoom is not a new shot)
   const framed = beats.filter((b) => b.kind === 'clip').map((b) => ({ n: b.n, src: b.src, inSec: b.b?.inSec, durSec: b.b?.durSec, speed: b.speed, refrain: b.refrain, frame: b.b?.frame }));
   for (const f of checkSameMoment(framed, I.th.sameMoment)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+  // the game clock at the joins: the same moment from two cameras, a clock that steps back (lib/qa-game-clock.mjs)
+  const clocked = beats.map((b) => ({ n: b.n, kind: b.kind, footage: b.type !== 'graphic', src: b.src, durSec: b.b?.durSec, speed: b.speed, start: b.start, refrain: b.refrain, ...momentOf({ ...(I.raw?.beats?.[b.i] ?? {}), label: b.label, src: b.src }) }));
+  for (const f of checkGameClock(clocked, I.th.gameClock)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence, f.t);
+  // a result or reply card whose backdrop is from before the event it reports (lib/qa-backdrop-event.mjs)
+  for (const f of checkBackdropEvent(backdropItems(beats.map((b) => ({ n: b.n, label: b.label, raw: I.raw?.beats?.[b.i] })), I.shotFor), I.th.backdropEvent)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   // jerks inside one continuous recording: a rewind, a small skip, an A-B-A flash, a window right after a source cut (lib/qa-jerk.mjs)
   const joinBeats = beats.map((b) => ({ n: b.n, kind: b.kind, src: b.src, inSec: b.b?.inSec, durSec: b.b?.durSec, speed: b.speed, refrain: b.refrain, flashOk: b.flashOk, start: b.start }));
   // the camera cuts inside each footage window (ffmpeg scene detection, cached): the cut list's own sourceCuts win
   const footageBeats = joinBeats.map((b, i) => ({ ...b, footage: beats[i].type !== 'graphic' }));
   const sourceCuts = windowCuts(I, footageBeats.filter((b) => b.kind === 'clip' && b.footage && I.sel(byN.get(b.n))), cut);
   for (const f of checkRecordingJoins(joinBeats, { media: cut.media, excerpts: cut.excerpts, sourceCuts }, I.th.jerk)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence, f.t);
+  // a footage beat that runs past the last moving frame of its source (lib/qa-moving-tail.mjs)
+  {
+    const read = movingReader({ media: cut.media, excerpts: cut.excerpts, cacheFile: path.join(qaDir(I.config), 'moving-end.json'), th: I.th.movingTail });
+    const tails = beats.filter((b) => b.kind === 'clip' && b.type !== 'graphic' && I.sel(b)).map((b) => ({ n: b.n, kind: b.kind, footage: true, src: b.src, inSec: b.b?.inSec, durSec: b.b?.durSec, speed: b.speed, start: b.start, refrain: b.refrain, held: b.held, quiet: I.raw?.beats?.[b.i]?.quiet, hold: I.raw?.beats?.[b.i]?.hold }));
+    for (const f of checkFrozenTail(tails, read, { final: !!I.opts.final, fps: I.cut.fps }, I.th.movingTail)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence, f.t);
+    read.save();
+  }
   for (const f of checkInnerSourceCuts(footageBeats, { media: cut.media, excerpts: cut.excerpts, sourceCuts }, I.th.innerCut)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence, f.t);
   // a slow push on footage (fx.drift over config motion.drift), and the same moment through another key or camera of one game
   for (const f of checkFootagePush(beats.map((b) => ({ n: b.n, kind: b.kind, footage: b.type !== 'graphic', fx: b.fx, start: b.start })), { drift: I.config.motion?.drift ?? 0 })) flag(byN.get(f.beat), f.rule, f.severity, f.evidence, f.t);
