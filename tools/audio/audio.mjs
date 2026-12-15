@@ -65,6 +65,7 @@ import { isRecording as sameRecording, readSource, sha256File, sourceFile, write
 import { protect } from '../rec/lib/protect.mjs';
 import { voiceFile } from '../roughcut/lib/voice-mix.mjs';
 import { readCut } from '../roughcut/lib/cut.mjs';
+import { placeVoiceOf } from './lib/place-voice.mjs';
 import { voiceoverScript } from './lib/script.mjs';
 import { checkGlossary, parseGlossary, wordsFromWhisper } from './lib/whisper.mjs';
 import { beatWhere, fmtTimeline, timelineStarts } from '../roughcut/lib/timeline.mjs';
@@ -842,20 +843,11 @@ async function voiceWords(ctx, raw, make) {
 
 /** The voice pieces on the cut's timeline, and per beat the heard words of its line: { read, starts, beats, pieces, byBeat, heard }. */
 function placeVoice(ctx, raw, v) {
-  const a = ctx.config.audio;
-  let read, pieces;
   try {
-    read = readCut(raw, { config: ctx.config });
-    const spans = v.timing ? matchSpans(raw, v.timing.spans, { config: ctx.config }) : voiceSpans(v.words, raw.beats.map((b) => b.voice ?? ''), raw.beats);
-    pieces = voicePieces(raw, read, spans, { lead: v.timing?.lead ?? a.lead, tail: v.timing?.tail ?? a.tail, joinGap: a.joinGapSec });
+    return placeVoiceOf({ config: ctx.config, raw }, v);
   } catch (e) {
     fail(e.message);
   }
-  const starts = timelineStarts(read);
-  const beats = read.beats.map((b, i) => ({ n: i + 1, label: b.label ?? '', start: starts[i].start, end: starts[i].end, kind: b.kind }));
-  const byBeat = raw.beats.map((_, i) => pieces.find((p) => p.beat === i + 1) ?? null);
-  const heard = byBeat.map((p) => (p ? v.words.filter((w) => w.start >= p.from - 0.011 && w.end <= p.to + 0.011) : null));
-  return { read, starts, beats, pieces, byBeat, heard };
 }
 
 // yt build runs this after the captions step. With a real timed voice a miss is an error; without one it checks

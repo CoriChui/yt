@@ -85,6 +85,8 @@ export function buildSteps(cutFile, { config, root, final = false, draft = false
     // captions.overlay false: no caption track on the timeline (the srt is still made, for the upload)
     { name: 'timeline', argv: y('timeline', cutFile, '--focus', ...(config.captions?.overlay === false ? ['--no-captions'] : []), ...(final ? ['--final'] : []), ...(full ? ['--full'] : []), ...d) },
     { name: 'preview', argv: y('preview', cutFile, '--focus', '--for-review') },
+    // each key word of a voiced line against the frame on screen at that word (cold judge): an error in a final, a warning in a draft
+    { name: 'wordframes', argv: y('wordframes', cutFile, ...(final ? ['--final'] : [])), ...(final ? {} : { warnOnly: true }) },
     // a draft only warns on QA errors too, so it reaches Resolve where one shot is fixed at a time; the final still stops
     // owner, 2026-12-15: a draft skips the QA gate (it only warned and nobody reads it before Resolve); --qa runs it, the final always does
     ...(draft && !qa ? [] : [{ name: 'qa', argv: y('qa', cutFile, ...(all ? ['--full'] : ['--changed']), '--gate', ...(final ? ['--final', ...(all ? ['--full-scan'] : [])] : []), ...d), ...(final ? {} : { warnOnly: true }) }]),
