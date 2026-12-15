@@ -12,6 +12,8 @@ import { validate } from '../core/lib/validate.mjs'
 import { fmtTimeline } from '../roughcut/lib/timeline.mjs'
 import { BATCH, targetsOf } from './lib/auto.mjs'
 import { bakeoffRun, parseArgs, parseWriter, reportMd, spread, WRITERS } from './lib/bakeoff.mjs'
+import { criticRewrite } from './lib/critic.mjs'
+import { modelCallFull } from './lib/model-call.mjs'
 import { draftProblems } from './lib/draft.mjs'
 import { allVerdicts } from './lib/verdict-run.mjs'
 import { goldFor } from './gold.mjs'
@@ -21,7 +23,7 @@ const YT = () => process.env.YT_AUTO_YT || join(FOUNDATION_ROOT, 'bin', 'yt')
 const chunks = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n))
 
 /** The real writer step: one writer's versions for the labels, { lines: Map(label -> [version]), ms, why }. Runs yt voice live in scratch copies. */
-export function realWriter({ root, opts, say, work }) {
+export function realWriter({ root, opts, say, work, beats = [] }) {
   const base = JSON.parse(readFileSync(join(root, 'video.json'), 'utf8'))
   const draft0 = JSON.parse(readFileSync(join(root, 'voice-draft.json'), 'utf8'))
   let n = 0
@@ -42,9 +44,12 @@ export function realWriter({ root, opts, say, work }) {
       copyFileSync(join(root, 'voice-draft.json'), join(dir, 'voice-draft.json'))
       writeFileSync(join(dir, 'video.json'), `${JSON.stringify(video, null, 2)}\n`)
       const t0 = Date.now()
-      const r = await spawnP(YT(), ['voice', 'live', '--redo', '--beats', g.join(','), '--take', `${t + 1}/${opts.versions}`, '--monologue', ...extra], { cwd: dir })
+      const r = await spawnP(YT(), ['voice', 'live', '--redo', '--beats', g.map((l) => beats.findIndex((b) => b.label === l) + 1).join(','), '--take', `${t + 1}/${opts.versions}`, '--monologue', ...extra], { cwd: dir })
       ms += Date.now() - t0
-      if (r.code) {
+      // a must-say line the run could not keep (any beat of the cut) exits non-zero after the draft is written; only that is let through
+      const draftKept = /missing from the live draft; the draft and the report are written/.test(r.out) && !/^yt voice: (?!must-say missing|\d+ must-say line)/m.test(r.out)
+      if (r.code && !draftKept) {
+        if (process.env.YT_BAKEOFF_DEBUG) writeFileSync(join(process.env.YT_BAKEOFF_DEBUG, `fail-${id}-${k}-${t}.txt`), r.out)
         fails.push(r.out.trim().split('\n').slice(-2).join(' '))
         return say(`writer ${writer} batch ${k + 1} take ${t + 1} failed: ${fails.at(-1).slice(0, 160)}`)
       }
@@ -54,6 +59,13 @@ export function realWriter({ root, opts, say, work }) {
         for (const v of got.beats.find((d) => d.label === label)?.versions ?? []) if (!had.has(v.id)) out.get(label).push(v)
       }
     })
+    if (w.criticEffort && w.model) {
+      const t0 = Date.now()
+      const c = await criticRewrite({ lines: out, beats, criticEffort: w.criticEffort, rewriteEffort: w.effort, call: ({ effort, system, user }) => modelCallFull({ backend: 'default', model: w.model, effort, system, user }).then((x) => x.text) })
+      ms += Date.now() - t0
+      say(`writer ${writer}: critic flagged ${c.flagged}, rewrote ${c.rewritten}`)
+      return { lines: c.lines, ms, why: fails[0] ?? 'no lines written' }
+    }
     return { lines: out, ms, why: fails[0] ?? 'no lines written' }
   }
 }
@@ -85,7 +97,7 @@ export async function runBakeoff(args, { fail, project, loadBeats, styleFor, roo
   const autoOpts = { judges: opts.judges, judgeModel: opts.judgeModel, jobs: opts.jobs, versions: opts.versions, monologue: true, writerModel: null }
   const real = deps ?? (() => {
     const d = realDeps({ root: p.root, style: { rulesText: rulesTextOf?.(p, s) }, opts: autoOpts, say, lintOf, beatsByLabel, verdictList, real: [], gold: goldFor(p.config), judgeName: 'voice-bakeoff' })
-    return { write: realWriter({ root: p.root, opts, say, work }), judge: d.judge, done: () => { d.done?.(); rmSync(work, { recursive: true, force: true }) } }
+    return { write: realWriter({ root: p.root, opts, say, work, beats }), judge: d.judge, done: () => { d.done?.(); rmSync(work, { recursive: true, force: true }) } }
   })()
   let r
   try {

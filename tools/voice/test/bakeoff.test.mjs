@@ -45,6 +45,8 @@ test('rank: mean, best per beat, wins, lint drops and strict fails', () => {
   assert.equal(by[RT].failed, 1)
   assert.equal(by[RT].mean, 6)
   assert.equal(r.table[0].writer, 'codex')
+  assert.equal(by[RT].meanJudged, 6.5)
+  assert.equal(by.codex.meanJudged, 6.5)
   assert.match(reportMd(r, { at: '2026-12-15', writers: ['codex', RT], beatCount: 2, versions: 4, seed: 11 }), /Writer bakeoff/)
 })
 
@@ -103,4 +105,17 @@ test('bakeoffRun: a refused writer is named and skipped, a shared line counts fo
   assert.equal(a.secPerLine, 2)
   assert.equal(a.min, 7)
   assert.ok(a.words >= 2)
+})
+
+test('rank: a writer whose only line has a strict fail still gets a judged mean, not n/a', () => {
+  const w = { codex: new Map([['A', [v('x1', 'Only line.')]]]), [RT]: new Map([['A', [v('y1', 'Other only.')]]]) }
+  const { items, key } = blindSet({ written: w, beats: [beats[0]] })
+  const per = items[0].cands.map((c) => [`A#${c.id}`, { score: c.text === 'Only line.' ? 3 : 5, fails: ['not on screen yet'] }])
+  const scores = new Map(['j1', 'j2', 'j3'].map((j) => [j, new Map(per)]))
+  const r = rank({ writers: ['codex', RT], items, key, scores })
+  const by = Object.fromEntries(r.table.map((x) => [x.writer, x]))
+  assert.equal(by.codex.mean, null)
+  assert.equal(by.codex.meanJudged, 3)
+  assert.equal(by[RT].meanJudged, 5)
+  assert.equal(r.table[0].writer, RT)
 })

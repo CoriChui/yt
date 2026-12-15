@@ -16,9 +16,10 @@ export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max']
  * The plain names keep the config's own model and effort.
  */
 export function parseWriter(spec) {
-  const m = new RegExp(`^(${RT}|codex)(?::([A-Za-z0-9._-]+))?(?:@([a-z]+))?$`).exec(String(spec).trim())
-  if (!m || (m[3] && !EFFORTS.includes(m[3]))) return null
-  return { name: spec.trim(), kind: m[1] === 'codex' ? 'codex' : 'runtime', model: m[2] ?? null, effort: m[3] ?? null }
+  const m = new RegExp(`^(${RT}|codex)(?::([A-Za-z0-9._-]+))?(?:@([a-z]+)(?:>([a-z]+))?)?$`).exec(String(spec).trim())
+  if (!m || (m[3] && !EFFORTS.includes(m[3])) || (m[4] && (!EFFORTS.includes(m[4]) || m[1] === 'codex'))) return null
+  // <runtime>:<model>@high>low: the critic runs at the first effort and flags weak lines, the writer and rewriter run at the second
+  return { name: spec.trim(), kind: m[1] === 'codex' ? 'codex' : 'runtime', model: m[2] ?? null, effort: m[4] ?? m[3] ?? null, ...(m[4] ? { criticEffort: m[3] } : {}) }
 }
 export const DEFAULT_COUNT = 20
 
@@ -94,7 +95,7 @@ export function blindSet({ written, beats, seed = 11 }) {
  */
 export function rank({ writers, items, key, scores, dropped = new Map(), timing = {} }) {
   const judges = [...scores.keys()]
-  const stat = Object.fromEntries(writers.map((w) => [w, { writer: w, written: 0, lintDropped: 0, failed: 0, clean: 0, means: [], best: [], words: [], wins: 0, beatsWritten: 0 }]))
+  const stat = Object.fromEntries(writers.map((w) => [w, { writer: w, written: 0, lintDropped: 0, failed: 0, clean: 0, means: [], judgedMeans: [], best: [], words: [], wins: 0, beatsWritten: 0 }]))
   const beatRows = []
   for (const { label, cands } of items) {
     const rows = []
@@ -105,10 +106,13 @@ export function rank({ writers, items, key, scores, dropped = new Map(), timing 
       const per = judges.map((j) => scores.get(j)?.get(`${label}#${c.id}`))
       const isDropped = dropped.get(label)?.has(c.id)
       const ok = !isDropped && judges.length > 0 && per.every((x) => x && Number.isFinite(x.score) && !(x.fails ?? []).length)
+      const judgedAll = !isDropped && judges.length > 0 && per.every((x) => x && Number.isFinite(x.score))
       const m = ok ? mean(per.map((x) => x.score)) : null
+      const mJudged = judgedAll ? mean(per.map((x) => x.score)) : null
       for (const w of ws) {
         stat[w].written++
         had.add(w)
+        if (mJudged !== null) stat[w].judgedMeans.push(mJudged)
         if (isDropped) stat[w].lintDropped++
         else if (!ok) stat[w].failed++
         else {
@@ -136,8 +140,8 @@ export function rank({ writers, items, key, scores, dropped = new Map(), timing 
   const table = writers.map((w) => {
     const s = stat[w]
     const t = timing[w]
-    return { writer: w, written: s.written, lintDropped: s.lintDropped, failed: s.failed, clean: s.clean, mean: mean(s.means), min: s.means.length ? Math.min(...s.means) : null, bestMean: mean(s.best), wins: s.wins, beats: s.beatsWritten, words: mean(s.words), secPerLine: t && t.lines ? t.ms / t.lines / 1000 : null }
-  }).sort((a, b) => (b.mean ?? -1) - (a.mean ?? -1) || b.wins - a.wins)
+    return { writer: w, written: s.written, lintDropped: s.lintDropped, failed: s.failed, clean: s.clean, mean: mean(s.means), meanJudged: mean(s.judgedMeans), minJudged: s.judgedMeans.length ? Math.min(...s.judgedMeans) : null, min: s.means.length ? Math.min(...s.means) : null, bestMean: mean(s.best), wins: s.wins, beats: s.beatsWritten, words: mean(s.words), secPerLine: t && t.lines ? t.ms / t.lines / 1000 : null }
+  }).sort((a, b) => (b.mean ?? -1) - (a.mean ?? -1) || (b.meanJudged ?? -1) - (a.meanJudged ?? -1) || b.wins - a.wins)
   return { table, beatRows, judges }
 }
 
@@ -151,9 +155,9 @@ export function reportMd({ table, beatRows, judges }, info) {
   if (info.refused?.length) L.push(`Not run (model refused or no lines): ${info.refused.map((x) => `${x.writer} (${x.why})`).join('; ')}`)
   L.push(`Panel: ${judges.join(', ')} (Codex). Writer names were hidden from the judges and the order was shuffled (seed ${info.seed}).`)
   L.push('This informs the default --writer-model. It picks no line.', '')
-  L.push('## Ranking (by mean score of clean lines)', '')
+  L.push('## Ranking (by mean score of clean lines; a strict fail makes a line not clean, so the judged-line mean beside it counts every line the panel scored)', '')
   table.forEach((r, i) => {
-    L.push(`${i + 1}. ${r.writer}: mean ${f1(r.mean)}, min ${f1(r.min)}, best-per-beat ${f1(r.bestMean)}, wins ${f1(r.wins)} of ${beatRows.length}, words ${f1(r.words)}, ${r.secPerLine === null ? 'n/a' : `${r.secPerLine.toFixed(0)} s`} per line, lines ${r.written} (clean ${r.clean}, lint-dropped ${r.lintDropped}, judge fail ${r.failed})`)
+    L.push(`${i + 1}. ${r.writer}: mean ${f1(r.mean)}, min ${f1(r.min)}, mean of every judged line ${f1(r.meanJudged)} (min ${f1(r.minJudged)}), best-per-beat ${f1(r.bestMean)}, wins ${f1(r.wins)} of ${beatRows.length}, words ${f1(r.words)}, ${r.secPerLine === null ? 'n/a' : `${r.secPerLine.toFixed(0)} s`} per line, lines ${r.written} (clean ${r.clean}, lint-dropped ${r.lintDropped}, judge fail ${r.failed})`)
   })
   L.push('', '## Per beat (best clean line of each writer, mean score)', '')
   for (const b of beatRows) {
