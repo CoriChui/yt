@@ -23,7 +23,7 @@ Same as every QA rule: in the beat's `qa`, `"allow": ["word-not-shown"]` with a 
 
 ## Cache
 
-Verdicts are kept in `<output>/wordframes/cache.json`, one entry per beat, keyed by the line, the word times and the preview's stamp. A rebuild judges only the beats that changed. `--no-cache` judges all again.
+Verdicts are kept in `<output>/wordframes/cache.json`, one entry per beat, keyed by the line, each word's time inside the beat and a hash of the beat's own frames (not the whole preview, which changes every build). A rebuild judges only the beats whose line or picture changed. `--no-cache` judges all again.
 
 ## Limits
 
