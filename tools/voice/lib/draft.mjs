@@ -77,16 +77,38 @@ export function draftProblems(draft) {
 }
 
 /**
- * The by-ear warnings on one line: [{ id, detail }]. ear: config story.thresholds. fragment: the line's verbless sentences,
- * when they are more than fragmentPctMax of it; gapped-clause, gag-list and bare-possessive as in yt cut story.
+ * The by-ear warnings on one line: [{ id, detail }]. ear: config story.thresholds. gapped-clause, gag-list and
+ * bare-possessive as in yt cut story. Verbless sentences are not checked here: one line never fails on a fragment
+ * (owner, 2026-12-15, C375); fragmentFindings checks them across a stretch.
  */
 export function earLine(text, ear = {}) {
   const sentences = trackSentences([{ text, at: 0 }])
-  const out = earProblems(sentences, { ...ear, fragmentPctMax: undefined }).problems.map((p) => ({ id: p.id, detail: p.detail }))
-  const counted = sentences.filter((s) => !isInterjection(s.text))
-  const frags = counted.filter((s) => isFragment(s.text))
-  const max = ear.fragmentPctMax ?? 20
-  if (frags.length && (frags.length / counted.length) * 100 > max) out.unshift({ id: 'fragment', detail: `no verb in ${frags.map((f) => `"${f.text}"`).join(', ')}; give it a subject and a verb, or join it to the sentence it belongs to` })
+  return earProblems(sentences, { ...ear, fragmentPctMax: undefined }).problems.map((p) => ({ id: p.id, detail: p.detail }))
+}
+
+/**
+ * Verbless sentences across stretches of the script: lines in beat order, in groups of `window` beats (or by the beat's
+ * own part when the cut names one), the owner's own lines left out. A stretch warns when more than ear.fragmentPctMax
+ * (default 25) percent of its sentences have no verb, once it has ear.fragmentMinSentences (default 10). Returns
+ * [{ id: 'fragments', beat, version, detail }], on the first line of the stretch.
+ */
+export function fragmentFindings(lines, ear = {}, window = WINDOW) {
+  const max = ear.fragmentPctMax ?? 25
+  const min = ear.fragmentMinSentences ?? 10
+  const groups = new Map()
+  for (const l of lines) {
+    if (l.own) continue
+    const key = l.part ?? Math.floor(l.beat / window)
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(l)
+  }
+  const out = []
+  for (const g of groups.values()) {
+    const counted = trackSentences(g.map((l) => ({ text: l.text, at: l }))).filter((s) => !isInterjection(s.text))
+    const frags = counted.filter((s) => isFragment(s.text))
+    const pct = counted.length ? (frags.length / counted.length) * 100 : 0
+    if (counted.length >= min && pct > max) out.push({ id: 'fragments', beat: g[0].label, version: g[0].version, detail: `${Math.round(pct * 10) / 10}% of ${counted.length} sentences here have no verb (${frags.length}), wanted ${max}% or fewer: ${frags.slice(0, 6).map((f) => `"${f.text}"`).join(', ')}; give some a subject and a verb, or join them to the sentence they belong to` })
+  }
   return out
 }
 
@@ -322,6 +344,7 @@ export function lintDraft({ draft, beats, bank, opening, ear = {}, speech, terms
   const knownNames = (terms ?? []).flatMap((t) => [t.say, ...(t.not ?? [])]).filter(Boolean)
   for (const w of unintroducedNames(trackLines(draft, beats).map((l) => ({ label: l.label, id: l.version, text: l.text, context: ctxOf(l.label) })), { known: knownNames })) add('unintroduced-name', w.label, w.id, unintroducedDetail(w.name))
   for (const w of pictureFindings(trackLines(draft, beats), picture)) add(w.id, w.beat, w.version, w.detail)
+  for (const w of fragmentFindings(trackLines(draft, beats).map((l) => ({ ...l, part: byLabel.get(l.label)?.part })), ear)) add(w.id, w.beat, w.version, w.detail)
   for (const w of talkShape({ draft, beats }, ear)) add(w.id, w.beat, w.version, w.detail)
   return out
 }

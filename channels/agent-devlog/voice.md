@@ -59,6 +59,14 @@ Owner request C367, 2026-12-15. Read from the captions of 4 outlier videos: Mort
 - Stay quiet during the action. A fight beat may have no line, and the game's own sound carries it.
 - Don't read out lists of settings or specs. That was the flattest stretch in the Stellaris video.
 
+## Verbless sentences
+
+Owner, 2026-12-15 (C375): "yes, relax fragment rule".
+
+Short verbless sentences are how these narrators really talk ("Thorn versus Charmander.", "Round three, fight.", "Congratulations, Gemini."). yt's own check over about 1,600 sentences from the captions of 5 outlier videos found 14.2% of them verbless. A per-line limit of 20% failed a line of 1 to 3 sentences on a single fragment, which would have dropped about 1 in 4 outlier lines.
+
+So a single line never fails on fragments. The check runs over a stretch of the script (10 beats, `yt voice lint`) and over the whole cut (`yt cut story`), and warns above 25% (`story.thresholds.fragmentPctMax`). The owner's own lines are never counted.
+
 ## Report speech in your own words
 
 Owner, 2026-12-13: "add as a rule never do a direct speech".
