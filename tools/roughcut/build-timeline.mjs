@@ -28,7 +28,7 @@ import { addCurves, bakeClipSound, clipDuck, clipEnvelope, clipSoundOn, duckedBe
 import { overruns, readCut } from './lib/cut.mjs'
 import { masterGain } from './lib/loudness.mjs'
 import { buildFcpxml, frames as toFrames } from './lib/fcpxml.mjs'
-import { validateFcpxml, assetOverruns } from './lib/fcpxml-validate.mjs'
+import { validateFcpxml, assetOverruns, overlayJoinGaps } from './lib/fcpxml-validate.mjs'
 import { memeBeatGains } from './lib/meme-levels.mjs'
 import { beatTags, belowVoiceNotes, fileSeconds, musicClips, placeMusic } from './lib/music.mjs'
 import { beatMarkers, importFile, importFileName } from './lib/resolve.mjs'
@@ -351,6 +351,9 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
 
   const past = assetOverruns(xml)
   if (past.length) throw new Error(`${past.length} clip(s) in the FCPXML run past the end of their media, so Resolve would show black:\n  ${past.join('\n  ')}`)
+
+  const joinGaps = overlayJoinGaps(xml, { fps: cut.fps })
+  if (joinGaps.length) throw new Error(`${joinGaps.length} overlay gap(s) at a join between two overlaid beats, a flicker of bare footage in Resolve (qa rule overlay-join-gap):\n  ${joinGaps.join('\n  ')}`)
 
   const overlays = cut.beats.filter(b => b.overlay).length
   // what Resolve already has: the clips that changed since the last import are swapped in its timeline, unless --full or a change
