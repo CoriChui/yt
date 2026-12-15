@@ -153,6 +153,7 @@ export function dropReport(r, { dry = false } = {}) {
     out.push('  new joins:')
     for (const s of r.seams) out.push(`    at ${fmtTimeline(s.at)}: ${s.before}  ->  ${s.after}${s.note.length ? `\n      ${s.note.join('; ')}` : ''}`)
   }
-  out.push('  next: yt audio retime --write (the voice is timed to the old cut), then yt build')
+  if (r.dropped.some((d) => d.voice)) out.push('  next: the voice chain still holds the dropped line(s). Run yt voice clone apply (it reads, levels, transcribes, retimes and points voice.file at the new reading; add --dry-run first), then yt build')
+  else out.push('  next: yt audio retime --write (the voice is timed to the old cut), then yt build')
   return out.join('\n')
 }

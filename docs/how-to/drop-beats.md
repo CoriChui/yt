@@ -25,4 +25,4 @@ Name beats by number from 1 or by label, as `yt cut src` does. `--dry-run` print
 
 ## Order of work
 
-A snapshot of `cut.json` and `editor-notes.md` is taken first (`yt snap restore <id>` undoes it). The cut list is written, then `yt cut lint` runs. The voice is still timed to the old cut, so run `yt audio retime --write` and then `yt build`.
+A snapshot of `cut.json` and `editor-notes.md` is taken first (`yt snap restore <id>` undoes it). The cut list is written, then `yt cut lint` runs. The voice is still timed to the old cut. When a dropped beat had a voice line, the old reading chain still holds that line, so run `yt voice clone apply` (`--dry-run` first) to rebuild it, then `yt build`. When no dropped beat had a line, `yt audio retime --write` is enough.
