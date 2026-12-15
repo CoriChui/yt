@@ -168,10 +168,11 @@ test('by ear: a version with a gapped gag list or a verbless piece is warned abo
   const ids = (text) => lintDraft({ ...one(text), ear }).map((w) => w.id)
   const gag = ids('You tape your mouse to a fan, he brings a woodpecker, and she, a drill.')
   assert.ok(gag.includes('gag-list') && gag.includes('gapped-clause'))
-  assert.ok(ids('Day one. No work got done.').includes('fragment'))
+  assert.ok(!ids('Day one. No work got done.').includes('fragment'), 'one fragment in a line never fails it')
+  assert.ok(!ids('Day one. Two hands. Round three.').includes('fragment'), 'even a line of only fragments')
   assert.ok(ids('Hers waves on a string.').includes('bare-possessive'))
   const clean = ids('By lunch the new guy has taped his mouse to a desk fan.')
-  for (const id of ['fragment', 'gag-list', 'gapped-clause', 'bare-possessive']) assert.ok(!clean.includes(id), id)
+  for (const id of ['fragments', 'gag-list', 'gapped-clause', 'bare-possessive']) assert.ok(!clean.includes(id), id)
   // a guide lines file: the track as a whole, and the pace of each line over its slot
   const found = lintLines([
     { n: 1, slug: 'S1', text: 'Hers waves on a string, his is a mannequin, and yours holds real coffee.', slotStart: 0, slotEnd: 6 },
@@ -294,4 +295,17 @@ test('a name no earlier line sets up is an unintroduced-name warning, once', () 
   const w = lintDraft(d).filter((x) => x.id === 'unintroduced-name')
   assert.equal(w.length, 1)
   assert.match(w[0].detail, /"Rex"/)
+})
+
+test('fragments are checked across a stretch of the script, 25% ceiling, and never on the owner\'s own lines', async () => {
+  const { fragmentFindings } = await import('../lib/draft.mjs')
+  const mk = (beat, text, own = false) => ({ label: `b${beat}`, beat, version: `${beat}a`, text, own })
+  const fine = 'He builds a tower today.'
+  const frag = 'Round three.'
+  const lines = (nFrag, own = false) => Array.from({ length: 10 }, (_, i) => mk(i, i < nFrag ? frag : fine, own))
+  assert.deepEqual(fragmentFindings(lines(2)), [], '2 of 10 is 20%')
+  assert.deepEqual(fragmentFindings(lines(3)).map((w) => w.id), ['fragments'], '3 of 10 is 30%, over 25')
+  assert.deepEqual(fragmentFindings(lines(10, true)), [], 'the owner\'s own lines are exempt')
+  assert.deepEqual(fragmentFindings(lines(3), { fragmentPctMax: 40 }), [])
+  assert.deepEqual(fragmentFindings([mk(0, frag), mk(1, fine)]), [], 'a short stretch stays quiet')
 })

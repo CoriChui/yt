@@ -25,7 +25,7 @@
       "statusMaxWords": 5, "statusSentenceMaxWords": 4, "connectivesPer1000": 15, "plainFootageSec": 6, "endCardSec": 6,
       "readBaseSec": 2, "readWordsPerSec": 3, "hookPhraseSec": 20, "endingEarlySec": 30, "promiseFirstBy": 10, "sentenceWordsMax": 25, "lixMax": 45, "readingMinWords": 50, "longWordLetters": 7,
       "shotMedianMaxSec": null, "shortShotMinPct": null, "shortShotSec": 2,
-      "fragmentPctMax": 20, "fragmentMinSentences": 10, "gagSubjectsMin": 3, "fitRunBeats": 8, "fitWordsMax": 8, "fitSpreadSec": 0.5,
+      "fragmentPctMax": 25, "fragmentMinSentences": 10, "gagSubjectsMin": 3, "fitRunBeats": 8, "fitWordsMax": 8, "fitSpreadSec": 0.5,
       "captionPctMax": 50, "captionWordsMax": 12, "openingSec": 60, "silenceMaxSec": 1, "staticShotMaxSec": 2, "staticSrcPattern": "(^|[-_.])(still|freeze|frozen)([-_.]|$)", "talkMinLines": 6, "talkMinWpm": 90, "talkSilentMaxSec": 30, "repeatSimilarity": 0.6, "repeatLookback": 40, "repeatMinWords": 3
     },
     "paces": {
@@ -52,7 +52,7 @@
       "voiceStockSkip": "gap 9: the packaging stock list on voice lines, minus phrases an honest narration says ('the first try failed')",
       "hookPhraseSec": "R15: the window is the 0:20 opening AGENTS.md already holds",
       "endingEarlySec": "R149: an ending phrase is early only when its beat ends more than 30 s before the cut ends and sits before the last peak",
-      "fragmentPctMax": "provisional: the share of sentences with no verb (heuristic, tools/core/lib/by-ear.mjs). 591 real spoken lines in the agent-devlog phrase bank ran 11%; the what-if-boss-ai night cut the owner found hard to follow ran 44% on its beats and 27% on its guide lines (2026-12-07)",
+      "fragmentPctMax": "provisional: the share of sentences with no verb (heuristic, tools/core/lib/by-ear.mjs). 591 real spoken lines in the agent-devlog phrase bank ran 11%; the what-if-boss-ai night cut the owner found hard to follow ran 44% on its beats and 27% on its guide lines (2026-12-07). Raised from 20 to 25 on 2026-12-15 (owner C375: \"yes, relax fragment rule\"): yt's own isFragment over about 1,600 sentences of 5 outlier videos gave 14.2% verbless ones (\"Thorn versus Charmander.\", \"Round three, fight.\"). Checked across a stretch of 10 beats, never on one line, and never on the owner's own lines",
       "fragmentMinSentences": "under 10 sentences one fragment swings the share, so the fragment check stays quiet",
       "gagSubjectsMin": "three comma-joined clauses with three different subjects in one sentence is three gags in one breath; the night cut had four (2026-12-07). Provisional",
       "fitRunBeats": "provisional: 8 voiced beats in a row, each with a short line on a shot of about the same length, means the lines were cut to the shots (what-if-boss-ai night cut, 2026-12-07: 2.0 to 2.5 s shots, 2 to 7 words each). null turns the check off",
