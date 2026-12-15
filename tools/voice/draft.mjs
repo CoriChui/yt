@@ -328,4 +328,5 @@ export async function runVerdict(args) {
   console.log(`${kind}${e.hard ? ' (hard: this line never comes back)' : e.vote ? ' (one vote)' : ''}: ${e.text}`)
 }
 
+export const runGold = async (args) => (await import('./gold.mjs')).runGold(args, { ...helpers, styleFor })
 export const runAuto = async (args) => (await import('./auto.mjs')).runAuto(args, { ...helpers, styleFor, roomOf, lintOf, rulesTextOf, passagesFor })

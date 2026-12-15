@@ -12,7 +12,7 @@ export const SWAP_WORDS = 'Whatever fits better proved by subagents. Run at leas
 export const MARGIN = 1.0
 /** The judges, in the order --judges N takes them. Each has its own rubric and scores every candidate 0-10, blind to the others. */
 export const RUBRICS = {
-  rules: 'The channel rules. Score each candidate against the voice-lines checklist and the owner word rules in the packet. A candidate that breaks a strict rule (a listed fact is missing or invented, direct speech, a link word, a feeling the record does not hold, a number the picture does not show, "I" without the owner\'s message) gets a fail naming the rule.',
+  rules: 'The channel rules. Score each candidate against the voice-lines checklist and the owner word rules in the packet. The listed facts are what a line MAY say truthfully, never a checklist it must cover (owner: "the facts are truth, not wording"): a line that skips, shortens or merges facts is NOT a fail and loses no points for it. Only a fact marked must-say may fail for being missing. A candidate that breaks a strict rule (it states something the facts do not hold or changes a fact, an invented action or feeling, direct speech, a link word, a number the picture does not show, "I" without the owner\'s message) gets a fail naming the rule.',
   picture: 'Line against picture. Does the line say what is on screen at that moment, clear at once with no decoding, and does it fit the room (words per second of the beat)? A line that names something not on screen, or cannot be said in the room, gets a fail. Do not judge style.',
   spoken: 'Spoken feel. Does it sound like a person talking to a friend: plain everyday words, phrasal verbs, a true funny observation of the picture over a technical explanation, short sentences. A stiff, written or model-sounding line scores low. A line that is hard to follow when heard gets a fail.',
   facts: 'Facts only. Every claim, number and name in the line must come from the beat facts in the packet. An unlisted or changed claim gets a fail.',
@@ -111,13 +111,14 @@ export function candidatesOf(d, dropped = new Map()) {
  *   judge(draft, items) -> { scores: Map(judge -> Map("label#id" -> { score, fails, why })), file, models }   items: [{ label, cands }]
  * Returns { draft, rows, cache, timing }.
  */
-export async function autoRun({ draft, beats, only = null, cache = {}, hashes = new Map(), write, lint, judge, writer = null, margin = MARGIN, votes = () => 0, now = () => new Date().toISOString(), clock = () => Date.now() }) {
+export async function autoRun({ draft, beats, only = null, cache = {}, hashes = new Map(), write, lint, judge, writer = null, margin = MARGIN, topUp = 1, votes = () => 0, now = () => new Date().toISOString(), clock = () => Date.now() }) {
   const t0 = clock()
   const timing = {}
   const { need, skip } = targetsOf({ draft, beats, only, cache, hashes })
   const rows = skip.map((s) => ({ label: s.label, skipped: true, why: s.why }))
   let cur = structuredClone(draft)
-  const wordless = need.filter((l) => !(cur.beats.find((d) => d.label === l)?.versions.length))
+  // a beat with fewer than `topUp` versions gets more written (explicit --beats: up to --versions); default only a beat with none
+  const wordless = need.filter((l) => (cur.beats.find((d) => d.label === l)?.versions.length ?? 0) < Math.max(1, topUp))
   if (wordless.length) {
     const t = clock()
     cur = await write(wordless, cur)

@@ -14,6 +14,13 @@ const CUES = [
   ['funny', /\b(?:funny|made me laugh|love(?:d)? (?:it|this|that)|great line|like(?:d)? (?:it|this|that))\b/i],
 ]
 
+/**
+ * What a verdict is worth (owner, 2026-12-15: "unclear/untrue = hard reject, flat/funny = one vote"). A hard reject is never a vote:
+ * the line is dropped before the judges. A like, a flat reject and a funny like are one vote each. An "other" reject has no weight.
+ */
+export const WEIGHT = { hard: 'never', like: 1, flat: 1, funny: 1, other: 0 }
+export const weightOf = (e) => (e.hard ? 0 : e.kind === 'like' ? WEIGHT.like : (WEIGHT[e.type] ?? 0))
+
 export const norm = (t) => ` ${String(t ?? '').toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, ' ').trim()} `
 
 /** The type of a verdict from the owner's words: unclear, untrue, flat, funny or other. A reject with no cue is other. */
@@ -23,11 +30,11 @@ export function typeOf(words, kind) {
 }
 
 /** One verdict entry. Throws on a kind that is not like or reject, or on empty text. */
-export function entryOf({ text, kind, words = '', beat = null, source = 'owner', scope = 'video', at = new Date().toISOString() }) {
+export function entryOf({ text, kind, words = '', beat = null, source = 'owner', scope = 'video', at = new Date().toISOString(), type: forced = null }) {
   if (!KINDS.includes(kind)) throw new Error(`a verdict is like or reject, not "${kind}"`)
   const line = String(text ?? '').replace(/\s+/g, ' ').trim()
   if (!line) throw new Error('no line to give a verdict on')
-  const type = typeOf(words, kind)
+  const type = forced && [...HARD, ...VOTE, 'other'].includes(forced) && !(kind === 'like' && HARD.includes(forced)) ? forced : typeOf(words, kind)
   return { at, kind, type, hard: kind === 'reject' && HARD.includes(type), vote: VOTE.includes(type), beat, text: line, words: String(words), source, scope }
 }
 
@@ -70,13 +77,12 @@ export function likeness(a, b) {
 /** The hard rejects a text matches (same line, or 90% of its words): [] when it is fine. */
 export const hardHits = (text, entries) => entries.filter((e) => e.hard && likeness(text, e.text) >= 0.9)
 
-/** Net votes for a text: +1 per liked or funny line it is near, -1 per flat reject it is near. Near is 80% of the words. */
+/** Net votes for a text: +weight per liked line it is near, -weight per flat reject it is near (weightOf). Near is 80% of the words. */
 export function votesFor(text, entries) {
   let v = 0
   for (const e of entries) {
     if (e.hard || likeness(text, e.text) < 0.8) continue
-    if (e.kind === 'like') v += 1
-    else if (e.vote) v -= 1
+    v += (e.kind === 'like' ? 1 : -1) * weightOf(e)
   }
   return v
 }

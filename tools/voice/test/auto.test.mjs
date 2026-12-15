@@ -138,3 +138,26 @@ test('blindRound: nothing flagged, nothing rewritten; a check that cannot run ch
   const none = await blindRound({ draft: first.draft, beats, rows: first.rows, blind: async () => null, write: async () => assert.fail('no write'), lint: () => new Map(), judge: judgeOf(() => sc(8)), hashes: new Map(), margin: 1 })
   assert.equal(none.blind, null)
 })
+
+test('autoRun: explicit --beats tops a beat up to the wanted number of versions; the default only writes a beat with none', async () => {
+  let asked = null
+  const write = async (labels, d) => { asked = labels; return d }
+  await run({ write, only: ['b'] })
+  assert.equal(asked, null)
+  await run({ write, only: ['b'], topUp: 8 })
+  assert.deepEqual(asked, ['b'])
+})
+
+test('the rules judge: skipping facts is no fail, only a stated claim the facts do not hold is', async () => {
+  const { RUBRICS } = await import('../lib/auto.mjs')
+  assert.match(RUBRICS.rules, /NOT a fail/)
+  assert.match(RUBRICS.rules, /must-say/)
+  assert.match(RUBRICS.rules, /states something the facts do not hold/)
+  assert.doesNotMatch(RUBRICS.rules, /a listed fact is missing/)
+  // a mocked Codex reply: the line skips two facts and passes, the line with an invented action fails
+  const reply = new Map([['rules', new Map([['1a', sc(8)], ['1b', sc(4, ['invented action: it thinks it over'])]])]])
+  const r = decide(cands(['1a', 'It scouts blind.'], ['1b', 'Claude thinks it over.']), reply, { margin: 1 })
+  assert.equal(r.id, '1a')
+  assert.equal(r.panel['1a'].ok, true)
+  assert.equal(r.panel['1b'].ok, false)
+})
