@@ -28,6 +28,7 @@ export const STEPS = {
   factcheck: 'yt voice factcheck',
   scriptWriter: 'the script writer (agents/script-writer.md, yt voice live)',
   pictureFacts: 'yt voice facts picture',
+  wordFrames: 'yt cut wordframes',
 }
 
 /** The order of a step that has no models entry: Codex first, the default backend as the fallback. */
@@ -37,7 +38,7 @@ export const DEFAULT_ORDER = ['codex', 'default']
 export const stepKey = (step) => String(step).replace(/-([a-z])/g, (_, c) => c.toUpperCase())
 
 /** The judge-type steps: auto sends them to Codex first. */
-export const JUDGE_STEPS = ['judge', 'spokenJudge', 'critic', 'beatChecker', 'agePanel', 'pictureFacts']
+export const JUDGE_STEPS = ['judge', 'spokenJudge', 'critic', 'beatChecker', 'agePanel', 'pictureFacts', 'wordFrames']
 
 /** A usage limit from one backend. resetAt: an ISO time, or null when the refusal gave none. */
 export class LimitError extends Error {

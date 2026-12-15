@@ -58,7 +58,7 @@ import { pointBeat } from './lib/cut-src.mjs'
 import { readEvents, syncRows } from './lib/sync.mjs'
 import { timelineStarts } from './lib/timeline.mjs'
 
-const USAGE = 'usage: yt cut lint|sync|story|coverage|honesty|verify|focus|beat|timeline|preview|review|strip|qa|qa-batch|digest [cut.json] [options] | yt cut notes [--last N] | yt cut paper [cut.json] | yt cut src <beat> <file> [cut.json] [--in <seconds>] | yt cut install-resolve | yt cut probe-music [--measure [wav]] | yt cut prune-resolve [--keep N] [--apply] | yt cut calibrate-still [--labels file]'
+const USAGE = 'usage: yt cut lint|sync|story|coverage|honesty|verify|focus|beat|timeline|preview|review|strip|qa|qa-batch|wordframes|digest [cut.json] [options] | yt cut notes [--last N] | yt cut paper [cut.json] | yt cut src <beat> <file> [cut.json] [--in <seconds>] | yt cut install-resolve | yt cut probe-music [--measure [wav]] | yt cut prune-resolve [--keep N] [--apply] | yt cut calibrate-still [--labels file]'
 
 function fail(msg, code = 1) {
   console.error(`yt cut: ${msg}`)
@@ -82,6 +82,15 @@ function context(args) {
     fail(`could not read the cut list ${file}: ${e.message}`)
   }
   return { root, config, file, raw }
+}
+
+async function runWordFramesCmd(args) {
+  const ctx = context(args)
+  try {
+    const r = await (await import('./wordframes.mjs')).runWordFrames(ctx, { final: args.includes('--final'), cache: !args.includes('--no-cache'), range: args.includes('--beats') ? parseRange(args[args.indexOf('--beats') + 1]) : null })
+    if (r.note) console.log(`yt cut wordframes: ${r.note}`)
+    if (!r.ok) process.exit(1)
+  } catch (e) { fail(e.message) }
 }
 
 function runLint(args) {
@@ -458,6 +467,7 @@ else if (sub === 'preview') await runPreviewCmd(rest)
 else if (sub === 'review' && rest.includes('--copy')) await runShortLook('copy', rest)
 else if (sub === 'review') { if (!(await (await import('./review.mjs')).runReview(context(rest), rest))) process.exit(1) }
 else if (sub === 'strip') await runShortLook('strip', rest)
+else if (sub === 'wordframes') await runWordFramesCmd(rest)
 else if (sub === 'qa-batch') { if (!(await (await import('./qa-batch.mjs')).runBatch(context(rest.slice(1)), rest))) process.exit(1) }
 else if (sub === 'qa') await runQaCmd(rest)
 else if (sub === 'paper') {

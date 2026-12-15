@@ -18,7 +18,7 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'yt-build-'))
 
 test('a round runs every check in the spec order, honesty after verify so it has the OCR text', () => {
   const steps = buildSteps('/v/cut.json', { config, root: '/v' })
-  assert.deepEqual(names(steps), ['lint', 'story', 'coverage', 'verify', 'honesty', 'focus', 'captions', 'picture', 'times', 'timeline', 'preview', 'qa'])
+  assert.deepEqual(names(steps), ['lint', 'story', 'coverage', 'verify', 'honesty', 'focus', 'captions', 'picture', 'times', 'timeline', 'preview', 'wordframes', 'qa'])
   assert.deepEqual(args(steps, 'timeline'), ['cut', 'timeline', '/v/cut.json', '--focus'])
   assert.deepEqual(args(steps, 'preview'), ['cut', 'preview', '/v/cut.json', '--focus', '--for-review'])
   assert.deepEqual(args(steps, 'qa'), ['cut', 'qa', '/v/cut.json', '--changed', '--gate'])
@@ -39,7 +39,7 @@ test('with no verify report yet, verify runs before story, which reads the text 
 
 test('options: finals, a full gate, no verify, and the Resolve import last', () => {
   const steps = buildSteps('/v/cut.json', { config, root: '/v', final: true, all: true, verify: false, resolve: true })
-  assert.deepEqual(names(steps), ['lint', 'story', 'coverage', 'honesty', 'focus', 'captions', 'picture', 'times', 'timeline', 'preview', 'qa', 'resolve'])
+  assert.deepEqual(names(steps), ['lint', 'story', 'coverage', 'honesty', 'focus', 'captions', 'picture', 'times', 'timeline', 'preview', 'wordframes', 'qa', 'resolve'])
   assert.ok(args(steps, 'focus').includes('--final'))
   assert.ok(!args(steps, 'qa').includes('--changed'))
   assert.ok(args(steps, 'qa').includes('--final'), 'the final scan runs in a final build')
