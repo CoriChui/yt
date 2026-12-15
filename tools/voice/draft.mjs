@@ -25,6 +25,7 @@ import { loadPassages, passagesText } from './lib/passages.mjs'
 import { spokenReport, spokenTargets, trackLines } from './lib/spoken.mjs'
 import { pictureReport } from './lib/picture.mjs'
 import { styleFiles, videoStyle } from './lib/styles.mjs'
+import { loadAllowed } from './lib/quotes.mjs'
 
 function fail(msg) {
   console.error(`yt voice: ${msg}`)
@@ -172,7 +173,7 @@ export function runLint(args) {
   const s = styleFor(p)
   // A guide lines file: by-ear, pace and the style's picture wording checks.
   if (Array.isArray(draft?.lines) && !draft.beats) {
-    const found = lintLines(draft.lines, { ear: p.config.story?.thresholds, maxWpm: s.source === 'picked' ? s.style.wpm.max : p.config.audio?.maxWpm, picture: s.style?.picture })
+    const found = lintLines(draft.lines, { quotes: loadAllowed(p.root), ear: p.config.story?.thresholds, maxWpm: s.source === 'picked' ? s.style.wpm.max : p.config.audio?.maxWpm, picture: s.style?.picture, quotes: loadAllowed(p.root) })
     console.log(pictureReport(draft.lines, s.style?.picture))
     for (const w of found) console.log([w.slug ?? (w.n != null ? `line ${w.n}` : null), `${w.id}: ${w.detail}`].filter(Boolean).join(' '))
     console.log(`${found.length} warning${found.length === 1 ? '' : 's'} on ${draft.lines.length} line${draft.lines.length === 1 ? '' : 's'}`)
@@ -185,7 +186,7 @@ export function runLint(args) {
   const { beats, problems } = loadBeats(p, join(p.root, 'cut.json'), 'lint', { wordsPerSec: roomOf(s) })
   const f = bankFile(p.config)
   const bank = existsSync(f) ? orFail(() => loadBank(f)) : null
-  const found = lintDraft({ draft, beats, bank, opening: p.config.speech?.opening, ear: p.config.story?.thresholds, speech: p.config.speech, terms: termsOf(p.config.voice), spoken: spokenFor(p, s), passages: passagesFor(p, s), picture: s.style?.picture })
+  const found = lintDraft({ draft, beats, bank, opening: p.config.speech?.opening, ear: p.config.story?.thresholds, speech: p.config.speech, terms: termsOf(p.config.voice), spoken: spokenFor(p, s), passages: passagesFor(p, s), picture: s.style?.picture, quotes: loadAllowed(p.root) })
   console.log(pictureReport(trackLines(draft, beats), s.style?.picture))
   for (const w of problems) console.log(`warning: ${w}`)
   const at = new Map(beats.map((b) => [b.label, fmtTimeline(b.start)]))
@@ -276,7 +277,7 @@ export const runJudge = async (args) => (await import('./judge.mjs')).runJudge(a
 function lintOf(p, s, draft, beats) {
   const f = bankFile(p.config)
   const bank = existsSync(f) ? orFail(() => loadBank(f)) : null
-  const found = lintDraft({ draft, beats, bank, opening: p.config.speech?.opening, ear: p.config.story?.thresholds, speech: p.config.speech, terms: termsOf(p.config.voice), spoken: spokenFor(p, s), passages: passagesFor(p, s), picture: s.style?.picture })
+  const found = lintDraft({ draft, beats, bank, opening: p.config.speech?.opening, ear: p.config.story?.thresholds, speech: p.config.speech, terms: termsOf(p.config.voice), spoken: spokenFor(p, s), passages: passagesFor(p, s), picture: s.style?.picture, quotes: loadAllowed(p.root) })
   const out = new Map()
   const drop = (label, id, why) => {
     if (!label || !id) return
@@ -330,4 +331,5 @@ export async function runVerdict(args) {
 
 export const runGold = async (args) => (await import('./gold.mjs')).runGold(args, { ...helpers, styleFor })
 export const runBakeoff = async (args) => (await import('./bakeoff.mjs')).runBakeoff(args, { ...helpers, styleFor, roomOf, lintOf, rulesTextOf, passagesFor })
+export const runQuotes = async (args) => (await import('./quotes.mjs')).runQuotes(args, { fail, project })
 export const runAuto = async (args) => (await import('./auto.mjs')).runAuto(args, { ...helpers, styleFor, roomOf, lintOf, rulesTextOf, passagesFor })

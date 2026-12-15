@@ -54,6 +54,8 @@ Owner, 2026-12-13: "add as a rule never do a direct speech".
 
 Report what a model, a card or the rules sheet said in your own words. Never quote it after a colon or in quote marks in the voice. Cards on screen keep the real words. `yt voice lint` warns on direct speech; a colon used as an aside is fine.
 
+One exception, owner, 2026-12-15 (C367). The strongest outlier (four AIs in Buckshot Roulette, 25x) lets the AIs' own real words carry the drama, and the owner rejected our dry quotes of orders ("ChatGPT said: build barracks"). Routine orders are never quoted. A real, short, surprising or funny sentence from a model's own reply may be quoted in the voice or shown on its reply card: a wrong belief, an overconfident plan, a strange choice in its own words. Nothing is ever invented or paraphrased as a quote. `yt voice quotes` mines those sentences from the replies on record into `quotes.json` and `quotes.md`, scored by a Codex panel, with the round, game time, side, file and line of each. `yt voice lint` lets an exact quote of a sentence in `quotes.json` pass (allowed: true, a panel score of 4 or more); every other quote or colon still warns. See `docs/how-to/quote-the-models.md`.
+
 ## The model
 
 This is the owner's own spoken sample, one take, as they said it:

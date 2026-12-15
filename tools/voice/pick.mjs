@@ -16,6 +16,7 @@ import { motionListFor } from '../roughcut/lib/shot-beats.mjs'
 import { extractFrames, planFrames } from '../storyboard/lib/frames.mjs'
 import { bankFile, loadBank } from './lib/bank.mjs'
 import { draftProblems, lintDraft } from './lib/draft.mjs'
+import { loadAllowed } from './lib/quotes.mjs'
 import { pickCount, pickView, withPick } from './lib/pick.mjs'
 import { pickVerdicts, record } from './lib/verdict-run.mjs'
 import { ruleIn } from './lib/style-gate.mjs'
@@ -68,7 +69,7 @@ export async function startPick({ config, draftFile, beats, frames = new Map(), 
   const bank = existsSync(f) ? loadBank(f) : null
   const state = () => {
     const draft = readDraft(draftFile)
-    const found = lintDraft({ draft, beats, bank, opening: config.speech?.opening, speech: config.speech, terms: termsOf(config.voice) })
+    const found = lintDraft({ draft, beats, bank, opening: config.speech?.opening, speech: config.speech, terms: termsOf(config.voice), quotes: loadAllowed(dirname(draftFile)) })
     return { title, beats: pickView(draft, beats, found, { speech: config.speech, terms: termsOf(config.voice), rule }).map((b) => ({ ...b, image: frames.has(b.label) })), count: pickCount(draft) }
   }
   const handle = async (req, res, segs, query) => {
