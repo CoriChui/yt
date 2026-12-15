@@ -26,3 +26,33 @@ export async function ensureDtd({ file, url, sha256 }, { fetchBytes = async u =>
   fs.writeFileSync(file, bytes)
   return { file, fetched: true }
 }
+
+const secOf = t => { const m = /^(\d+)(?:\/(\d+))?s$/.exec(t ?? ''); return m ? Number(m[1]) / Number(m[2] ?? 1) : null }
+
+/**
+ * Asset-clips that ask for media past their asset: start + duration beyond the asset's duration, by more than a thousandth of a
+ * frame. Resolve shows black for the missing frames. Reads the XML text; returns one message per clip.
+ */
+export function assetOverruns(xml) {
+  const assets = {}
+  for (const m of xml.matchAll(/<asset\b[^>]*>/g)) {
+    const id = /\bid="([^"]+)"/.exec(m[0])?.[1]
+    const dur = secOf(/\bduration="([^"]+)"/.exec(m[0])?.[1])
+    const name = /\bname="([^"]*)"/.exec(m[0])?.[1] ?? id
+    if (id && dur !== null) assets[id] = { dur, name }
+  }
+  const out = []
+  for (const m of xml.matchAll(/<asset-clip\b[^>]*>/g)) {
+    const ref = /\bref="([^"]+)"/.exec(m[0])?.[1]
+    const a = assets[ref]
+    if (!a) continue
+    const start = secOf(/\bstart="([^"]+)"/.exec(m[0])?.[1]) ?? 0
+    const dur = secOf(/\bduration="([^"]+)"/.exec(m[0])?.[1])
+    const off = /\boffset="([^"]+)"/.exec(m[0])?.[1]
+    const label = /\bname="([^"]*)"/.exec(m[0])?.[1] ?? ref
+    if (dur === null) continue
+    const frame = 1 / 60
+    if (start + dur > a.dur + 1e-6) out.push(`asset-clip "${label}" (offset ${off}) uses ${(start + dur).toFixed(4)} s of ${a.name}, which is only ${a.dur.toFixed(4)} s long (${((start + dur - a.dur) / frame).toFixed(1)} frames at 60 fps past the end)`)
+  }
+  return out
+}
