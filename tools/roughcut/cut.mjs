@@ -18,6 +18,8 @@
 // yt cut probe-music [--measure [wav]]                         the one-time check that Resolve reads music volume keyframes (the owner runs it)
 // yt cut paper [cut.json]                                       the paper edit: the story in words, written to paper-edit.md
 // yt cut src <beat> <file> [cut.json] [--in <seconds>]            point one beat at a new clip; a media key other beats share is left alone and the beat gets its own
+// yt cut drop <beat>... [cut.json] [--dry-run]                  drop beats with their voice lines; sfx, music and voiceSpan follow, a snapshot first, then lint
+// yt cut unmark <beat> [cut.json]                               a marked Telestrator clip back to its raw footage, same crop
 // yt cut digest [cut.json] [--range 20-40]                      one line per beat (timeline time, length, label, media, marks, voice line): what a helper reads instead of cut.json
 // yt cut notes [--last 2]                                       the last rounds of editor-notes.md and the earlier headings in one line
 // yt cut calibrate-still [--labels file]                         the still-picture limit against labelled clips
@@ -55,10 +57,12 @@ import { shortRender } from './lib/short-render.mjs'
 import { defaultList, listConfig, shortOf } from '../core/lib/short.mjs'
 import { cutDigest, notesTail, parseRange } from './lib/digest.mjs'
 import { pointBeat } from './lib/cut-src.mjs'
+import { dropBeats, dropReport } from './lib/cut-drop.mjs'
+import { takeSnap } from '../snap/lib/snap.mjs'
 import { readEvents, syncRows } from './lib/sync.mjs'
 import { timelineStarts } from './lib/timeline.mjs'
 
-const USAGE = 'usage: yt cut lint|sync|story|coverage|honesty|verify|focus|beat|timeline|preview|review|strip|qa|qa-batch|wordframes|digest [cut.json] [options] | yt cut notes [--last N] | yt cut paper [cut.json] | yt cut src <beat> <file> [cut.json] [--in <seconds>] | yt cut install-resolve | yt cut probe-music [--measure [wav]] | yt cut prune-resolve [--keep N] [--apply] | yt cut calibrate-still [--labels file]'
+const USAGE = 'usage: yt cut lint|sync|story|coverage|honesty|verify|focus|beat|timeline|preview|review|strip|qa|qa-batch|wordframes|digest [cut.json] [options] | yt cut notes [--last N] | yt cut paper [cut.json] | yt cut src <beat> <file> [cut.json] [--in <seconds>] | yt cut drop <beat>... [cut.json] [--dry-run] | yt cut unmark <beat> [cut.json] | yt cut install-resolve | yt cut probe-music [--measure [wav]] | yt cut prune-resolve [--keep N] [--apply] | yt cut calibrate-still [--labels file]'
 
 function fail(msg, code = 1) {
   console.error(`yt cut: ${msg}`)
@@ -434,6 +438,44 @@ function runSrc(args) {
   console.log('  next: yt cut lint')
 }
 
+function runDrop(args) {
+  const dry = args.includes('--dry-run')
+  const rest = args.filter((a) => a !== '--dry-run')
+  if (rest.some((a) => a.startsWith('--'))) fail('usage: yt cut drop <beat>... [cut.json] [--dry-run]', 2)
+  const list = rest.filter((a) => a.endsWith('.json'))
+  const words = rest.filter((a) => !a.endsWith('.json'))
+  if (!words.length || list.length > 1) fail('usage: yt cut drop <beat>... [cut.json] [--dry-run]', 2)
+  const ctx = context(list)
+  let r
+  try { r = dropBeats(ctx.raw, words, { fps: ctx.config.fps }) } catch (e) { fail(e.message) }
+  console.log(dropReport(r, { dry }))
+  if (dry) return
+  const rel = (f) => f
+  const files = ['cut.json', 'editor-notes.md'].filter((f) => existsSync(join(ctx.root, f)))
+  const cutRel = ctx.file.startsWith(ctx.root) ? ctx.file.slice(ctx.root.length + 1) : 'cut.json'
+  const snap = takeSnap(ctx.root, `before-drop-${r.dropped.map((d) => d.n).join('-').slice(0, 40)}`, [cutRel, ...files.filter((f) => f !== cutRel)].map(rel))
+  if (snap.id) console.log(`  snapshot: ${snap.id} (yt snap restore ${snap.id.split('/').pop()} to undo)`)
+  const indent = /^\{\n(\s+)"/.exec(readFileSync(ctx.file, 'utf8'))?.[1]?.length ?? 2
+  writeFileSync(`${ctx.file}.part`, `${JSON.stringify(r.raw, null, indent)}\n`)
+  renameSync(`${ctx.file}.part`, ctx.file)
+  const notes = join(ctx.root, 'editor-notes.md')
+  const line = `\n## Dropped beats (yt cut drop)\n${r.dropped.map((d) => `- beat ${d.n} "${d.label}", ${d.len.toFixed(2)} s${d.voice ? `, voice line removed: "${d.voice}"` : ''}`).join('\n')}\n${r.sfxRemoved.length ? `- sfx removed: ${r.sfxRemoved.map((c) => c.file).join(', ')}\n` : ''}`
+  if (existsSync(notes)) writeFileSync(notes, readFileSync(notes, 'utf8').replace(/\n*$/, '\n') + line)
+  console.log('  lint:')
+  runLint([ctx.file])
+}
+
+async function runUnmarkCmd(args) {
+  const list = args.filter((a) => a.endsWith('.json'))
+  const words = args.filter((a) => !a.endsWith('.json'))
+  if (words.length !== 1 || list.length > 1 || args.some((a) => a.startsWith('--'))) fail('usage: yt cut unmark <beat> [cut.json]', 2)
+  const ctx = context(list)
+  const { unmarkBeat } = await import('./lib/cut-unmark.mjs')
+  let r
+  try { r = await unmarkBeat(ctx, words[0], { takeSnap, runLint: () => runLint([ctx.file]), motionFileFor }) } catch (e) { fail(e.message) }
+  if (r.lines.length) console.log(r.lines.join('\n'))
+}
+
 function runDigest(args) {
   const ri = args.indexOf('--range')
   let range = null
@@ -481,6 +523,8 @@ else if (sub === 'paper') {
   } catch (e) { fail(e.message) }
 }
 else if (sub === 'src') runSrc(rest)
+else if (sub === 'drop') runDrop(rest)
+else if (sub === 'unmark') await runUnmarkCmd(rest)
 else if (sub === 'digest') runDigest(rest)
 else if (sub === 'notes') runNotes(rest)
 else if (sub === 'install-resolve') installResolve()
