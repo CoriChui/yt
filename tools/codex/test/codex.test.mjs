@@ -526,3 +526,75 @@ test('yt voice factcheck: with every backend out it exits 3 with the reset time'
   assert.equal(b.state().out.default.until, RESET_ISO)
   assert.equal(b.calls().filter((c) => c.args[0] === 'exec').length, 0, 'Codex is not in the order, so it is never called')
 })
+
+// ---- rate bursts and the in-flight cap ----
+
+const FAST = { YT_CODEX_BACKOFF_MS: '20,20,20,20' }
+
+test('a 429 burst is retried on the same backend, then answers; the backend is never marked out', () => {
+  const b = box()
+  b.reply(2, 'second try')
+  const r = b.run(['ask', '--step', 'judge', 'go'], { extra: { ...FAST, FAKE_MODE: 'burst', FAKE_BURST_COUNT: '2' } })
+  assert.equal(r.code, 0, r.err)
+  assert.match(r.err, /codex rate burst \(429\), retry 1 of 4/)
+  assert.equal(b.calls().length, 3)
+  assert.equal(fs.existsSync(b.env.YT_MODELS_STATE) ? Object.keys(b.state().out).length : 0, 0)
+  assert.doesNotMatch(r.err, /continues on default/)
+})
+
+test('a 429 burst that never clears fails after 4 retries, without marking codex out or falling back', () => {
+  const b = box()
+  const r = b.run(['ask', '--step', 'judge', 'go'], { extra: { ...FAST, FAKE_MODE: 'burst', FAKE_BURST_COUNT: '99' } })
+  assert.notEqual(r.code, 0)
+  assert.match(r.err, /rate burst \(429\), still refused after 5 tries/)
+  assert.equal(b.calls().length, 5)
+  assert.equal(fs.existsSync(b.env.YT_MODELS_STATE) ? Object.keys(b.state().out).length : 0, 0)
+  assert.doesNotMatch(r.err, /continues on default|usage limit/)
+})
+
+test('classify: a 429 is a burst, a usage limit stays a usage limit, even when it mentions both', async () => {
+  const { classify, backoffMs, BURST_BACKOFF_MS } = await import('../lib/throttle.mjs')
+  assert.equal(classify('Reconnecting... 1/5 (exceeded retry limit, last status: 429 Too Many Requests)'), 'burst')
+  assert.equal(classify("You've hit your usage limit. Try again later."), 'usage')
+  assert.equal(classify('usage limit reached, last status 429'), 'usage')
+  assert.equal(classify('boom'), null)
+  assert.deepEqual(BURST_BACKOFF_MS, [15000, 30000, 60000, 120000])
+  assert.equal(backoffMs(0, {}, () => 0.5), 15000)
+  assert.equal(backoffMs(3, {}, () => 0), 90000)
+  assert.equal(backoffMs(9, {}, () => 1), 150000)
+})
+
+test('the in-flight cap holds across two yt processes', async () => {
+  const { spawn } = await import('node:child_process')
+  const b = box()
+  const slots = path.join(b.dir, 'slots')
+  const env = { ...b.env, YT_CODEX_SLOTS_DIR: slots, YT_CODEX_MAX_INFLIGHT: '2', FAKE_HOLD_MS: '400' }
+  const runOne = () => new Promise((res) => {
+    const p = spawn(process.execPath, [CLI, 'ask', 'go'], { cwd: b.cwd, env, stdio: ['pipe', 'ignore', 'pipe'] })
+    let err = ''
+    p.stderr.on('data', (d) => (err += d))
+    p.on('close', (code) => res({ code, err }))
+    p.stdin.end('')
+  })
+  // two processes, two calls each: four calls, at most two at once
+  const rs = await Promise.all([runOne(), runOne(), runOne(), runOne()])
+  for (const r of rs) assert.equal(r.code, 0, r.err)
+  let live = 0
+  let peak = 0
+  for (const l of fs.readFileSync(path.join(b.fake, 'flight.log'), 'utf8').split('\n').filter(Boolean)) {
+    live += l.startsWith('start') ? 1 : -1
+    peak = Math.max(peak, live)
+  }
+  assert.equal(peak, 2)
+  assert.deepEqual(fs.readdirSync(slots), [])
+})
+
+test('a slot left by a dead process is taken over', async () => {
+  const { acquireSlot } = await import('../lib/throttle.mjs')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-slots-'))
+  fs.writeFileSync(path.join(dir, 'slot-0'), '2147483646')
+  const release = await acquireSlot({ env: { YT_CODEX_SLOTS_DIR: dir, YT_CODEX_MAX_INFLIGHT: '1' } })
+  assert.equal(fs.readFileSync(path.join(dir, 'slot-0'), 'utf8'), String(process.pid))
+  release()
+  assert.deepEqual(fs.readdirSync(dir), [])
+})

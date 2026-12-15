@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Stands in for the codex CLI in tests. Logs each call ({ args, user, instructions, schema }) to $FAKE_DIR/calls.jsonl and
 // prints JSONL events like `codex exec --json`. The Nth call answers with $FAKE_DIR/reply-N.txt, or the highest-numbered one,
-// else "fake answer". FAKE_MODE: limit (a usage-limit turn.failed), tool (a command_execution item), crash (exit 1, no events).
+// else "fake answer". FAKE_MODE: limit (a usage-limit turn.failed), tool (a command_execution item), crash (exit 1, no events),
+// burst (the first $FAKE_BURST_COUNT calls, default 1, fail with a 429 turn.failed, then it answers). FAKE_HOLD_MS holds each call that long and logs
+// its start and end to $FAKE_DIR/flight.log (the in-flight cap test).
 // Unless FAKE_NO_ROLLOUT is set, it writes a session file under $CODEX_HOME/sessions with the model and the rate limits.
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -31,6 +33,11 @@ if (mode === 'crash') {
   process.stderr.write('boom\n')
   process.exit(1)
 }
+if (process.env.FAKE_HOLD_MS) {
+  appendFileSync(join(dir, 'flight.log'), `start ${process.pid}\n`)
+  await new Promise((r) => setTimeout(r, Number(process.env.FAKE_HOLD_MS)))
+  appendFileSync(join(dir, 'flight.log'), `end ${process.pid}\n`)
+}
 ev({ type: 'thread.started', thread_id: id })
 ev({ type: 'turn.started' })
 const rollout = (rl) => {
@@ -42,6 +49,10 @@ const rollout = (rl) => {
     { timestamp: '2026-12-12T10:00:01Z', type: 'turn_context', payload: { model: process.env.FAKE_SERVED ?? 'gpt-fake-1' } },
     { timestamp: '2026-12-12T10:00:02Z', type: 'event_msg', payload: { type: 'token_count', rate_limits: rl } },
   ].map((x) => JSON.stringify(x)).join('\n') + '\n')
+}
+if (mode === 'burst' && n <= Number(process.env.FAKE_BURST_COUNT ?? 1)) {
+  ev({ type: 'turn.failed', error: { message: 'Reconnecting... 1/5 (exceeded retry limit, last status: 429 Too Many Requests)' } })
+  process.exit(1)
 }
 if (mode === 'limit') {
   rollout({ limit_id: 'codex', primary: { used_percent: 100, window_minutes: 10080, resets_at: 1797697786 }, secondary: null, plan_type: 'prolite', rate_limit_reached_type: 'primary' })

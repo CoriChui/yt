@@ -11,6 +11,7 @@ import { join } from 'node:path'
 
 import { codexHome, newestLimits, readRollout, rollouts } from './rollouts.mjs'
 import { LIMIT_RE, LimitError, resetFrom } from './route.mjs'
+import { RateBurstError, backoffMs, burstRetries, classify, withSlot } from './throttle.mjs'
 
 export { codexHome, newestLimits, readRollout, rollouts }
 
@@ -49,6 +50,14 @@ const limitError = (msg, threadId, env) => {
   let reset = resetFrom(msg)
   if (!reset && threadId) reset = limitReset(sessionInfo(threadId, codexHome(env)).rateLimits)
   return new CodexLimitError(msg, reset)
+}
+
+/** The error for a failed call: a usage limit (CodexLimitError), a rate burst (burst: true, retried), or the plain one. */
+function codexFailure(msg, plain, threadId, env) {
+  const kind = classify(msg)
+  if (kind === 'usage') return limitError(msg, threadId, env)
+  if (kind === 'burst') return Object.assign(new Error(`codex: ${msg.slice(0, 300)}`), { burst: true })
+  return LIMIT_RE.test(msg) ? limitError(msg, threadId, env) : new Error(plain)
 }
 
 // The model and effort every yt Codex step uses unless the step, the video or the env names another (owner 2026-12-13:
@@ -132,7 +141,25 @@ export function taskArgs({ dir, model, effort, addDirs = [] }) {
  * Runs codex with `args`, the prompt on stdin, and reads its JSONL events. tools: false voids the call on any tool event.
  * Resolves { text, threadId, usage, model, rateLimits }. Throws CodexLimitError on a usage limit, else one clear line.
  */
-export function runCodex({ args, user, cwd, tools = false, bin = codexBin(), timeoutMs = DEFAULT_TIMEOUT_MS, env = process.env, onEvent = () => {} }) {
+export async function runCodex(opts) {
+  const env = opts.env ?? process.env
+  const retries = burstRetries(env)
+  for (let attempt = 0; ; attempt++) {
+    try {
+      // the slot is held for the call only, not for the wait before a retry
+      return await withSlot(() => runCodexOnce(opts), { env })
+    } catch (e) {
+      if (!e?.burst) throw e
+      if (attempt >= retries) throw new RateBurstError(e.message, attempt + 1)
+      const wait = backoffMs(attempt, env)
+      console.error(`codex rate burst (429), retry ${attempt + 1} of ${retries} in ${Math.round(wait / 1000)} s`)
+      await new Promise((r) => setTimeout(r, wait))
+    }
+  }
+}
+
+/** One codex process. A rate burst rejects with an error that has burst: true (runCodex retries it). */
+function runCodexOnce({ args, user, cwd, tools = false, bin = codexBin(), timeoutMs = DEFAULT_TIMEOUT_MS, env = process.env, onEvent = () => {} }) {
   return new Promise((resolve, reject) => {
     try {
       assertCodexVersion(bin)
@@ -165,7 +192,7 @@ export function runCodex({ args, user, cwd, tools = false, bin = codexBin(), tim
       kill()
       reject(e)
     }
-    const failed = (msg) => fail(LIMIT_RE.test(msg) ? limitError(msg, threadId, env) : new Error(`codex: ${msg.slice(0, 300)}`))
+    const failed = (msg) => fail(codexFailure(msg, `codex: ${msg.slice(0, 300)}`, threadId, env))
     const timer = setTimeout(() => fail(new Error(`the codex call took over ${Math.round(timeoutMs / 1000)} s`)), timeoutMs)
     const line = (l) => {
       if (!l.startsWith('{')) return
@@ -201,7 +228,7 @@ export function runCodex({ args, user, cwd, tools = false, bin = codexBin(), tim
       clearTimeout(timer)
       if (!usage) {
         const msg = err.trim().split('\n').filter(Boolean).slice(-3).join(' ') || `exited ${code}`
-        return reject(LIMIT_RE.test(msg) ? limitError(msg, threadId, env) : new Error(`codex exited ${code} without a reply: ${msg.slice(0, 300)}`))
+        return reject(codexFailure(msg, `codex exited ${code} without a reply: ${msg.slice(0, 300)}`, threadId, env))
       }
       const s = threadId ? sessionInfo(threadId, codexHome(env)) : {}
       resolve({ text: text.trim(), threadId, usage, model: s.model ?? null, rateLimits: s.rateLimits ?? null })
