@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { expandHome, loadConfig } from '../../core/lib/project.mjs';
 import { parseTime, readCut, overruns } from '../lib/cut.mjs';
 import { buildFcpxml, frames, rt, esc } from '../lib/fcpxml.mjs';
-import { validateFcpxml, assetOverruns } from '../lib/fcpxml-validate.mjs';
+import { validateFcpxml, assetOverruns, overlayJoinGaps } from '../lib/fcpxml-validate.mjs';
 import { fileSeconds, musicClips, placeMusic } from '../lib/music.mjs';
 import { dbAt, musicEnvelope } from '../../audio/lib/music-duck.mjs';
 
@@ -362,4 +362,34 @@ test('assetOverruns: a clip asking past its asset is reported, one inside is not
   const r = assetOverruns(xml);
   assert.equal(r.length, 1);
   assert.match(r[0], /"long".*1\.0 frames/);
+});
+
+test('overlay-join-gap: an overlay one frame short of its beat, before a beat whose overlay starts at once, is the flicker the owner saw (C456, 2:45.55)', () => {
+  const pr = { M: { width: 3840, height: 2160, fps: 60, durationSec: 100, audioChannels: 0 }, K: { width: 1280, height: 720, fps: 30, durationSec: 110 / 60 }, L: { width: 1280, height: 720, fps: 30, durationSec: 130 / 60 } };
+  const beats = [
+    { label: 'a', src: 'M', in: 0, dur: 111 / 60, overlay: { src: 'K', at: 0 } },
+    { label: 'b', src: 'M', in: 5, dur: 130 / 60, overlay: { src: 'L', at: 0 } },
+  ];
+  const c = readCut({ media: { M: '/m/x.mp4', K: '/m/k.mov', L: '/m/l.mov' }, beats });
+  // the old export: the overlay file is 110 frames, the beat 111, and the clip was even floored to 109 (rebuilt here by hand)
+  const old = buildFcpxml(c, pr).xml.replace(/(name="Kinetic type" offset="0s" start="0s" duration=")[^"]*"[^>]*>[\s\S]*?<\/asset-clip>/, '$1109/60s"/>');
+  const gaps = overlayJoinGaps(old);
+  assert.equal(gaps.length, 1);
+  assert.match(gaps[0], /at 1\.850 s.*end 2 frame/);
+  // the fix: the overlay covers the whole beat (the file stretched over its one missing frame by a time map)
+  const { xml } = buildFcpxml(c, pr);
+  assert.match(xml, /name="Kinetic type" offset="0s" start="0s" duration="111\/60s">\s*<timeMap>/);
+  assert.deepEqual(overlayJoinGaps(xml), []);
+  assert.deepEqual(assetOverruns(xml), []);
+  if (canValidate) {
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-ovgap-')), 'x.fcpxml');
+    fs.writeFileSync(file, xml);
+    assert.deepEqual(validateFcpxml(file, { dtd }).errors ?? [], []);
+  }
+  // a long early end is a choice, not this rule's
+  const longGap = old.replace('duration="109/60s"/>', 'duration="40/60s"/>');
+  assert.deepEqual(overlayJoinGaps(longGap), []);
+  // the next beat without an overlay is not a join between two overlaid beats
+  const bare = buildFcpxml(readCut({ media: c.media ?? { M: '/m/x.mp4', K: '/m/k.mov' }, beats: [beats[0], { label: 'b', src: 'M', in: 5, dur: 2 }] }), pr).xml.replace(/(name="Kinetic type" offset="0s" start="0s" duration=")[^"]*"[^>]*>[\s\S]*?<\/asset-clip>/, '$1109/60s"/>');
+  assert.deepEqual(overlayJoinGaps(bare), []);
 });

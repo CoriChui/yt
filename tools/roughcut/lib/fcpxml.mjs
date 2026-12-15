@@ -19,6 +19,8 @@ export const frames = (sec, fps) => Math.floor(sec * fps + 1e-6);
  * frame count (5.133008 s * 60 = 307.98 for 308 frames), so flooring it made the asset one frame shorter than the clip using it
  * and Resolve showed a black frame. Rounding gives the real frame count; the clip itself still floors.
  */
+/** The most timeline frames an overlay file may fall short of its beat and still be stretched over them. */
+export const OVERLAY_STRETCH_MAX = 2;
 export const assetFrames = (sec, fps) => Math.round(sec * fps);
 /** Frames -> FCPXML rational time. */
 export const rt = (n, fps) => (n === 0 ? '0s' : `${n}/${fps}s`);
@@ -187,8 +189,25 @@ export function buildFcpxml(cut, probes, overlay = null, voice = null, { cues = 
   const beatOverlayLine = (b, dur, parentStart) => {
     if (!b.overlay) return [];
     const at = Math.min(frames(b.overlay.atSec, fps), dur - 1);
-    const len = Math.max(1, Math.min(frames(probes[b.overlay.src].durationSec, fps), dur - at));
-    return [`            <asset-clip ref="${overlayId[b.overlay.src]}" lane="${overId ? 2 : 1}" name="Kinetic type" offset="${rt(parentStart + at, fps)}" start="0s" duration="${rt(len, fps)}"/>`];
+    // the file's real frame count (the asset's own, rounded), not a floored one: flooring cut a frame off the end of the overlay
+    const fileLen = assetFrames(probes[b.overlay.src].durationSec, fps)
+    const len = Math.max(1, Math.min(fileLen, dur - at))
+    const open = `            <asset-clip ref="${overlayId[b.overlay.src]}" lane="${overId ? 2 : 1}" name="Kinetic type" offset="${rt(parentStart + at, fps)}" start="0s"`
+    // a 30 fps overlay file on a 60 fps beat with an odd frame count ends 1 to 2 timeline frames before the beat, and for those frames
+    // the picture shows no overlay (a flicker at the join to the next overlaid beat). Stretch it over them, by under 2%, with a time map.
+    const short = dur - at - len
+    if (len === fileLen && short >= 1 && short <= OVERLAY_STRETCH_MAX && len >= 30) {
+      const total = len + short
+      return [
+        `${open} duration="${rt(total, fps)}">`,
+        '              <timeMap>',
+        '                <timept time="0s" value="0s" interp="linear"/>',
+        `                <timept time="${rt(total, fps)}" value="${rt(len, fps)}" interp="linear"/>`,
+        '              </timeMap>',
+        '            </asset-clip>',
+      ]
+    }
+    return [`${open} duration="${rt(len, fps)}"/>`]
   };
   for (const [i, b] of cut.beats.entries()) {
     const dur = Math.max(1, frames(b.durSec, fps));
