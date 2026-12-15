@@ -17,7 +17,7 @@ import { basename, join } from 'node:path'
 import { termsOf } from '../core/lib/speech.mjs'
 import { validate } from '../core/lib/validate.mjs'
 import { draftProblems, silentLabels } from './lib/draft.mjs'
-import { LIVE_EFFORT, LIVE_MODEL, MIN_MOMENT_SEC, capFor, liveReport, liveRun, momentList, momentsOf, placeMustSay, planSlots, redoBeats, restyleItems, silentList, silentProblems, talkFile, withLive, wordsFor, wordsPerSec } from './lib/live.mjs'
+import { LIVE_EFFORT, LIVE_MODEL, MIN_MOMENT_SEC, WRITE_EFFORT, capFor, liveReport, liveRun, momentList, momentsOf, placeMustSay, planSlots, redoBeats, restyleItems, silentList, silentProblems, talkFile, withLive, wordsFor, wordsPerSec } from './lib/live.mjs'
 import { mustSayOf, silentErrors } from './lib/sheet.mjs'
 import { allVerdicts } from './lib/verdict-run.mjs'
 import { examplesText } from './lib/verdicts.mjs'
@@ -35,6 +35,7 @@ const USAGE = 'usage: yt voice live [--style <id>] [--model <id>] [--effort <e>]
 export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf, sampleOf, passagesFor, call = modelCall }) {
   let model = LIVE_MODEL
   let effort = LIVE_EFFORT
+  let writeEffort = WRITE_EFFORT
   let about = null
   let styleId = null
   let replace = new Set()
@@ -48,7 +49,7 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
   for (let i = 0; i < args.length; i++) {
     const take = () => args[++i] ?? fail(USAGE)
     if (args[i] === '--model') model = take()
-    else if (args[i] === '--effort') effort = take()
+    else if (args[i] === '--effort') { effort = take(); writeEffort = effort }
     else if (args[i] === '--about') about = take()
     else if (args[i] === '--style') styleId = take()
     else if (args[i] === '--replace') {
@@ -171,7 +172,7 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
   }
   let r
   try {
-    r = await liveRun({ beats, facts, style: s.style, call, today, about: about ?? `"${title}"`, sample, passages, rules, lexicon, picked, silent, model, effort, root: p.root, terms: termsOf(p.config.voice), log: (m) => console.log(m), items: restyle ? items : null, monologue, funny, take: takeOf, extra: [examplesText(allVerdicts(p.root, p.config)), goldFor(p.config)].filter(Boolean).join('\n\n') })
+    r = await liveRun({ beats, facts, style: s.style, call, today, about: about ?? `"${title}"`, sample, passages, rules, lexicon, picked, silent, model, effort, writeEffort, root: p.root, terms: termsOf(p.config.voice), log: (m) => console.log(m), items: restyle ? items : null, monologue, funny, take: takeOf, extra: [examplesText(allVerdicts(p.root, p.config)), goldFor(p.config)].filter(Boolean).join('\n\n') })
   } catch (e) {
     if (e instanceof AllOutError) {
       console.error(`yt voice live: ${e.message}`)

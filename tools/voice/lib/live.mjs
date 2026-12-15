@@ -24,6 +24,8 @@ import { alternateHint, cutMonologue, hardTrim, monologuePrompt, nextId, picture
 
 export const LIVE_MODEL = `${runtimeName()}-opus-5-5`
 export const LIVE_EFFORT = 'high'
+/** The effort for writing the spoken lines themselves (the stretch monologues, one moment, the whole-talk rewrite). Owner 2026-12-15: medium or low to write, high to judge. The checks, the cold read and the fact check stay at `effort`; the fixes and rewrites of flagged lines run at FIX_EFFORT (medium). */
+export const WRITE_EFFORT = 'medium'
 export const MOMENT_SEC = 10
 /** A voiceSpan runs over at most 8 beats after its own, so a moment holds at most 9. */
 export const MAX_MOMENT_BEATS = 9
@@ -368,7 +370,7 @@ export const FUNNY_FRAMES = 3
 export const FUNNY_SYSTEM = 'You are a friend watching a game video with the owner, and you make one funny remark about what is on screen. You get 2 to 3 frames of the moment, the line already written for it, and the facts. Say what you can see, in a way that is funny because it is true: something silly, small, odd or ironic in the picture itself. Plain everyday spoken English, short sentences. Never invent an event, a number or a name, and never say what anyone else felt. Your own short reaction to the picture ("I did not see that coming") is fine when it fits what happened. The facts stay true: the remark may not contradict them. Never talk about the camera, the cuts or the edit. No quote marks, no jokes about the AI being dumb unless the facts say it failed. Keep the main fact of the line; the remark can replace its dry parts. Stay about as long as the line you are given, never longer than the word limit. If nothing on screen is funny, rewrite the line a little lighter and say no more. Reply with only the spoken words.'
 export const funnyPrompt = ({ piece, facts, cap, note = '' }) => `Facts: ${JSON.stringify(facts.map(factText))}\nOn screen: ${(piece.notes ?? []).slice(0, MAX_NOTES).join(' | ')}\n\nThe line now: ${piece.text}\n\nWrite one other version of this line with a funny, true observation of what the frames show. At most ${cap} words.${note}`
 
-export async function liveRun({ beats, facts: allFacts, style, call, today, about, sample = null, passages = [], rules = '', lexicon = null, picked = new Map(), silent = new Map(), model = LIVE_MODEL, effort = LIVE_EFFORT, log = () => {}, momentSec = MOMENT_SEC, terms = [], root = process.cwd(), items: given = null, monologue = false, take = null, extra = '', funny = true }) {
+export async function liveRun({ beats, facts: allFacts, style, call, today, about, sample = null, passages = [], rules = '', lexicon = null, picked = new Map(), silent = new Map(), model = LIVE_MODEL, effort = LIVE_EFFORT, writeEffort = WRITE_EFFORT, log = () => {}, momentSec = MOMENT_SEC, terms = [], root = process.cwd(), items: given = null, monologue = false, take = null, extra = '', funny = true }) {
   // a restyle (yt voice live --restyle) gives its own pieces: each moment holds the line the video has now (`seed`), and the live pass is skipped
   const items = given ?? momentsOf(beats, { picked, silent, sec: momentSec })
   const moments = momentList(items)
@@ -436,13 +438,13 @@ export async function liveRun({ beats, facts: allFacts, style, call, today, abou
     const st = stretchOf.get(item.label)
     if (st && !done.has(st)) {
       const sf = framed({ label: item.label, facts: st.flatMap((m) => m.facts) }, monologuePrompt({ stretch: st, said, earlier: items.slice(0, i).flatMap((x) => x.facts ?? []).map((f) => f.text).slice(-EARLIER_FACTS), factText, wordsOf: (m) => wordsFor(m.secs, wps), capOf: (m) => capFor(m.secs, style), digestOf: (m) => pictureDigest(m.facts) }) + (take ? `\n${alternateHint(take.k, take.n)}` : ''))
-      const back = cutMonologue(await ask(system, sf.user, effort, sf.images), st.map((m) => m.label))
+      const back = cutMonologue(await ask(system, sf.user, writeEffort, sf.images), st.map((m) => m.label))
       done.set(st, back)
       if (!back) log(`monologue for "${item.label}" and ${st.length - 1} more lost a label: one call per moment instead`)
     }
     let text = st && done.get(st) ? unquote(done.get(st).get(item.label)) : unquote(await (() => {
       const f = framed(item, momentPrompt({ item, before: items.slice(0, i), said, words, must, cap, hint: take ? alternateHint(take.k, take.n) : '' }))
-      return ask(system, f.user, effort, f.images)
+      return ask(system, f.user, writeEffort, f.images)
     })())
     // the live pass has no text before it, so its notes are cut out and the reply is kept
     if (!fine(item.label, text, 'live pass')) text = stripMeta(text)
@@ -462,7 +464,7 @@ export async function liveRun({ beats, facts: allFacts, style, call, today, abou
   const says = async (p, m) => {
     if (m.exact) return hasExact(p.text, m.say)
     const key = `${p.text}\u0000${m.say}`
-    if (!yes.has(key)) yes.set(key, /^\W*yes\b/i.test(await ask(MUST_CHECK_SYSTEM, mustCheckPrompt({ text: p.text, say: m.say }), FIX_EFFORT)))
+    if (!yes.has(key)) yes.set(key, /^\W*yes\b/i.test(await ask(MUST_CHECK_SYSTEM, mustCheckPrompt({ text: p.text, say: m.say }), effort)))
     return yes.get(key)
   }
   const hold = async (stage) => {
@@ -493,7 +495,7 @@ export async function liveRun({ beats, facts: allFacts, style, call, today, abou
   const labels = pieces.map((p) => p.label)
   const keep = pieces.flatMap((p) => p.must.map((m) => ({ label: p.label, say: m.say, exact: m.exact })))
   const caps = pieces.map((p) => ({ label: p.label, cap: p.cap }))
-  const back = parseTalk(await ask(rewriteSystem({ words: live, targets: rewrite.targets, keep, caps }), `Rewrite this:\n\n${talkText(pieces)}`), labels)
+  const back = parseTalk(await ask(rewriteSystem({ words: live, targets: rewrite.targets, keep, caps }), `Rewrite this:\n\n${talkText(pieces)}`, writeEffort), labels)
   if (back) {
     for (const p of pieces) if (fine(p.label, back.get(p.label), 'rewrite')) p.text = back.get(p.label)
     rewrite.applied = true

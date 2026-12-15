@@ -8,6 +8,11 @@ import { join } from 'node:path'
 
 const dir = process.env.FAKE_DIR
 const args = process.argv.slice(2)
+// codex --version: prints $FAKE_VERSION (default 0.177.4); FAKE_VERSION=none prints no version. Never counts as a call.
+if (args[0] === '--version') {
+  process.stdout.write(process.env.FAKE_VERSION === 'none' ? 'codex-cli dev\n' : `codex-cli ${process.env.FAKE_VERSION ?? '0.177.4'}\n`)
+  process.exit(0)
+}
 const val = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : null)
 let user = ''
 for await (const c of process.stdin) user += c

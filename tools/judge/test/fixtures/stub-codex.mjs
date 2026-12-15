@@ -4,6 +4,10 @@ import { appendFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const args = process.argv.slice(2)
+if (args[0] === '--version') {
+  process.stdout.write('codex-cli 0.177.4\n')
+  process.exit(0)
+}
 const dir = args[args.indexOf('-C') + 1]
 let user = ''
 for await (const c of process.stdin) user += c

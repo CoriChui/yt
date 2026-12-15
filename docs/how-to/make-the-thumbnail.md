@@ -47,7 +47,7 @@ It shrinks every reference to 1280 px on the long side into `refs/`, sends the p
 
 How it calls the tool, and why (`tools/packaging/lib/thumbgen.mjs`):
 
-- `codex exec -m gpt-6.1-sol -c model_reasoning_effort=high --sandbox workspace-write --skip-git-repo-check -C <folder> -i <ref>... -`
+- `codex exec -m gpt-6.2-sol -c model_reasoning_effort=high --sandbox workspace-write --skip-git-repo-check -C <folder> -i <ref>... -`
 - The trailing `-` makes codex read the prompt from stdin. With `-i` and no `-`, codex takes the prompt for one more image file and exits "No prompt provided via stdin".
 - References are shrunk first. A 4K reference with no reasoning effort set hung with no reply for 5 minutes.
 
