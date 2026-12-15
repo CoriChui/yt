@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { DEFAULT_PATTERN, findClipFolders, formatPlan, isRaw, listOf, parseInventory, planPrune, prefixOf, unusedClipFolders } from '../lib/prune.mjs'
+import { DEFAULT_PATTERN, fcpxmlFiles, newestFcpxmlFiles, findClipFolders, formatPlan, isRaw, listOf, parseInventory, planPrune, prefixOf, unusedClipFolders } from '../lib/prune.mjs'
 import { luaValue, runTask } from '../lib/resolve-task.mjs'
 import { longNameOf, main, parseArgs, shortNamesOf } from '../prune-resolve.mjs'
 
@@ -289,4 +289,25 @@ test('clip folders no kept timeline uses are listed, and are found by their name
   const plan = planPrune(inv, { keepNewest: 1 })
   assert.deepEqual(unusedClipFolders(inv, plan, findClipFolders([dir])), [a])
   assert.match(formatPlan({ ...plan, oldFolders: [a] }).join('\n'), /1 old per-build clip folder\(s\).*\n.*clips-1203-2100/)
+})
+
+// A lane-2 overlay the inventory missed (connected clip): the newest fcpxml still uses its file, so it is never dropped.
+test('a clip whose file the newest fcpxml uses is never dropped, even if no timeline lists it', () => {
+  const rows = [T('t1', 'Ep 2026-11-01 10:00', ['a']), T('t4', 'Ep 2026-11-04 10:00', ['a']), C('a', 'Video', '/m/a.mp4'), C('hud', 'Video', '/m/hud dogs_f1.mov')]
+  const inv = parseInventory(inventory(rows))
+  assert.deepEqual(planPrune(inv, opts).dropClips.map((c) => c.uid), ['hud'])
+  const plan = planPrune(inv, { ...opts, protectedFiles: ['/m/hud dogs_f1.mov'] })
+  assert.deepEqual(plan.dropClips, [])
+  assert.deepEqual(plan.fcpxmlKept.map((c) => c.uid), ['hud'])
+  assert.match(formatPlan(plan).join('\n'), /newest build's fcpxml uses/)
+})
+
+test('fcpxmlFiles reads every src, lane 2 overlays included, and newestFcpxmlFiles picks the newest file', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fcp-'))
+  const xml = (f) => `<fcpxml><resources><asset id="r1"><media-rep kind="original-media" src="file://${f}"/></asset></resources><spine><asset-clip ref="r1"><asset-clip lane="2" ref="r1"/></asset-clip></spine></fcpxml>`
+  assert.deepEqual(fcpxmlFiles(xml('/m/hud%20dogs_f1.mov')), ['/m/hud dogs_f1.mov'])
+  fs.writeFileSync(path.join(dir, 'old.fcpxml'), xml('/m/old.mov'))
+  fs.utimesSync(path.join(dir, 'old.fcpxml'), 1, 1)
+  fs.writeFileSync(path.join(dir, 'cut.fcpxml'), xml('/m/new.mov'))
+  assert.deepEqual(newestFcpxmlFiles([dir, null, '/nonexistent']), ['/m/new.mov'])
 })

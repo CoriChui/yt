@@ -9,7 +9,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { machine } from './lib/resolve-click.mjs'
-import { findClipFolders, formatPlan, parseInventory, planPrune, unusedClipFolders, DEFAULT_PATTERN } from './lib/prune.mjs'
+import { findClipFolders, formatPlan, newestFcpxmlFiles, parseInventory, planPrune, unusedClipFolders, DEFAULT_PATTERN } from './lib/prune.mjs'
 import { installMenuScript, realDeps, runTask } from './lib/resolve-task.mjs'
 
 /** Parse the flags. Returns { keep, apply, deleteFolders }; throws on a bad value. */
@@ -45,7 +45,7 @@ export async function main(args, { root, config, deps = null, install = installM
   const first = await run({ mode: 'inventory' })
   if (!first.ok) { log(`yt cut: prune-resolve: ${first.why}`); return 1 }
   const inv = parseInventory(first.text)
-  const plan = planPrune(inv, { keepNewest: keep, pattern: prune.pattern ?? DEFAULT_PATTERN, rawDirs: config.paths.raw, root, project, longName: longNameOf(root), shortNames: shortNamesOf(root) })
+  const plan = planPrune(inv, { keepNewest: keep, pattern: prune.pattern ?? DEFAULT_PATTERN, rawDirs: config.paths.raw, root, project, longName: longNameOf(root), shortNames: shortNamesOf(root), protectedFiles: newestFcpxmlFiles([config.paths.output, root]) })
   plan.oldFolders = unusedClipFolders(inv, plan, findClipFolders([config.paths.output, root]))
   log(`prune-resolve (${apply ? 'APPLY' : 'dry run'}) on project ${inv.project ?? project}`)
   for (const l of formatPlan(plan, { apply })) log(l)

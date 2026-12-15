@@ -84,7 +84,7 @@ export function isRaw(file, rawDirs, root, home) {
  * The newest keepNewest stay per list (the long video, each Short: listOf), so Short builds never push the long
  * video's timelines out. Returns { problems, keep, drop, otherKept, clipsTotal, dropClips, rawKept, noPathKept, lists }.
  */
-export function planPrune(inv, { keepNewest = 3, pattern = DEFAULT_PATTERN, rawDirs = [], root = null, project = null, home, longName = null, shortNames = [] } = {}) {
+export function planPrune(inv, { keepNewest = 3, pattern = DEFAULT_PATTERN, rawDirs = [], root = null, project = null, home, longName = null, shortNames = [], protectedFiles = [] } = {}) {
   const problems = []
   if (inv.error) problems.push(`Resolve said: ${inv.error}`)
   if (project && inv.project && inv.project !== project) problems.push(`Resolve has "${inv.project}" open, but this video's project is "${project}". Open "${project}" in Resolve (File > Project Manager), then run again. Nothing was changed.`)
@@ -112,16 +112,48 @@ export function planPrune(inv, { keepNewest = 3, pattern = DEFAULT_PATTERN, rawD
   const dropClips = []
   const rawKept = []
   const noPathKept = []
+  const fcpxmlKept = []
+  const protectedSet = new Set([...protectedFiles].map((f) => path.resolve(f)))
   for (const c of inv.clips) {
     if (c.type === 'Timeline') continue
     clipsTotal++
     if (used.has(c.uid)) continue
     if (!c.file) noPathKept.push(c)
+    // the newest build's fcpxml uses this file (an overlay on lane 2, say) even if the inventory missed it
+    else if (protectedSet.has(path.resolve(c.file))) fcpxmlKept.push(c)
     else if (isRaw(c.file, rawDirs, root, home)) rawKept.push(c)
     else dropClips.push(c)
   }
   if (!inv.timelines.length && !problems.length) problems.push('Resolve reported no timelines: nothing to plan')
-  return { problems, keep, drop, otherKept: others.length, clipsTotal, dropClips, rawKept, noPathKept, lists: seen.size, usedClips: [...used] }
+  return { problems, keep, drop, otherKept: others.length, clipsTotal, dropClips, rawKept, noPathKept, fcpxmlKept, lists: seen.size, usedClips: [...used] }
+}
+
+/** Every file an fcpxml points at (src="file:///..." on assets and media-reps), as absolute paths. */
+export function fcpxmlFiles(text) {
+  const out = new Set()
+  for (const m of String(text).matchAll(/\bsrc\s*=\s*"(file:[^"]+)"/g)) {
+    try { out.add(path.resolve(decodeURIComponent(new URL(m[1].replace(/&amp;/g, '&')).pathname))) } catch { /* not a file url */ }
+  }
+  return [...out]
+}
+
+/** The files used by the newest *.fcpxml in each dir (a build writes <cut>.fcpxml to the output folder). Reads the disk only. */
+export function newestFcpxmlFiles(dirs) {
+  const files = new Set()
+  for (const dir of dirs) {
+    if (!dir) continue
+    let best = null
+    try {
+      for (const e of fs.readdirSync(dir)) {
+        if (!/\.fcpxml$/i.test(e)) continue
+        const full = path.join(dir, e)
+        const m = fs.statSync(full).mtimeMs
+        if (!best || m > best.m) best = { full, m }
+      }
+      if (best) for (const f of fcpxmlFiles(fs.readFileSync(best.full, 'utf8'))) files.add(f)
+    } catch { /* unreadable dir: nothing protected from it */ }
+  }
+  return [...files]
 }
 
 /** The per-build clip folders a build writes (stable.mjs buildClipDir): clips-<MMDD-HHMM>. */
@@ -150,7 +182,7 @@ export function findClipFolders(roots, depth = 4) {
  */
 export function unusedClipFolders(inv, plan, folders) {
   const used = new Set(plan.usedClips)
-  const files = inv.clips.filter((c) => used.has(c.uid) && c.file).map((c) => path.resolve(c.file))
+  const files = inv.clips.filter((c) => used.has(c.uid) && c.file).map((c) => path.resolve(c.file)).concat(plan.fcpxmlKept?.map((c) => path.resolve(c.file)) ?? [])
   return folders.filter((d) => !files.some((f) => f.startsWith(path.resolve(d) + path.sep)))
 }
 
@@ -170,6 +202,7 @@ export function formatPlan(plan, { apply = false } = {}) {
   for (const t of plan.drop) out.push(`    drop  ${t.name}${tag(t)}`)
   out.push(`  Media Pool clips: ${plan.clipsTotal} in all, ${plan.dropClips.length} used by no kept timeline`)
   for (const c of plan.dropClips) out.push(`    drop  ${shortName(c)}  (${c.file})`)
+  if (plan.fcpxmlKept?.length) out.push(`  ${plan.fcpxmlKept.length} unused-looking clip(s) stay because the newest build's fcpxml uses their file: ${plan.fcpxmlKept.map(shortName).join(', ')}`)
   if (plan.rawKept.length) out.push(`  ${plan.rawKept.length} unused clip(s) under a raw folder stay: ${plan.rawKept.map(shortName).join(', ')}`)
   if (plan.noPathKept.length) out.push(`  ${plan.noPathKept.length} unused clip(s) with no file (generators, titles) stay`)
   if (plan.oldFolders?.length) out.push(`  ${plan.oldFolders.length} old per-build clip folder(s) on disk that no kept timeline uses (nothing deleted):`, ...plan.oldFolders.map((d) => `    ${d}`))
