@@ -23,7 +23,7 @@ export function parseWriter(spec) {
 }
 export const DEFAULT_COUNT = 20
 
-const LIMIT = /usage limit|limit reached|hit your limit|rate.limit|too many requests|\b429\b|overloaded/i
+const LIMIT = /usage limit|limit reached|hit your limit|rate.limit|too many requests|\b429\b|overloaded|hit your [0-9-]*\s*(hour )?limit|out of its limit/i
 
 /**
  * Runs run() -> { code, out }; while the output names a usage or rate limit, waits (30 s, doubling, at most 5 min) and runs it again, up to max retries.
