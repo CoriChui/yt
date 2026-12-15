@@ -16,10 +16,29 @@ export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max']
  * The plain names keep the config's own model and effort.
  */
 export function parseWriter(spec) {
-  const m = new RegExp(`^(${RT}|codex)(?::([A-Za-z0-9._-]+))?(?:@([a-z]+)(?:>([a-z]+))?)?$`).exec(String(spec).trim())
+  const text = String(spec).trim()
+  if (text.startsWith('mix:')) return parseMix(text)
+  const m = new RegExp(`^(${RT}|codex)(?::([A-Za-z0-9._-]+))?(?:@([a-z]+)(?:>([a-z]+))?)?$`).exec(text)
   if (!m || (m[3] && !EFFORTS.includes(m[3])) || (m[4] && (!EFFORTS.includes(m[4]) || m[1] === 'codex'))) return null
   // <runtime>:<model>@high>low: the critic runs at the first effort and flags weak lines, the writer and rewriter run at the second
-  return { name: spec.trim(), kind: m[1] === 'codex' ? 'codex' : 'runtime', model: m[2] ?? null, effort: m[4] ?? m[3] ?? null, ...(m[4] ? { criticEffort: m[3] } : {}) }
+  return { name: text, kind: m[1] === 'codex' ? 'codex' : 'runtime', model: m[2] ?? null, effort: m[4] ?? m[3] ?? null, ...(m[4] ? { criticEffort: m[3] } : {}) }
+}
+
+/**
+ * A mixed writer: mix:<draft>/<critic>/<rewrite>, each part <runtime>|codex:<model>[@effort] with its own backend, model and effort
+ * (mix:codex:gpt-6.3-astra@low/claude:claude-opus-5-5@high/codex:gpt-6.3-astra@low). The model is required in every part.
+ * Returns { name, kind: 'mix', draft, critic, rewrite } where each part is { kind, model, effort }, or null.
+ */
+function parseMix(text) {
+  const parts = text.slice(4).split('/')
+  if (parts.length !== 3) return null
+  const [draft, critic, rewrite] = parts.map((p) => {
+    const m = new RegExp(`^(${RT}|codex):([A-Za-z0-9._-]+)(?:@([a-z]+))?$`).exec(p.trim())
+    if (!m || (m[3] && !EFFORTS.includes(m[3]))) return null
+    return { kind: m[1] === 'codex' ? 'codex' : 'runtime', model: m[2], effort: m[3] ?? null }
+  })
+  if (!draft || !critic || !rewrite) return null
+  return { name: text, kind: 'mix', draft, critic, rewrite }
 }
 export const DEFAULT_COUNT = 20
 
@@ -231,7 +250,7 @@ export function parseArgs(args, fail) {
   if (names.length < 3) fail('the panel is at least 3 judges')
   for (const n of names) if (!RUBRICS[n]) fail(`no rubric "${n}": ${RUBRIC_ORDER.join(', ')}`)
   o.judges = names
-  for (const w of o.writers) if (!parseWriter(w)) fail(`no writer "${w}": codex, ${RT}, or ${RT}:<model>[@low|medium|high], codex:<model>[@effort]`)
+  for (const w of o.writers) if (!parseWriter(w)) fail(`no writer "${w}": codex, ${RT}, or ${RT}:<model>[@low|medium|high[>low]], codex:<model>[@effort], mix:<draft>/<critic>/<rewrite>`)
   if (new Set(o.writers).size !== o.writers.length) fail('a writer is named twice')
   if (o.writers.length < 2) fail(`a bakeoff needs at least two writers that yt can run (codex, ${RT})`)
   if (!Number.isInteger(o.count) || o.count < 1) fail('--beats needs a count of 1 or more, or a list of beats')

@@ -40,3 +40,29 @@ test('criticRewrite: a failing call or a too-long rewrite keeps the line', async
   const long = await criticRewrite({ lines: new Map([['A', [v('a', 'Keep.')]]]), beats: [], call: async ({ system }) => (/critic/.test(system) ? '{"flags":[{"id":"a","why":"x"}]}' : 'This is far too long a rewrite now'), criticEffort: 'high', rewriteEffort: 'low' })
   assert.equal(long.lines.get('A')[0].text, 'Keep.')
 })
+
+test('parseWriter: a mixed writer names backend, model and effort per step', () => {
+  const w = parseWriter(`mix:codex:gpt-6.3-astra@low/${RT}:${RT}-opus@high/codex:gpt-6.3-astra@low`)
+  assert.equal(w.kind, 'mix')
+  assert.deepEqual(w.draft, { kind: 'codex', model: 'gpt-6.3-astra', effort: 'low' })
+  assert.deepEqual(w.critic, { kind: 'runtime', model: `${RT}-opus`, effort: 'high' })
+  assert.deepEqual(w.rewrite, { kind: 'codex', model: 'gpt-6.3-astra', effort: 'low' })
+  assert.equal(parseWriter('mix:codex:a@low/codex:b@high'), null)
+  assert.equal(parseWriter('mix:codex:a@low/codex:b@nope/codex:c'), null)
+  assert.equal(parseWriter('mix:codex/codex:b/codex:c'), null)
+})
+
+test('criticRewrite: the call gets the step, and the prompts carry the shared rules and allow quotes', async () => {
+  const seen = []
+  const call = async ({ step, system }) => {
+    seen.push([step, system])
+    return step === 'critic' ? '{"flags":[{"id":"a","why":"flat"}]}' : 'Fix.'
+  }
+  await criticRewrite({ lines: new Map([['A', [v('a', 'A longer flat line.')]]]), beats: [], call, criticEffort: 'high', rewriteEffort: 'low' })
+  assert.deepEqual(seen.map((x) => x[0]), ['critic', 'rewrite'])
+  for (const [, system] of seen) {
+    assert.match(system, /your own reaction to what happened are welcome/)
+    assert.match(system, /Patterns from the top outlier videos/)
+    assert.doesNotMatch(system, /no direct speech/i)
+  }
+})

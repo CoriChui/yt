@@ -23,14 +23,15 @@ const YT = () => process.env.YT_AUTO_YT || join(FOUNDATION_ROOT, 'bin', 'yt')
 const chunks = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n))
 
 /** The real writer step: one writer's versions for the labels, { lines: Map(label -> [version]), ms, why }. Runs yt voice live in scratch copies. */
-export function realWriter({ root, opts, say, work, beats = [] }) {
+export function realWriter({ root, opts, say, work, beats = [], stats = new Map() }) {
   const base = JSON.parse(readFileSync(join(root, 'video.json'), 'utf8'))
   const draft0 = JSON.parse(readFileSync(join(root, 'voice-draft.json'), 'utf8'))
   let n = 0
   return async (writer, labels) => {
     const w = parseWriter(writer)
-    const video = { ...base, models: { ...(base.models ?? {}), scriptWriter: [WRITERS[w.kind]] }, ...(w.kind === 'codex' && (w.model || w.effort) ? { codex: { ...(base.codex ?? {}), ...(w.model ? { model: w.model } : {}), ...(w.effort ? { effort: w.effort } : {}) } } : {}) }
-    const extra = w.kind === 'runtime' ? [...(w.model ? ['--model', w.model] : []), ...(w.effort ? ['--effort', w.effort] : [])] : []
+    const dw = w.kind === 'mix' ? w.draft : w
+    const video = { ...base, models: { ...(base.models ?? {}), scriptWriter: [WRITERS[dw.kind]] }, ...(dw.kind === 'codex' && (dw.model || dw.effort) ? { codex: { ...(base.codex ?? {}), ...(dw.model ? { model: dw.model } : {}), ...(dw.effort ? { effort: dw.effort } : {}) } } : {}) }
+    const extra = dw.kind === 'runtime' ? [...(dw.model ? ['--model', dw.model] : []), ...(dw.effort ? ['--effort', dw.effort] : [])] : []
     const groups = chunks(labels, BATCH)
     const runs = groups.flatMap((g, k) => Array.from({ length: opts.versions }, (_, t) => ({ g, k, t })))
     const id = n++
@@ -61,13 +62,23 @@ export function realWriter({ root, opts, say, work, beats = [] }) {
         for (const v of got.beats.find((d) => d.label === label)?.versions ?? []) if (!had.has(v.id)) out.get(label).push(v)
       }
     })
-    if (w.criticEffort && w.model) {
+    const parts = w.kind === 'mix' ? { critic: w.critic, rewrite: w.rewrite } : w.criticEffort && w.model ? { critic: { kind: w.kind, model: w.model, effort: w.criticEffort }, rewrite: { kind: w.kind, model: w.model, effort: w.effort } } : null
+    if (parts) {
       const t0 = Date.now()
-      const c = await criticRewrite({ lines: out, beats, criticEffort: w.criticEffort, rewriteEffort: w.effort, call: ({ effort, system, user }) => modelCallFull({ backend: 'default', model: w.model, effort, system, user }).then((x) => x.text) })
+      const calls = { critic: { claude: 0, codex: 0 }, rewrite: { claude: 0, codex: 0 } }
+      const call = ({ step, system, user }) => {
+        const part = parts[step]
+        calls[step][part.kind === 'codex' ? 'codex' : 'claude']++
+        return modelCallFull(part.kind === 'codex' ? { backend: 'codex', codexModel: part.model, codexEffort: part.effort, effort: part.effort, system, user } : { backend: 'default', model: part.model, effort: part.effort, system, user }).then((x) => x.text)
+      }
+      const c = await criticRewrite({ lines: out, beats, criticEffort: parts.critic.effort, rewriteEffort: parts.rewrite.effort, call })
       ms += Date.now() - t0
-      say(`writer ${writer}: critic flagged ${c.flagged}, rewrote ${c.rewritten}`)
+      const sum = (k) => calls.critic[k] + calls.rewrite[k]
+      stats.set(writer, { draftRuns: runs.length, draftBackend: dw.kind === 'codex' ? 'codex' : 'claude', claudeCalls: sum('claude'), codexCalls: sum('codex') })
+      say(`writer ${writer}: critic flagged ${c.flagged}, rewrote ${c.rewritten}; critic+rewrite calls claude ${sum('claude')}, codex ${sum('codex')}`)
       return { lines: c.lines, ms, waited, why: fails[0] ?? 'no lines written' }
     }
+    stats.set(writer, { draftRuns: runs.length, draftBackend: dw.kind === 'codex' ? 'codex' : 'claude', claudeCalls: 0, codexCalls: 0 })
     return { lines: out, ms, waited, why: fails[0] ?? 'no lines written' }
   }
 }
@@ -95,11 +106,12 @@ export async function runBakeoff(args, { fail, project, loadBeats, styleFor, roo
   }
   const work = mkdtempSync(join(tmpdir(), 'yt-bakeoff-'))
   const beatsByLabel = new Map(beats.map((b) => [b.label, b]))
+  const stats = new Map()
   const verdictList = allVerdicts(p.root, p.config)
   const autoOpts = { judges: opts.judges, judgeModel: opts.judgeModel, jobs: opts.jobs, versions: opts.versions, monologue: true, writerModel: null }
   const real = deps ?? (() => {
     const d = realDeps({ root: p.root, style: { rulesText: rulesTextOf?.(p, s) }, opts: autoOpts, say, lintOf, beatsByLabel, verdictList, real: [], gold: goldFor(p.config), judgeName: 'voice-bakeoff' })
-    return { write: realWriter({ root: p.root, opts, say, work, beats }), judge: d.judge, done: () => { d.done?.(); rmSync(work, { recursive: true, force: true }) } }
+    return { write: realWriter({ root: p.root, opts, say, work, beats, stats }), judge: d.judge, done: () => { d.done?.(); rmSync(work, { recursive: true, force: true }) } }
   })()
   let r
   try {
@@ -118,5 +130,6 @@ export async function runBakeoff(args, { fail, project, loadBeats, styleFor, roo
   console.log(`side by side: ${sbs}`)
   for (const x of r.refused) console.log(`not run: ${x.writer}: ${x.why}`)
   for (const x of r.ranked.table) console.log(`${x.writer}: mean ${x.mean?.toFixed(2) ?? 'n/a'}, min ${x.min?.toFixed(1) ?? 'n/a'}, words ${x.words?.toFixed(1) ?? 'n/a'}, ${x.secPerLine?.toFixed(0) ?? 'n/a'} s/line, best-per-beat ${x.bestMean?.toFixed(2) ?? 'n/a'}, wins ${x.wins.toFixed(1)}/${r.ranked.beatRows.length}, clean ${x.clean}/${x.written}`)
+  for (const [w, x] of stats) console.log(`${w}: draft runs ${x.draftRuns} (${x.draftBackend}), critic+rewrite calls claude ${x.claudeCalls}, codex ${x.codexCalls}`)
   console.log(`report: ${out}\nit informs --writer-model; no line was picked and voice-draft.json is unchanged`)
 }
