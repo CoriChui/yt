@@ -29,6 +29,13 @@ export function parseWriter(spec) {
  * (mix:codex:gpt-6.3-astra@low/claude:claude-opus-5-5@high/codex:gpt-6.3-astra@low). The model is required in every part.
  * Returns { name, kind: 'mix', draft, critic, rewrite } where each part is { kind, model, effort }, or null.
  */
+/** One backend part, <runtime>|codex:<model>[@effort]: { kind, model, effort } or null. */
+export function parsePart(text, defaultEffort = null) {
+  const m = new RegExp(`^(${RT}|codex):([A-Za-z0-9._-]+)(?:@([a-z]+))?$`).exec(String(text).trim())
+  if (!m || (m[3] && !EFFORTS.includes(m[3]))) return null
+  return { kind: m[1] === 'codex' ? 'codex' : 'runtime', model: m[2], effort: m[3] ?? defaultEffort }
+}
+
 function parseMix(text) {
   const parts = text.slice(4).split('/')
   if (parts.length !== 3) return null
@@ -223,10 +230,10 @@ export function linesMd({ written, lintText = new Map(), info }) {
   return `${L.join('\n')}\n`
 }
 
-export const USAGE = `usage: yt voice bakeoff [--beats <count | labels or numbers>] [--writers codex,${RT}] [--versions N] [--judges N|a,b,c] [--judge-model <id>] [--jobs N] [--concurrency N] [--seed N] [--dry-run]`
+export const USAGE = `usage: yt voice bakeoff [--beats <count | labels or numbers>] [--writers codex,${RT} | --shared-critic ${RT}:<model>@high --rewriters <part>,<part>,...] [--versions N] [--judges N|a,b,c] [--judge-model <id>] [--jobs N] [--concurrency N] [--seed N] [--dry-run]`
 
 export function parseArgs(args, fail) {
-  const o = { count: DEFAULT_COUNT, list: null, writers: ['codex', RT], versions: 4, judges: 3, judgeModel: null, jobs: 4, writerJobs: 2, concurrency: 3, seed: 11, dry: false }
+  const o = { count: DEFAULT_COUNT, list: null, writers: ['codex', RT], versions: 4, judges: 3, judgeModel: null, jobs: 4, writerJobs: 2, concurrency: 3, seed: 11, dry: false, sharedCritic: null, rewriters: [] }
   for (let i = 0; i < args.length; i++) {
     const take = () => args[++i] ?? fail(USAGE)
     const a = args[i]
@@ -235,6 +242,8 @@ export function parseArgs(args, fail) {
       if (/^\d+$/.test(v)) o.count = Number(v)
       else o.list = v.split(',').map((x) => x.trim()).filter(Boolean)
     } else if (a === '--writers') o.writers = take().split(',').map((x) => x.trim()).filter(Boolean)
+    else if (a === '--shared-critic') o.sharedCritic = take()
+    else if (a === '--rewriters') o.rewriters = take().split(',').map((x) => x.trim()).filter(Boolean)
     else if (a === '--versions') o.versions = Number(take())
     else if (a === '--judges') {
       const v = take()
@@ -250,9 +259,17 @@ export function parseArgs(args, fail) {
   if (names.length < 3) fail('the panel is at least 3 judges')
   for (const n of names) if (!RUBRICS[n]) fail(`no rubric "${n}": ${RUBRIC_ORDER.join(', ')}`)
   o.judges = names
+  if (o.sharedCritic || o.rewriters.length) {
+    // shared critic mode: one critic pass over the draft's newest lines, then each rewriter fixes the flagged ones; the unchanged draft is the baseline
+    if (!o.sharedCritic || !o.rewriters.length) fail('--shared-critic and --rewriters go together')
+    if (!parsePart(o.sharedCritic, 'high')) fail(`no critic "${o.sharedCritic}": ${RT}:<model>[@effort] or codex:<model>[@effort]`)
+    for (const r of o.rewriters) if (!parsePart(r, 'low')) fail(`no rewriter "${r}": ${RT}:<model>[@effort] or codex:<model>[@effort]`)
+    if (new Set(o.rewriters).size !== o.rewriters.length) fail('a rewriter is named twice')
+    o.writers = ['draft', ...o.rewriters]
+  } else
   for (const w of o.writers) if (!parseWriter(w)) fail(`no writer "${w}": codex, ${RT}, or ${RT}:<model>[@low|medium|high[>low]], codex:<model>[@effort], mix:<draft>/<critic>/<rewrite>`)
-  if (new Set(o.writers).size !== o.writers.length) fail('a writer is named twice')
-  if (o.writers.length < 2) fail(`a bakeoff needs at least two writers that yt can run (codex, ${RT})`)
+  if (!o.sharedCritic && new Set(o.writers).size !== o.writers.length) fail('a writer is named twice')
+  if (!o.sharedCritic && o.writers.length < 2) fail(`a bakeoff needs at least two writers that yt can run (codex, ${RT})`)
   if (!Number.isInteger(o.count) || o.count < 1) fail('--beats needs a count of 1 or more, or a list of beats')
   if (!Number.isInteger(o.versions) || o.versions < 1 || o.versions > 12) fail('--versions needs a whole number from 1 to 12')
   if (!Number.isInteger(o.jobs) || o.jobs < 1) fail('--jobs needs a whole number of 1 or more')
