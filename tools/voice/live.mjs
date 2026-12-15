@@ -24,6 +24,7 @@ import { examplesText } from './lib/verdicts.mjs'
 import { archiveFileOf, draftOffStyle, ownerBeat, staleLines, styleRuleOf, withArchived } from './lib/provenance.mjs'
 import { ownerLines } from '../roughcut/lib/voice-source.mjs'
 import { AllOutError, LIMIT_EXIT } from '../codex/lib/route.mjs'
+import { goldFor } from './gold.mjs'
 import { modelCall, modelCallStep } from './lib/model-call.mjs'
 import { readStyle, styleFiles } from './lib/styles.mjs'
 import { fmtTimeline } from '../roughcut/lib/timeline.mjs'
@@ -168,7 +169,7 @@ export async function runLive(args, { fail, project, loadBeats, styleFor, roomOf
   }
   let r
   try {
-    r = await liveRun({ beats, facts, style: s.style, call, today, about: about ?? `"${title}"`, sample, passages, rules, lexicon, picked, silent, model, effort, root: p.root, terms: termsOf(p.config.voice), log: (m) => console.log(m), items: restyle ? items : null, monologue, take: takeOf, extra: examplesText(allVerdicts(p.root, p.config)) })
+    r = await liveRun({ beats, facts, style: s.style, call, today, about: about ?? `"${title}"`, sample, passages, rules, lexicon, picked, silent, model, effort, root: p.root, terms: termsOf(p.config.voice), log: (m) => console.log(m), items: restyle ? items : null, monologue, take: takeOf, extra: [examplesText(allVerdicts(p.root, p.config)), goldFor(p.config)].filter(Boolean).join('\n\n') })
   } catch (e) {
     if (e instanceof AllOutError) {
       console.error(`yt voice live: ${e.message}`)

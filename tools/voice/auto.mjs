@@ -17,6 +17,7 @@ import { FOUNDATION_ROOT } from '../core/lib/foundation.mjs'
 import { validate } from '../core/lib/validate.mjs'
 import { fmtTimeline } from '../roughcut/lib/timeline.mjs'
 import { applyToCut, autoRun, blindRound, BATCH, inputHash, MARGIN, RUBRICS, RUBRIC_ORDER, tableOf, targetsOf } from './lib/auto.mjs'
+import { goldFor } from './gold.mjs'
 import { draftProblems, saidIn } from './lib/draft.mjs'
 import { allVerdicts } from './lib/verdict-run.mjs'
 import { panelText, votesFor } from './lib/verdicts.mjs'
@@ -101,7 +102,7 @@ export function packetFor(items, beatsByLabel, context) {
 }
 
 /** The model-calling steps for a video folder; tests pass their own instead. */
-export function realDeps({ root, style, opts, say, lintOf, beatsByLabel, verdictList = [], real = [] }) {
+export function realDeps({ root, style, opts, say, lintOf, beatsByLabel, verdictList = [], real = [], gold = '' }) {
   const work = mkdtempSync(join(tmpdir(), 'yt-auto-'))
   const write = async (labels, draft) => {
     const merged = structuredClone(draft)
@@ -120,10 +121,12 @@ export function realDeps({ root, style, opts, say, lintOf, beatsByLabel, verdict
     })
     for (const label of labels) {
       const m = merged.beats.find((x) => x.label === label)
-      if (!m || m.versions.length) continue
-      const per = results.filter(Boolean).map((r) => r.out.beats.find((x) => x.label === label)?.versions ?? []).filter((v) => v.length)
-      const no = per.flat().map((v) => /^\d+/.exec(v.id)?.[0]).find(Boolean)
-      if (no) m.versions = mergeRuns(no, [], per)
+      if (!m || m.versions.length >= n) continue
+      // versions already in the draft (the owner's pick, earlier takes) stay; new takes are appended up to --versions
+      const had = m.versions.map((v) => v.id)
+      const per = results.filter(Boolean).map((r) => (r.out.beats.find((x) => x.label === label)?.versions ?? []).filter((v) => !had.includes(v.id))).filter((v) => v.length)
+      const no = [...m.versions, ...per.flat()].map((v) => /^\d+/.exec(v.id)?.[0]).find(Boolean)
+      if (no) m.versions = [...m.versions, ...mergeRuns(no, m.versions, per)]
     }
     return merged
   }
@@ -132,7 +135,8 @@ export function realDeps({ root, style, opts, say, lintOf, beatsByLabel, verdict
     const rulesHelper = (await spawnP(YT(), ['rules', 'helper', '--voice'], { cwd: root })).out
     const verdicts = panelText(verdictList)
     const ctx = { rules: `Rules for this video and the voice-lines checklist:\n${rulesHelper}\n${rulesText}`, spoken: style?.rulesText ? `The voice style's rules and the owner's sample:\n${style.rulesText}` : '' }
-    const ctxOf = (name) => [ctx[name], verdicts].filter(Boolean).join('\n\n')
+    const goldNote = gold ? `${gold}The words alone must carry the moment: a line that only works because of the picture is not gold.` : ''
+    const ctxOf = (name) => [ctx[name], verdicts, goldNote].filter(Boolean).join('\n\n')
     const schema = join(work, 'scores.schema.json')
     writeFileSync(schema, JSON.stringify(SCORES_SCHEMA))
     const groups = chunks(items, BATCH)
@@ -236,11 +240,11 @@ export async function runAuto(args, { fail, project, loadBeats, styleFor, roomOf
   }
   const verdictList = allVerdicts(p.root, p.config)
   const votes = (t) => votesFor(t, verdictList)
-  const useDeps = deps ?? realDeps({ root: p.root, style: { rulesText: rulesTextOf?.(p, s) }, opts, say, lintOf, beatsByLabel: new Map(beats.map((b) => [b.label, b])), verdictList, real: (passagesFor(p, s) ?? []).filter((x) => !x.owner) })
+  const useDeps = deps ?? realDeps({ root: p.root, style: { rulesText: rulesTextOf?.(p, s) }, opts, say, lintOf, beatsByLabel: new Map(beats.map((b) => [b.label, b])), verdictList, real: (passagesFor(p, s) ?? []).filter((x) => !x.owner), gold: goldFor(p.config) })
   const lint = (d) => lintOf(p, s, d, beats)
   let r
   try {
-    const common = { beats, hashes, write: useDeps.write, lint, judge: useDeps.judge, writer: opts.writerModel ?? 'default', margin: opts.margin, votes }
+    const common = { beats, hashes, topUp: opts.beats ? opts.versions : 1, write: useDeps.write, lint, judge: useDeps.judge, writer: opts.writerModel ?? 'default', margin: opts.margin, votes }
     r = await autoRun({ draft, only, cache, ...common })
     if (opts.apply && useDeps.blind) {
       const b = await blindRound({ draft: r.draft, rows: r.rows, blind: useDeps.blind, ...common })
