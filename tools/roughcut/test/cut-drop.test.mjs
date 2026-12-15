@@ -18,6 +18,8 @@ test('drops the beats by number or label, with their voice lines, and leaves the
   assert.equal(r.seconds, 4);
   assert.equal(r.dropped[0].voice, 'Three.');
   assert.match(dropReport(r), /voice line dropped: "Three\."/);
+  assert.match(dropReport(r), /yt voice clone apply/);
+  assert.match(dropReport(dropBeats(cut(), ['2'])), /yt audio retime --write/);
 });
 
 test('an sfx cue after a dropped beat moves earlier by its length, one inside it goes, one before stays', () => {
