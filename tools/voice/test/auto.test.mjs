@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { autoRun, blindRound, decide, inputHash, targetsOf } from '../lib/auto.mjs'
+import { packetFor } from '../auto.mjs'
 import { withUndoAuto } from '../lib/pick.mjs'
 import { validate } from '../../core/lib/validate.mjs'
 
@@ -209,4 +210,12 @@ test('autoRun: a failed reading call does not move the pick', async () => {
   const j = async () => ({ scores: panel({ a: { 'a#1a': sc(9), 'a#1b': sc(8) } }), file: 'f', models: 'm' })
   const r = await autoRun({ draft: d, beats: [beat('a')], write: async (_, x) => x, lint: () => new Map(), judge: j, readAloud: async () => { throw new Error('no key') } })
   assert.equal(r.rows[0].picked, '1a')
+})
+
+test('the judge packet lists must-say lines apart from the facts, which are not required', () => {
+  const b = beat('a', { mustSay: [{ beat: 'a', say: 'the dogs show up' }] })
+  const t = packetFor([{ label: 'a', cands: [{ id: '1a', text: 'Scouts go out.' }] }], new Map([['a', b]]), '')
+  assert.match(t, /none required/)
+  assert.match(t, /must say \(required, only these\):\n- the dogs show up/)
+  assert.match(packetFor([{ label: 'a', cands: [] }], new Map([['a', beat('a')]]), ''), /must say \(required, only these\):\n- \(none\)/)
 })

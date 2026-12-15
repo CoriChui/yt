@@ -25,6 +25,7 @@ import { draftProblems, saidIn } from './lib/draft.mjs'
 import { allVerdicts } from './lib/verdict-run.mjs'
 import { panelText, votesFor } from './lib/verdicts.mjs'
 import { BLIND_SYSTEM, blindPacket, blindScore, blindText, mergeRuns } from './lib/writing.mjs'
+import { mustSayOf } from './lib/sheet.mjs'
 import { normalizeTalk } from './lib/passages.mjs'
 import { pickedCutLines, withUndoAuto } from './lib/pick.mjs'
 import { draftOffStyle } from './lib/provenance.mjs'
@@ -120,13 +121,13 @@ export function packetFor(items, beatsByLabel, context) {
   if (context) t += `${context}\n\n`
   for (const { label, cands } of items) {
     const b = beatsByLabel.get(label) ?? {}
-    t += `=== beat ${label} ===\nroom: ${(b.sec ?? 0).toFixed(1)} s, at most ${b.maxWords ?? '?'} words\npicture: ${b.picture || b.note || b.scene || '(none)'}\nfacts:\n${(b.facts ?? []).map((f) => `- ${f.id}: ${f.text}`).join('\n') || '- (none)'}\ncandidates:\n${cands.map((c) => `- id ${label}#${c.id}: ${c.text}`).join('\n')}\n\n`
+    t += `=== beat ${label} ===\nroom: ${(b.sec ?? 0).toFixed(1)} s, at most ${b.maxWords ?? '?'} words\npicture: ${b.picture || b.note || b.scene || '(none)'}\nfacts (what the line may say, none required):\n${(b.facts ?? []).map((f) => `- ${f.id}: ${f.text}`).join('\n') || '- (none)'}\nmust say (required, only these):\n${(b.mustSay ?? []).map((m) => `- ${m.say}`).join('\n') || '- (none)'}\ncandidates:\n${cands.map((c) => `- id ${label}#${c.id}: ${c.text}`).join('\n')}\n\n`
   }
   return t
 }
 
 /** The model-calling steps for a video folder; tests pass their own instead. */
-export function realDeps({ root, style, opts, say, lintOf, beatsByLabel, verdictList = [], real = [], gold = '' }) {
+export function realDeps({ root, style, opts, say, lintOf, beatsByLabel, verdictList = [], real = [], gold = '', judgeName = 'voice-auto' }) {
   const work = mkdtempSync(join(tmpdir(), 'yt-auto-'))
   const write = async (labels, draft) => {
     const merged = structuredClone(draft)
@@ -180,11 +181,11 @@ export function realDeps({ root, style, opts, say, lintOf, beatsByLabel, verdict
     })
     // a judge that answered nothing is not on the panel
     for (const [n, m] of [...scores]) if (!m.size) scores.delete(n)
-    const file = join(root, 'judge', 'voice-auto.json')
+    const file = join(root, 'judge', `${judgeName}.json`)
     mkdirSync(join(root, 'judge'), { recursive: true })
     const models = `codex panel: ${[...scores.keys()].join(', ')}${opts.judgeModel ? ` (${opts.judgeModel})` : ''}`
-    writeFileSync(file, `${JSON.stringify({ step: 'voice-auto', at: new Date().toISOString(), judges: [...scores.keys()], model: opts.judgeModel ?? 'codex default', raw }, null, 2)}\n`)
-    return { scores, file: 'judge/voice-auto.json', models }
+    writeFileSync(file, `${JSON.stringify({ step: judgeName, at: new Date().toISOString(), judges: [...scores.keys()], model: opts.judgeModel ?? 'codex default', raw }, null, 2)}\n`)
+    return { scores, file: `judge/${judgeName}.json`, models }
   }
   const ANSWERS = { type: 'object', required: ['answers'], additionalProperties: false, properties: { answers: { type: 'array', items: { type: 'object', required: ['id', 'verdict'], additionalProperties: false, properties: { id: { type: 'string' }, verdict: { type: 'string', enum: ['real', 'model'] } } } } } }
   let round = 0
@@ -264,7 +265,9 @@ export async function runAuto(args, { fail, project, loadBeats, styleFor, roomOf
   }
   const verdictList = allVerdicts(p.root, p.config)
   const votes = (t) => votesFor(t, verdictList)
-  const useDeps = deps ?? realDeps({ root: p.root, style: { rulesText: rulesTextOf?.(p, s) }, opts, say, lintOf, beatsByLabel: new Map(beats.map((b) => [b.label, b])), verdictList, real: (passagesFor(p, s) ?? []).filter((x) => !x.owner), gold: goldFor(p.config) })
+  const factsFile = join(p.root, 'voice-facts.json')
+  const must = existsSync(factsFile) ? mustSayOf(JSON.parse(readFileSync(factsFile, 'utf8'))) : []
+  const useDeps = deps ?? realDeps({ root: p.root, style: { rulesText: rulesTextOf?.(p, s) }, opts, say, lintOf, beatsByLabel: new Map(beats.map((b) => [b.label, { ...b, mustSay: must.filter((m) => m.beat === b.label) }])), verdictList, real: (passagesFor(p, s) ?? []).filter((x) => !x.owner), gold: goldFor(p.config) })
   const lint = (d) => lintOf(p, s, d, beats)
   let r
   try {
