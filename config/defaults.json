@@ -260,6 +260,9 @@
     "batch": { "enabled": false, "adapter": null, "keychain": null, "lookFrames": 4, "maxFrames": 400 },
     "stillPicture": { "provisional": true, "measure": "content", "maxSec": 3, "cardMaxSec": 6, "area": 0.04, "contentArea": 0.03, "contentLevel": 24, "minContentShare": 0.01, "revealHoldMaxSec": 4 },
     "replyVoice": { "provisional": true, "scenes": ["MsgCard", "DeadlineMsg", "ReplyOverlay"], "why": { "scenes": "owner C394: a reply card with no voice. A shot of these scenes with a rec header is a reply or quote card" } },
+    "movingTail": { "provisional": true, "maxHeldSec": 0.3, "w": 160, "hi": 768, "lo": 320, "frac": 0.33, "why": { "maxHeldSec": "owner C443, C436, C447: a beat ran 0.8 s past the last moving frame of its source (9:40.8, source motion ended 2.97 s into 3.8 s). A beat tagged held or quiet is a planned hold. hi, lo and frac are ffmpeg mpdecimate: a frame it drops is a repeat of the one before" } },
+    "gameClock": { "provisional": true, "overlapSec": 0.5, "stepBackSec": 2, "why": { "overlapSec": "owner 2026-12-14: never show the same moment from two cameras back to back; two neighbours of one round whose game-clock windows share more than this are one moment", "stepBackSec": "owner 2026-12-15 noted 3:45 then 3:30 then 3:34 inside one round" } },
+    "backdropEvent": { "provisional": true, "toleranceSec": 0.5, "why": { "toleranceSec": "owner C431: the dogs result card reported the sale over footage from before it. backdropAt may be this much earlier than eventAt" } },
     "frozenFrame": { "provisional": true, "warnSec": 1, "errorSec": 2, "maxPx": 2, "why": { "warnSec": "owner C395: a 2.3 s repeated last frame read as frozen; still-picture only starts at 3 s", "maxPx": "a few stray pixels of compression noise are not a change" } }
   },
   "loudness": { "maxStepLu": null, "windowSec": 3 },
