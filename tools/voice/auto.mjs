@@ -1,5 +1,5 @@
 // yt voice auto [--beats <list> | --all-unpicked | --restyle-off-style] [--writer-model <id>] [--judge-model <id>] [--judges N | a,b,c]
-//   [--versions N] [--no-monologue] [--margin X] [--jobs N] [--apply] [--dry-run]    |    yt voice auto --undo-auto <beat>
+//   [--versions N] [--no-monologue] [--margin X] [--jobs N] [--apply] [--read-aloud] [--dry-run]    |    yt voice auto --undo-auto <beat>
 // Owner, 2026-12-15: "I want it to pick lines automatically without me". yt picks every voice line on its own, any time. Then, on
 // the owner's words "Whatever fits better proved by subagents. Run at least 3 codex subagents that would judge by different
 // rubric and decide.": a panel of Codex judges (yt codex ask, in parallel, one rubric each, blind to the others) scores every
@@ -18,6 +18,9 @@ import { validate } from '../core/lib/validate.mjs'
 import { fmtTimeline } from '../roughcut/lib/timeline.mjs'
 import { applyToCut, autoRun, blindRound, BATCH, inputHash, MARGIN, RUBRICS, RUBRIC_ORDER, tableOf, targetsOf } from './lib/auto.mjs'
 import { goldFor } from './gold.mjs'
+import { cloneConfig, checkOwnVoice, vendorClient } from './lib/clone-vendor.mjs'
+import { whisperTranscriber } from './lib/free-transcribe.mjs'
+import { readChecker } from './lib/readaloud.mjs'
 import { draftProblems, saidIn } from './lib/draft.mjs'
 import { allVerdicts } from './lib/verdict-run.mjs'
 import { panelText, votesFor } from './lib/verdicts.mjs'
@@ -28,7 +31,27 @@ import { pickedCutLines, withUndoAuto } from './lib/pick.mjs'
 import { draftOffStyle } from './lib/provenance.mjs'
 import { styleRuleOf } from './lib/provenance.mjs'
 
-const USAGE = 'usage: yt voice auto [--beats <labels or numbers> | --all-unpicked | --restyle-off-style] [--writer-model <id>] [--judge-model <id>] [--judges N|a,b,c] [--versions N] [--no-monologue] [--margin X] [--jobs N] [--apply] [--dry-run] | yt voice auto --undo-auto <beat>'
+const USAGE = 'usage: yt voice auto [--beats <labels or numbers> | --all-unpicked | --restyle-off-style] [--writer-model <id>] [--judge-model <id>] [--judges N|a,b,c] [--versions N] [--no-monologue] [--margin X] [--jobs N] [--apply] [--read-aloud] [--dry-run] | yt voice auto --undo-auto <beat>'
+/** The read-aloud checker for --read-aloud: the channel's clone speaks, whisper transcribes. The key comes from the Keychain path the clone code uses. */
+async function readAloudOf(p, say) {
+  const cfg = cloneConfig(p.config)
+  const client = vendorClient({ keychain: cfg.keychain })
+  try {
+    await checkOwnVoice(client, cfg.voiceId, cfg.read.model)
+  } catch (e) {
+    fail(`--read-aloud: ${e.message}`)
+  }
+  const tag = cfg.read.deliveryTag
+  const tmp = mkdtempSync(join(tmpdir(), 'yt-readaloud-'))
+  say('read-aloud check on: the top 2 versions of each beat are read by the clone and transcribed back')
+  return readChecker({
+    speak: (text) => client.speak(cfg.voiceId, { text: tag ? `${tag} ${text}` : text, model_id: cfg.read.model, voice_settings: cfg.read.settings }, cfg.format),
+    transcribe: whisperTranscriber({ config: p.config, root: p.root }),
+    dir: join(cfg.cache, 'readaloud'),
+    key: { voiceId: cfg.voiceId, model: cfg.read.model, tag },
+    tmp,
+  })
+}
 const YT = () => process.env.YT_AUTO_YT || join(FOUNDATION_ROOT, 'bin', 'yt')
 
 /** Runs a command and resolves { code, out } (never rejects). */
@@ -71,6 +94,7 @@ export function parseArgs(args, fail) {
     else if (a === '--margin') o.margin = Number(take())
     else if (a === '--jobs') o.jobs = Number(take())
     else if (a === '--apply') o.apply = true
+    else if (a === '--read-aloud') o.readAloud = true
     else if (a === '--dry-run') o.dry = true
     else if (a === '--undo-auto') o.undo = take()
     else fail(USAGE)
@@ -247,7 +271,8 @@ export async function runAuto(args, { fail, project, loadBeats, styleFor, roomOf
   const lint = (d) => lintOf(p, s, d, beats)
   let r
   try {
-    const common = { beats, hashes, topUp: opts.beats ? opts.versions : 1, write: useDeps.write, lint, judge: useDeps.judge, writer: opts.writerModel ?? 'default', margin: opts.margin, votes }
+    const readAloud = opts.readAloud ? await readAloudOf(p, say) : null
+    const common = { beats, hashes, readAloud, topUp: opts.beats ? opts.versions : 1, write: useDeps.write, lint, judge: useDeps.judge, writer: opts.writerModel ?? 'default', margin: opts.margin, votes }
     r = await autoRun({ draft, only, cache, ...common })
     if (opts.apply && useDeps.blind) {
       const b = await blindRound({ draft: r.draft, rows: r.rows, blind: useDeps.blind, ...common })

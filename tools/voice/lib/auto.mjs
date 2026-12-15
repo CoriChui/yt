@@ -65,7 +65,7 @@ const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length
  * `margin` and no judge scored the winner lower than the owner's.
  * Returns { id, mean, min, swap, panel } or { none: true, why }; panel holds every judge's score and reason.
  */
-export function decide(cands, scores, { margin = MARGIN, votes = () => 0 } = {}) {
+export function decide(cands, scores, { margin = MARGIN, votes = () => 0, behind = new Set() } = {}) {
   const judges = [...scores.keys()]
   if (!judges.length) return { none: true, why: 'no judge answered' }
   const row = (c) => {
@@ -78,7 +78,8 @@ export function decide(cands, scores, { margin = MARGIN, votes = () => 0 } = {})
   }
   const rows = cands.map(row)
   const panel = Object.fromEntries(rows.map((r) => [r.id, { owner: r.owner === true, mean: r.mean, min: r.min, ok: r.ok, judges: r.per.map((x) => ({ judge: x.judge, score: x.score, ...((x.fails ?? []).length ? { fails: x.fails } : {}), why: x.why })) }]))
-  const live = rows.filter((r) => r.ok && !r.owner).sort((a, b) => b.mean - a.mean || b.min - a.min || a.len - b.len || a.id.localeCompare(b.id))
+  // a version that failed the clone read-aloud check goes behind every other one (it stays a fallback)
+  const live = rows.filter((r) => r.ok && !r.owner).sort((a, b) => behind.has(a.id) - behind.has(b.id) || b.mean - a.mean || b.min - a.min || a.len - b.len || a.id.localeCompare(b.id))
   const owner = rows.find((r) => r.owner)
   const top = live[0]
   if (owner) {
@@ -86,10 +87,10 @@ export function decide(cands, scores, { margin = MARGIN, votes = () => 0 } = {})
     if (!owner.ok) return { keep: true, id: owner.id, why: 'the owner pick has a fail; it waits for the owner, and a swap needs a clean owner score to compare with', panel }
     const clear = top.mean - owner.mean >= margin - 1e-9 && top.per.every((x, i) => x.score >= owner.per[i].score)
     if (!clear) return { keep: true, id: owner.id, why: `${top.id} (mean ${top.mean.toFixed(1)}) does not beat the owner pick (mean ${owner.mean.toFixed(1)}) by ${margin} with no judge lower`, panel }
-    return { id: top.id, mean: top.mean, min: top.min, swap: true, over: owner.id, panel }
+    return { id: top.id, mean: top.mean, min: top.min, swap: true, over: owner.id, panel, ranked: live.map((r) => r.id) }
   }
   if (!top) return { none: true, why: rows.length ? 'every version has a strict fail, an open [...] or a missing score' : 'no versions', panel }
-  return { id: top.id, mean: top.mean, min: top.min, tie: live.filter((r) => r.mean === top.mean && r.min === top.min).length > 1, panel }
+  return { id: top.id, mean: top.mean, min: top.min, tie: live.filter((r) => r.mean === top.mean && r.min === top.min).length > 1, panel, ranked: live.map((r) => r.id) }
 }
 
 /** The candidates of a beat: the versions that passed the lint gate, and the owner's pick as one more. */
@@ -111,7 +112,7 @@ export function candidatesOf(d, dropped = new Map()) {
  *   judge(draft, items) -> { scores: Map(judge -> Map("label#id" -> { score, fails, why })), file, models }   items: [{ label, cands }]
  * Returns { draft, rows, cache, timing }.
  */
-export async function autoRun({ draft, beats, only = null, cache = {}, hashes = new Map(), write, lint, judge, writer = null, margin = MARGIN, topUp = 1, votes = () => 0, now = () => new Date().toISOString(), clock = () => Date.now() }) {
+export async function autoRun({ draft, beats, only = null, cache = {}, hashes = new Map(), write, lint, judge, writer = null, margin = MARGIN, topUp = 1, readAloud = null, votes = () => 0, now = () => new Date().toISOString(), clock = () => Date.now() }) {
   const t0 = clock()
   const timing = {}
   const { need, skip } = targetsOf({ draft, beats, only, cache, hashes })
@@ -136,7 +137,13 @@ export async function autoRun({ draft, beats, only = null, cache = {}, hashes = 
   const scoresOf = (label, cands) => new Map([...scored.scores].map(([j, m]) => [j, new Map(cands.map((c) => [c.id, m.get(`${label}#${c.id}`)]).filter(([, v]) => v))]))
   for (const label of need) {
     const cands = items.find((i) => i.label === label)?.cands ?? []
-    const r = cands.length ? decide(cands, scoresOf(label, cands), { margin, votes }) : { none: true, why: 'no versions written or every version dropped by lint' }
+    const sc = cands.length ? scoresOf(label, cands) : null
+    let r = cands.length ? decide(cands, sc, { margin, votes }) : { none: true, why: 'no versions written or every version dropped by lint' }
+    if (readAloud && r.ranked?.length) {
+      const rr = await readAloudStep(r, cands, label, beats, readAloud)
+      if (rr.behind.size) r = decide(cands, sc, { margin, votes, behind: rr.behind })
+      r.read = rr.read
+    }
     const h = hashes.get(label)
     if (r.none || r.keep) {
       rows.push({ label, picked: null, kept: r.keep ? r.id : undefined, why: r.why })
@@ -150,11 +157,36 @@ export async function autoRun({ draft, beats, only = null, cache = {}, hashes = 
       rows.push({ label, picked: null, why: e.message })
       continue
     }
-    rows.push({ label, picked: r.id, score: pick.score, tie: r.tie, swap: r.swap ? r.over : undefined })
+    rows.push({ label, picked: r.id, score: pick.score, tie: r.tie, swap: r.swap ? r.over : undefined, read: r.read })
     if (h) nextCache[label] = { hash: h, picked: r.id, score: pick.score, at: now() }
   }
   timing.total = clock() - t0
   return { draft: cur, rows, cache: nextCache, timing }
+}
+
+/**
+ * The clone read-aloud check on a beat's top two versions (never the owner's own pick). A version that fails goes behind the
+ * other. Returns { behind: Set(ids), read: { id: { ok, fails } } }. A reading that cannot be made (no key, no network) is
+ * recorded as an error and does not move anything.
+ */
+async function readAloudStep(r, cands, label, beats, readAloud) {
+  const i = beats.findIndex((b) => b.label === label)
+  let roomSec = beats[i]?.sec ?? null
+  for (let k = i + 1; roomSec !== null && beats[k]?.covered; k++) roomSec += beats[k].sec
+  const behind = new Set()
+  const read = {}
+  for (const id of r.ranked.slice(0, 2)) {
+    const c = cands.find((x) => x.id === id)
+    if (!c || c.owner) continue
+    try {
+      const x = await readAloud(c.text, { roomSec })
+      read[id] = { ok: x.ok, fails: x.fails, cached: x.cached }
+      if (!x.ok) behind.add(id)
+    } catch (e) {
+      read[id] = { error: e.message }
+    }
+  }
+  return { behind, read }
 }
 
 /** The short table, one line per beat, and the timing line. */
@@ -163,7 +195,8 @@ export function tableOf(rows, timing = {}, { at = (l) => l } = {}) {
     if (r.skipped) return `${at(r.label)}  skipped: ${r.why}`
     if (r.kept) return `${at(r.label)}  kept the owner pick ${r.kept}: ${r.why}`
     if (!r.picked) return `${at(r.label)}  no pick: ${r.why}`
-    return `${at(r.label)}  ${r.picked}  panel mean ${r.score}${r.tie ? ' (tie)' : ''}${r.swap ? `, replaces the owner pick ${r.swap} (undo: yt voice auto --undo-auto ${r.label})` : ''}`
+    const rd = Object.entries(r.read ?? {}).filter(([, x]) => x.fails?.length || x.error).map(([id, x]) => `${id}: ${x.error ? `read not made (${x.error})` : x.fails[0]}`)
+    return `${at(r.label)}  ${r.picked}  panel mean ${r.score}${r.tie ? ' (tie)' : ''}${rd.length ? `; read-aloud ${rd.join('; ')}` : ''}${r.swap ? `, replaces the owner pick ${r.swap} (undo: yt voice auto --undo-auto ${r.label})` : ''}`
   })
   const s = (ms) => (ms === undefined ? null : `${(ms / 1000).toFixed(1)} s`)
   const t = [timing.writer !== undefined && `writer ${s(timing.writer)}`, timing.judge !== undefined && `judge ${s(timing.judge)}`, `total ${s(timing.total ?? 0)}`].filter(Boolean)

@@ -48,6 +48,10 @@ Owner, 2026-12-15. These rules apply to `yt voice auto` and `yt voice live`.
 - The rules judge does not fail a line for skipping facts (owner: the facts are truth, not wording). The listed facts are what a line may say, not a checklist. Only a must-say fact can fail for being missing; a line that states something the facts do not hold (an invented action or feeling) still fails.
 - `--beats` tops a beat up: a named beat with fewer than `--versions` versions gets new takes written and appended (the owner's pick and the old versions stay), then the panel judges all of them. Without `--beats`, only beats with no versions get a writer pass.
 
+## Read-aloud check (`--read-aloud`)
+
+Off by default. With the flag, the top 2 versions of each beat are read by the channel's voice clone (`voice.clone` in video.json, key from the Keychain as in `yt voice clone read`), transcribed back with whisper, and checked: the words come back (85% in order, and every name or number is heard), the reading fits the beat's room (plus 1 s), and no pause inside the line is longer than 0.9 s. A version that fails goes behind the other one. A reading that can't be made (no key, no network) changes nothing and shows in the table. The owner's own pick and own words are never read. Readings are cached by line, voice and model in the clone cache folder (`readaloud/`), so a line is paid for once. The check does not use the pronunciation dictionary, so a name the dictionary fixes may be flagged; that only reorders the two.
+
 ## Which writer model writes better lines
 
     yt voice bakeoff [--beats 20 | a,b] [--writers codex,<runtime>] [--versions 4] [--dry-run]
