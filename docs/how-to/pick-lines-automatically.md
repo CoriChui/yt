@@ -50,6 +50,8 @@ Owner, 2026-12-15. These rules apply to `yt voice auto` and `yt voice live`.
 
 ## Which writer model writes better lines
 
-    yt voice bakeoff [--beats 20 | a,b] [--writers codex,claude] [--versions 4] [--dry-run]
+    yt voice bakeoff [--beats 20 | a,b] [--writers codex,<runtime>] [--versions 4] [--dry-run]
 
 A blind bakeoff of the writer models. For N beats (default 20, spread over the cut) each writer writes versions from the same facts, frames and style (`yt voice live --redo` in a scratch copy, so `voice-draft.json` is never touched; the writer is set by `models.scriptWriter` in the scratch copy). The versions are pooled, shuffled and renamed, the lint gate drops what it drops, and the same Codex panel as `yt voice auto` scores them without the writer names. The ranked report (mean per writer, mean of each beat's best line, wins per beat, lint drops and judge fails) goes to `bakeoffs/<date>-writer-bakeoff.md` in the video folder, and the judge answers to `judge/voice-bakeoff.json`. It informs the default `--writer-model`. It picks no line.
+
+Writers can be pinned to a model and an effort: `--writers <runtime>:<model>@low,codex:gpt-6.3-sol@high` (`<runtime>:<model>[@effort]` or `codex:<model>[@effort]`; the plain names keep the config's own). A model the plan refuses is skipped and named in the report. `--judge-model` fixes the panel's model (it is not a contestant). The table has mean, min, wins, words per line, seconds per line and fails per writer.
