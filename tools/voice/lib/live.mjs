@@ -20,7 +20,7 @@ import { beatFacts, mustSayOf } from './sheet.mjs'
 import { metaIn } from './wordlint.mjs'
 import { unintroducedDetail, unintroducedNames } from './clarity.mjs'
 import { pictureEvidence } from './picture-facts.mjs'
-import { alternateHint, cutMonologue, hardTrim, monologuePrompt, pictureDigest, roomText, stretchesOf } from './writing.mjs'
+import { alternateHint, cutMonologue, hardTrim, monologuePrompt, nextId, pictureDigest, roomText, stretchesOf } from './writing.mjs'
 
 export const LIVE_MODEL = `${runtimeName()}-opus-5-5`
 export const LIVE_EFFORT = 'high'
@@ -363,7 +363,12 @@ export function placeMustSay(must, items) {
  * rejected: [{ label, stage, text, why }], the model replies thrown out for meta text. names: { pairs, fixed, left } (left: the
  * pairs whose two names are both still in the final talk). lintFixed: [{ label, was, now }] from the fix loop after the trim.
  */
-export async function liveRun({ beats, facts: allFacts, style, call, today, about, sample = null, passages = [], rules = '', lexicon = null, picked = new Map(), silent = new Map(), model = LIVE_MODEL, effort = LIVE_EFFORT, log = () => {}, momentSec = MOMENT_SEC, terms = [], root = process.cwd(), items: given = null, monologue = false, take = null, extra = '' }) {
+/** The funny pass (owner, 2026-12-15: "we need more lines more about funny observation, instead of technical explanation"): one call per moment, with 2 to 3 frames of its picture. */
+export const FUNNY_FRAMES = 3
+export const FUNNY_SYSTEM = 'You are a friend watching a game video with the owner, and you make one funny remark about what is on screen. You get 2 to 3 frames of the moment, the line already written for it, and the facts. Say what you can see, in a way that is funny because it is true: something silly, small, odd or ironic in the picture itself. Plain everyday spoken English, short sentences. Never invent an event, a number or a name, and never say what anyone felt. The facts stay true: the remark may not contradict them. Never talk about the camera, the cuts or the edit. No quote marks, no jokes about the AI being dumb unless the facts say it failed. Keep the main fact of the line; the remark can replace its dry parts. Stay about as long as the line you are given, never longer than the word limit. If nothing on screen is funny, rewrite the line a little lighter and say no more. Reply with only the spoken words.'
+export const funnyPrompt = ({ piece, facts, cap, note = '' }) => `Facts: ${JSON.stringify(facts.map(factText))}\nOn screen: ${(piece.notes ?? []).slice(0, MAX_NOTES).join(' | ')}\n\nThe line now: ${piece.text}\n\nWrite one other version of this line with a funny, true observation of what the frames show. At most ${cap} words.${note}`
+
+export async function liveRun({ beats, facts: allFacts, style, call, today, about, sample = null, passages = [], rules = '', lexicon = null, picked = new Map(), silent = new Map(), model = LIVE_MODEL, effort = LIVE_EFFORT, log = () => {}, momentSec = MOMENT_SEC, terms = [], root = process.cwd(), items: given = null, monologue = false, take = null, extra = '', funny = true }) {
   // a restyle (yt voice live --restyle) gives its own pieces: each moment holds the line the video has now (`seed`), and the live pass is skipped
   const items = given ?? momentsOf(beats, { picked, silent, sec: momentSec })
   const moments = momentList(items)
@@ -623,6 +628,42 @@ export async function liveRun({ beats, facts: allFacts, style, call, today, abou
   for (const f of lintFixed) f.now = pieces.find((p) => p.label === f.label).text
   const names = { pairs, fixed: namesFixed, left: drifting().map((x) => ({ ...x, labels: pieces.filter((p) => saysName(p.text, x.not, x.use)).map((p) => p.label) })) }
 
+  // the funny pass: one more version per moment, written with the frames in view. It joins the beat's versions (withLive) and
+  // never replaces the main line. Its text goes through the same fact check; a reply that is over the cap or loses a must-say is left out
+  const funnies = []
+  if (funny && !given) {
+    log('funny pass: one call per moment, with its frames')
+    const got = []
+    await inGroups(pieces.map((p) => async () => {
+      let images = []
+      let note = ''
+      try {
+        const ev = pictureEvidence(p.facts, root)
+        images = ev.images.slice(0, FUNNY_FRAMES)
+        note = ev.note
+      } catch (e) {
+        log(`funny pass: no frames for "${p.label}": ${e.message}`)
+      }
+      if (!images.length) return
+      const text = unquote(await ask(FUNNY_SYSTEM, funnyPrompt({ piece: p, facts: spanFacts(p.span, checkFacts), cap: p.cap, note }), FIX_EFFORT, images))
+      if (!text || normSay(text) === normSay(p.text) || !fine(p.label, text, 'funny pass')) return
+      if (wordCount(text) > p.cap) return void rejected.push({ label: p.label, stage: 'funny pass', text, why: `runs over the cap (${wordCount(text)} of ${p.cap} words)` })
+      got.push({ label: p.label, span: p.span, must: p.must, cap: p.cap, version: liveVersion(`f${got.length + 1}`, { text, facts: p.facts, span: p.span }) })
+    }))
+    if (got.length) {
+      const fc = await factcheck({ draft: checkDraftOf(got), facts: checkFacts, fix: true, call: (x) => (calls++, call(x)), today, model, effort, system: CHECK_SYSTEM + LIVE_CHECK_EXTRA, keep: keepByBeat, terms, root })
+      for (const x of fc.rejected ?? []) rejected.push({ label: x.label, stage: 'funny pass fact check', text: x.text, why: x.why.replace(/^the fix reply /, '') })
+      for (const g of got) {
+        if (wordCount(g.version.text) > g.cap) continue
+        let ok = true
+        for (const m of g.must) if (!(await says({ text: g.version.text }, m))) ok = false
+        if (!ok) continue
+        g.version.note = 'Funny pass: a remark on what the frames show, written next to the main line.'
+        funnies.push(g)
+      }
+    }
+  }
+
   // what the script still finds in the final talk
   const lint = lintNow()
   const onFixed = []
@@ -632,7 +673,7 @@ export async function liveRun({ beats, facts: allFacts, style, call, today, abou
   }
   const all = [...lines, ...onFixed, ...placed.lost.map((m) => ({ ...m, state: 'missing', stage: 'placing' }))]
   const must = { lines: all, failed: all.filter((l) => l.state === 'missing') }
-  return { items, pieces, rewrite, check, cold, coldFixed, check2, story, must, caps: capped, lint, lintFixed, names, rejected, calls }
+  return { items, pieces, funnies, rewrite, check, cold, coldFixed, check2, story, must, caps: capped, lint, lintFixed, names, rejected, calls }
 }
 
 const parseJson = (text) => {
@@ -791,6 +832,18 @@ export function withLive(draft, result, slots, { clear = [], archive = [], style
     d.versions.sort((a, b) => a.id.localeCompare(b.id))
     for (const l of p.span.slice(1)) if (!out.beats.some((b) => b.label === l)) out.beats.push({ label: l, versions: [] })
     put.push({ label: p.label, id: slot.id })
+  }
+  // the funny versions go next to the main line, in the next free id of the beat, while the beat has room (3 at most)
+  for (const f of result.funnies ?? []) {
+    const slot = at.get(f.label)
+    const d = out.beats.find((b) => b.label === f.label)
+    if (!slot || !d || d.versions.length >= MAX_VERSIONS) continue
+    if (d.versions.some((x) => x.text.toLowerCase() === f.version.text.toLowerCase())) continue
+    const id = nextId(/^\d+/.exec(slot.id)?.[0] ?? '', new Set(d.versions.map((x) => x.id)))
+    if (!id) continue
+    d.versions.push({ ...f.version, id, method: LIVE, ...(style ? { style } : {}), ...(restyle ? { restyle: true } : {}) })
+    d.versions.sort((a, b) => a.id.localeCompare(b.id))
+    put.push({ label: f.label, id, funny: true })
   }
   for (const q of quiet) if (!out.beats.some((b) => b.label === q.label)) out.beats.push({ label: q.label, versions: [] })
   const now = offered(out)
