@@ -22,6 +22,7 @@ import { draftProblems, saidIn } from './lib/draft.mjs'
 import { allVerdicts } from './lib/verdict-run.mjs'
 import { panelText, votesFor } from './lib/verdicts.mjs'
 import { BLIND_SYSTEM, blindPacket, blindScore, blindText, mergeRuns } from './lib/writing.mjs'
+import { mustSayOf } from './lib/sheet.mjs'
 import { normalizeTalk } from './lib/passages.mjs'
 import { pickedCutLines, withUndoAuto } from './lib/pick.mjs'
 import { draftOffStyle } from './lib/provenance.mjs'
@@ -96,7 +97,7 @@ export function packetFor(items, beatsByLabel, context) {
   if (context) t += `${context}\n\n`
   for (const { label, cands } of items) {
     const b = beatsByLabel.get(label) ?? {}
-    t += `=== beat ${label} ===\nroom: ${(b.sec ?? 0).toFixed(1)} s, at most ${b.maxWords ?? '?'} words\npicture: ${b.picture || b.note || b.scene || '(none)'}\nfacts:\n${(b.facts ?? []).map((f) => `- ${f.id}: ${f.text}`).join('\n') || '- (none)'}\ncandidates:\n${cands.map((c) => `- id ${label}#${c.id}: ${c.text}`).join('\n')}\n\n`
+    t += `=== beat ${label} ===\nroom: ${(b.sec ?? 0).toFixed(1)} s, at most ${b.maxWords ?? '?'} words\npicture: ${b.picture || b.note || b.scene || '(none)'}\nfacts (what the line may say, none required):\n${(b.facts ?? []).map((f) => `- ${f.id}: ${f.text}`).join('\n') || '- (none)'}\nmust say (required, only these):\n${(b.mustSay ?? []).map((m) => `- ${m.say}`).join('\n') || '- (none)'}\ncandidates:\n${cands.map((c) => `- id ${label}#${c.id}: ${c.text}`).join('\n')}\n\n`
   }
   return t
 }
@@ -240,7 +241,9 @@ export async function runAuto(args, { fail, project, loadBeats, styleFor, roomOf
   }
   const verdictList = allVerdicts(p.root, p.config)
   const votes = (t) => votesFor(t, verdictList)
-  const useDeps = deps ?? realDeps({ root: p.root, style: { rulesText: rulesTextOf?.(p, s) }, opts, say, lintOf, beatsByLabel: new Map(beats.map((b) => [b.label, b])), verdictList, real: (passagesFor(p, s) ?? []).filter((x) => !x.owner), gold: goldFor(p.config) })
+  const factsFile = join(p.root, 'voice-facts.json')
+  const must = existsSync(factsFile) ? mustSayOf(JSON.parse(readFileSync(factsFile, 'utf8'))) : []
+  const useDeps = deps ?? realDeps({ root: p.root, style: { rulesText: rulesTextOf?.(p, s) }, opts, say, lintOf, beatsByLabel: new Map(beats.map((b) => [b.label, { ...b, mustSay: must.filter((m) => m.beat === b.label) }])), verdictList, real: (passagesFor(p, s) ?? []).filter((x) => !x.owner), gold: goldFor(p.config) })
   const lint = (d) => lintOf(p, s, d, beats)
   let r
   try {
