@@ -11,7 +11,7 @@ import { FOUNDATION_ROOT } from '../core/lib/foundation.mjs'
 import { validate } from '../core/lib/validate.mjs'
 import { fmtTimeline } from '../roughcut/lib/timeline.mjs'
 import { BATCH, targetsOf } from './lib/auto.mjs'
-import { bakeoffRun, parseArgs, parseWriter, reportMd, spread, WRITERS } from './lib/bakeoff.mjs'
+import { bakeoffRun, linesMd, parseArgs, parseWriter, reportMd, spread, WRITERS } from './lib/bakeoff.mjs'
 import { criticRewrite } from './lib/critic.mjs'
 import { modelCallFull } from './lib/model-call.mjs'
 import { draftProblems } from './lib/draft.mjs'
@@ -111,6 +111,9 @@ export async function runBakeoff(args, { fail, project, loadBeats, styleFor, roo
   mkdirSync(dir, { recursive: true })
   const out = join(dir, `${at0.slice(0, 10)}-writer-bakeoff.md`)
   writeFileSync(out, md)
+  const sbs = join(dir, `${at0.slice(0, 10)}-writer-lines.md`)
+  writeFileSync(sbs, linesMd({ written: r.written, lintText: r.lintText, info: { at: at0, writers: opts.writers, skipped: r.refused.map((x) => `${x.writer} (refused or no lines)`), beats: labels.filter((l) => r.set.items.some((i) => i.label === l)).map((l) => ({ label: l, time: fmtTimeline(beatsByLabel.get(l).start), picture: beatsByLabel.get(l)?.picture || beatsByLabel.get(l)?.note || '' })) } }))
+  console.log(`side by side: ${sbs}`)
   for (const x of r.refused) console.log(`not run: ${x.writer}: ${x.why}`)
   for (const x of r.ranked.table) console.log(`${x.writer}: mean ${x.mean?.toFixed(2) ?? 'n/a'}, min ${x.min?.toFixed(1) ?? 'n/a'}, words ${x.words?.toFixed(1) ?? 'n/a'}, ${x.secPerLine?.toFixed(0) ?? 'n/a'} s/line, best-per-beat ${x.bestMean?.toFixed(2) ?? 'n/a'}, wins ${x.wins.toFixed(1)}/${r.ranked.beatRows.length}, clean ${x.clean}/${x.written}`)
   console.log(`report: ${out}\nit informs --writer-model; no line was picked and voice-draft.json is unchanged`)

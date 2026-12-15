@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { runtimeName } from '../../core/lib/foundation.mjs'
-import { bakeoffRun, blindSet, parseArgs, parseWriter, rank, reportMd, spread } from '../lib/bakeoff.mjs'
+import { bakeoffRun, blindSet, linesMd, parseArgs, parseWriter, rank, reportMd, spread } from '../lib/bakeoff.mjs'
 
 const RT = runtimeName()
 const v = (id, text) => ({ id, text, template: 't', bank: 'live', facts: ['f1'] })
@@ -118,4 +118,13 @@ test('rank: a writer whose only line has a strict fail still gets a judged mean,
   assert.equal(by.codex.meanJudged, 3)
   assert.equal(by[RT].meanJudged, 5)
   assert.equal(r.table[0].writer, RT)
+})
+
+test('linesMd: per beat time, picture and every writer under its name, lint reason shown', () => {
+  const md = linesMd({ written, lintText: new Map([['A#other line one.', 'too fast']]), info: { at: '2026-12-15', writers: ['codex', RT], skipped: ['x (refused)'], beats: [{ label: 'A', time: '1:02.0', picture: 'tanks roll' }] } })
+  assert.match(md, /## 1:02.0 A/)
+  assert.match(md, /On screen: tanks roll/)
+  assert.match(md, /- codex: Codex line one\./)
+  assert.match(md, /Other line one\. \(lint: too fast\)/)
+  assert.doesNotMatch(md, /Codex on B/)
 })

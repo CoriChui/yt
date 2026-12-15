@@ -167,6 +167,26 @@ export function reportMd({ table, beatRows, judges }, info) {
   return `${L.join('\n')}\n`
 }
 
+/**
+ * The side-by-side file for the owner to read: per beat its timeline time, what is on screen, and every writer's lines under the writer's
+ * name, unblinded. A line the lint gate dropped carries its reason. written: { writer: Map(label -> [version]) }, info: { at, writers, skipped, beats: [{ label, time, picture }] }.
+ */
+export function linesMd({ written, lintText = new Map(), info }) {
+  const L = [`# Writer lines side by side, ${info.at}`, '', 'Every writer wrote one version per beat from the same facts, frames and style. Names are shown here (the blind scores are in the other file). A line marked lint was dropped by the lint gate before scoring. This picks nothing.', '']
+  if (info.skipped?.length) L.push(`Skipped: ${info.skipped.join('; ')}`, '')
+  for (const b of info.beats) {
+    L.push(`## ${b.time} ${b.label}`, '', `On screen: ${b.picture || 'n/a'}`, '')
+    for (const w of info.writers) {
+      for (const v of written[w]?.get(b.label) ?? []) {
+        const why = lintText.get(`${b.label}#${lower(v.text)}`)
+        L.push(`- ${w}: ${v.text}${why ? ` (lint: ${why})` : ''}`)
+      }
+    }
+    L.push('')
+  }
+  return `${L.join('\n')}\n`
+}
+
 export const USAGE = `usage: yt voice bakeoff [--beats <count | labels or numbers>] [--writers codex,${RT}] [--versions N] [--judges N|a,b,c] [--judge-model <id>] [--jobs N] [--concurrency N] [--seed N] [--dry-run]`
 
 export function parseArgs(args, fail) {
@@ -243,6 +263,8 @@ export async function bakeoffRun({ writers, labels, beats, write, lint, judge, s
   const keep = set.items.map((i) => ({ label: i.label, cands: i.cands.filter((c) => !dropped.get(i.label)?.has(c.id)) })).filter((i) => i.cands.length)
   const scored = keep.length ? await judge(set.draft, keep) : { scores: new Map(), models: null }
   const ranked = rank({ writers: ran, items: set.items, key: set.key, scores: scored.scores, dropped, timing })
-  return { ranked, set, models: scored.models, refused, timing }
+  const lintText = new Map()
+  for (const d of set.draft.beats) for (const x of d.versions) { const why = dropped.get(d.label)?.get(x.id); if (why) lintText.set(`${d.label}#${lower(x.text)}`, String(why).slice(0, 160)) }
+  return { ranked, set, models: scored.models, refused, timing, written, dropped, lintText }
 }
 
