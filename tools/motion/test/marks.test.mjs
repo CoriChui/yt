@@ -6,7 +6,7 @@ const shot = {
   name: 's1',
   props: {
     seconds: 3,
-    marks: [{ kind: 'bracket', box: [1, 2, 3, 4], why: 'two tanks, unclear whose' }, { kind: 'tag', label: 'CLAUDE' }],
+    marks: [{ kind: 'bracket', box: [1, 2, 3, 4], why: 'two tanks, unclear whose' }, { kind: 'tag', label: 'BLUE' }],
     events: [{ k: 'ring', t: 0, track: [[0, 10, 10, 5, 5], [1, 200, 10, 5, 5]], why: 'x' }, { k: 'dim', t: 0 }],
   },
 }
