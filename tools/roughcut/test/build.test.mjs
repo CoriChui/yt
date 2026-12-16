@@ -71,6 +71,15 @@ test('captions.overlay false keeps the captions step but builds the timeline wit
   assert.ok(!args(buildSteps('/v/cut.json', { config, root: '/v' }), 'timeline').includes('--no-captions'))
 })
 
+// a draft burns no caption overlay (15 min on a final timeline); the final and a Short still draw it
+test('a draft builds the timeline with no caption overlay, unless captions.draft asks or it is a Short or a final', () => {
+  const draft = (cfg, o = {}) => args(buildSteps('/v/cut.json', { config: cfg, root: '/v', draft: true, ...o }), 'timeline')
+  assert.ok(draft(config).includes('--no-captions'))
+  assert.ok(!draft({ ...config, captions: { ...config.captions, draft: true } }).includes('--no-captions'))
+  assert.ok(!draft({ ...config, short: true }).includes('--no-captions'))
+  assert.ok(!args(buildSteps('/v/cut.json', { config, root: '/v', final: true }), 'timeline').includes('--no-captions'))
+})
+
 test('the voice-to-picture check runs after the captions and before the timeline, whatever the voice (it decides itself)', () => {
   const steps = buildSteps('/v/cut.json', { config, root: '/v' })
   assert.deepEqual(names(steps).slice(5, 11), ['honesty', 'retime-check', 'captions', 'picture', 'times', 'timeline'])
@@ -381,7 +390,7 @@ test('a draft round passes --draft to honesty, timeline and qa, and runs every o
   assert.ok(names(buildSteps('/v/cut.json', { config, root: '/v', draft: true, wordframes: true })).includes('wordframes'), '--wordframes turns it on')
   assert.ok(names(buildSteps('/v/cut.json', { config: { ...config, wordframes: { draft: true } }, root: '/v', draft: true })).includes('wordframes'), 'config wordframes.draft turns it on')
   assert.deepEqual(args(steps, 'honesty'), ['cut', 'honesty', '/v/cut.json', '--draft'])
-  assert.deepEqual(args(steps, 'timeline'), ['cut', 'timeline', '/v/cut.json', '--focus', '--draft'])
+  assert.deepEqual(args(steps, 'timeline'), ['cut', 'timeline', '/v/cut.json', '--focus', '--no-captions', '--draft'])
   assert.deepEqual(args(steps, 'qa'), ['cut', 'qa', '/v/cut.json', '--changed', '--gate', '--draft'])
   const plain = buildSteps('/v/cut.json', { config, root: '/v' })
   for (const n of ['honesty', 'timeline', 'qa']) assert.ok(!args(plain, n).includes('--draft'))

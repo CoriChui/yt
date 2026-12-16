@@ -99,7 +99,8 @@ export function buildSteps(cutFile, { config, root, final = false, draft = false
   if (shortShot) steps.push({ name: 'short-render', argv: [YT, 'motion', 'render', motionListFor(cutFile, root).file, '--only', shortShot.name, ...(final ? ['--final'] : [])] })
   steps.push(
     // captions.overlay false: no caption track on the timeline (the srt is still made, for the upload)
-    { name: 'timeline', argv: y('timeline', cutFile, '--focus', ...(config.captions?.overlay === false ? ['--no-captions'] : []), ...(final ? ['--final'] : []), ...(full ? ['--full'] : []), ...d) },
+    // a draft leaves it off too (the burned overlay was 15 min on a final timeline); captions.draft true keeps it, a Short always has it
+    { name: 'timeline', argv: y('timeline', cutFile, '--focus', ...(config.captions?.overlay === false || (draft && !final && !config.short && !config.captions?.draft) ? ['--no-captions'] : []), ...(final ? ['--final'] : []), ...(full ? ['--full'] : []), ...d) },
     { name: 'preview', argv: y('preview', cutFile, '--focus', '--for-review') },
     // each key word of a voiced line against the frame on screen at that word (cold judge): an error in a final, a warning in a draft
     // owner, 2026-12-16 ("turn it off for drafts"): only a final runs it; a draft skips it unless --wordframes or config wordframes.draft asks
