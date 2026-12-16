@@ -37,6 +37,7 @@ import { MotionError } from './lib/errors.mjs'
 import { QUICK_FPS, joinClips, joinWarnings, backdropSig, partProblems, selectShots } from './lib/chain.mjs'
 import { PROFILES, assetSignature, changedParts, keyFile, keyParts, partsFile, profileFile, readKey, renderKey } from './lib/cache.mjs'
 import { hfVersions as installedHfVersions } from './lib/hf.mjs'
+import { fastFocusProblem, renderFastFocus } from './lib/focus-fast.mjs'
 import { ensureGameSound, hfSceneDir, hfSceneFile, renderHfShot, wholeFrameSec } from './lib/hf-shot.mjs'
 import { sceneProblems } from './lib/props.mjs'
 import { lengthOf, rulesPropProblem, shotProps } from './lib/shots.mjs'
@@ -335,25 +336,48 @@ export async function main(args, { hfVersions = installedHfVersions, inspect } =
   if (!todo.length && !chain) { record(); return true }
 
   // after a render: the key, the parts and the props it was rendered from, so a check can tell a stale render from a current one
-  const finish = (t, t1) => {
+  const finish = (t, t1, fast = false) => {
     if (!still) {
       fs.writeFileSync(`${t.file}.props.json`, JSON.stringify(shotProps(list, t.shot, { config, cut })))
       fs.writeFileSync(keyFile(t.file), t.key)
       fs.writeFileSync(partsFile(t.file), JSON.stringify(t.parts))
     } else if (t.key) fs.writeFileSync(keyFile(t.file), t.key)
     // each shot names its engine and its own workers (what --concurrency asked for, else the engine's auto)
-    const hf = { engine: 'hyperframes', concurrency: hfWorkers ?? 'auto' }
+    const hf = fast ? { engine: 'ffmpeg-fast', concurrency: 'n/a' } : { engine: 'hyperframes', concurrency: hfWorkers ?? 'auto' }
     shots.push({ name: t.shot.name, sec: +((Date.now() - t1) / 1000).toFixed(1), frames: still ? 1 : Math.round(t.props.seconds * t.props.format.fps), cached: false, why: t.why ?? undefined, ...hf })
-    console.log(`  ${t.shot.name}: ${t.props.seconds.toFixed(1)} s -> ${t.file} (${((Date.now() - t1) / 1000).toFixed(0)} s, ${profile}${t.why ? `, changed: ${t.why.join(', ')}` : ''})`)
+    console.log(`  ${t.shot.name}: ${t.props.seconds.toFixed(1)} s -> ${t.file} (${((Date.now() - t1) / 1000).toFixed(0)} s, ${profile}${fast ? ', ffmpeg fast path' : ''}${t.why ? `, changed: ${t.why.join(', ')}` : ''})`)
   }
+  // a plain Focus shot (footage on the backdrop, nothing designed over it) is drawn by ffmpeg; --no-fast or YT_FOCUS_FAST=0 keeps HyperFrames for all
+  const fastOn = !still && !args.includes('--no-fast') && process.env.YT_FOCUS_FAST !== '0'
+  const failed = [] // a shot that fails does not stop the others: they are listed at the end
   try {
     for (const t of todo) {
       const t1 = Date.now()
-      await renderHfShot({ t, still, profile: PROFILES[profile], hfDir: dirOf(t.comp), publicDir, workers: hfWorkers })
-      finish(t, t1)
+      try {
+        let fast = false
+        const why = fastOn ? fastFocusProblem(t) : 'off'
+        if (why === null) {
+          try {
+            renderFastFocus({ t, profile: PROFILES[profile], publicDir })
+            fast = true
+          } catch (e) {
+            // the fast path never fails a shot: HyperFrames draws it instead
+            console.warn(`  ${t.shot.name}: the ffmpeg fast path failed (${String(e.message).split('\n')[0]}); HyperFrames draws it`)
+          }
+        }
+        if (!fast) await renderHfShot({ t, still, profile: PROFILES[profile], hfDir: dirOf(t.comp), publicDir, workers: hfWorkers })
+        finish(t, t1, fast)
+      } catch (e) {
+        if (!(e instanceof MotionError)) throw e
+        failed.push({ name: t.shot.name, message: e.message })
+        console.error(`  ${t.shot.name}: FAILED, going on with the next shot (${e.message.split('\n')[0]})`)
+      }
     }
   } finally {
     record()
+  }
+  if (failed.length) {
+    throw new MotionError(`${failed.length} of ${todo.length} shot(s) failed, the others are rendered:\n${failed.map(f => `  ${f.name}: ${f.message}`).join('\n')}\nrun the same command again to render only these`)
   }
   if (chain) runChain({ picked, prepared, shotsDir, out, profile, label: pi >= 0 ? args[pi + 1] : 'only', config })
   return true
