@@ -64,21 +64,21 @@ export function padMedia(file, { want, fps, dir }) {
 
 /**
  * Pads every file that falls 1 to PAD_MAX_FRAMES frames short (swapping it in cut.media and probes under the same key) and
- * throws one error naming each clip that is further past its file. Returns { cut, probes, notes }.
+ * leaves alone a file further past than that (the caller's overruns() check names it). Returns { cut, probes, notes }.
  * probe: (file) => probe result. pad: (file, opts) => padded file (injectable for tests).
  */
 export function padShortClips(cut, probes, { dir, probe, pad = padMedia }) {
   const { need, over } = frameOverruns(cut, probes);
   if (!over.length) return { cut, probes, notes: [] };
-  const far = over.filter((o) => o.frames > PAD_MAX_FRAMES);
-  if (far.length) {
-    throw new Error(`clips past the end of their file by more than ${PAD_MAX_FRAMES} frames:\n  ${far.map((o) => `beat ${o.beat + 1}${o.label ? ` "${o.label}"` : ''}: ${o.frames} frames past the end of ${path.basename(cut.media[o.key])}`).join('\n  ')}`);
-  }
+  // a clip further past than that is left alone: overruns() in lib/cut.mjs names its beat on the timeline and stops the build
+  const near = over.filter((o) => o.frames <= PAD_MAX_FRAMES);
+  if (!near.length) return { cut, probes, notes: [] };
   const media = { ...cut.media };
   const nextProbes = { ...probes };
   const notes = [];
   for (const [key, want] of Object.entries(need)) {
-    const short = over.filter((o) => o.key === key).reduce((m, o) => Math.max(m, o.frames), 0);
+    if (over.some((o) => o.key === key && o.frames > PAD_MAX_FRAMES)) continue;
+    const short = near.filter((o) => o.key === key).reduce((m, o) => Math.max(m, o.frames), 0);
     media[key] = pad(cut.media[key], { want, fps: cut.fps, dir });
     nextProbes[key] = probe(media[key]);
     notes.push(`padded ${path.basename(cut.media[key])} by ${short} frame${short === 1 ? '' : 's'} (last frame held) so its beat does not run past the file: ${path.basename(media[key])}`);
