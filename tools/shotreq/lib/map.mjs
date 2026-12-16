@@ -1,6 +1,6 @@
 // The map from every requirement line to the check that holds it, in <video>/shot-requirements.map.json:
 //   { "lines": [ { "id": "sr-1a2b3c4d", "text": "...", "check": "machine" | "judge" | "both",
-//                  "rules": ["footage-push", "video-rule:vr-3"], "why": "one plain sentence" } ] }
+//                  "rules": ["footage-full-width", "video-rule:vr-3"], "why": "one plain sentence" } ] }
 // machine: yt cut qa rules (ids from RULES in roughcut/lib/qa-waivers.mjs, or the video's own rules/video-rules.json).
 // judge: only a viewer can say; the shot-requirements verdict (lib/verdict.mjs) must answer it. both: a machine check
 // covers part and the viewer still judges the rest.

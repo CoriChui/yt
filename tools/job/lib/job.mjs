@@ -115,7 +115,7 @@ export function stopJob(idOrName, owner, { env = process.env, alive = pidAlive, 
  * line and an end line (code, signal, duration) to `logFile`, whatever the command does: it fails, it is killed, it cannot
  * start. SIGTERM, SIGINT and SIGHUP to the runner go on to the command's group.
  */
-export async function runJob({ name, owner, cmd, capture = null, heavy = false, waitCapture = 0, cwd = process.cwd(), logFile, env = process.env, loadCheck = true, alive = pidAlive, say = (m) => process.stderr.write(`${m}\n`) }) {
+export async function runJob({ name, owner, cmd, capture = null, heavy = false, waitCapture = 0, cwd = process.cwd(), logFile, env = process.env, alive = pidAlive, say = (m) => process.stderr.write(`${m}\n`) }) {
   const d = jobDirs(env)
   const t0 = Date.now()
   const id = `${safe(name || path.basename(cmd[0]))}-${new Date(t0).toISOString().slice(11, 19).replace(/:/g, '')}-${process.pid}`
@@ -141,7 +141,7 @@ export async function runJob({ name, owner, cmd, capture = null, heavy = false, 
       }
       releases.push(c.release)
     }
-    if (capture || heavy) releases.push(acquireHeavySlot(`job ${base.name} (${owner})`, { env, alive, log: say, load: loadCheck ? {} : false }))
+    if (capture || heavy) releases.push(acquireHeavySlot(`job ${base.name} (${owner})`, { env, alive, log: say }))
   } catch (e) {
     releaseAll()
     logLine(log, { event: 'refused', ...base, time: new Date().toISOString(), reason: e.message })

@@ -12,7 +12,7 @@ const JOB = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'job.m
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-job-')))
 const mk = () => {
   const root = tmp()
-  const env = { ...process.env, YT_HEAVY_LOCK: path.join(root, '.heavy-slots') }
+  const env = { ...process.env, YT_RENDER_SLOTS: '1', YT_HEAVY_LOCK: path.join(root, '.heavy-slots') }
   delete env.YT_HEAVY_LOCK_HELD
   return { root, env, log: path.join(root, 'jobs.log') }
 }
@@ -22,7 +22,7 @@ const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now()
 
 test('a finished job writes a start line and an end line with code and duration', () => {
   const { env, log } = mk()
-  const r = run(env, ['run', '--heavy', '--no-load-check', '--owner', 'me', '--name', 'ok', '--log', log, '--', 'sh', '-c', 'exit 0'])
+  const r = run(env, ['run', '--heavy', '--owner', 'me', '--name', 'ok', '--log', log, '--', 'sh', '-c', 'exit 0'])
   assert.equal(r.status, 0)
   const l = lines(log)
   assert.deepEqual(l.map((x) => x.event), ['start', 'end'])
@@ -51,7 +51,7 @@ test('a missing command gets an end line too', () => {
 
 test('killing the runner with SIGTERM stops the command and still writes the end line with the signal', async () => {
   const { env, log } = mk()
-  const p = spawn(process.execPath, [JOB, 'run', '--heavy', '--no-load-check', '--owner', 'me', '--log', log, '--', 'sleep', '30'], { env, stdio: 'ignore' })
+  const p = spawn(process.execPath, [JOB, 'run', '--heavy', '--owner', 'me', '--log', log, '--', 'sleep', '30'], { env, stdio: 'ignore' })
   assert.ok(await until(() => fs.existsSync(log) && listJobs({ env }).jobs.some((j) => j.childPid)))
   const child = listJobs({ env }).jobs[0].childPid
   p.kill('SIGTERM')
@@ -66,18 +66,18 @@ test('killing the runner with SIGTERM stops the command and still writes the end
 
 test('the capture lock is exclusive: a second job on the same capture is refused and says who holds it', async () => {
   const { env, log } = mk()
-  const p = spawn(process.execPath, [JOB, 'run', '--capture', 'refilm-r8', '--no-load-check', '--owner', 'helper-a', '--log', log, '--', 'sleep', '30'], { env, stdio: 'ignore' })
+  const p = spawn(process.execPath, [JOB, 'run', '--capture', 'refilm-r8', '--owner', 'helper-a', '--log', log, '--', 'sleep', '30'], { env, stdio: 'ignore' })
   assert.ok(await until(() => listJobs({ env }).jobs.some((j) => j.childPid)))
-  const r = run(env, ['run', '--capture', 'refilm-r8', '--no-load-check', '--owner', 'helper-b', '--log', log, '--', 'true'])
+  const r = run(env, ['run', '--capture', 'refilm-r8', '--owner', 'helper-b', '--log', log, '--', 'true'])
   assert.equal(r.status, 75)
   assert.match(r.stderr, /capture refilm-r8, owner helper-a/)
   assert.equal(lines(log).at(-1).event, 'refused')
   // a different capture is not blocked
-  assert.equal(run(env, ['run', '--capture', 'other', '--no-load-check', '--owner', 'helper-b', '--log', log, '--', 'true']).status, 0)
+  assert.equal(run(env, ['run', '--capture', 'other', '--owner', 'helper-b', '--log', log, '--', 'true']).status, 0)
   p.kill('SIGTERM')
   await new Promise((r2) => p.on('close', r2))
   // free again after the first ends
-  assert.equal(run(env, ['run', '--capture', 'refilm-r8', '--no-load-check', '--owner', 'helper-b', '--log', log, '--', 'true']).status, 0)
+  assert.equal(run(env, ['run', '--capture', 'refilm-r8', '--owner', 'helper-b', '--log', log, '--', 'true']).status, 0)
 })
 
 test('takeCapture takes over a lock whose pid is dead', () => {
@@ -128,10 +128,10 @@ test('stop on a live job needs the owner tag, then ends it with an end line', as
 
 test('heavy jobs share the two slots: a third waits until one ends', async () => {
   const { env, log } = mk()
-  const a = spawn(process.execPath, [JOB, 'run', '--heavy', '--no-load-check', '--owner', 'a', '--name', 'a', '--log', log, '--', 'sleep', '30'], { env, stdio: 'ignore' })
-  const b = spawn(process.execPath, [JOB, 'run', '--heavy', '--no-load-check', '--owner', 'b', '--name', 'b', '--log', log, '--', 'sleep', '30'], { env, stdio: 'ignore' })
+  const a = spawn(process.execPath, [JOB, 'run', '--heavy', '--owner', 'a', '--name', 'a', '--log', log, '--', 'sleep', '30'], { env, stdio: 'ignore' })
+  const b = spawn(process.execPath, [JOB, 'run', '--heavy', '--owner', 'b', '--name', 'b', '--log', log, '--', 'sleep', '30'], { env, stdio: 'ignore' })
   assert.ok(await until(() => listJobs({ env }).jobs.filter((j) => j.childPid).length === 2))
-  const c = spawn(process.execPath, [JOB, 'run', '--heavy', '--no-load-check', '--owner', 'c', '--name', 'c', '--log', log, '--', 'true'], { env, stdio: 'ignore' })
+  const c = spawn(process.execPath, [JOB, 'run', '--heavy', '--owner', 'c', '--name', 'c', '--log', log, '--', 'true'], { env, stdio: 'ignore' })
   await new Promise((r) => setTimeout(r, 1500))
   assert.equal(listJobs({ env }).jobs.some((j) => j.name === 'c'), false)
   assert.equal(c.exitCode, null)

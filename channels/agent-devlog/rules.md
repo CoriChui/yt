@@ -44,4 +44,4 @@ These rules load after the shared rules in AGENTS.md, for videos on the Agent De
 - Reply cards are small: a lower third or a side panel. The footage stays visible and the real text stays (owner, 2026-12-14: "i don't like these bigass cards").
 - No music on rule cards (owner, 2026-12-14: "there is unnecessary music like sound at 4:29 at the start of engineer round", then "should go too").
 - Every game shot fills the frame width the same way: crop each one to the full width (owner, 2026-12-14, picked "crop every game shot to fill the full width"). This sets how "cropped to its picture" above is done for game footage.
-- No camera pushes or kicks on footage, and none on reveals (owner, 2026-12-14: "again these camera push in jerks in the ending, remove them"). The slow push above stays for stills and designed holds only.
+- No camera pushes or kicks on footage, and none on reveals (owner, 2026-12-14: "again these camera push in jerks in the ending, remove them"). The slow push above stays for stills and designed holds only. `yt cut lint` refuses `fx.drift` on a footage beat. [yt cut lint]

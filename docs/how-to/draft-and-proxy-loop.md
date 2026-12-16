@@ -12,7 +12,6 @@ At most two heavy jobs run at once across every session: renders, proxy builds, 
 
 - Slots are folders next to the render lock (`.heavy-slots`, or `YT_HEAVY_LOCK`). Each has an `owner.json`. A slot whose process is gone is taken over.
 - A job that finds both slots taken waits and prints one line a minute saying who holds them.
-- Before heavy work the lock looks at the 1-minute load average. Above 18 it waits up to 3 minutes for the load to drop, then goes on with a warning. It never waits for ever.
 - `YT_HEAVY_MAX` changes the number of slots. `YT_HEAVY_LOCK_HELD=1` says the caller already holds a slot. `npm test` sets it for the tests it runs.
 - A job that runs inside another job of the same process shares its slot.
 - A test run with a file named, like `npm test -- tools/x/test/a.test.mjs`, is not a full run and takes no slot.

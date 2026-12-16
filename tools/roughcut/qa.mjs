@@ -85,7 +85,6 @@ import { checkFrozenTail, movingReader } from './lib/qa-moving-tail.mjs';
 import { checkGameClock, momentOf } from './lib/qa-game-clock.mjs';
 import { checkBackdropEvent, backdropItems } from './lib/qa-backdrop-event.mjs';
 import { checkRecordingJoins, recordingOf } from './lib/qa-jerk.mjs';
-import { checkFootagePush } from './lib/qa-footage-push.mjs';
 import { checkFullWidth, checkMarkRepeats } from './lib/qa-shotreq.mjs';
 import { checkInnerSourceCuts } from './lib/qa-inner-cut.mjs';
 import { sceneCuts } from './lib/source-cuts.mjs';
@@ -275,7 +274,7 @@ export function bandOnScreen(samples, t, { th, frame } = {}) {
 }
 
 /** Rules whose flags belong to the cut as a whole; a --changed run works them out again instead of carrying them over. */
-const GLOBAL_RULES = new Set(['reply-card-silent', 'artifact-silent', 'design-voice-end', 'design-overflow', 'raw-id-on-screen', 'highlight-off-object', 'camera-reversal', 'camera-no-cause', 'camera-budget', 'loss-mark-pile', 'loss-mark-on-building', 'video-rule', 'stale-preview', 'preview-stale', 'voice-cut', 'voice-overlap', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'unexplained-code', 'one-stagger', 'illustration-label', 'replayed-footage', 'replayed-footage-family', 'footage-push', 'footage-full-width', 'preview-unfocused', 'colour-mix', 'repeat-mark', 'label-repeat', 'inner-source-cut', 'same-moment-zoom', 'recording-rewind', 'recording-skip', 'recording-flash', 'recording-cut-edge', 'chapter-ahead', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'draft-speech-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
+const GLOBAL_RULES = new Set(['reply-card-silent', 'artifact-silent', 'design-voice-end', 'design-overflow', 'raw-id-on-screen', 'highlight-off-object', 'camera-reversal', 'camera-no-cause', 'camera-budget', 'loss-mark-pile', 'loss-mark-on-building', 'video-rule', 'stale-preview', 'preview-stale', 'voice-cut', 'voice-overlap', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'unexplained-code', 'one-stagger', 'illustration-label', 'replayed-footage', 'replayed-footage-family', 'footage-full-width', 'preview-unfocused', 'colour-mix', 'repeat-mark', 'label-repeat', 'inner-source-cut', 'same-moment-zoom', 'recording-rewind', 'recording-skip', 'recording-flash', 'recording-cut-edge', 'chapter-ahead', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'draft-speech-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
 
 /**
  * The key of what a beat shows: the render's key, or for raw footage the clip, its cut and the recording
@@ -717,7 +716,6 @@ function cutChecks(I, flag, byN) {
   }
   for (const f of checkInnerSourceCuts(footageBeats, { media: cut.media, excerpts: cut.excerpts, sourceCuts }, I.th.innerCut)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence, f.t);
   // a slow push on footage (fx.drift over config motion.drift), and the same moment through another key or camera of one game
-  for (const f of checkFootagePush(beats.map((b) => ({ n: b.n, kind: b.kind, footage: b.type !== 'graphic', fx: b.fx, start: b.start })), { drift: I.config.motion?.drift ?? 0 })) flag(byN.get(f.beat), f.rule, f.severity, f.evidence, f.t);
   for (const f of checkReplayFamily(clips, { media: cut.media, excerpts: cut.excerpts }, I.th.replay)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   // a speed that tighten or retime set, past the limits: a note
   for (const f of checkSpeedNotes(beats, I.th.speedNote)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);

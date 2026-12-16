@@ -1,6 +1,6 @@
 // yt motion merge <side file> [--dry-run] [--list motion.json]
-// A designer writes shots into a side file (the motion.json shot schema; each shot's `beat` is a card key, a beat label or a beat
-// number) while an editor owns motion.json and cut.json. This resolves every shot's beat in cut.json, adds the shot to motion.json
+// A designer writes shots into a side file (the motion.json shot schema; each shot's `beat` is a card key or a beat label,
+// never a beat number) while an editor owns motion.json and cut.json. This resolves every shot's beat in cut.json, adds the shot to motion.json
 // (or replaces the one of the same name), drops the stand-in that drew the beat, points the beat's card key at the shot's render,
 // backs both files up first and prints what changed. A missing or ambiguous beat refuses the whole merge before anything is written.
 import { warnIfHeld } from '../core/lib/writer-lock.mjs'
@@ -20,7 +20,7 @@ const show = b => `"${String(b?.label ?? '').slice(0, 60)}"`
  */
 export function resolveBeat(ref, beats) {
   if (typeof ref === 'number') return Number.isInteger(ref) && ref >= 1 && ref <= beats.length ? { index: ref - 1 } : { error: `beat ${ref} is not in the cut (1 to ${beats.length})` }
-  if (typeof ref !== 'string' || !ref) return { error: 'it names no beat (set "beat" to a card key, a beat label or a beat number)' }
+  if (typeof ref !== 'string' || !ref) return { error: 'it names no beat (set "beat" to a card key or a beat label)' }
   const tiers = [
     ['card key', b => b?.src === ref],
     ['label', b => b?.label === ref],
@@ -29,7 +29,7 @@ export function resolveBeat(ref, beats) {
   for (const [what, test] of tiers) {
     const hit = beats.map((b, i) => (test(b) ? i : -1)).filter(i => i >= 0)
     if (hit.length === 1) return { index: hit[0] }
-    if (hit.length > 1) return { error: `"${ref}" is ambiguous: ${hit.length} beats share that ${what} (beats ${hit.map(i => i + 1).join(', ')}); name one by number` }
+    if (hit.length > 1) return { error: `"${ref}" is ambiguous: ${hit.length} beats share that ${what} (beats ${hit.map(i => i + 1).join(', ')}); name one by a longer label` }
   }
   return { error: `no beat has the card key or label "${ref}"` }
 }
@@ -49,6 +49,7 @@ export function planMerge({ side, motion, cut, outDir }) {
   for (const s of side.shots ?? []) {
     const name = s?.name
     if (typeof name !== 'string' || !name) { problems.push('a side shot has no name'); continue }
+    if (typeof s.beat === 'number') { problems.push(`${name}: "beat" is a number; name the beat by its card key or a beat label, never a beat number (numbers go stale when the cut is reordered)`); continue }
     const r = resolveBeat(s.beat, beats)
     if (r.error) { problems.push(`${name}: ${r.error}`); continue }
     if (seen.has(r.index)) { problems.push(`${name}: beat ${r.index + 1} ${show(beats[r.index])} is also taken by ${seen.get(r.index)} in the side file`); continue }
@@ -63,14 +64,23 @@ export function planMerge({ side, motion, cut, outDir }) {
       shots.splice(shots.indexOf(x), 1)
       changes.push(`removed stand-in ${x.name} (beat ${r.index + 1})`)
     }
-    const next = { ...s, beat: r.index + 1 }
+    // a card key several beats play is never repointed: this beat gets its own key, so the others keep their render
+    const shared = beats.filter(b => b?.src === beat.src).length > 1
+    let key = beat.src
+    if (shared) {
+      key = name
+      for (let n = 2; media[key] !== undefined || newBeats.some(b => b.src === key); n++) key = `${name}-${n}`
+      beat.src = key
+      changes.push(`beat ${r.index + 1} ${show(beat)}: card key ${beats[r.index].src} is played by ${beats.filter(b => b?.src === beats[r.index].src).length} beats, so this one gets its own key ${key}`)
+    }
+    const next = { ...s, beat: key }
     const at = shots.findIndex(x => x.name === name)
     if (at >= 0) { shots[at] = next; changes.push(`replaced shot ${name} (beat ${r.index + 1} ${show(beat)})`) } else { shots.push(next); changes.push(`added shot ${name} (beat ${r.index + 1} ${show(beat)})`) }
     // the card key plays the shot's render: same folder and draft/final suffix as the key's file now, else the list's out folder
-    const old = media[beat.src]
+    const old = shared ? undefined : media[key]
     const suffix = typeof old === 'string' && old.endsWith('.draft.mp4') ? '.draft.mp4' : typeof old === 'string' && old.endsWith('.mp4') ? '.mp4' : '.draft.mp4'
     const dest = path.join(typeof old === 'string' ? path.dirname(old) : outDir, `${name}${suffix}`)
-    if (old !== dest) { media[beat.src] = dest; changes.push(`${beat.src} now plays ${dest}${old ? ` (was ${old})` : ''}`) }
+    if (shared) { media[key] = dest; changes.push(`${key} plays ${dest}`) } else if (old !== dest) { media[key] = dest; changes.push(`${key} now plays ${dest}${old ? ` (was ${old})` : ''}`) }
     if (beat.standin) { delete beat.standin; changes.push(`beat ${r.index + 1}: cleared its standin mark`) }
   }
   if (problems.length) return { problems }

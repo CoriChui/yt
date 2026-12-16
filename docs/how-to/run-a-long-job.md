@@ -16,7 +16,7 @@ yt job run --heavy --owner editor-c134 --name refilm-r8 -- ./capture/refilm.sh r
 yt job run --capture dogs-ring-cap3 --owner editor-c134 -- ./capture/dogs.sh
 ```
 
-`--owner` is required. Use your agent name and round, something another helper can read. `--wait-capture <minutes>` waits for a busy capture instead of refusing. `--no-load-check` skips the wait for a calm machine.
+`--owner` is required. Use your agent name and round, something another helper can read. `--wait-capture <minutes>` waits for a busy capture instead of refusing.
 
 A capture job also takes a heavy slot. Inside the command, yt tools share that slot, so nothing waits on itself.
 

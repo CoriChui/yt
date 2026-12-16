@@ -14,7 +14,7 @@ A line's id is a hash of its words (`sr-1a2b3c4d`). A new or reworded line has n
 
 ```
 yt shotreq list
-yt shotreq map sr-1a2b3c4d --machine footage-push --why "fx.drift on footage is an error"
+yt shotreq map sr-1a2b3c4d --machine footage-full-width --why "game footage fills the frame width"
 yt shotreq map sr-5e6f7a8b --judge --why "marks must look precise, a viewer decides"
 ```
 
@@ -22,7 +22,7 @@ Lines under "Clashes", "Gaps" and "Suggested" headings, and the "Dropped:" list 
 
 ## The machine checks the data can answer
 
-Existing rules (`footage-push`, `camera-kick`, `highlight-off-object`, `loss-mark-pile`, `overlay-covers-footage`, `heading-overlap` and others) plus three added for this: `footage-full-width` (game footage not cropped to the frame width), `repeat-mark` (the same kind and colour of mark on the same subject again within the next 3 beats, boxes and keyed marks included) and `label-repeat` (a label already shown within two beats). All three are warnings.
+Existing rules (`camera-kick`, `highlight-off-object`, `loss-mark-pile`, `overlay-covers-footage`, `heading-overlap` and others) plus three added for this: `footage-full-width` (game footage not cropped to the frame width), `repeat-mark` (the same kind and colour of mark on the same subject again within the next 3 beats, boxes and keyed marks included) and `label-repeat` (a label already shown within two beats). All three are warnings.
 
 ## The judgment stage
 
