@@ -26,6 +26,7 @@
 // Only the owner's clone (voice.clone.voiceId, from config only). The key is read from the Keychain at call time and
 // never printed. --dry-run says what would be sent and sends nothing. All but mark and pronunciation refuse while OBS records.
 // See docs/how-to/clone-the-voice.md.
+import { warnIfHeld } from '../core/lib/writer-lock.mjs'
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -398,6 +399,7 @@ function mark(args) {
     console.log(`${plural(idx.length, 'beat')} in the cloned voice ${idx.length === 1 ? 'has' : 'have'} no synthetic mark:\n${idx.map((i) => `  ${where(i)}`).join('\n')}\nyt voice clone mark --write adds synthetic: "${SYNTHETIC_CLONE}" to ${idx.length === 1 ? 'it' : 'them'}`)
     return
   }
+  warnIfHeld(cutFile)
   fs.writeFileSync(cutFile, `${JSON.stringify(markCloned(raw, idx), null, 2)}\n`)
   console.log(`marked ${plural(idx.length, 'beat')} synthetic in ${cutFile}: ${idx.map((i) => where(i)).join('; ')}`)
 }

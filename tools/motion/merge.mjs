@@ -3,6 +3,7 @@
 // number) while an editor owns motion.json and cut.json. This resolves every shot's beat in cut.json, adds the shot to motion.json
 // (or replaces the one of the same name), drops the stand-in that drew the beat, points the beat's card key at the shot's render,
 // backs both files up first and prints what changed. A missing or ambiguous beat refuses the whole merge before anything is written.
+import { warnIfHeld } from '../core/lib/writer-lock.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import { resolveProjectRoot } from '../core/lib/project.mjs'
@@ -97,6 +98,7 @@ export function main(argv, { out = console.log } = {}) {
     const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, '').replace('T', '-')
     for (const f of [motionFile, cutFile]) fs.copyFileSync(f, f.replace(/\.json$/, `.before-merge-${stamp}.json`))
     fs.writeFileSync(motionFile, `${JSON.stringify(plan.motion, null, 2)}\n`)
+    warnIfHeld(cutFile)
     fs.writeFileSync(cutFile, `${JSON.stringify(plan.cut, null, 2)}\n`)
     out(`merged ${path.basename(sideFile)} (backups: *.before-merge-${stamp}.json):`)
     for (const c of plan.changes) out(`  ${c}`)

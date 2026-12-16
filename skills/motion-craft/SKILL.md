@@ -15,7 +15,7 @@ For an unfamiliar motion or transition, `yt motion registry <words>` finds revie
 
 When a shot needs to follow a drawn route or carry visible details through a shape change, consult the relevant section of the official GSAP Plugins skill. Use the versions and local loading steps in [GSAP plugins in a scene](../../docs/how-to/make-a-motion-scene.md#gsap-plugins-in-a-scene).
 
-`motion.json` has one writer at a time. A designer edits it through a yt tool, or under its lock: `yt motion lock take --who <name>`, edit, `yt motion lock release --who <name>` (`docs/how-to/lock-motion-json.md`). A highlight over a moving object in footage follows a tracked box, not a hand-placed one: `yt motion track`, then `follow` on the Focus shot (`docs/how-to/track-an-object.md`).
+`motion.json` has one writer at a time. A designer edits it through a yt tool, or under its lock: `yt motion lock take --who <name>`, edit, `yt motion lock release --who <name>` (`docs/how-to/lock-motion-json.md`). No marks by default: a ring, bracket, tag or ping needs a `why` (what is unclear without it), units get brackets and rings are for buildings; `yt motion check` warns, and `yt cut unmark <beat>` takes a beat's marks off. A highlight over a moving object in footage follows a tracked box, not a hand-placed one: `yt motion track`, then `follow` on the Focus shot (`docs/how-to/track-an-object.md`).
 
 ## Where the numbers come from, and how far to trust them
 
