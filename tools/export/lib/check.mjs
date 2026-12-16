@@ -33,6 +33,16 @@ export function judgeDraft(timeline) {
 }
 
 /**
+ * A final built with --skip (yt build --skip honesty,qa --why "...") names the steps it left out in its timeline record.
+ * The export check lists them as a warning, so a skipped check never passes silently. A normal build is ok.
+ */
+export function judgeSkipped(timeline) {
+  const steps = timeline?.skipped?.steps ?? [];
+  if (!steps.length) return { name: 'skipped', level: 'ok', text: 'skipped     no, every build step ran' };
+  return { name: 'skipped', level: 'warn', steps, text: `skipped     the build left out ${steps.join(', ')} on the owner's words${timeline.skipped.why ? ` ("${timeline.skipped.why}")` : ''}; those checks did not run for "${timeline.timelineName}"` };
+}
+
+/**
  * The export's length against the timeline record. Off by more than tolerance.frames frames or tolerance.ms ms, whichever
  * is larger (export.lengthTolerance), fails naming both lengths.
  */

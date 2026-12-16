@@ -26,6 +26,7 @@ import { shortOverlayProblem } from './lib/short-overlay.mjs'
 import { captionOverlay, shortCaptionOpts, shortCaptionOverlay } from './lib/captions.mjs'
 import { addCurves, bakeClipSound, clipDuck, clipEnvelope, clipSoundOn, duckedBeats, playsOwnFile, pointsIn, shapedBeat, shapePoints } from './lib/clip-sound.mjs'
 import { overruns, readCut } from './lib/cut.mjs'
+import { padShortClips } from './lib/pad-media.mjs'
 import { masterGain } from './lib/loudness.mjs'
 import { buildFcpxml, frames as toFrames } from './lib/fcpxml.mjs'
 import { validateFcpxml, assetOverruns, overlayJoinGaps } from './lib/fcpxml-validate.mjs'
@@ -257,6 +258,10 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
     try { probes[key] = probe(cut.media[key]) } catch (e) { missing.push(`${key}: ${e.message}`) }
   }
   if (missing.length) throw new Error(`can't read the media:\n  ${missing.join('\n  ')}`)
+  // a clip 1 or 2 frames short of its beat plays a padded copy; further past the file fails here, in seconds, before the slow copies
+  const padded = padShortClips(cut, probes, { dir: path.join(out, 'padded'), probe })
+  cut = padded.cut
+  Object.assign(probes, padded.probes)
   const over = overruns(cut, probes)
   if (over.length) throw new Error(`clips past the end of their file:\n  ${over.join('\n  ')}`)
   // the voice's peak, measured once and only when something is held under it: the sound cues and the meme clips.
@@ -421,7 +426,7 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   if (overlays) console.log(`  kinetic type: ${overlays} overlays on track V${captions ? 3 : 2} ("Kinetic type")`)
   if (voice) console.log(`  voice: ${voice.file} (${voice.pieces.length} lines, its own audio track)`)
   if (sfx) console.log(`  sound cues: ${cueDir} (${cues.length} cues, their own audio track)`)
-  for (const n of [...memes.notes, ...(sfx?.notes ?? []), ...loudNotes]) console.log(`  note: ${n}`)
+  for (const n of [...padded.notes, ...memes.notes, ...(sfx?.notes ?? []), ...loudNotes]) console.log(`  note: ${n}`)
   for (const n of music.notes) console.log(`  ${n}`)
   for (const w of voice?.warnings ?? []) console.log(`  warning: ${w}`)
   for (const p of problems) console.log(`  problem: ${p}`)

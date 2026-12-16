@@ -52,6 +52,16 @@ The timeline is named `<cut name> draft <date> <time>` (a Short's: `<long cut na
 
 Use it to show the owner the picture and pacing while the voice is still the stand-in. Never use it for the cut that ships: once the voice is recorded and approved, build without `--draft` and fix what the hard checks say.
 
+## Leaving steps out
+
+`yt build --skip honesty,qa --why "<the owner's words>"` leaves the named steps out of one round. Use it only when the owner says to skip them. `--why` is required, and the build refuses without it. The steps that can go: lint, story, coverage, verify, honesty, focus, retime-check, captions, picture, times, short-render, preview, wordframes and qa. The timeline and the Resolve import never can.
+
+The build prints one line naming what it skipped and why. On a `--final` the skipped steps are also written to the timeline record (`last-timeline.json`, `skipped`), and `yt export check` shows them as a `skipped` warning with the owner's words, so a skipped check never passes silently. A later build without `--skip` writes a fresh record and the warning goes away.
+
+## A clip a frame or two short
+
+When a beat asks for 1 or 2 frames (at the timeline rate) more than its recording holds, `yt cut timeline` plays a padded copy instead of stopping: the last frame held, silence added to the audio, same size and pixel format, x264. It is made once in `<output>/padded/` (the source is never touched) and the build prints one `padded ...` note. More than 2 frames past the end still fails, and it fails in the first seconds, before the colour copies are made. The code is `tools/roughcut/lib/pad-media.mjs`.
+
 ## Once per machine
 
 `yt cut install-resolve` copies the import script into Resolve's script folder (the App Store build's sandbox when that is the one installed). Restart Resolve once.
