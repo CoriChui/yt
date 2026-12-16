@@ -392,7 +392,7 @@ async function runHonesty(args) {
   if (draft) console.log('yt cut honesty: draft run, first-person lines with no owner event are warnings (a draft timeline never counts as final)')
   const claimed = runClaims(root, config, raw, { draft })
   for (const w of claimed.warnings) console.log(`warning: ${w}`)
-  report('honesty', [...honesty(raw, { config, shots }), ...linePicture(raw, { config, shots, ocrByBeat, portrait }), ...claimed.errors], file)
+  report('honesty', [...honesty(raw, { config, shots }), ...linePicture(raw, { config, shots, ocrByBeat, portrait, timed: (await import('../audio/lib/place-voice.mjs')).timedWordsOf({ config, root, raw }) }), ...claimed.errors], file)
 }
 
 // yt cut strip and yt cut review --copy: the storyboard strip and the phone look copy of a Short (lib/short-strip.mjs)
