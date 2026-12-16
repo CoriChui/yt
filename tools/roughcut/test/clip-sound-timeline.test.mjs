@@ -200,3 +200,18 @@ test('a Short\'s ownSound beat keeps its own file\'s sound over the silent rende
   const vol = spawnSync('ffmpeg', ['-v', 'info', '-nostats', '-i', path.join(p.movies, 'v', 'build', 'clip-sound', wav[0]), '-af', 'volumedetect', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
   assert.ok(Number(/mean_volume:\s*(-?[\d.]+)/.exec(vol)[1]) > -40, vol);
 });
+
+test('the timeline step writes its phase seconds to the step stats and one summary line', { skip, timeout: 120000 }, () => {
+  const p = project({ beats: BEATS, voiced: false });
+  const stats = path.join(p.dir, 'stats.json');
+  process.env.YT_STEP_STATS = stats;
+  try {
+    const r = p.build();
+    const j = JSON.parse(fs.readFileSync(stats, 'utf8'));
+    assert.ok(j.timeline.sec >= 0);
+    for (const k of ['setup', 'probe', 'fcpxml', 'validation']) assert.equal(typeof j.timeline.phases[k], 'number', k);
+    assert.match(r.out, /timeline phases: .* \(total [\d.]+ s\)/);
+  } finally {
+    delete process.env.YT_STEP_STATS;
+  }
+});
