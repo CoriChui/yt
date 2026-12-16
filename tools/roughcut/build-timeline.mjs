@@ -5,7 +5,7 @@
 // checks the FCPXML against the pinned DTD, and writes <outputBase>/next-import.lua (the main cut, cut.json) or next-import-<list name>.lua
 // (any other list) for the Resolve menu script, which imports the timeline and adds a marker per beat (Resolve ignores FCPXML markers
 // and clip names). Returns the timeline name.
-import { selectionLine, selectUpdates, stateOf } from './lib/resolve-patch.mjs'
+import { recordedState, selectionLine, selectUpdates, stateOf } from './lib/resolve-patch.mjs'
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -406,7 +406,7 @@ function runTimelineTimed({ root, config, file, raw }, { gaps = false, noCaption
   // a draft and a final never share a timeline, and the final is never patched into a draft
   const selection = selectUpdates(prevState && prevState.final === finalBuild && Boolean(prevState.draft) === draftBuild ? prevState : null, nextState, { full: full || finalBuild })
   const timelineName = selection.mode === 'full' ? builtName : prevState.timeline
-  fs.writeFileSync(path.join(out, 'resolve-state-next.json'), JSON.stringify({ ...nextState, timeline: timelineName, final: finalBuild, draft: draftBuild, selection }, null, 1))
+  fs.writeFileSync(path.join(out, 'resolve-state-next.json'), JSON.stringify({ ...recordedState(prevState, nextState, selection), timeline: timelineName, final: finalBuild, draft: draftBuild, selection }, null, 1))
   console.log(`  ${selectionLine(selection)}`)
   // the end of the hook (the first beat marked hookEnd), for the optional hook audio check
   const hookProblem = hookEndProblem(raw, config.resolve.hookAudioCheck)
