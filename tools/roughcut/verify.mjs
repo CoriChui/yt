@@ -3,12 +3,8 @@
 // line-vs-picture check, and writes proof frames. --sweep reads whole recordings for the safe
 // ranges (guard 8) and refuses while OBS records.
 import { spawnSync } from 'node:child_process'
-<<<<<<< HEAD
 import crypto from 'node:crypto'
-||||||| 2792683a
-=======
 import { probeDuration } from '../core/lib/probe-cache.mjs'
->>>>>>> feature/ffprobe-cache
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
