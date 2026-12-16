@@ -51,6 +51,16 @@ export const ownerBeat = (d) => d?.edited !== undefined || d?.none?.exact === tr
  */
 export const keptPick = (d) => (d?.keep?.version && d.picked === d.keep.version ? d.keep : null)
 
+/**
+ * The owner's keep on a cut line no draft version holds (owner, 2026-12-16: "keep what is already in the timeline"):
+ * `draft.cutKeeps: [{ label, text, words, date }]`. It exempts the beat only while the cut's line is word for word the same
+ * as `text` (case and punctuation aside). Returns the keep, or null.
+ */
+export const keptCutLine = (draft, label, voice) => {
+  const w = words(voice)
+  return w ? arr(draft?.cutKeeps).find((k) => k.label === label && words(k.text) === w) ?? null : null
+}
+
 /** Every version of the draft not in style that is not exempt: [{ label, id, why, picked }]. A version on a beat whose pick the owner edited still counts; a kept pick does not. */
 export function draftOffStyle(draft, rule) {
   if (!rule?.style) return []
@@ -84,6 +94,7 @@ export function staleLines({ draft, beats, rule, owner = [] }) {
     if (said.some((s) => s.includes(` ${w} `))) continue
     const v = arr(d?.versions).find((x) => words(x.text) === w)
     const why = v ? offStyle(v, rule) : 'the cut\'s line, which no version in voice-draft.json holds'
+    if (why && keptCutLine(draft, b.label, b.voice)) continue
     if (why) out.push({ label: b.label, line: String(b.voice), why: v ? `the cut's line (${v.id}) is ${why}` : why })
   }
   return out
@@ -105,10 +116,10 @@ export function withArchived(archive, moved, note) {
 }
 
 /**
- * Record the owner's keep on picked beats that are off style: [{ label, version }] for each. beats: labels, or null for every
+ * Record the owner's keep on picked beats that are off style: [{ label, version }] for each. With cut (beats: [{ label, voice }]), named beats whose cut line is not in style and has no pick are kept by the line's text (version null). beats: labels, or null for every
  * picked beat. A beat with no pick, an owner beat or a pick already in style needs none. Mutates the draft; words are required.
  */
-export function keepPicks(draft, rule, { beats = null, words, date }) {
+export function keepPicks(draft, rule, { beats = null, words, date, cut = null, owner = [] }) {
   if (!String(words ?? '').trim()) throw new Error('--words "<the owner\'s words>" is required: a keep is the owner\'s call')
   const out = []
   for (const d of arr(draft?.beats)) {
@@ -118,6 +129,16 @@ export function keepPicks(draft, rule, { beats = null, words, date }) {
     if (!v || !offStyle(v, rule)) continue
     d.keep = { version: v.id, words: String(words).trim(), date }
     out.push({ label: d.label, version: v.id })
+  }
+  // a cut line the owner typed into cut.json, which no version holds: kept by its exact text (named beats only)
+  if (cut && beats) {
+    const text = (t) => String(t ?? '').trim()
+    for (const x of staleLines({ draft, beats: arr(cut).filter((b) => beats.includes(b.label)), rule, owner })) {
+      if (out.some((o) => o.label === x.label)) continue
+      draft.cutKeeps = arr(draft.cutKeeps).filter((k) => k.label !== x.label)
+      draft.cutKeeps.push({ label: x.label, text: text(x.line), words: String(words).trim(), date })
+      out.push({ label: x.label, version: null })
+    }
   }
   return out
 }

@@ -66,3 +66,5 @@ Writers can be pinned to a model and an effort: `--writers <runtime>:<model>@low
     yt voice keep --beats a,b --words "<the owner's words>"
 
 Writes `keep: { version, words, date }` on each beat whose current pick is off style. The style gate (lint, flow, build, clone) then lets that pick through, and `yt voice lint` says "kept by the owner". The keep covers only the version that is the pick: pick another version and the keep is gone, and the unpicked off-style versions on the beat still count. `--words` is required, it is the owner's call.
+
+A line the owner typed straight into `cut.json` has no version in `voice-draft.json`, so there is no pick to keep. `yt voice keep --beats a,b --words "..."` keeps it too: it writes `cutKeeps: [{ label, text, words, date }]` in the draft, holding the exact line. The gate lets the beat through only while the cut's line stays word for word the same (case and punctuation do not count). Change the line and the keep is gone. `--all-picked` keeps picks only; name the beats to keep cut lines. Lint says "kept by the owner" for these too.

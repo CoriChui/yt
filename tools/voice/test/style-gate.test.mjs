@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { voiceStyleCountLine, voiceStyleGate } from '../../flow/lib/gates.mjs'
 import { pickView } from '../lib/pick.mjs'
 import { keepPicks, staleLines } from '../lib/provenance.mjs'
-import { keptOffStyle, offStyleVersions, restyleCommand, ruleIn, styleCheck } from '../lib/style-gate.mjs'
+import { keptCutLines, keptOffStyle, offStyleVersions, restyleCommand, ruleIn, styleCheck } from '../lib/style-gate.mjs'
 
 const VOICE = fileURLToPath(new URL('../voice.mjs', import.meta.url))
 const STYLE = 'building-games'
@@ -181,4 +181,33 @@ test('yt voice keep writes the keep, needs --words, and lint reports it', (t) =>
   assert.match(lint.stdout, /error:[^\n]*"b" 2a is/)
   assert.doesNotMatch(lint.stdout, /error:[^\n]*"a" 1a is/)
   assert.match(lint.stdout, /error:[^\n]*"a" 1b is/, 'an unpicked off-style version on a kept beat still counts')
+})
+
+test('an owner keep on a cut line no draft version holds exempts it only while the line is word for word the same', () => {
+  const rule = { style: STYLE, method: 'live' }
+  const draft = { beats: [{ label: 'a', versions: [live('1a', 'In style.')] }] }
+  const beats = [{ label: 'a', voice: 'Edited by hand, in cut.json.' }, { label: 'b', voice: 'Another hand edit.' }]
+  assert.deepEqual(staleLines({ draft, beats, rule }).map((l) => l.label), ['a', 'b'])
+  const done = keepPicks(draft, rule, { beats: ['a'], words: 'keep what is in the timeline', date: '2026-12-16', cut: beats })
+  assert.deepEqual(done, [{ label: 'a', version: null }])
+  assert.deepEqual(draft.cutKeeps, [{ label: 'a', text: 'Edited by hand, in cut.json.', words: 'keep what is in the timeline', date: '2026-12-16' }])
+  assert.deepEqual(staleLines({ draft, beats, rule }).map((l) => l.label), ['b'], 'b was not kept')
+  assert.deepEqual(keptCutLines(draft, rule).map((k) => k.label), ['a'])
+  const same = [{ label: 'a', voice: 'edited by hand in cut.json' }, beats[1]]
+  assert.deepEqual(staleLines({ draft, beats: same, rule }).map((l) => l.label), ['b'], 'case and punctuation do not change the words')
+  const changed = [{ label: 'a', voice: 'Edited by hand, again.' }, beats[1]]
+  assert.deepEqual(staleLines({ draft, beats: changed, rule }).map((l) => l.label), ['a', 'b'], 'a changed line drops the keep')
+})
+
+test('yt voice keep --beats keeps a cut line no draft version holds, and lint says kept by the owner', (t) => {
+  const draft = { version: 1, bankRead: [], beats: [{ label: 'a', versions: [live('1a', 'In style.')], picked: '1a', words: 'ok' }] }
+  const cut = { ...CUT, beats: [CUT.beats[0], { ...CUT.beats[1], voice: 'Typed straight into the cut.' }, CUT.beats[2]] }
+  const f = folder(t, { draft, cut })
+  const ok = f.run('keep', '--beats', 'b', '--words', 'keep what is already in the timeline')
+  assert.equal(ok.status, 0, ok.stderr)
+  assert.match(ok.stdout, /kept 1 off-style/)
+  const saved = JSON.parse(fs.readFileSync(path.join(f.root, 'voice-draft.json'), 'utf8'))
+  assert.equal(saved.cutKeeps[0].text, 'Typed straight into the cut.')
+  const lint = f.run('lint')
+  assert.match(lint.stdout, /kept by the owner/)
 })

@@ -70,3 +70,6 @@ export const keptOffStyle = (draft, rule) => {
     return v && !ownerBeat(d) && offStyle(v, rule) ? [{ label: d.label, ...k }] : []
   })
 }
+
+/** The cut lines the owner kept though no draft version holds them: [{ label, text, words, date }], for lint to say "kept by the owner". */
+export const keptCutLines = (draft, rule) => (rule?.style ? arr(draft?.cutKeeps).filter((k) => k?.label && k?.text) : [])
