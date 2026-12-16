@@ -5,6 +5,7 @@ Part of the night skill ([SKILL.md](SKILL.md)).
 `N/report.html` and at most 15 lines in chat, in this order:
 
 1. The video (path, length), final or draft, and the Resolve timeline if there is one. A draft says what kept it from a final (guide voice, a stand-in, a failed check, the QA gate)
+1b. Final renders: made for the current cut or not (`night todo N`, `final-renders.exit`, `final-renders.log`), and how long the owner still has to wait if they are not
 2. Beats that passed both checks, of how many
 3. Not real: every stand-in and placeholder by timeline time
 4. Failed or not checked, with the frame

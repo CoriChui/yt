@@ -1,7 +1,7 @@
 // skills/overnight/scripts/night.py: the night's state on disk.
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -179,6 +179,64 @@ test('night todo says UNKNOWN when a check cannot run, and SKIP renders with no 
   const out = todo(f)
   assert.match(out, /^UNKNOWN voice /m)
   assert.match(out, /^SKIP renders /m)
+})
+
+// final renders: the final-quality focus and motion renders are a step of their own, so a gate stop never leaves them undone.
+function finalFixture({ cutAgeMin = 60, storyboard = false, shots = 1 } = {}) {
+  const f = fakeYt('echo "$@" >> "$(dirname "$0")/calls.log"; exit 0')
+  writeFileSync(join(f.dir, 'video', 'motion.json'), JSON.stringify({ shots: Array.from({ length: shots }, (_, i) => ({ name: 's' + i })) }))
+  const cut = join(f.dir, 'video', 'cut.json')
+  writeFileSync(cut, '{}')
+  const t = Date.now() / 1000 - cutAgeMin * 60
+  utimesSync(cut, t, t)
+  if (storyboard) {
+    mkdirSync(join(f.dir, 'video', 'storyboard'), { recursive: true })
+    writeFileSync(join(f.dir, 'video', 'storyboard', 'approvals.jsonl'), '{}\n')
+  }
+  return f
+}
+const finalLine = (f) => todo(f).split('\n').find((l) => /final-renders/.test(l)) ?? ''
+
+test('night todo says DO final-renders once the cut has been still for a while, or the storyboard is made', () => {
+  assert.match(finalLine(finalFixture({ cutAgeMin: 60 })), /^DO final-renders /)
+  assert.match(finalLine(finalFixture({ cutAgeMin: 1, storyboard: true })), /^DO final-renders /)
+})
+
+test('night todo says SKIP final-renders while the cut is still changing and no storyboard exists', () => {
+  assert.match(finalLine(finalFixture({ cutAgeMin: 1 })), /^SKIP final-renders .*still changing/)
+})
+
+test('night final-renders renders focus and motion finals in the background, and todo then says SKIP until the cut changes', async () => {
+  const f = finalFixture({ cutAgeMin: 60 })
+  const r = spawnSync('python3', ['-I', NIGHT, 'final-renders', f.dir], { encoding: 'utf8', env: { ...process.env, YT_BIN: f.bin } })
+  assert.equal(r.status, 0, r.stderr)
+  const exitFile = join(f.dir, 'final-renders.exit')
+  for (let i = 0; i < 100 && !existsSync(exitFile); i++) await new Promise((res) => setTimeout(res, 100))
+  assert.equal(readFileSync(exitFile, 'utf8').trim(), '0')
+  const calls = readFileSync(join(f.dir, 'calls.log'), 'utf8')
+  assert.match(calls, /cut focus .*cut\.json --final/)
+  assert.match(calls, /motion render .*motion\.json --final/)
+  assert.match(finalLine(f), /^SKIP final-renders .*current/)
+  const t = Date.now() / 1000 - 30 * 60 + 600
+  utimesSync(join(f.dir, 'video', 'cut.json'), t, t)
+  assert.match(finalLine(f), /^DO final-renders /)
+})
+
+test('night final-renders leaves motion out when the video has no motion shots', async () => {
+  const f = finalFixture({ cutAgeMin: 60, shots: 0 })
+  spawnSync('python3', ['-I', NIGHT, 'final-renders', f.dir], { encoding: 'utf8', env: { ...process.env, YT_BIN: f.bin } })
+  const exitFile = join(f.dir, 'final-renders.exit')
+  for (let i = 0; i < 100 && !existsSync(exitFile); i++) await new Promise((res) => setTimeout(res, 100))
+  assert.doesNotMatch(readFileSync(join(f.dir, 'calls.log'), 'utf8'), /motion render/)
+})
+
+test('the night skill and morning report name the final renders step, and a gate stop never skips it', () => {
+  const skill = readFileSync(join(FOUNDATION_ROOT, 'skills', 'overnight', 'SKILL.md'), 'utf8')
+  assert.match(skill, /`night todo` says SKIP final-renders/)
+  assert.match(skill, /night final-renders/)
+  assert.match(skill, /gate stop/)
+  const morning = readFileSync(join(FOUNDATION_ROOT, 'skills', 'overnight', 'morning.md'), 'utf8')
+  assert.match(morning, /final renders/i)
 })
 
 test('the night skill tells every step to skip what night todo says is done, and re-fits picks instead of re-proposing', () => {

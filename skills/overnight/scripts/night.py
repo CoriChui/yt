@@ -9,11 +9,13 @@ night.py tick DIR                                            what is stuck; exit
 night.py status DIR / finish DIR
 night.py todo DIR                                            per order step: SKIP <step> <why> (already built and current),
                                                              DO <step> <what is missing> or UNKNOWN <step> <why>
+night.py final-renders DIR                                   start the final-quality focus and motion renders in the background
+                                                             (taskpolicy utility), marker final-renders.json, exit code final-renders.exit
 night.py copy SRC DEST [--link FOLDER ...]                   the night's working copy of a video folder: plain files are copied,
                                                              only the folders named by --link (read only for the night) are linked
 night.py guard DEST                                          fails when the copy has a linked file or a link that was not asked for
 """
-import argparse, datetime, fcntl, json, os, re, shutil, subprocess, sys, time
+import argparse, datetime, fcntl, json, os, re, shlex, shutil, subprocess, sys, time
 
 LINKS = ".night-links.json"
 
@@ -218,7 +220,77 @@ def todo(d):
         out.append("UNKNOWN renders no readable motion.json")
     else:
         out.append(f"UNKNOWN renders {shots} motion shots, run yt motion check to see which drafts are stale")
+    out.append(final_renders(d))
     return out
+
+
+FINAL_IDLE_MIN = 15  # the cut counts as finished after this many minutes with no change (or once a storyboard exists)
+
+
+def storyboard_made(video):
+    """True when the video has a storyboard sheet or an approval record."""
+    for root, _, files in os.walk(video):
+        if os.path.basename(root) == "storyboard" and any(f == "approvals.jsonl" or f.endswith("-storyboard.json") for f in files):
+            return True
+    return False
+
+
+def final_renders(d):
+    """One todo line for the final-quality renders. They don't wait for the final build: a gate stop must not leave them undone."""
+    video = os.path.join(d, "video")
+    cut = os.path.join(video, "cut.json")
+    if not os.path.exists(cut):
+        return "UNKNOWN final-renders no cut.json in the night's video folder"
+    mt = os.path.getmtime(cut)
+    try:
+        with open(os.path.join(d, "final-renders.json")) as f:
+            m = json.load(f)
+    except (OSError, ValueError):
+        m = {}
+    if m.get("cutMtime") == mt:
+        exit_file = os.path.join(d, "final-renders.exit")
+        if os.path.exists(exit_file):
+            with open(exit_file) as f:
+                if f.read().strip() == "0":
+                    return "SKIP final-renders final focus and motion renders are made and current for this cut"
+            return "DO final-renders the last run failed, see final-renders.log; run night final-renders again"
+        try:
+            os.kill(m.get("pid", 0), 0)
+            return "SKIP final-renders running in the background, see final-renders.log"
+        except (OSError, TypeError):
+            return "DO final-renders the background run died, run night final-renders again"
+    idle = (time.time() - mt) / 60
+    if idle < FINAL_IDLE_MIN and not storyboard_made(video):
+        return f"SKIP final-renders cut still changing (changed {idle:.0f} min ago, no storyboard yet), try again after {FINAL_IDLE_MIN} min of quiet"
+    return "DO final-renders final focus and motion renders are missing or older than the cut: run night final-renders (background, does not wait for the final build or its gates)"
+
+
+def start_final_renders(d):
+    video = os.path.join(d, "video")
+    cut = os.path.join(video, "cut.json")
+    if not os.path.exists(cut):
+        die(f"no cut.json in {video}")
+    exe = os.environ.get("YT_BIN") or shutil.which("yt") or os.path.expanduser("~/Desktop/web/youtube/video-editing/bin/yt")
+    motion = os.path.join(video, "motion.json")
+    try:
+        with open(motion) as f:
+            shots = len(json.load(f).get("shots", []))
+    except (OSError, ValueError):
+        shots = 0
+    q = shlex.quote
+    steps = [f"{q(exe)} cut focus {q(cut)} --final"]
+    if shots:
+        steps.append(f"{q(exe)} motion render {q(motion)} --final")
+    exit_file = os.path.join(d, "final-renders.exit")
+    if os.path.exists(exit_file):
+        os.remove(exit_file)
+    tp = "taskpolicy -c utility " if shutil.which("taskpolicy") else ""
+    script = "; ".join(f"{tp}{c} || {{ echo $? > {q(exit_file)}; exit 1; }}" for c in steps) + f"; echo 0 > {q(exit_file)}"
+    log = open(os.path.join(d, "final-renders.log"), "ab")
+    p = subprocess.Popen(["sh", "-c", script], cwd=video, stdout=log, stderr=log, stdin=subprocess.DEVNULL, start_new_session=True)
+    with open(os.path.join(d, "final-renders.json"), "w") as f:
+        json.dump({"cutMtime": os.path.getmtime(cut), "pid": p.pid, "startedAt": time.time(), "steps": steps}, f)
+    print(f"final renders started in the background (pid {p.pid}): {len(steps)} step(s), log {os.path.join(d, 'final-renders.log')}")
 
 
 def main():
@@ -238,7 +310,7 @@ def main():
     p = cmd("watch", "name", "file"); p.add_argument("--max-min", type=float, default=20)
     cmd("unwatch", "name")
     p = cmd("skip", "what"); p.add_argument("--why", required=True)
-    cmd("tick"); cmd("todo"); cmd("status"); cmd("finish"); cmd("guard")
+    cmd("tick"); cmd("todo"); cmd("final-renders"); cmd("status"); cmd("finish"); cmd("guard")
     p = cmd("copy", "dest"); p.add_argument("--link", action="append", default=[])
     x = a.parse_args()
     d = x.dir
@@ -251,6 +323,9 @@ def main():
         if bad:
             die("links in the copy that can write into the real folder: " + ", ".join(bad))
         print("OK: no linked files, no stray links")
+        return
+    if x.c == "final-renders":
+        start_final_renders(d)
         return
     if x.c == "todo":
         print("\n".join(todo(d)))

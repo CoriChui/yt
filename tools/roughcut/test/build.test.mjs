@@ -18,7 +18,7 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'yt-build-'))
 
 test('a round runs every check in the spec order, honesty after verify so it has the OCR text', () => {
   const steps = buildSteps('/v/cut.json', { config, root: '/v' })
-  assert.deepEqual(names(steps), ['lint', 'story', 'coverage', 'verify', 'honesty', 'focus', 'retime-check', 'captions', 'picture', 'times', 'timeline', 'preview', 'wordframes', 'qa'])
+  assert.deepEqual(names(steps), ['lint', 'focus', 'story', 'coverage', 'verify', 'honesty', 'retime-check', 'captions', 'picture', 'times', 'timeline', 'preview', 'wordframes', 'qa'])
   assert.deepEqual(args(steps, 'timeline'), ['cut', 'timeline', '/v/cut.json', '--focus'])
   assert.deepEqual(args(steps, 'preview'), ['cut', 'preview', '/v/cut.json', '--focus', '--for-review'])
   assert.deepEqual(args(steps, 'qa'), ['cut', 'qa', '/v/cut.json', '--changed', '--gate'])
@@ -29,17 +29,17 @@ test('with no verify report yet, verify runs before story, which reads the text 
   const c = { ...config, paths: { ...config.paths, output: path.join(root, 'out') } }
   const cutFile = path.join(root, 'cut.json')
   fs.writeFileSync(cutFile, '{}')
-  const first = () => names(buildSteps(cutFile, { config: c, root })).slice(0, 4)
-  assert.deepEqual(first(), ['lint', 'verify', 'story', 'coverage'])
+  const first = () => names(buildSteps(cutFile, { config: c, root })).slice(0, 5)
+  assert.deepEqual(first(), ['lint', 'focus', 'verify', 'story', 'coverage'])
   const dir = verifyDir(c, cutFile)
   fs.mkdirSync(dir, { recursive: true })
   fs.writeFileSync(path.join(dir, 'report.json'), '[]')
-  assert.deepEqual(first(), ['lint', 'story', 'coverage', 'verify'])
+  assert.deepEqual(first(), ['lint', 'focus', 'story', 'coverage', 'verify'])
 })
 
 test('options: finals, a full gate, no verify, and the Resolve import last', () => {
   const steps = buildSteps('/v/cut.json', { config, root: '/v', final: true, all: true, verify: false, resolve: true })
-  assert.deepEqual(names(steps), ['lint', 'story', 'coverage', 'honesty', 'focus', 'retime-check', 'captions', 'picture', 'times', 'timeline', 'preview', 'wordframes', 'qa', 'resolve'])
+  assert.deepEqual(names(steps), ['lint', 'focus', 'story', 'coverage', 'honesty', 'retime-check', 'captions', 'picture', 'times', 'timeline', 'preview', 'wordframes', 'qa', 'resolve'])
   assert.ok(args(steps, 'focus').includes('--final'))
   assert.ok(!args(steps, 'qa').includes('--changed'))
   assert.ok(args(steps, 'qa').includes('--final'), 'the final scan runs in a final build')
@@ -52,7 +52,7 @@ test('options: finals, a full gate, no verify, and the Resolve import last', () 
 
 test('a video with a captions script rebuilds its captions right before the timeline', () => {
   const steps = buildSteps('/v/cut.json', { config: { ...config, captions: { ...config.captions, script: 'subs.mjs' } }, root: '/v' })
-  assert.deepEqual(names(steps).slice(5, 9), ['focus', 'retime-check', 'captions', 'picture'])
+  assert.deepEqual(names(steps).slice(5, 9), ['honesty', 'retime-check', 'captions', 'picture'])
   assert.deepEqual(steps.find(s => s.name === 'captions').argv, ['/v/subs.mjs', '/v/cut.json'])
 })
 
@@ -73,7 +73,7 @@ test('captions.overlay false keeps the captions step but builds the timeline wit
 
 test('the voice-to-picture check runs after the captions and before the timeline, whatever the voice (it decides itself)', () => {
   const steps = buildSteps('/v/cut.json', { config, root: '/v' })
-  assert.deepEqual(names(steps).slice(5, 11), ['focus', 'retime-check', 'captions', 'picture', 'times', 'timeline'])
+  assert.deepEqual(names(steps).slice(5, 11), ['honesty', 'retime-check', 'captions', 'picture', 'times', 'timeline'])
   assert.deepEqual(args(steps, 'picture'), ['audio', 'picture', '/v/cut.json'])
 })
 
@@ -95,11 +95,11 @@ test('stops at the first failing step, shows its last lines, and logs the times'
   }
   const res = await runBuild(buildSteps('/v/cut.json', { config, root: '/v' }), { run, logDir: dir, label: 'cut', now: () => clock, print: l => printed.push(l) })
   assert.equal(res.ok, false)
-  assert.deepEqual(ran, ['lint', 'story', 'coverage'])
+  assert.deepEqual(ran, ['lint', 'focus', 'story', 'coverage'])
   assert.ok(printed.some(l => l.includes('FAILED') && l.startsWith('  coverage')))
   assert.ok(printed.some(l => l.includes('D2 maps to no beat')))
   const log = fs.readFileSync(path.join(dir, 'timings.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l))
-  assert.deepEqual(log[0].steps.map(s => [s.name, s.ok, s.sec]), [['lint', true, 1.5], ['story', true, 1.5], ['coverage', false, 1.5]])
+  assert.deepEqual(log[0].steps.map(s => [s.name, s.ok, s.sec]), [['lint', true, 1.5], ['focus', true, 1.5], ['story', true, 1.5], ['coverage', false, 1.5]])
 })
 
 test('summary lines read in seconds under a minute and minutes above', () => {
@@ -310,13 +310,15 @@ test('runResolve marks a click that got no report in time as timed out', async (
   assert.match(r.output, /the import timed out: no report from the import script within 1 s\. Resolve is probably playing back or has a dialog open: stop playback/)
 })
 
-test('a portrait cut runs focus before honesty; a landscape cut keeps its order', () => {
-  const names = (c) => buildSteps('/v/cut.json', { config: c, root: '/v' }).map((s) => s.name)
-  const wide = names(config)
-  assert.ok(wide.indexOf('honesty') < wide.indexOf('focus'))
-  const tall = names({ ...config, timeline: { ...config.timeline, width: 1080, height: 1920 } })
-  assert.ok(tall.indexOf('focus') < tall.indexOf('honesty'))
-  assert.deepEqual([...tall].sort(), [...wide].sort())
+test('focus renders come before every check that only reads the cut, so a check stop leaves them made (portrait or not)', () => {
+  const names = (c, o = {}) => buildSteps('/v/cut.json', { config: c, root: '/v', ...o }).map((s) => s.name)
+  const tall = { ...config, timeline: { ...config.timeline, width: 1080, height: 1920 } }
+  for (const [c, o] of [[config, {}], [config, { draft: true }], [config, { final: true }], [tall, {}]]) {
+    const n = names(c, o)
+    for (const check of ['story', 'coverage', 'honesty']) assert.ok(n.indexOf('focus') < n.indexOf(check), `focus before ${check}`)
+    assert.ok(n.indexOf('focus') < n.indexOf('verify'))
+  }
+  assert.deepEqual([...names(tall)].sort(), [...names(config)].sort())
 })
 
 test('a Short with a Short shot renders that scene once, before the timeline and preview, in the build\'s profile', () => {
@@ -374,7 +376,7 @@ test('playback is stopped before the click', async () => {
 
 test('a draft round passes --draft to honesty, timeline and qa, and runs every other step as usual', () => {
   const steps = buildSteps('/v/cut.json', { config, root: '/v', draft: true, resolve: true, qa: true })
-  assert.deepEqual(names(steps), ['lint', 'story', 'coverage', 'verify', 'honesty', 'focus', 'retime-check', 'captions', 'picture', 'times', 'timeline', 'preview', 'qa', 'resolve'])
+  assert.deepEqual(names(steps), ['lint', 'focus', 'story', 'coverage', 'verify', 'honesty', 'retime-check', 'captions', 'picture', 'times', 'timeline', 'preview', 'qa', 'resolve'])
   assert.ok(!names(steps).includes('wordframes'), 'a draft skips the word-frame judge')
   assert.ok(names(buildSteps('/v/cut.json', { config, root: '/v', draft: true, wordframes: true })).includes('wordframes'), '--wordframes turns it on')
   assert.ok(names(buildSteps('/v/cut.json', { config: { ...config, wordframes: { draft: true } }, root: '/v', draft: true })).includes('wordframes'), 'config wordframes.draft turns it on')

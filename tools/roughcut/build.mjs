@@ -5,8 +5,8 @@
 // event) and the voice-approved QA rule warn instead of failing; every other step and check runs as usual. The timeline
 // is named "<cut name> draft <stamp>", and yt export check and packaging refuse it, so a draft never counts as final.
 //
-// One editing round in the spec's order: lint, story, coverage, verify, honesty (after verify, so the
-// line-vs-picture check has the OCR text), focus renders, captions (config captions.script, by default
+// One editing round in the spec's order: lint, focus renders (first, so a check stop leaves them made), story, coverage, verify,
+// honesty (after verify, so the line-vs-picture check has the OCR text), captions (config captions.script, by default
 // yt audio captions), the voice-to-picture check, timeline, preview, the QA gate (--changed beats unless --all), and with --resolve
 // the import into Resolve. Each step's full output goes to a log under <video output>/build; the screen gets one
 // line per step with its time, and the last lines of the step that failed. Stops at the first failure.
@@ -51,19 +51,20 @@ export function buildSteps(cutFile, { config, root, final = false, draft = false
   if (draft && final) throw new Error('use --draft or --final, not both: a draft timeline never counts as final')
   const y = (...a) => [YT, 'cut', ...a]
   const d = draft ? ['--draft'] : []
+  // focus renders come right after lint: story, coverage, verify and honesty only read the cut, so a stop at any of them
+  // (an overnight draft build stops at honesty) still leaves the renders made. They need no check's output.
+  const focus = { name: 'focus', argv: y('focus', cutFile, ...(final ? ['--final'] : [])) }
   const steps = [
     { name: 'lint', argv: y('lint', cutFile) },
+    focus,
     { name: 'story', argv: y('story', cutFile, ...(final ? ['--final'] : [])) },
     { name: 'coverage', argv: y('coverage', cutFile) },
   ]
   // the story check reads the text verify found on screen; with no report yet (a first build, a run that stopped), verify goes first
   const report = config.paths?.output && path.join(verifyDir(config, cutFile), 'report.json')
-  if (verify) steps.splice(report && !fs.existsSync(report) ? 1 : steps.length, 0, { name: 'verify', argv: y('verify', cutFile) })
+  if (verify) steps.splice(report && !fs.existsSync(report) ? 2 : steps.length, 0, { name: 'verify', argv: y('verify', cutFile) })
   const honesty = { name: 'honesty', argv: y('honesty', cutFile, ...d) }
-  const focus = { name: 'focus', argv: y('focus', cutFile, ...(final ? ['--final'] : [])) }
-  // a portrait cut (a Short) checks its lines against the vertical renders, so they are made first
-  const portrait = config.timeline.height > config.timeline.width
-  steps.push(...(portrait ? [focus, honesty] : [honesty, focus]))
+  steps.push(honesty)
   // the timeline puts captions.srt on its own track, so a captions script rebuilds it from this cut first:
   // "yt <tool> ..." runs a yt command (the default, yt audio captions), anything else is a node script
   const script = config.captions?.script
@@ -153,7 +154,7 @@ export async function runBuild(steps, { run, logDir, label, now = () => Date.now
     const { output, notes = [] } = res
     // a warn-only step that fails is reported and the build goes on
     const warned = !res.ok && step.warnOnly
-    const ok = res.ok || warned
+    const ok = Boolean(res.ok || warned)
     if (warned) notes.push(`warning, the draft goes on: ${tail(output, 1)[0] ?? ''} (see ${log})`)
     const sec = (now() - s0) / 1000
     const row = { name: step.name, ok, sec, note: ok ? (tail(output, 1)[0] ?? '').slice(0, 100) : `see ${log}`, log, detail: readStepStats(stats) ?? undefined }
