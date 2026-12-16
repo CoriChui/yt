@@ -7,6 +7,7 @@
 // and clip names). Returns the timeline name.
 import { selectionLine, selectUpdates, stateOf } from './lib/resolve-patch.mjs'
 import { spawnSync } from 'node:child_process'
+import { probeFile } from '../core/lib/probe-cache.mjs'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -46,11 +47,7 @@ import { probeAudio, voiceFile, voicePlan } from './lib/voice-mix.mjs'
 import { capThreads } from '../core/lib/ffthreads.mjs'
 
 export function probe(file) {
-  if (!fs.existsSync(file)) throw new Error(`missing file: ${file}`)
-  const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,width,height,r_frame_rate,channels,sample_rate', '-show_entries', 'format=duration', '-of', 'json', file], { encoding: 'utf8' })
-  if (r.error) throw new Error(`ffprobe not found (brew install ffmpeg): ${r.error.message}`)
-  if (r.status !== 0) throw new Error(`ffprobe failed on ${file}: ${r.stderr.trim()}`)
-  const j = JSON.parse(r.stdout)
+  const j = probeFile(file)
   const v = j.streams.find(s => s.codec_type === 'video')
   const a = j.streams.find(s => s.codec_type === 'audio')
   if (!v) throw new Error(`no video in ${file}`)

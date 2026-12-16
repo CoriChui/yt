@@ -4,6 +4,7 @@
 // x264), made once under <output>/padded and never over the source. More than that still fails, and fails early.
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { probeFile } from '../../core/lib/probe-cache.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -40,9 +41,7 @@ export function padMedia(file, { want, fps, dir }) {
   const ext = path.extname(file) || '.mp4';
   const out = path.join(dir, `${path.basename(file, path.extname(file))}-pad${want}f-${hex8(`${path.resolve(file)}|${st.size}|${st.mtimeMs}|${want}|${fps}`)}${ext}`);
   if (fs.existsSync(out)) return out;
-  const pr = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,pix_fmt,r_frame_rate', '-of', 'json', file], { encoding: 'utf8' });
-  if (pr.status !== 0) throw new Error(`ffprobe failed on ${file}: ${(pr.stderr || '').trim()}`);
-  const streams = JSON.parse(pr.stdout).streams ?? [];
+  const streams = probeFile(file).streams;
   const v = streams.find((s) => s.codec_type === 'video');
   const hasAudio = streams.some((s) => s.codec_type === 'audio');
   const sec = want / fps;

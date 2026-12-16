@@ -4,7 +4,7 @@
 // (the recorder writes 601), a designed render is yuv420p, tv range, bt709. A browser decodes the bt470bg file about 4 levels
 // lower in green and blue than ffmpeg does (grass 165.1/151.2/85.5 against 164.8/154.9/90.1), a bt709 file the same as
 // ffmpeg, so the two kinds of shot never match in a player. The preview parts must all be one kind.
-import { spawnSync } from 'node:child_process';
+import { probeFile } from '../../core/lib/probe-cache.mjs';
 
 /** The tags every preview part is written with, and the filter that converts footage to them. */
 export const PREVIEW_COLOUR = { pix_fmt: 'yuv420p', color_range: 'tv', color_space: 'bt709', color_transfer: 'bt709', color_primaries: 'bt709' };
@@ -24,9 +24,9 @@ export function checkColourMix(parts) {
 }
 
 export function probeTags(file) {
-  const r = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=pix_fmt,color_range,color_space', '-of', 'json', file], { encoding: 'utf8' });
-  if (r.status !== 0) return null;
-  const s = JSON.parse(r.stdout || '{}').streams?.[0];
+  let streams;
+  try { streams = probeFile(file).streams; } catch { return null; }
+  const s = streams.find((x) => x.codec_type === 'video');
   return s ? { file, pix_fmt: s.pix_fmt, color_range: s.color_range, color_space: s.color_space } : null;
 }
 

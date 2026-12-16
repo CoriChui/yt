@@ -24,6 +24,7 @@
 // its own file. Baked stays the default until the owner's probe import (yt cut probe-music) shows Resolve reads keyframes.
 
 import { spawnSync } from 'node:child_process';
+import { probeDuration } from '../../core/lib/probe-cache.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -192,9 +193,7 @@ export function belowVoiceNotes({ cues, media, index, libraryDir, voiceLufs, bel
 
 /** A media file's length in seconds (audio-only files too). */
 export function fileSeconds(file) {
-  const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' });
-  if (r.status !== 0) throw new Error(`ffprobe failed on ${file}: ${(r.stderr || '').trim()}`);
-  return Number(r.stdout.trim());
+  return probeDuration(file);
 }
 
 /**
