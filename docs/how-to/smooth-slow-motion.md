@@ -5,6 +5,7 @@ Slowed footage used to repeat frames, which looks like stutter. `yt rife` makes 
 ## When it runs
 
 - `yt build`: a footage beat with `speed` under 1 gets a RIFE clip (cached in `<output>/rife/`). If RIFE fails or is missing, the build warns and falls back to the plain slowed clip.
+- The cache is keyed on the source file (size and hash of its first and last MB), the in point, the speed, the frame rate and the model, not on the beat's length. A piece is made a little longer than asked (a quarter of the beat, at least 0.5 s of source). When a beat gets shorter, or a bit longer, the piece is cut from the cached one in a few seconds and the model does not run. A beat that grows past the margin, or a new in point or speed, makes a new piece (about 3 min). Old `.rife-*` work folders from killed runs are removed after 6 hours.
 - Focus shots: a slowed beat plays a RIFE copy of its cut clip at rate 1 (`tools/roughcut/focus.mjs`).
 - Preview: uses the cached RIFE clip when one exists. It never makes one.
 - QA: `slow-mo-held-frames` (error) names the first held run and says what to do. `footage-repeated-frames` (warn) flags footage at speed 1 or more that repeats more frames than its source frame rate explains.
