@@ -104,7 +104,7 @@ export function buildSteps(cutFile, { config, root, final = false, draft = false
   steps.push(
     // owner, 2026-12-16: "we upload captions separately in youtube studio, they shouldn't be embedded". A long video's timeline
     // has no caption track unless captions.overlay is true; the srt is still made, for the upload. A Short keeps its text overlay.
-    { name: 'timeline', argv: y('timeline', cutFile, '--focus', ...(burnCaptions(config) ? [] : ['--no-captions']), ...(final ? ['--final'] : []), ...(full ? ['--full'] : []), ...d) },
+    { name: 'timeline', argv: y('timeline', cutFile, '--focus', ...(burnCaptions(config) && !(draft && !final && !config.short && !config.captions?.draft) ? [] : ['--no-captions']), ...(final ? ['--final'] : []), ...(full ? ['--full'] : []), ...d) },
     { name: 'preview', argv: y('preview', cutFile, '--focus', '--for-review') },
     // each key word of a voiced line against the frame on screen at that word (cold judge): an error in a final, a warning in a draft
     // owner, 2026-12-16 ("turn it off for drafts"): only a final runs it; a draft skips it unless --wordframes or config wordframes.draft asks

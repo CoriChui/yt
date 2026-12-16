@@ -74,6 +74,16 @@ test('captions.overlay false keeps the captions step but builds the timeline wit
   assert.ok(!args(buildSteps('/v/cut.json', { config: { ...config, short: { name: 's' }, captions: { ...config.captions, overlay: undefined } }, root: '/v' }), 'timeline').includes('--no-captions'))
 })
 
+// a draft burns no caption overlay (15 min on a final timeline); the final and a Short still draw it
+test('a draft builds the timeline with no caption overlay, unless captions.draft asks or it is a Short or a final', () => {
+  const draft = (cfg, o = {}) => args(buildSteps('/v/cut.json', { config: cfg, root: '/v', draft: true, ...o }), 'timeline')
+  const on = { ...config, captions: { ...config.captions, overlay: true } }
+  assert.ok(draft(on).includes('--no-captions'))
+  assert.ok(!draft({ ...on, captions: { ...on.captions, draft: true } }).includes('--no-captions'))
+  assert.ok(!draft({ ...config, short: true }).includes('--no-captions'))
+  assert.ok(!args(buildSteps('/v/cut.json', { config: on, root: '/v', final: true }), 'timeline').includes('--no-captions'))
+})
+
 test('the voice-to-picture check runs after the captions and before the timeline, whatever the voice (it decides itself)', () => {
   const steps = buildSteps('/v/cut.json', { config, root: '/v' })
   assert.deepEqual(names(steps).slice(5, 11), ['honesty', 'retime-check', 'captions', 'picture', 'times', 'timeline'])
