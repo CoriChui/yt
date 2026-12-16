@@ -4,7 +4,7 @@ Written from the scripting README on this Mac (`/Applications/DaVinci Resolve.ap
 
 ## What the in-place patch does today
 
-`tools/roughcut/lib/resolve-patch.mjs` swaps the media of a media-pool item (`MediaPoolItem:ReplaceClip`). The timeline clip keeps its place, in point and length. A build matches clips by content id (size plus a hash of the head, middle and tail of the file), so the same file in another `clips-MMDD-HHMM` folder counts as unchanged, and a same-length swap patches in place. The state file records the path Resolve really holds, so the next swap names the right old file.
+`tools/roughcut/lib/resolve-patch.mjs` swaps the media of a media-pool item (`MediaPoolItem:ReplaceClip`). The timeline clip keeps its place, in point and length. A build matches clips by content id (size plus a hash of the bytes; files over 64 MB are sampled at 32 spots plus head and tail), so the same file in another `clips-MMDD-HHMM` folder counts as unchanged, and a same-length swap patches in place. The state file records the path Resolve really holds, so the next swap names the right old file.
 
 ## What a length change needs
 
