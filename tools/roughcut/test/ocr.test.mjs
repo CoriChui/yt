@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -181,4 +181,33 @@ test('the real OCR helper compiles and reads drawn text', { skip: process.platfo
   } finally {
     if (env !== undefined) process.env.YT_OCR_BIN = env
   }
+})
+
+test('yt cut verify: no proof frame for a beat with nothing to verify, second run is skipped, a changed beat is redone alone', { skip: spawnSync('ffmpeg', ['-version']).status !== 0 }, () => {
+  const { dir, out } = videoWithClip()
+  const file = join(dir, 'cut.json')
+  const c = JSON.parse(readFileSync(file, 'utf8'))
+  c.beats.push({ label: 'Plain', src: 'A', in: 4, dur: 1 })
+  writeFileSync(file, JSON.stringify(c))
+  const first = cut(dir, ['verify'])
+  assert.equal(first.status, 0, first.stdout + first.stderr)
+  const report = () => JSON.parse(readFileSync(join(out, 'verify', 'cut', 'report.json'), 'utf8'))
+  const rows = report()
+  assert.ok(existsSync(rows[0].proof))
+  assert.equal(rows[1].status, 'unchecked')
+  assert.equal(rows[1].proof, undefined)
+  assert.equal(readdirSync(join(out, 'verify', 'cut')).filter(f => f.endsWith('.jpg')).length, 1)
+  const again = cut(dir, ['verify'])
+  assert.equal(again.status, 0, again.stdout + again.stderr)
+  assert.match(again.stdout, /yt cut verify: nothing changed since the last pass, skipped/)
+  assert.equal(again.stdout.trim().split('\n').length, 1)
+  // a change to one beat: only that one is read again, the other keeps its row
+  c.beats[2].dur = 2
+  writeFileSync(file, JSON.stringify(c))
+  const third = cut(dir, ['verify'])
+  assert.equal(third.status, 0, third.stdout + third.stderr)
+  assert.doesNotMatch(third.stdout, /skipped/)
+  assert.match(third.stdout, /1 of 2 beats changed/)
+  assert.equal(report()[1].dur, 2)
+  assert.ok(existsSync(report()[0].proof))
 })

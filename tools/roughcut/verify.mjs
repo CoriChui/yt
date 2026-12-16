@@ -3,6 +3,7 @@
 // line-vs-picture check, and writes proof frames. --sweep reads whole recordings for the safe
 // ranges (guard 8) and refuses while OBS records.
 import { spawnSync } from 'node:child_process'
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -63,6 +64,12 @@ export function applyMoves(raw, results) {
   return out
 }
 
+/** What decides one clip's verdict and proof frame: the file (size, mtime), the span, the text to find, whether it is voiced, the OCR settings. */
+export function beatKey(b, { stat, voiced, stepSec, searchSec, languages }) {
+  const parts = [b.src, stat.size, stat.mtimeMs, b.inSec, b.durSec, b.verify ?? null, b.searchSec ?? null, voiced, stepSec, searchSec, languages]
+  return crypto.createHash('sha1').update(JSON.stringify(parts)).digest('hex').slice(0, 16)
+}
+
 export const verifyDir = (config, file) => path.join(config.paths.output, 'verify', path.basename(file).replace(/\.json$/i, ''))
 
 export function leakWords(config, root) {
@@ -83,6 +90,23 @@ export async function runVerify({ root, config, file, raw }, { only = null, writ
   try {
     if (sweep) return await runSweep({ root, config, cut, cache, languages, tmp })
     const outDir = verifyDir(config, file)
+    const keyOf = (b, i) => {
+      const media = cut.media[b.src]
+      if (!fs.existsSync(media)) throw new Error(`${beatWhere(cut, i, starts)}: missing file ${media}`)
+      return beatKey(b, { stat: fs.statSync(media), voiced: String(raw.beats[i].voice ?? '').trim() !== '', stepSec: v.stepSec, searchSec: v.searchSec, languages })
+    }
+    const reportFile = path.join(outDir, 'report.json')
+    let last = []
+    try { last = JSON.parse(fs.readFileSync(reportFile, 'utf8')) } catch { /* first run, or a report that cannot be read */ }
+    const lastByKey = new Map(last.filter(r => r.key).map(r => [r.key, r]))
+    const clips = cut.beats.map((b, i) => [b, i]).filter(([b, i]) => b.kind === 'clip' && !(only && !only.includes(i + 1)))
+    const keys = new Map(clips.map(([b, i]) => [i, keyOf(b, i)]))
+    // nothing changed since the last pass: the report stays as it is
+    if (!only && !write && last.length === keys.size && last.every(r => keys.get(r.beat - 1) === r.key)
+      && last.every(r => !r.proof || fs.existsSync(r.proof)) && fs.statSync(reportFile).mtimeMs >= fs.statSync(file).mtimeMs) {
+      console.log('yt cut verify: nothing changed since the last pass, skipped')
+      return last.every(r => r.status !== 'moved' && r.status !== 'missing')
+    }
     // written next to the last report and put in its place at the end: a run that stops half way leaves the last report,
     // which the story check reads
     const work = `${outDir}.part`
@@ -90,21 +114,32 @@ export async function runVerify({ root, config, file, raw }, { only = null, writ
     fs.mkdirSync(work, { recursive: true })
     const results = []
     const proofs = []
-    for (const [i, b] of cut.beats.entries()) {
-      if (b.kind !== 'clip' || (only && !only.includes(i + 1))) continue
+    let redone = 0
+    for (const [b, i] of clips) {
       const media = cut.media[b.src]
-      if (!fs.existsSync(media)) throw new Error(`${beatWhere(cut, i, starts)}: missing file ${media}`)
+      const key = keys.get(i)
+      const proofName = `${String(i + 1).padStart(2, '0')}-${b.scene || 'beat'}.jpg`
+      // the same beat as last pass (same file, span and text): its verdict, OCR text and proof frame are kept, nothing is read or cut again
+      const old = lastByKey.get(key)
+      if (old && (!old.proof || fs.existsSync(old.proof))) {
+        if (old.proof) fs.copyFileSync(old.proof, path.join(work, proofName))
+        const r = { ...old, beat: i + 1, scene: b.scene, label: b.label, timeline: fmtTimeline(starts[i].start), proof: old.proof && path.join(outDir, proofName) }
+        results.push(r)
+        console.log(`  ${beatWhere(cut, i, starts)}  ${r.status}${r.status === 'moved' ? ` -> in ${r.suggestIn}` : ''} (kept)`)
+        continue
+      }
+      redone++
       const voiced = String(raw.beats[i].voice ?? '').trim() !== ''
       const span = b.verify ? searchWindow(b, v.searchSec) : voiced ? { from: b.inSec, to: b.inSec + b.durSec } : null
       const samples = span ? await sampleText(media, span.from, span.to, v.stepSec, { cache, languages, jobs: v.jobs, tmp, cacheDir: config.paths.cacheDir }) : []
       const verdict = judge(b, samples)
       const inClip = samples.filter(s => s.t >= b.inSec - 1e-9 && s.t <= b.inSec + b.durSec + 1e-9)
       const at = verdict.found?.[0]?.first ?? b.inSec + Math.min(1, b.durSec / 2)
-      const proofName = `${String(i + 1).padStart(2, '0')}-${b.scene || 'beat'}.jpg`
-      const proof = path.join(outDir, proofName)
-      // written below, all at once through the ffmpeg pool (the one-frame seeks into big recordings are most of the time here)
-      proofs.push(pooled(['-nostdin', '-v', 'error', '-y', '-ss', String(at), '-i', media, '-frames:v', '1', '-vf', 'scale=1280:-2', '-q:v', '4', path.join(work, proofName)]))
+      const proof = b.verify ? path.join(outDir, proofName) : undefined
+      // only a beat that names text gets a proof frame (nothing reads the others), written below all at once through the ffmpeg pool
+      if (b.verify) proofs.push(pooled(['-nostdin', '-v', 'error', '-y', '-ss', String(at), '-i', media, '-frames:v', '1', '-vf', 'scale=1280:-2', '-q:v', '4', path.join(work, proofName)]))
       const r = {
+        key,
         beat: i + 1, scene: b.scene, label: b.label, src: b.src, timeline: fmtTimeline(starts[i].start), source: fmtSource(b.inSec), dur: b.durSec,
         ...verdict, suggestIn: verdict.suggestIn === undefined ? undefined : fmtSource(verdict.suggestIn), suggestInSec: verdict.suggestIn,
         ocrText: voiced ? inClip.flatMap(s => s.lines).join(' ') : undefined, proof,
@@ -113,6 +148,7 @@ export async function runVerify({ root, config, file, raw }, { only = null, writ
       const extra = r.status === 'moved' ? ` -> in ${r.suggestIn}` : r.status === 'missing' ? ` (not found: ${verdict.found.filter(f => f.first === null).map(f => `"${f.text}"`).join(', ')})` : ''
       console.log(`  ${beatWhere(cut, i, starts)}  ${r.status}${extra}`)
     }
+    if (!only) console.log(`  ${redone} of ${clips.length} beats changed, the rest kept from the last pass`)
     for (const r of await Promise.all(proofs)) if (r.error || r.status !== 0) throw new Error(`ffmpeg: ${(r.stderr || String(r.error)).trim()}`)
     fs.writeFileSync(path.join(work, 'report.json'), JSON.stringify(results, null, 2) + '\n')
     fs.rmSync(outDir, { recursive: true, force: true })
