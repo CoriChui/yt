@@ -58,6 +58,9 @@ export const SKIPPABLE = ['lint', 'story', 'coverage', 'verify', 'honesty', 'foc
 export const skipList = (v) => [...new Set((Array.isArray(v) ? v : String(v ?? '').split(',')).map(x => String(x).trim()).filter(Boolean))]
 
 /** The steps of one round, in order: [{ name, argv }] (argv for node), or { name, resolve: true }. skip: step names to leave out. */
+/** Whether the timeline carries burned-in captions: a long video only when captions.overlay is true; a Short unless it is false. */
+export const burnCaptions = (config) => (config?.short ? config.captions?.overlay !== false : config?.captions?.overlay === true)
+
 export function buildSteps(cutFile, { config, root, final = false, draft = false, all = false, resolve = false, verify = true, full = false, qa = false, wordframes = false, skip = [] }) {
   const bad = skipList(skip).filter(n => !SKIPPABLE.includes(n))
   if (bad.length) throw new Error(`--skip: ${bad.join(', ')} cannot be skipped. Steps that can: ${SKIPPABLE.join(', ')}`)
@@ -98,8 +101,9 @@ export function buildSteps(cutFile, { config, root, final = false, draft = false
   const shortShot = config.short ? motionListFor(cutFile, root)?.list?.shots?.find(s => s.composition === 'Short') : null
   if (shortShot) steps.push({ name: 'short-render', argv: [YT, 'motion', 'render', motionListFor(cutFile, root).file, '--only', shortShot.name, ...(final ? ['--final'] : [])] })
   steps.push(
-    // captions.overlay false: no caption track on the timeline (the srt is still made, for the upload)
-    { name: 'timeline', argv: y('timeline', cutFile, '--focus', ...(config.captions?.overlay === false ? ['--no-captions'] : []), ...(final ? ['--final'] : []), ...(full ? ['--full'] : []), ...d) },
+    // owner, 2026-12-16: "we upload captions separately in youtube studio, they shouldn't be embedded". A long video's timeline
+    // has no caption track unless captions.overlay is true; the srt is still made, for the upload. A Short keeps its text overlay.
+    { name: 'timeline', argv: y('timeline', cutFile, '--focus', ...(burnCaptions(config) ? [] : ['--no-captions']), ...(final ? ['--final'] : []), ...(full ? ['--full'] : []), ...d) },
     { name: 'preview', argv: y('preview', cutFile, '--focus', '--for-review') },
     // each key word of a voiced line against the frame on screen at that word (cold judge): an error in a final, a warning in a draft
     // owner, 2026-12-16 ("turn it off for drafts"): only a final runs it; a draft skips it unless --wordframes or config wordframes.draft asks

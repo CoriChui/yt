@@ -19,7 +19,7 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'yt-build-'))
 test('a round runs every check in the spec order, honesty after verify so it has the OCR text', () => {
   const steps = buildSteps('/v/cut.json', { config, root: '/v' })
   assert.deepEqual(names(steps), ['lint', 'focus', 'story', 'coverage', 'verify', 'honesty', 'retime-check', 'captions', 'picture', 'times', 'timeline', 'preview', 'wordframes', 'qa'])
-  assert.deepEqual(args(steps, 'timeline'), ['cut', 'timeline', '/v/cut.json', '--focus'])
+  assert.deepEqual(args(steps, 'timeline'), ['cut', 'timeline', '/v/cut.json', '--focus', '--no-captions'])
   assert.deepEqual(args(steps, 'preview'), ['cut', 'preview', '/v/cut.json', '--focus', '--for-review'])
   assert.deepEqual(args(steps, 'qa'), ['cut', 'qa', '/v/cut.json', '--changed', '--gate'])
 })
@@ -68,7 +68,10 @@ test('captions.overlay false keeps the captions step but builds the timeline wit
   const off = buildSteps('/v/cut.json', { config: { ...config, captions: { ...config.captions, overlay: false } }, root: '/v' })
   assert.ok(names(off).includes('captions'))
   assert.ok(args(off, 'timeline').includes('--no-captions'))
-  assert.ok(!args(buildSteps('/v/cut.json', { config, root: '/v' }), 'timeline').includes('--no-captions'))
+  // owner, 2026-12-16: captions go up separately in YouTube Studio, so a long video burns none in by default
+  assert.ok(args(buildSteps('/v/cut.json', { config: { ...config, captions: { ...config.captions, overlay: undefined } }, root: '/v' }), 'timeline').includes('--no-captions'))
+  assert.ok(!args(buildSteps('/v/cut.json', { config: { ...config, captions: { ...config.captions, overlay: true } }, root: '/v' }), 'timeline').includes('--no-captions'))
+  assert.ok(!args(buildSteps('/v/cut.json', { config: { ...config, short: { name: 's' }, captions: { ...config.captions, overlay: undefined } }, root: '/v' }), 'timeline').includes('--no-captions'))
 })
 
 test('the voice-to-picture check runs after the captions and before the timeline, whatever the voice (it decides itself)', () => {
@@ -381,7 +384,7 @@ test('a draft round passes --draft to honesty, timeline and qa, and runs every o
   assert.ok(names(buildSteps('/v/cut.json', { config, root: '/v', draft: true, wordframes: true })).includes('wordframes'), '--wordframes turns it on')
   assert.ok(names(buildSteps('/v/cut.json', { config: { ...config, wordframes: { draft: true } }, root: '/v', draft: true })).includes('wordframes'), 'config wordframes.draft turns it on')
   assert.deepEqual(args(steps, 'honesty'), ['cut', 'honesty', '/v/cut.json', '--draft'])
-  assert.deepEqual(args(steps, 'timeline'), ['cut', 'timeline', '/v/cut.json', '--focus', '--draft'])
+  assert.deepEqual(args(steps, 'timeline'), ['cut', 'timeline', '/v/cut.json', '--focus', '--no-captions', '--draft'])
   assert.deepEqual(args(steps, 'qa'), ['cut', 'qa', '/v/cut.json', '--changed', '--gate', '--draft'])
   const plain = buildSteps('/v/cut.json', { config, root: '/v' })
   for (const n of ['honesty', 'timeline', 'qa']) assert.ok(!args(plain, n).includes('--draft'))
