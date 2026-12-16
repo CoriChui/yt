@@ -34,7 +34,7 @@ import { focusDir, pickFocus } from './focus.mjs';
 import { memeBeatGains } from './lib/meme-levels.mjs';
 import { musicBed } from './lib/music.mjs';
 import { atempo, wantsRife } from './lib/retime.mjs';
-import { cachedPath } from '../rife/lib/run.mjs';
+import { findCached } from '../rife/lib/run.mjs';
 import { backdropOf, edgeHex } from '../motion/lib/backdrop.mjs';
 import { shortCaptionOpts, shortCaptionOverlay } from './lib/captions.mjs';
 import { shortRender } from './lib/short-render.mjs';
@@ -122,8 +122,8 @@ export const drawtextEscape = (s) => s.replace(/\\/g, '\\\\\\\\').replace(/:/g, 
 /** The RIFE clip yt build made for a slowed beat, or null when there is none yet (the preview never makes one). */
 export function smoothClip(b, src, config) {
   try {
-    const f = cachedPath({ src, dir: path.join(config.paths.output, 'rife'), inSec: b.inSec, durSec: b.durSec, speed: b.speed, model: config.rife?.model });
-    return fs.existsSync(f) ? f : null;
+    // the cached piece may be longer than the beat (made with a margin); the part reads only the beat's length from its start
+    return findCached({ src, dir: path.join(config.paths.output, 'rife'), inSec: b.inSec, durSec: b.durSec, speed: b.speed, model: config.rife?.model })?.full ?? null;
   } catch {
     return null;
   }

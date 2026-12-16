@@ -100,7 +100,14 @@ export function tally(plan) {
   return t
 }
 
-/** The cache key of a smoothed clip: what the source is, the piece, the speed, the rate, the model and the program. */
-export function cacheKey({ source, inSec, durSec, speed, fps, model, binary }) {
-  return crypto.createHash('sha1').update(JSON.stringify(['rife', 1, source, +inSec.toFixed(4), +durSec.toFixed(4), speed, fps, model, binary])).digest('hex').slice(0, 12)
+/**
+ * The cache key of a smoothed piece: what the source is, where it starts, the speed, the rate, the model and the
+ * program. Not the length: a piece is made a little longer than asked (see marginSec), and a beat that gets shorter
+ * is cut from it. The output frames of a piece are the same at the start whatever its length.
+ */
+export function cacheKey({ source, inSec, speed, fps, model, binary }) {
+  return crypto.createHash('sha1').update(JSON.stringify(['rife', 2, source, +inSec.toFixed(4), speed, fps, model, binary])).digest('hex').slice(0, 12)
 }
+
+/** Extra source seconds a cached piece is made with, so a beat that grows a little or shrinks still hits it. */
+export const marginSec = (durSec) => Math.max(0.5, durSec * 0.25)

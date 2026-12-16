@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { cacheKey, fillPlan, jumpsFrom, outFrames, repeatCount, repeatFlags, retimePlan, tally } from '../lib/plan.mjs'
-import { pinProblems, retime, retimeCached, fill, countRepeats } from '../lib/run.mjs'
+import { pinProblems, retime, retimeCached, findCached, fill, countRepeats } from '../lib/run.mjs'
 import { install } from '../rife.mjs'
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'rife-test-'))
@@ -60,7 +60,8 @@ test('fillPlan blends a short stall, holds a long pause and a jump', () => {
 test('cacheKey changes with every input that changes the picture', () => {
   const base = { source: 's', inSec: 1, durSec: 2, speed: 0.5, fps: '60/1', model: 'rife-v4.6', binary: 'h' }
   const k = cacheKey(base)
-  for (const [key, v] of Object.entries({ source: 't', inSec: 1.5, durSec: 3, speed: 0.25, fps: '30/1', model: 'x', binary: 'g' })) assert.notEqual(cacheKey({ ...base, [key]: v }), k, key)
+  assert.equal(cacheKey({ ...base, durSec: 3 }), k, 'the beat length is not part of the key')
+  for (const [key, v] of Object.entries({ source: 't', inSec: 1.5, speed: 0.25, fps: '30/1', model: 'x', binary: 'g' })) assert.notEqual(cacheKey({ ...base, [key]: v }), k, key)
 })
 
 test('the pin reports missing files when nothing is installed', () => {
@@ -127,4 +128,60 @@ test('install says installed when the pin matches, and rejects files that do not
   const zip = path.join(home, 'r.zip')
   assert.equal(spawnSync('zip', ['-qr', zip, 'rife-ncnn-vulkan-20221029-macos'], { cwd: path.dirname(stage) }).status, 0)
   assert.throws(() => install({ zip, env: { YT_RIFE_HOME: path.join(home, 'inst') }, log: (l) => lines.push(l) }), /do not match the pin/)
+})
+
+const calls = (dir) => (fs.existsSync(path.join(dir, 'calls.log')) ? fs.readFileSync(path.join(dir, 'calls.log'), 'utf8').trim().split('\n').length : 0)
+
+test('a beat made shorter or the same length again reuses the cached piece and runs no model', async () => {
+  const dir = tmp()
+  const env = stub(dir)
+  const src = path.join(dir, 'src.mp4')
+  clip(src, { secs: 3 })
+  const cache = path.join(dir, 'cache')
+  const a = await retimeCached({ src, dir: cache, inSec: 0.5, durSec: 1, speed: 0.5, env })
+  assert.equal(a.cached, false)
+  const made = calls(dir)
+  assert.ok(made >= 10)
+  // 3 source frames shorter: 0.7 s of source at half speed = 14 frames
+  const b = await retimeCached({ src, dir: cache, inSec: 0.5, durSec: 0.7, speed: 0.5, env })
+  assert.equal(b.cached, true)
+  assert.equal(calls(dir), made, 'no model call')
+  assert.equal(probeFrames(b.out), 14)
+  assert.ok(hasAudio(b.out))
+  const c = await retimeCached({ src, dir: cache, inSec: 0.5, durSec: 1, speed: 0.5, env })
+  assert.equal(c.cached, true)
+  assert.equal(probeFrames(c.out), 20)
+  assert.equal(calls(dir), made)
+  assert.equal(findCached({ src, dir: cache, inSec: 0.5, durSec: 0.7, speed: 0.5, env }) !== null, true)
+})
+
+test('a beat that grows past the cached margin, or another in point or speed, makes a new piece', async () => {
+  const dir = tmp()
+  const env = stub(dir)
+  const src = path.join(dir, 'src.mp4')
+  clip(src, { secs: 6 })
+  const cache = path.join(dir, 'cache')
+  await retimeCached({ src, dir: cache, inSec: 0, durSec: 1, speed: 0.5, env })
+  assert.equal(findCached({ src, dir: cache, inSec: 0, durSec: 4, speed: 0.5, env }), null)
+  const grown = await retimeCached({ src, dir: cache, inSec: 0, durSec: 4, speed: 0.5, env })
+  assert.equal(grown.cached, false)
+  assert.equal(probeFrames(grown.out), 80)
+  assert.equal((await retimeCached({ src, dir: cache, inSec: 0, durSec: 3, speed: 0.5, env })).cached, true)
+  assert.equal((await retimeCached({ src, dir: cache, inSec: 1, durSec: 1, speed: 0.5, env })).cached, false)
+  assert.equal((await retimeCached({ src, dir: cache, inSec: 0, durSec: 1, speed: 0.25, env })).cached, false)
+})
+
+test('retimeCached clears old work folders left by a killed run, and keeps young ones', async () => {
+  const dir = tmp()
+  const env = stub(dir)
+  const src = path.join(dir, 'src.mp4')
+  clip(src, { secs: 2 })
+  const cache = path.join(dir, 'cache')
+  fs.mkdirSync(path.join(cache, '.rife-old-abc'), { recursive: true })
+  fs.mkdirSync(path.join(cache, '.rife-new-abc'), { recursive: true })
+  const old = new Date(Date.now() - 48 * 3600e3)
+  fs.utimesSync(path.join(cache, '.rife-old-abc'), old, old)
+  await retimeCached({ src, dir: cache, inSec: 0, durSec: 1, speed: 0.5, env })
+  assert.ok(!fs.existsSync(path.join(cache, '.rife-old-abc')))
+  assert.ok(fs.existsSync(path.join(cache, '.rife-new-abc')))
 })

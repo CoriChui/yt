@@ -7,7 +7,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { capThreads } from '../../core/lib/ffthreads.mjs'
 import { atempo } from '../../roughcut/lib/retime.mjs'
-import { DEFAULTS, cacheKey, fillPlan, jumpsFrom, outFrames, repeatCount, repeatFlags, retimePlan, tally } from './plan.mjs'
+import { DEFAULTS, cacheKey, fillPlan, jumpsFrom, marginSec, outFrames, repeatCount, repeatFlags, retimePlan, tally } from './plan.mjs'
 
 /** The one release yt uses, with the sha256 of the files that matter. The zip has no published digest. */
 export const PIN = {
@@ -176,20 +176,69 @@ export async function retime({ src, out, inSec, durSec, speed, opts = {}, env = 
   } finally { fs.rmSync(tmp, { recursive: true, force: true }) }
 }
 
-/** Where the cached smoothed piece for a beat lives (made or not): <dir>/<key>.mp4. Runs no model. */
-export function cachedPath({ src, dir, inSec, durSec, speed, model = DEFAULTS.model, env = process.env }) {
+const keyFor = ({ src, inSec, speed, model = DEFAULTS.model, env = process.env }) => {
   const binary = rifeBin(env).pinned ? PIN.sha256['rife-ncnn-vulkan'] : 'stub'
-  return path.join(dir, `${cacheKey({ source: sourceId(src), inSec, durSec, speed, fps: probe(src).rate, model, binary })}.mp4`)
+  return cacheKey({ source: sourceId(src), inSec, speed, fps: probe(src).rate, model, binary })
 }
 
-/** The cached smoothed piece for a beat, made when missing. Returns its path. */
+/** Where the cached smoothed piece for a beat lives (made or not): <dir>/<key>.mp4. Runs no model. It may be longer than the beat. */
+export function cachedPath({ src, dir, inSec, durSec, speed, model = DEFAULTS.model, env = process.env }) {
+  return path.join(dir, `${keyFor({ src, inSec, speed, model, env })}.mp4`)
+}
+
+const readMeta = (file) => {
+  try { return JSON.parse(fs.readFileSync(file.replace(/\.mp4$/, '.json'), 'utf8')) } catch { return null }
+}
+
+/** The cached piece when it covers the beat (made for at least durSec of source from inSec), else null. Runs no model. */
+export function findCached({ src, dir, inSec, durSec, speed, model = DEFAULTS.model, env = process.env }) {
+  const full = cachedPath({ src, dir, inSec, durSec, speed, model, env })
+  const meta = readMeta(full)
+  if (!meta || !fs.existsSync(full) || durSec > meta.coverSrcSec + 1e-6) return null
+  return { full, meta }
+}
+
+/** A prefix of the cached piece, `frames` long: video and sound cut at the frame, no model. */
+function trimPiece(full, meta, frames) {
+  if (frames >= meta.frames) return full
+  const out = full.replace(/\.mp4$/, `-${frames}f.mp4`)
+  if (fs.existsSync(out)) return out
+  const [n, d] = meta.rate.split('/').map(Number)
+  const args = ['-v', 'error', '-i', full, '-t', (frames / (n / (d || 1))).toFixed(6), '-c:v', 'libx264', '-crf', '12', '-preset', 'fast', '-pix_fmt', 'yuv420p']
+  if (meta.audio) args.push('-c:a', 'aac', '-b:a', '192k')
+  args.push('-y', `${out}.part.mp4`)
+  run('ffmpeg', capThreads(args))
+  fs.renameSync(`${out}.part.mp4`, out)
+  return out
+}
+
+/** Work folders a killed run left behind (they hold every frame of a piece, gigabytes). Young ones may be in use. */
+export function clearStaleWork(dir, maxAgeMs = 6 * 3600e3) {
+  if (!fs.existsSync(dir)) return
+  for (const f of fs.readdirSync(dir)) {
+    const p = path.join(dir, f)
+    if (f.startsWith('.rife-') && Date.now() - fs.statSync(p).mtimeMs > maxAgeMs) fs.rmSync(p, { recursive: true, force: true })
+  }
+}
+
+/**
+ * The smoothed piece for a beat. Cached on the source, the in point, the speed, the rate and the model, not on the
+ * beat's length: the piece is made marginSec longer than asked, and a shorter or slightly longer beat is cut from it
+ * (no model run, a few seconds). Returns its path.
+ */
 export async function retimeCached({ src, dir, inSec, durSec, speed, opts = {}, env = process.env }) {
   const o = { ...DEFAULTS, ...opts }
   rifeReady(env, o.model)
-  const out = cachedPath({ src, dir, inSec, durSec, speed, model: o.model, env })
-  if (fs.existsSync(out)) return { out, cached: true }
-  const r = await retime({ src, out, inSec, durSec, speed, opts: o, env })
-  return { out, cached: false, ...r }
+  clearStaleWork(dir)
+  const hit = findCached({ src, dir, inSec, durSec, speed, model: o.model, env })
+  const info = probe(src)
+  const frames = outFrames(durSec, speed, info.fps)
+  if (hit) return { out: trimPiece(hit.full, hit.meta, frames), cached: true }
+  const full = cachedPath({ src, dir, inSec, durSec, speed, model: o.model, env })
+  const cover = durSec + marginSec(durSec)
+  const r = await retime({ src, out: full, inSec, durSec: cover, speed, opts: o, env })
+  fs.writeFileSync(full.replace(/\.mp4$/, '.json'), JSON.stringify({ coverSrcSec: cover, frames: r.frames, rate: info.rate, audio: info.audio }))
+  return { out: trimPiece(full, { frames: r.frames, rate: info.rate, audio: info.audio }, frames), cached: false, ...r }
 }
 
 /** A capture with its repeated frames filled by model frames, at the stream's rate. Sound is copied. */
