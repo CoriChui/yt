@@ -28,3 +28,11 @@ The sound is mixed again over the whole length every time. On the 13 min RA2 pre
 - QA `--changed` keys each beat by its number (`collect` in `tools/roughcut/qa.mjs`). After a trim only the trimmed beat is read again. Adding or removing a beat shifts the numbers, though, so every beat after it is read again.
 - The final pass still copies the whole picture once into the new mp4. On the RA2 cut that is a few seconds of disk work.
 - A Short's part keys on its start on the timeline. Its word captions really do depend on it.
+
+## One ffprobe per file version
+
+`tools/core/lib/probe-cache.mjs` is the only place that runs ffprobe for lengths, sizes, frame rates and colour tags. It probes a file once per version (path, size, mtime), keeps the answer in memory, and writes it to `out/build/probe-cache.json` so the next step and the next build skip it. A changed file has a new size or mtime and is probed again. A failed probe is never cached. `yt cut` sets the folder itself (`context()` in `tools/roughcut/cut.mjs`); delete the json to force fresh probes.
+
+Callers: `fileSeconds` (lint, music), the timeline probe, `probeAudio`, `probeTags` (colour QA, colour copies, preview), `padMedia` and verify's length read.
+
+Why: `yt cut lint` spent about 92 of 115 s (a loaded machine, 167 beats) in ffprobe, one call per clip beat in `durScaleChecks` on the same few recordings. With the cache a warm lint runs in about 5 s.

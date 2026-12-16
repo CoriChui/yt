@@ -58,6 +58,7 @@ import { defaultList, listConfig, shortOf } from '../core/lib/short.mjs'
 import { cutDigest, notesTail, parseRange } from './lib/digest.mjs'
 import { pointBeat } from './lib/cut-src.mjs'
 import { dropBeats, dropReport } from './lib/cut-drop.mjs'
+import { setProbeCacheDir } from '../core/lib/probe-cache.mjs'
 import { takeSnap } from '../snap/lib/snap.mjs'
 import { readEvents, syncRows } from './lib/sync.mjs'
 import { timelineStarts } from './lib/timeline.mjs'
@@ -79,6 +80,8 @@ function context(args) {
   // a Short (shorts/<name>/cut.json) builds in its own context: its own output folder, size and voice
   let config
   try { config = listConfig(videoConfig, { root, file }) } catch (e) { fail(e.message) }
+  // one ffprobe per file version, kept in out/build/probe-cache.json for every step and the next build
+  setProbeCacheDir(join(config.paths.output, 'build'))
   let raw
   try {
     raw = JSON.parse(readFileSync(file, 'utf8'))

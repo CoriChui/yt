@@ -3,7 +3,12 @@
 // line-vs-picture check, and writes proof frames. --sweep reads whole recordings for the safe
 // ranges (guard 8) and refuses while OBS records.
 import { spawnSync } from 'node:child_process'
+<<<<<<< HEAD
 import crypto from 'node:crypto'
+||||||| 2792683a
+=======
+import { probeDuration } from '../core/lib/probe-cache.mjs'
+>>>>>>> feature/ffprobe-cache
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -22,10 +27,7 @@ function ffmpeg(argv) {
 }
 
 function durationOf(file) {
-  const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' })
-  const d = Number(r.stdout.trim())
-  if (r.status !== 0 || !Number.isFinite(d)) throw new Error(`ffprobe could not read the length of ${file}`)
-  return d
+  return probeDuration(file)
 }
 
 /** OCR lines at each time in [from, to] by step, through the cache. A frame the OCR could not read has no lines and unread: true, and is never kept. */

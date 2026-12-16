@@ -2,7 +2,7 @@
 // voice track has, tools/audio/lib/retime.mjs voicePieces), and the ffmpeg mix that puts them into the
 // preview with the artifact's own sound lowered under them (AGENTS.md: the artifact's sound plays low
 // under the voice). yt cut timeline, yt cut preview and through the preview the QA gate use the same timing.
-import { spawnSync } from 'node:child_process';
+import { probeFile } from '../../core/lib/probe-cache.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -15,11 +15,7 @@ import { mergeRanges, nestedSum } from './ff-sum.mjs';
 
 /** An audio file's length, channels and rate. */
 export function probeAudio(file) {
-  if (!fs.existsSync(file)) throw new Error(`missing file: ${file}`);
-  const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,channels,sample_rate', '-show_entries', 'format=duration', '-of', 'json', file], { encoding: 'utf8' });
-  if (r.error) throw new Error(`ffprobe not found (brew install ffmpeg): ${r.error.message}`);
-  if (r.status !== 0) throw new Error(`ffprobe failed on ${file}: ${r.stderr.trim()}`);
-  const j = JSON.parse(r.stdout);
+  const j = probeFile(file);
   const a = j.streams.find((x) => x.codec_type === 'audio');
   if (!a) throw new Error(`no audio in ${file}`);
   return { durationSec: Number(j.format.duration), channels: a.channels, rate: Number(a.sample_rate) };
