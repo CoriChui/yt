@@ -8,7 +8,7 @@ import { test } from 'node:test';
 
 import { loadConfig } from '../../core/lib/project.mjs';
 import { judgeMix, measureMix } from '../../audio/lib/mixcheck.mjs';
-import { judgeDraft, judgeLength, judgeSteps, newestExport, summary, videoDuration } from '../lib/check.mjs';
+import { judgeDraft, judgeLength, judgeSkipped, judgeSteps, newestExport, summary, videoDuration } from '../lib/check.mjs';
 import { timelineRecord } from '../lib/records.mjs';
 
 const { config: defaults } = loadConfig(null);
@@ -137,4 +137,11 @@ test('judgeDraft: a draft timeline fails the export check, so it can never count
   assert.match(c.text, /draft timeline "Cut draft 2026-11-15 10:00".*never counts as final.*yt build --resolve/);
   assert.equal(judgeDraft(timeline).level, 'ok');
   assert.equal(timeline.draft, undefined);
+});
+
+test('judgeSkipped: a build that left steps out is a warning naming them and the owner\'s words; a full one is ok', () => {
+  assert.equal(judgeSkipped(timeline).level, 'ok');
+  const c = judgeSkipped({ ...timeline, skipped: { steps: ['honesty', 'qa'], why: 'skip the checks' } });
+  assert.equal(c.level, 'warn');
+  assert.match(c.text, /left out honesty, qa.*"skip the checks".*did not run/);
 });

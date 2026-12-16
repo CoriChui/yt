@@ -1,5 +1,10 @@
 #!/usr/bin/env node
-// yt build [cut.json] [--final | --draft] [--all] [--resolve] [--full] [--no-verify] [--qa] [--wordframes] [--why "text"]
+// yt build [cut.json] [--final | --draft] [--all] [--resolve] [--full] [--no-verify] [--qa] [--wordframes] [--skip step[,step]] [--why "text"]
+//
+// --skip honesty,qa: leaves the named steps out of this round, only on the owner's words, so --why "<their words>" is
+// required. One line names what was skipped. A --final that skips anything says so in the timeline record, and yt export
+// check lists the skipped steps as a warning instead of passing silently. The steps that can be skipped: SKIPPABLE below
+// (the timeline and the Resolve import never).
 //
 // --draft: a round before the owner has recorded or approved the voice. The first-person check (an "I" with no owner
 // event) and the voice-approved QA rule warn instead of failing; every other step and check runs as usual. The timeline
@@ -20,7 +25,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { isRecording } from '../../hooks/lib/context.mjs'
-import { markTimelineImported } from '../export/lib/records.mjs'
+import { lastTimelineFile, markTimelineImported, readRecord, writeRecord } from '../export/lib/records.mjs'
 import { momentsNote } from '../moments/lib/stale.mjs'
 import { statePaths } from '../rec/lib/state.mjs'
 import { storyboardGate } from '../storyboard/lib/approval.mjs'
@@ -46,8 +51,16 @@ export const INSTALLED = path.join(os.homedir(), 'Library', 'Caches', 'yt', 'res
 // Lines of a failed step's output shown on screen (the rest is in its log).
 export const FAIL_TAIL = 15
 
-/** The steps of one round, in order: [{ name, argv }] (argv for node), or { name, resolve: true }. */
-export function buildSteps(cutFile, { config, root, final = false, draft = false, all = false, resolve = false, verify = true, full = false, qa = false, wordframes = false }) {
+/** The steps --skip may leave out (the timeline and the Resolve import are what a build is for). */
+export const SKIPPABLE = ['lint', 'story', 'coverage', 'verify', 'honesty', 'focus', 'retime-check', 'captions', 'picture', 'times', 'short-render', 'preview', 'wordframes', 'qa']
+
+/** "honesty,qa" or ["honesty", "qa"] as a clean list of step names. */
+export const skipList = (v) => [...new Set((Array.isArray(v) ? v : String(v ?? '').split(',')).map(x => String(x).trim()).filter(Boolean))]
+
+/** The steps of one round, in order: [{ name, argv }] (argv for node), or { name, resolve: true }. skip: step names to leave out. */
+export function buildSteps(cutFile, { config, root, final = false, draft = false, all = false, resolve = false, verify = true, full = false, qa = false, wordframes = false, skip = [] }) {
+  const bad = skipList(skip).filter(n => !SKIPPABLE.includes(n))
+  if (bad.length) throw new Error(`--skip: ${bad.join(', ')} cannot be skipped. Steps that can: ${SKIPPABLE.join(', ')}`)
   if (draft && final) throw new Error('use --draft or --final, not both: a draft timeline never counts as final')
   const y = (...a) => [YT, 'cut', ...a]
   const d = draft ? ['--draft'] : []
@@ -95,7 +108,8 @@ export function buildSteps(cutFile, { config, root, final = false, draft = false
     ...(draft && !qa ? [] : [{ name: 'qa', argv: y('qa', cutFile, ...(all ? ['--full'] : ['--changed']), '--gate', ...(final ? ['--final', ...(all ? ['--full-scan'] : [])] : []), ...d), ...(final ? {} : { warnOnly: true }) }]),
   )
   if (resolve) steps.push({ name: 'resolve', resolve: true })
-  return steps
+  const left = skipList(skip)
+  return left.length ? steps.filter(s => !left.includes(s.name)) : steps
 }
 
 /** Last non-empty lines of a text. */
@@ -393,7 +407,10 @@ export async function build({ root, config, file }, opts = {}) {
   const handoffFile = path.join(config.paths.outputBase, handoffName)
   let steps
   try { steps = buildSteps(file, { config, root, ...opts }) } catch (e) { console.error(`yt build: ${e.message}`); return false }
+  // the steps left out on the owner's words (only those this round would have run)
+  const skipped = skipList(opts.skip).filter(n => buildSteps(file, { config, root, ...opts, skip: [] }).some(s => s.name === n))
   console.log(`yt build ${label}: ${steps.map(s => s.name).join(', ')}  (logs in ${logDir})`)
+  if (skipped.length) console.log(`yt build: skipped ${skipped.join(', ')} on the owner's words: "${opts.why}"`)
   if (opts.draft && !steps.some(s => s.name === 'wordframes')) console.log('yt build: wordframes skipped in a draft (only a final runs it; --wordframes or config wordframes.draft: true turns it on)')
   // the hand-off as this build's timeline step wrote it: another video's build may write the shared file
   // while this one previews and gates, so it is put back just before the click, and the report must name it
@@ -412,6 +429,11 @@ export async function build({ root, config, file }, opts = {}) {
   }
   const { ok, steps: done } = await runBuild(steps, { run, logDir, label })
   const built = done.some(s => s.name === 'timeline' && s.ok)
+  // a final that left steps out says so in the timeline record, so yt export check cannot pass silently
+  if (opts.final && skipped.length && built) {
+    const rec = readRecord(lastTimelineFile(config))
+    if (rec) writeRecord(lastTimelineFile(config), { ...rec, skipped: { steps: skipped, why: opts.why ?? '' } })
+  }
   const resolveRow = done.find(s => s.name === 'resolve')
   console.log(finalLine(built && mine ? readHandoffText(mine.text) : null, { resolve: Boolean(opts.resolve) && Boolean(resolveRow), ok: Boolean(resolveRow?.ok), draft: Boolean(opts.draft), imported }))
   return ok
@@ -419,6 +441,10 @@ export async function build({ root, config, file }, opts = {}) {
 
 export async function main(args) {
   whyOf() // --why "text": what this run is for, kept in timings.jsonl
+  const skipAt = args.indexOf('--skip')
+  const skip = skipAt >= 0 ? skipList(args[skipAt + 1]?.startsWith('--') ? '' : args[skipAt + 1]) : []
+  if (skipAt >= 0 && !skip.length) { console.error(`yt build: --skip needs step names, e.g. --skip honesty,qa (steps: ${SKIPPABLE.join(', ')})`); return false }
+  if (skip.length && !whyOf()) { console.error('yt build: --skip needs --why "<the owner\'s words>": a step is left out only on their word'); return false }
   let root
   try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch (e) { console.error(`yt build: ${e.message}`); return false }
   if (!root) { console.error(`yt build: run it in a video folder (no video.json in ${process.cwd()} or above)`); return false }
@@ -438,7 +464,7 @@ export async function main(args) {
   const lock = acquireBuildLock(config, { wait: !args.includes('--no-wait') })
   if (lock.busy) { console.error(`yt build: another build is running on this video (${lock.busy}). Wait for it to end, or run again without --no-wait to queue.`); return false }
   try {
-    return await build({ root, config: listCfg, file }, { final: args.includes('--final'), draft: args.includes('--draft'), all: args.includes('--all'), resolve: args.includes('--resolve'), full: args.includes('--full'), forReview: args.includes('--for-review'), verify: !args.includes('--no-verify'), qa: args.includes('--qa'), wordframes: args.includes('--wordframes') })
+    return await build({ root, config: listCfg, file }, { final: args.includes('--final'), draft: args.includes('--draft'), all: args.includes('--all'), resolve: args.includes('--resolve'), full: args.includes('--full'), forReview: args.includes('--for-review'), verify: !args.includes('--no-verify'), qa: args.includes('--qa'), wordframes: args.includes('--wordframes'), skip, why: whyOf() })
   } finally {
     lock.release()
   }
@@ -446,7 +472,7 @@ export async function main(args) {
 
 /** The list yt build works on: the one named, else the Short whose folder this runs in, else the long cut. */
 export function buildTarget(args, { root, cwd }) {
-  const named = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--why')
+  const named = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--why' && args[i - 1] !== '--skip')
   return named ? path.resolve(named) : defaultList(root, cwd)
 }
 

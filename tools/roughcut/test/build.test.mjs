@@ -424,3 +424,23 @@ test('a click that got no report in time is stopped, so it cannot fire later', a
   assert.equal(r.timedOut, true)
   assert.ok(killed >= 1)
 })
+
+test('--skip leaves the named steps out, and refuses the timeline and names it does not know', () => {
+  const all = buildSteps('/v/cut.json', { config, root: '/v', final: true }).map(s => s.name)
+  const names = buildSteps('/v/cut.json', { config, root: '/v', final: true, skip: 'honesty,qa' }).map(s => s.name)
+  assert.deepEqual(all.filter(n => !['honesty', 'qa'].includes(n)), names)
+  assert.ok(all.includes('honesty') && all.includes('qa') && !names.includes('qa'))
+  assert.deepEqual(buildSteps('/v/cut.json', { config, root: '/v', final: true, skip: ['preview', 'wordframes'] }).map(s => s.name).filter(n => ['preview', 'wordframes'].includes(n)), [])
+  assert.throws(() => buildSteps('/v/cut.json', { config, root: '/v', skip: 'timeline' }), /timeline cannot be skipped/)
+  assert.throws(() => buildSteps('/v/cut.json', { config, root: '/v', skip: ['nope'] }), /nope cannot be skipped/)
+})
+
+test('--skip without --why is refused', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skip-why-'))
+  fs.writeFileSync(path.join(dir, 'video.json'), '{}')
+  const env = { ...process.env }
+  delete env.YT_WHY
+  const r = spawnSync(process.execPath, [path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'build.mjs'), '--skip', 'qa'], { cwd: dir, encoding: 'utf8', env })
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /--skip needs --why/)
+})

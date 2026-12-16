@@ -18,7 +18,7 @@ import { isRecording } from '../../hooks/lib/context.mjs';
 import { judgeMix, measureMix } from '../audio/lib/mixcheck.mjs';
 import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
 import { defaultList, listConfig, shortOfFile } from '../core/lib/short.mjs';
-import { judgeDraft, judgeLength, judgeSteps, newestExport, summary, videoDuration } from './lib/check.mjs';
+import { judgeDraft, judgeLength, judgeSkipped, judgeSteps, newestExport, summary, videoDuration } from './lib/check.mjs';
 import { exportCheckFile, exportDir, lastTimelineFile, readImportReport, readRecord, timelinePending, writeRecord } from './lib/records.mjs';
 
 const USAGE = 'usage: yt export check [shorts/<name>/cut.json] [export.mp4|mov] [--json]';
@@ -99,6 +99,8 @@ function check({ root, config: videoConfig }, argv) {
   const checks = judgeMix(m, a, a.mixcheck);
   // a draft timeline (yt build --draft) is checked as usual, but never passes, so packaging never takes it
   if (timeline.draft) checks.unshift(judgeDraft(timeline));
+  // steps left out of a build on the owner's words are listed, not passed over
+  if (timeline.skipped?.steps?.length) checks.unshift(judgeSkipped(timeline));
   if (!m.silent) {
     checks.push(judgeLength(videoDuration(file) ?? m.duration, timeline, config.export?.lengthTolerance));
     checks.push(judgeSteps(m.frames, timeline, config.loudness?.maxStepLu ?? null, config.loudness?.windowSec ?? 3));
