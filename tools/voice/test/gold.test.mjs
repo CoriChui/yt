@@ -113,6 +113,18 @@ test('buildGold: caches, reports no heatmap and failures, never refetches', asyn
   assert.equal(log.length, 4)
 })
 
+test('buildGold: a rate-limited caption fetch is retried next run, a video with no captions is not', async () => {
+  const dir = join(tmp(), 'cache')
+  const src = [{ id: 'r', from: [] }, { id: 'n', from: [] }]
+  const info = (id, d) => writeFileSync(join(d, `${id}.info.json`), JSON.stringify({ id, duration: 600, heatmap: heat }))
+  const first = await buildGold({ sources: src, cacheDir: dir, fetch: async (id, d) => { info(id, d); return { code: id === 'r' ? 1 : 0 } } })
+  assert.deepEqual(first.videos.map((v) => v.status), ['no captions (yt-dlp 1, retry later)', 'no captions'])
+  const log = []
+  const second = await buildGold({ sources: src, cacheDir: dir, fetch: async (id, d) => { log.push(id); writeFileSync(join(d, `${id}.en.vtt`), vtt()); return { code: 0 } } })
+  assert.deepEqual(log, ['r'])
+  assert.equal(second.videos.find((v) => v.id === 'r').status, 'ok')
+})
+
 test('ytDlpFetch: runs the binary with the info json and auto caption flags and no video', async () => {
   const d = tmp()
   const bin = join(d, 'fake.sh')

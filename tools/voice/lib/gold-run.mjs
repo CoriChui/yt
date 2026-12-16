@@ -10,7 +10,7 @@ import { parseVtt } from './captions.mjs'
 import { entriesFor, mergeGold } from './gold.mjs'
 
 /** yt-dlp arguments for one id: info json and auto captions, no video. */
-export const fetchArgs = (id, dir) => ['--skip-download', '--write-info-json', '--write-auto-subs', '--sub-langs', 'en-orig,en', '--sub-format', 'vtt', '--no-warnings', '-o', join(dir, '%(id)s.%(ext)s'), '--', `https://www.youtube.com/watch?v=${id}`]
+export const fetchArgs = (id, dir) => ['--skip-download', '--write-info-json', '--write-auto-subs', '--sub-langs', 'en-orig,en', '--sub-format', 'vtt', '--no-warnings', '--ignore-errors', '--sleep-subtitles', '2', '-o', join(dir, '%(id)s.%(ext)s'), '--', `https://www.youtube.com/watch?v=${id}`]
 
 /** The real fetch: runs yt-dlp for one id. Resolves { code }. */
 export const ytDlpFetch = (id, dir, { bin = process.env.YT_DLP || 'yt-dlp' } = {}) =>
@@ -61,19 +61,26 @@ export async function buildGold({ sources, cacheDir, fetch = ytDlpFetch, jobs = 
   const one = async (src) => {
     const info = join(cacheDir, `${src.id}.info.json`)
     const nodata = join(cacheDir, `${src.id}.nodata`)
-    if (!existsSync(info) && !existsSync(nodata)) {
+    const nocaps = join(cacheDir, `${src.id}.nocaps`)
+    // done: no heatmap, no captions on YouTube (code 0 and none written), or both files there. A failed or rate-limited
+    // caption fetch (code 1 with the info json written) is retried on the next run.
+    const done = () => existsSync(nodata) || existsSync(nocaps) || (existsSync(info) && captionOf(cacheDir, src.id))
+    let code = 0
+    if (!done()) {
       fetched++
-      const r = await fetch(src.id, cacheDir)
-      if (r.code && !existsSync(info)) return videos.push({ id: src.id, status: `yt-dlp failed (${r.code})` })
+      code = (await fetch(src.id, cacheDir)).code
     }
     const j = readJson(info)
-    if (!j) return videos.push({ id: src.id, status: 'no info' })
+    if (!j) return videos.push({ id: src.id, status: code ? `yt-dlp failed (${code})` : 'no info' })
     if (!Array.isArray(j.heatmap) || !j.heatmap.length) {
       writeFileSync(nodata, '')
       return videos.push({ id: src.id, status: 'no heatmap' })
     }
     const cap = captionOf(cacheDir, src.id)
-    if (!cap) return videos.push({ id: src.id, status: 'no captions' })
+    if (!cap) {
+      if (!code) writeFileSync(nocaps, '')
+      return videos.push({ id: src.id, status: code ? `no captions (yt-dlp ${code}, retry later)` : 'no captions' })
+    }
     const cues = parseVtt(readFileSync(cap, 'utf8'))
     const { entries: es, count } = entriesFor({ id: src.id, channel: j.channel ?? src.channel, title: j.title ?? src.title, view_count: j.view_count ?? src.views, duration: j.duration ?? src.duration, heatmap: j.heatmap }, cues, { ...opts, styles: src.from })
     entries.push(...es)
