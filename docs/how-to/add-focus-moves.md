@@ -73,3 +73,14 @@ Do not render while OBS records.
 To see the result of one beat without a full build: [fix-one-beat.md](fix-one-beat.md). To see an underline draw frame by frame, the contact sheet has a row for it.
 
 Focus keeps the results of its pixel work on the sample frames (snapping boxes to ink, covers, panes) in `<work>/src/<shot>.ink.json`, next to the OCR cache. The key is the sample frames, the OCR version and the code of `focus.mjs` and `ink.mjs`, so a run that changes nothing decodes no frames and `yt cut focus --plan` is fast. Delete the file to start it again.
+
+## Plain shots go through ffmpeg, and one failure does not stop the batch
+
+A focus shot with nothing designed on it (footage on the backdrop, with the window, its rounded corners and its shadow when `fx.stage` is on) is drawn by ffmpeg, not by HyperFrames. It takes a few seconds instead of 11 to 50. The shot keeps the same file name, key, parts and `.layout.json`, so the timeline, the preview and the cache see no difference. Code: `tools/motion/lib/focus-fast.mjs`, called from `tools/motion/render.mjs`.
+
+A shot stays on HyperFrames when it has a target and push-in, a camera glide or zoom, a spotlight or ring, a cover or blur, a pane dim, a fade, a top band, a drift, a pop card, a tracked ring, a reframe or a Stack panel. If the fast path itself fails on a shot, HyperFrames draws that shot and a warning says so.
+
+- `yt motion render <list> --no-fast` (or `YT_FOCUS_FAST=0`) draws every shot with HyperFrames, for comparing.
+- When a shot fails, the run goes on with the next shots. At the end it lists the failed shots and exits nonzero. Run the same command again: shots that rendered are kept, so only the failed ones render.
+- `test/focus-fast.test.mjs` compares the first and last frame of a fast render with the HyperFrames render of the same shot.
+
