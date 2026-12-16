@@ -43,6 +43,7 @@ import { installedScriptText, scriptStateOf } from './lib/resolve-task.mjs'
 import { motionListFor } from './lib/shot-beats.mjs'
 import { cutStampOf } from './lib/stamp.mjs'
 import { verifyDir } from './verify.mjs'
+import { phasesLine } from './lib/phase-timer.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const YT = path.join(here, '..', 'yt', 'yt.mjs')
@@ -139,6 +140,7 @@ export function detailLines(row) {
     const slow = shots.filter(x => !x.cached).sort((a, b) => b.sec - a.sec).slice(0, 3).map(x => `${x.name} ${sec(x.sec)}`)
     out.push(`${row.name}: motion renders ${sec(d.motion.sec)} (${d.motion.profile}), ${shots.length - cached} rendered, ${cached} cached${slow.length ? `; slowest ${slow.join(', ')}` : ''}`)
   }
+  if (d.timeline?.phases) out.push(`${row.name}: ${phasesLine(d.timeline).replace(/^timeline phases: /, 'phases ')}`)
   if (d.story) out.push(`${row.name}: ${d.story.errors} errors, ${d.story.warnings} warnings`)
   if (d.clipSound?.beats) out.push(`${row.name}: clip sound ${sec(d.clipSound.sec)}, ${d.clipSound.rendered} rendered, ${d.clipSound.cached} cached`)
   if (d.qa?.phases) out.push(`${row.name}: ${Object.entries(d.qa.phases).filter(([, v]) => typeof v === 'number').map(([k, v]) => `${k} ${sec(v)}`).join(', ')}`)

@@ -19,6 +19,7 @@ import { loadMusicIndex, measureLufs, musicLibrary, musicSettings } from '../aud
 import { limitedSfx, renderCueFiles, voicePeakFor } from '../audio/lib/sfx.mjs'
 import { draftSpeechLine, musicSpeech } from '../audio/lib/speech.mjs'
 import { writeStepStats } from '../core/lib/timings.mjs'
+import { phaseTimer, phasesLine } from './lib/phase-timer.mjs'
 import { LUT_NAME, lutFilesOf } from './lib/lut.mjs'
 import { recordAnchors } from '../audio/lib/music-follow.mjs'
 import { shortCaptionsJson } from '../audio/lib/chunks.mjs'
@@ -238,7 +239,20 @@ export function lutHandoff(cut, config) {
   return config.resolve?.lut?.terminals === true ? { lut: LUT_NAME, lutFiles: lutFilesOf(cut) } : { lut: '', lutFiles: [] }
 }
 
-export function runTimeline({ root, config, file, raw }, { gaps = false, noCaptions = false, focus = null, now = new Date(), draft: draftBuild = false, final: finalBuild = false, full = false } = {}) {
+/** Builds the timeline and books the seconds of every phase to the step's stats (YT_STEP_STATS) and one line at the end of the log, also when it fails. */
+export function runTimeline(ctx, opts = {}) {
+  const timer = phaseTimer()
+  try {
+    return runTimelineTimed(ctx, opts, timer)
+  } finally {
+    const r = timer.result()
+    writeStepStats({ timeline: r })
+    const line = phasesLine(r)
+    if (line) console.log(`  ${line}`)
+  }
+}
+
+function runTimelineTimed({ root, config, file, raw }, { gaps = false, noCaptions = false, focus = null, now = new Date(), draft: draftBuild = false, final: finalBuild = false, full = false } = {}, timer) {
   // slates, retimes and the music render with ffmpeg: never while OBS records
   if (isRecording(config, root)) throw new Error(RECORDING)
   // the temporary voice never goes into a timeline, final or not: stop before anything is written
@@ -250,6 +264,7 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   assertArtifactSound({ root, config, raw }, { cut })
   // the voice is placed on the beats as written (speed, focus renders and slates keep each beat's frames)
   const voice = voiceTrack({ root, config, raw, now }, cut)
+  timer.lap('setup')
   // the recordings as written: readable, and no clip runs past its file (named by its source time)
   const probes = {}
   const missing = []
@@ -257,11 +272,13 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   for (const key of new Set([...cut.beats.filter(b => b.kind === 'clip').map(b => b.src), ...cut.beats.filter(b => b.overlay).map(b => b.overlay.src)])) {
     try { probes[key] = probe(cut.media[key]) } catch (e) { missing.push(`${key}: ${e.message}`) }
   }
+  timer.lap('probe')
   if (missing.length) throw new Error(`can't read the media:\n  ${missing.join('\n  ')}`)
   // a clip 1 or 2 frames short of its beat plays a padded copy; further past the file fails here, in seconds, before the slow copies
   const padded = padShortClips(cut, probes, { dir: path.join(out, 'padded'), probe })
   cut = padded.cut
   Object.assign(probes, padded.probes)
+  timer.lap('pad')
   const over = overruns(cut, probes)
   if (over.length) throw new Error(`clips past the end of their file:\n  ${over.join('\n  ')}`)
   // the voice's peak, measured once and only when something is held under it: the sound cues and the meme clips.
@@ -292,15 +309,19 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
     return { ...b, src: `speed-${i}`, inSec: 0, durSec: b.durSec / b.speed, speed: 1 }
   })
   cut = { ...cut, media, beats }
+  timer.lap('slow')
   let made = 0
   if (!gaps) ({ cut, made } = withSlates(cut, path.join(out, 'slates'), config.look))
+  timer.lap('slates')
   // generated clips (retimed, slates) are probed too; the FCPXML needs their formats
   for (const key of new Set(cut.beats.filter(b => b.kind === 'clip').map(b => b.src))) probes[key] ??= probe(cut.media[key])
+  timer.lap('probe')
   // raw recordings (yuvj420p, full range, bt470bg) play colour-matched copies in Resolve, so they look like the designed shots (C300)
   // only the windows the beats use are copied, not the hours of raw footage around them
   const windowed = windowBeats(cut.beats, cut.media, path.join(out, 'colour'))
   for (const key of Object.keys(windowed.media)) if (windowed.media[key] !== cut.media[key]) probes[key] = probe(windowed.media[key])
   cut = { ...cut, media: windowed.media, beats: windowed.beats }
+  timer.lap('colour')
   // a muted beat plays a copy of its clip with no audio stream: nothing exists on the audio track for it
   const media2 = { ...cut.media }
   const beats2 = cut.beats.map(b => {
@@ -313,6 +334,7 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
     return { ...b, src: key }
   })
   cut = { ...cut, media: media2, beats: beats2 }
+  timer.lap('silent')
   // the music, one clip per cue, timed to the beats exactly as the timeline lays them (whole frames)
   const beatSec = cut.beats.map(b => Math.max(1, toFrames(b.durSec, cut.fps)) / cut.fps)
   // the music ducks around the voice's heard words, the same envelope as the preview and the studio
@@ -320,16 +342,19 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   const ducking = !!voice && clipSoundOn(config)
   const speech = cut.music?.length || ducking ? musicSpeech({ root, config, raw, read: cut, onDraft: f => console.log(draftSpeechLine(f)) }) : null
   const music = timelineMusic({ cut, beatSec, config, speech, out })
+  timer.lap('music')
   // the clip's own sound under the voice: the same envelope, baked per beat on lane -5, the clip playing its silent copy
   // without ducking (no voice, or audio.clipSound off) only the beats with a level of their own, or a sound the render lost, are baked
   const levels = cut.beats.some(b => b.ownClip || (shapedBeat(b) && (probes[b.src]?.audioChannels ?? 0) > 0))
   const clip = ducking || levels ? timelineClipSound({ cut, probes, beatSec, speech: ducking ? speech : [], config, out }) : null
+  timer.lap('clipSound')
   if (clip) cut = clip.cut
   if (clip?.files.length && music.mode === 'keyframes') music.notes.push('clip sound: keyframes are not built for clip sound yet; its level is baked into its own files')
   // an underVoice cue that stays too loud against the voice is named (the index has each track's loudness)
   const loudNotes = voice && cut.music?.some(c => c.underVoice)
     ? belowVoiceNotes({ cues: cut.music, media: cut.media, index: loadMusicIndex(musicLibrary(config)), libraryDir: musicLibrary(config), voiceLufs: voiceLufs({ file: voiceFile({ root, config }), out }), belowVoiceLu: musicCfg.belowVoiceLu, depthDb: musicCfg.duck.depthDb })
     : []
+  timer.lap('loudness')
   const timelineSec = beatSec.reduce((a, b) => a + b, 0)
   // the sound cues, placed and held under the voice the same way as in the preview, each rendered to its own file at whole-frame starts
   const beatStarts = beatSec.map((_, i) => beatSec.slice(0, i).reduce((a, b) => a + b, 0))
@@ -339,18 +364,22 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
     file: c.file, startFrame: Math.round(c.startSec * cut.fps), durFrames: Math.max(1, toFrames(c.durSec, cut.fps)),
     name: c.meme !== undefined ? `Meme sound ${c.meme}` : `Sound cue ${sfx.cues[i].file}`,
   })) : []
+  timer.lap('cues')
   const srt = path.resolve(root, expandHome(config.captions.srt ?? 'captions.srt'))
   // a portrait cut (a Short) draws its word chunks from captions.json next to the srt (yt audio captions); else the srt
   const shortJson = cut.height > cut.width ? shortCaptionsJson(srt) : null
   let captions = noCaptions ? null
     : shortJson ? (fs.existsSync(shortJson) ? shortCaptionOverlay(shortJson, timelineSec, config, path.join(out, 'preview', 'captions-overlay.mov'), shortCaptionOpts(file, root, config)) : null)
     : fs.existsSync(srt) ? captionOverlay(srt, timelineSec, config.captions, path.join(out, 'preview', 'captions-overlay.mov')) : null
+  timer.lap('captions')
   const overlayProblem = shortOverlayProblem({ config, noCaptions, captions })
   if (overlayProblem) throw new Error(overlayProblem)
   if (captions) captions = { ...captions, file: contentName(captions.file, fs.readFileSync(`${captions.file}.key`, 'utf8'), { into: buildClipDir(path.dirname(captions.file), now) }) }
+  timer.lap('captions')
   const { xml, totalSec, problems } = buildFcpxml(cut, probes, captions, voice, { cues, beatGains: memes.gains, music: music.clips, masterGainDb: masterGain(config), ...(clip ? { clipSound: clip.files } : {}) })
   fs.mkdirSync(out, { recursive: true })
   fs.writeFileSync(outFile, xml)
+  timer.lap('fcpxml')
   const check = validateFcpxml(outFile, { dtd: expandHome(config.fcpxml.dtd.file) })
   if (!check.ok) throw new Error(`the FCPXML does not match the FCPXML 1.9 DTD, so Resolve may misread it:\n  ${check.errors.join('\n  ')}`)
 
@@ -360,6 +389,7 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   const joinGaps = overlayJoinGaps(xml, { fps: cut.fps })
   if (joinGaps.length) throw new Error(`${joinGaps.length} overlay gap(s) at a join between two overlaid beats, a flicker of bare footage in Resolve (qa rule overlay-join-gap):\n  ${joinGaps.join('\n  ')}`)
 
+  timer.lap('validation')
   const overlays = cut.beats.filter(b => b.overlay).length
   // what Resolve already has: the clips that changed since the last import are swapped in its timeline, unless --full or a change
   // the API cannot make in place (tools/roughcut/lib/resolve-patch.mjs); the state of this build is kept for the import to record
@@ -415,6 +445,7 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
     }))
   }
 
+  timer.lap('handoff')
   const holes = cut.beats.filter(b => b.placeholder || b.kind === 'placeholder').length
   console.log(`yt cut timeline: ${outFile}`)
   if (draftBuild) console.log(`  draft timeline: yt export check and packaging refuse it; build without --draft for the one that ships`)
