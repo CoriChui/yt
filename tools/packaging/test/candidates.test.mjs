@@ -246,3 +246,14 @@ test('candidatesPreflight: an unjudged or stale set only warns, so a video picke
   assert.equal(r.warn, true)
   assert.match(r.detail, /not judged.*yt packaging candidates/)
 })
+
+test('a title fact may cite refs:, a thumbnail moment may not', () => {
+  const refs = { ...refsBefore, refsLines: new Set(['refs:title_time_frame']), refsVideos: new Set() }
+  const ok = withTitle(2, TITLES[1], { facts: ['refs:title_time_frame'] })
+  assert.deepEqual(run(ok, { refs }).problems, [])
+  const missing = run(ok).problems
+  assert.ok(missing.some(p => /title 2/.test(p) && /refs\/report\.json/.test(p)))
+  const thumb = good()
+  thumb.thumbnails[0].moment = 'refs:x'
+  assert.ok(run(thumb, { refs }).problems.some(p => /thumbnail 1/.test(p) && /planned: or moment:/.test(p)))
+})

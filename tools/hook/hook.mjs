@@ -14,7 +14,7 @@ import { freeOpening, isFree, readFreeMap } from '../core/lib/free-voice.mjs'
 import { openingProblems } from '../core/lib/speech.mjs'
 import { factProblems, pitchRefs, scoreCandidates } from './lib/score.mjs'
 import { renderBrief, renderCandidates, renderCheck } from './lib/report.mjs'
-import { readJson as readJsonThrowing, readMomentIds, readOutliers, readPitch, readTags } from './lib/refs.mjs'
+import { readJson as readJsonThrowing, readMomentIds, readOutliers, readPitch, readRefsReport, readTags } from './lib/refs.mjs'
 
 const USAGE = 'usage: yt hook families | yt hook score [--fixture pitch.json] | yt hook pick <id> --words "<owner\'s words>" | yt hook pick --clear | yt hook check [--fixture pitch.json]'
 
@@ -65,6 +65,7 @@ const loadMoments = guarded((root, required) => readMomentIds(root, { required }
 const loadPitch = guarded(readPitch)
 const loadOutliers = guarded(readOutliers)
 const loadTags = guarded(readTags)
+const loadRefs = guarded(readRefsReport)
 
 function score(args) {
   const fixture = option(args, '--fixture')
@@ -78,7 +79,7 @@ function score(args) {
   const pitch = loadPitch(config, fixture)
   const outliers = loadOutliers(root)
   const tags = loadTags(root)
-  const { rows, skipped, problems, warnings } = scoreCandidates(doc, { table: config.hook, outliers, tags, pitch, momentIds: loadMoments(root, false), speech: config.speech })
+  const { rows, skipped, problems, warnings } = scoreCandidates(doc, { table: config.hook, outliers, tags, pitch, momentIds: loadMoments(root, false), speech: config.speech, refs: loadRefs(root) })
   if (problems.length) fail(`fix these in the candidates, never by inventing a ref (nothing written):\n${problems.map(p => `  ${p}`).join('\n')}`)
   for (const w of warnings) console.error(`yt hook: warning: ${w}`)
   // free take: the opening as it was really said (the trimmed transcript), against the same speech checks; warnings only
@@ -139,7 +140,8 @@ function check(args) {
     const c = doc.candidates.find(x => x.id === picked.id)
     if (!c || c.skipped || c.sentence !== picked.sentence) fail(`the pick no longer matches hook/candidates.json: ${picked.id} "${picked.sentence}" ${!c || c.skipped ? 'is gone' : 'was rewritten after the owner picked it'}. Ask the owner and re-pick with yt hook pick (nothing written)`)
   }
-  const refs = pitchRefs(loadPitch(config, fixture))
+  const { refsLines, refsVideos } = loadRefs(root)
+  const refs = { ...pitchRefs(loadPitch(config, fixture)), refsLines, refsVideos }
   for (const o of loadOutliers(root)) if (o?.id) refs.outlierIds.add(o.id)
   const kept = []
   const dropped = []

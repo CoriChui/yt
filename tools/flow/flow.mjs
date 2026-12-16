@@ -19,6 +19,7 @@ import { boundaryAt, endRun, ensureBaseline, isStage, newestHandoff, noteSpent, 
 import { nextStep, ORDER, readStages, RETRY_ONLY } from './lib/stages.mjs'
 import { codexStage, rulesWarnings, stageBlockers } from './lib/rules-check.mjs'
 import { flowText } from './lib/text.mjs'
+import { flowWarning } from '../refs/lib/status.mjs'
 import { RULES_DIR } from '../rules/lib/bank.mjs'
 
 const USAGE = 'usage: yt flow [--json] | start <stage> | end <stage> [--failed "<why>"] | pause "<the owner\'s words>" | resume ["<the owner\'s words>"] | accept <stage> "<the owner\'s words>"'
@@ -68,6 +69,8 @@ export function main(argv, { cwd = process.cwd(), env = process.env, log = conso
       for (const st of stages.filter((x) => x.state === 'done')) for (const w of codexStage({ root, config, stageId: st.id, rulesDir }).warn) log(`warning: ${w}`)
       const stale = staleLine(previewStateOf(root, config))
       if (stale) log(`warning: ${stale}`)
+      const refsLine = flowWarning(root, config)
+      if (refsLine) log(`warning: ${refsLine}`)
       log(`spent by the flow: ${units(totals.between)} of ${units(flow.cap.between)} since the owner's last message, ${units(totals.video)} of ${units(flow.cap.video)} on this video`)
     }
     return 0

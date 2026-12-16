@@ -25,7 +25,7 @@ import path from 'node:path'
 
 import { ApiUnavailable, connectApi, detailFromApi, entryFromApi, fetchChannels, fetchUploadIds, fetchVideos, searchVideos, whyText } from './lib/api.mjs'
 import { startBroker } from './lib/broker.mjs'
-import { cached, writeJsonAtomic } from './lib/cache.mjs'
+import { cached, channelCacheFile, writeJsonAtomic } from './lib/cache.mjs'
 import { videoDetail } from './lib/detail.mjs'
 import { baseline, earliest, rank } from './lib/score.mjs'
 import { WINDOWS } from './lib/windows.mjs'
@@ -84,13 +84,12 @@ const cell = s => String(s ?? '').replace(/\|/g, '/').replace(/\n/g, ' ')
 function channelEntries(cacheDir, channelUrl, limit) {
   const args = ['--flat-playlist', '-J']
   if (limit) args.push('--playlist-end', String(limit))
-  return cached(path.join(cacheDir, `channel-${key(channelUrl + (limit ?? 'all'))}.json`), 7, () => {
+  return cached(channelCacheFile(cacheDir, channelUrl, limit), 7, () => {
     const d = ytdlp(args, `${channelUrl.replace(/\/$/, '')}/videos`)
     return d ? { channel: d.channel ?? d.title, followers: d.channel_follower_count ?? null, entries: (d.entries ?? []).map(e => ({ id: e.id, title: e.title, view_count: e.view_count, duration: e.duration })) } : null
   })
 }
 
-const channelFile = (cacheDir, channelUrl, limit) => path.join(cacheDir, `channel-${key(channelUrl + (limit ?? 'all'))}.json`)
 const fresh = (file, days) => fs.existsSync(file) && Date.now() - fs.statSync(file).mtimeMs < days * 24 * 3600 * 1000
 // Searches and video details also have to be newer than the run's freshSince (0 when the config has none).
 const freshVideo = (file, days) => fresh(file, days) && fs.statSync(file).mtimeMs >= route.freshSince
@@ -132,7 +131,7 @@ async function channelsFromApi(api, ids, cacheDir, limit) {
     const entries = vids.map(v => items.get(v)).filter(Boolean).map(entryFromApi).filter(e => !(Number.isFinite(e.duration) && e.duration < 61))
     const c = info.get(id)
     const out = { channel: c.channel, followers: c.followers, entries }
-    writeJsonAtomic(channelFile(cacheDir, `https://www.youtube.com/channel/${id}`, limit), out)
+    writeJsonAtomic(channelCacheFile(cacheDir, `https://www.youtube.com/channel/${id}`, limit), out)
     done.set(id, out)
   }
   return done
@@ -144,7 +143,7 @@ async function channelListings(ids, cacheDir, limit, skipped = new Set()) {
   const out = new Map()
   const pending = []
   for (const id of ids) {
-    const file = channelFile(cacheDir, `https://www.youtube.com/channel/${id}`, limit)
+    const file = channelCacheFile(cacheDir, `https://www.youtube.com/channel/${id}`, limit)
     if (fresh(file, 7)) out.set(id, JSON.parse(fs.readFileSync(file, 'utf8')))
     else pending.push(id)
   }

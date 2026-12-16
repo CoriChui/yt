@@ -560,3 +560,25 @@ test('checkRife warns with the install command when the pinned program is missin
   assert.equal(c.level, 'warn')
   assert.equal(c.fix, 'yt rife install')
 })
+
+test('checkYtdlp warns under 2026.12.12 and names brew for a Cellar path', async () => {
+  const { checkYtdlp } = await import('../lib/checks.mjs')
+  const old = checkYtdlp('2026.10.26', '/opt/homebrew/Cellar/yt-dlp/2026.10.26/bin/yt-dlp')
+  assert.equal(old.level, 'warn')
+  assert.match(old.fix, /brew upgrade yt-dlp/)
+  assert.equal(checkYtdlp('2026.12.12', '/x/yt-dlp').level, 'ok')
+  assert.equal(checkYtdlp('2027.1.3', '/x/yt-dlp').level, 'ok')
+  assert.equal(checkYtdlp(null, null).level, 'warn')
+})
+
+test('refs doctor checks warn and never fail', async () => {
+  const { checkParakeet, checkRefsKeys, checkFaceHelper } = await import('../lib/checks.mjs')
+  assert.equal(checkParakeet(() => 0, () => true).level, 'ok')
+  assert.match(checkParakeet(() => 1).fix, /uv tool install parakeet-mlx/)
+  assert.equal(checkParakeet(() => { throw new Error('x') }).level, 'warn')
+  assert.equal(checkParakeet(() => 0, () => false).level, 'warn')
+  const keys = checkRefsKeys(({ service }) => service === 'supadata-api-key')
+  assert.deepEqual(keys.map((k) => k.level), ['ok', 'warn'])
+  assert.equal(checkFaceHelper(() => { throw new Error('swiftc not installed') }).level, 'warn')
+  assert.equal(checkFaceHelper(() => '/bin/face').level, 'ok')
+})

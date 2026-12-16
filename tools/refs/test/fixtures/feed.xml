@@ -1,0 +1,261 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+ <link rel="self" href="http://www.youtube.com/feeds/videos.xml?playlist_id=UULFabc"/>
+ <id>yt:playlist:UULFabc</id>
+ <title>Fixture Channel</title>
+ <entry>
+  <id>yt:video:vid00000000</id>
+  <yt:videoId>vid00000000</yt:videoId>
+  <yt:channelId>UCabc</yt:channelId>
+  <title>Video 0</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=vid00000000"/>
+  <author><name>Fixture Channel</name></author>
+  <published>2026-11-30T12:00:00+00:00</published>
+  <updated>2026-11-30T12:00:00+00:00</updated>
+  <media:group>
+   <media:title>Video 0</media:title>
+   <media:community>
+    <media:starRating count="10" average="5.00" min="1" max="5"/>
+    <media:statistics views="12000"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:vid00000001</id>
+  <yt:videoId>vid00000001</yt:videoId>
+  <yt:channelId>UCabc</yt:channelId>
+  <title>Video 1</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=vid00000001"/>
+  <author><name>Fixture Channel</name></author>
+  <published>2026-11-27T12:00:00+00:00</published>
+  <updated>2026-11-27T12:00:00+00:00</updated>
+  <media:group>
+   <media:title>Video 1</media:title>
+   <media:community>
+    <media:starRating count="10" average="5.00" min="1" max="5"/>
+    <media:statistics views="11500"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:vid00000002</id>
+  <yt:videoId>vid00000002</yt:videoId>
+  <yt:channelId>UCabc</yt:channelId>
+  <title>Video 2</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=vid00000002"/>
+  <author><name>Fixture Channel</name></author>
+  <published>2026-11-24T12:00:00+00:00</published>
+  <updated>2026-11-24T12:00:00+00:00</updated>
+  <media:group>
+   <media:title>Video 2</media:title>
+   <media:community>
+    <media:starRating count="10" average="5.00" min="1" max="5"/>
+    <media:statistics views="11000"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:vid00000003</id>
+  <yt:videoId>vid00000003</yt:videoId>
+  <yt:channelId>UCabc</yt:channelId>
+  <title>Video 3</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=vid00000003"/>
+  <author><name>Fixture Channel</name></author>
+  <published>2026-11-21T12:00:00+00:00</published>
+  <updated>2026-11-21T12:00:00+00:00</updated>
+  <media:group>
+   <media:title>Video 3</media:title>
+   <media:community>
+    <media:starRating count="10" average="5.00" min="1" max="5"/>
+    <media:statistics views="10500"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:vid00000004</id>
+  <yt:videoId>vid00000004</yt:videoId>
+  <yt:channelId>UCabc</yt:channelId>
+  <title>Video 4</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=vid00000004"/>
+  <author><name>Fixture Channel</name></author>
+  <published>2026-11-18T12:00:00+00:00</published>
+  <updated>2026-11-18T12:00:00+00:00</updated>
+  <media:group>
+   <media:title>Video 4</media:title>
+   <media:community>
+    <media:starRating count="10" average="5.00" min="1" max="5"/>
+    <media:statistics views="10000"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:vid00000005</id>
+  <yt:videoId>vid00000005</yt:videoId>
+  <yt:channelId>UCabc</yt:channelId>
+  <title>Video 5</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=vid00000005"/>
+  <author><name>Fixture Channel</name></author>
+  <published>2026-11-15T12:00:00+00:00</published>
+  <updated>2026-11-15T12:00:00+00:00</updated>
+  <media:group>
+   <media:title>Video 5</media:title>
+   <media:community>
+    <media:starRating count="10" average="5.00" min="1" max="5"/>
+    <media:statistics views="9500"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:vid00000006</id>
+  <yt:videoId>vid00000006</yt:videoId>
+  <yt:channelId>UCabc</yt:channelId>
+  <title>Video 6</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=vid00000006"/>
+  <author><name>Fixture Channel</name></author>
+  <published>2026-11-12T12:00:00+00:00</published>
+  <updated>2026-11-12T12:00:00+00:00</updated>
+  <media:group>
+   <media:title>Video 6</media:title>
+   <media:community>
+    <media:starRating count="10" average="5.00" min="1" max="5"/>
+    <media:statistics views="9000"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:vid00000007</id>
+  <yt:videoId>vid00000007</yt:videoId>
+  <yt:channelId>UCabc</yt:channelId>
+  <title>Video 7</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=vid00000007"/>
+  <author><name>Fixture Channel</name></author>
+  <published>2026-11-09T12:00:00+00:00</published>
+  <updated>2026-11-09T12:00:00+00:00</updated>
+  <media:group>
+   <media:title>Video 7</media:title>
+   <media:community>
+    <media:starRating count="10" average="5.00" min="1" max="5"/>
+    <media:statistics views="8500"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:vid00000008</id>
+  <yt:videoId>vid00000008</yt:videoId>
+  <yt:channelId>UCabc</yt:channelId>
+  <title>Video 8</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=vid00000008"/>
+  <author><name>Fixture Channel</name></author>
+  <published>2026-11-06T12:00:00+00:00</published>
+  <updated>2026-11-06T12:00:00+00:00</updated>
+  <media:group>
+   <media:title>Video 8</media:title>
+   <media:community>
+    <media:starRating count="10" average="5.00" min="1" max="5"/>
+    <media:statistics views="8000"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:vid00000009</id>
+  <yt:videoId>vid00000009</yt:videoId>
+  <yt:channelId>UCabc</yt:channelId>
+  <title>Video 9</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=vid00000009"/>
+  <author><name>Fixture Channel</name></author>
+  <published>2026-11-03T12:00:00+00:00</published>
+  <updated>2026-11-03T12:00:00+00:00</updated>
+  <media:group>
+   <media:title>Video 9</media:title>
+   <media:community>
+    <media:starRating count="10" average="5.00" min="1" max="5"/>
+    <media:statistics views="7500"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:vid00000010</id>
+  <yt:videoId>vid00000010</yt:videoId>
+  <yt:channelId>UCabc</yt:channelId>
+  <title>Video 10</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=vid00000010"/>
+  <author><name>Fixture Channel</name></author>
+  <published>2026-10-31T12:00:00+00:00</published>
+  <updated>2026-10-31T12:00:00+00:00</updated>
+  <media:group>
+   <media:title>Video 10</media:title>
+   <media:community>
+    <media:starRating count="10" average="5.00" min="1" max="5"/>
+    <media:statistics views="7000"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:vid00000011</id>
+  <yt:videoId>vid00000011</yt:videoId>
+  <yt:channelId>UCabc</yt:channelId>
+  <title>Video 11</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=vid00000011"/>
+  <author><name>Fixture Channel</name></author>
+  <published>2026-10-28T12:00:00+00:00</published>
+  <updated>2026-10-28T12:00:00+00:00</updated>
+  <media:group>
+   <media:title>Video 11</media:title>
+   <media:community>
+    <media:starRating count="10" average="5.00" min="1" max="5"/>
+    <media:statistics views="6500"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:vid00000012</id>
+  <yt:videoId>vid00000012</yt:videoId>
+  <yt:channelId>UCabc</yt:channelId>
+  <title>Video 12</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=vid00000012"/>
+  <author><name>Fixture Channel</name></author>
+  <published>2026-10-25T12:00:00+00:00</published>
+  <updated>2026-10-25T12:00:00+00:00</updated>
+  <media:group>
+   <media:title>Video 12</media:title>
+   <media:community>
+    <media:starRating count="10" average="5.00" min="1" max="5"/>
+    <media:statistics views="6000"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:vid00000013</id>
+  <yt:videoId>vid00000013</yt:videoId>
+  <yt:channelId>UCabc</yt:channelId>
+  <title>Video 13</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=vid00000013"/>
+  <author><name>Fixture Channel</name></author>
+  <published>2026-10-22T12:00:00+00:00</published>
+  <updated>2026-10-22T12:00:00+00:00</updated>
+  <media:group>
+   <media:title>Video 13</media:title>
+   <media:community>
+    <media:starRating count="10" average="5.00" min="1" max="5"/>
+    <media:statistics views="5500"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:vid00000014</id>
+  <yt:videoId>vid00000014</yt:videoId>
+  <yt:channelId>UCabc</yt:channelId>
+  <title>Video 14</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=vid00000014"/>
+  <author><name>Fixture Channel</name></author>
+  <published>2026-10-19T12:00:00+00:00</published>
+  <updated>2026-10-19T12:00:00+00:00</updated>
+  <media:group>
+   <media:title>Video 14</media:title>
+   <media:community>
+    <media:starRating count="10" average="5.00" min="1" max="5"/>
+    <media:statistics views="5000"/>
+   </media:community>
+  </media:group>
+ </entry>
+</feed>

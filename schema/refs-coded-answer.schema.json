@@ -1,0 +1,56 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "coder-NN.answer.json",
+  "description": "What a coder agent writes: per video, per field, a value with evidence. Evidence is t:<sec> (transcript or heatmap time), p:<sheet>-<tile> (sprite tile), thumb, or meta. quote is at most 12 words. unclear needs no evidence.",
+  "type": "object",
+  "required": [
+    "coder",
+    "videos"
+  ],
+  "properties": {
+    "coder": {
+      "type": "string",
+      "minLength": 1
+    },
+    "videos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "fields"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{11}$"
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "required": [
+                "value",
+                "evidence"
+              ],
+              "properties": {
+                "value": {},
+                "evidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^(t:[0-9]+(\\.[0-9]+)?|p:[0-9]+-[0-9]+|thumb|meta)$"
+                  }
+                },
+                "quote": {
+                  "type": "string",
+                  "maxLength": 120
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

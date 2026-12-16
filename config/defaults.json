@@ -6,6 +6,33 @@
   "youtube": { "projectQuota": 10000, "why": { "projectQuota": "the daily Data API units of one Google Cloud project; each project is counted on its own, and a channel's API key item names its project" } },
   "outliers": { "perQuery": 20, "channelSample": 30, "skipNewest": 5, "minViews": 20000, "minDurationSec": 180, "maxFollowers": 5000000, "top": 40, "thumbs": true, "format": "long", "maxDurationSec": 180, "hashtags": [], "shortsSample": 30, "shortsSkipNewest": 3, "shortsMinBaseline": 6, "ytdlp": { "sleepRequests": 1, "maxParallel": 3, "cookiesFromBrowser": null }, "why": { "format": "long scores long-form videos against the channel's long-form median; shorts scores Shorts against the channel's Shorts median (UUSH playlist)", "ytdlp": "polite yt-dlp: a pause between per-video requests, at most maxParallel calls side by side, a stop after 5 refusals in a row. cookiesFromBrowser (a browser name) is off; if used, log a throwaway Google account into that browser, never the channel's" } },
   "rea": { "sheetMinutes": 4, "tileCols": 6, "tileRows": 4, "tileWidth": 320, "changeShare": 0.5, "minTileGapSec": 1.5, "afterCutSec": 0.3, "font": "/System/Library/Fonts/Supplemental/Arial Unicode.ttf", "hints": { "windowSec": 10, "stepSec": 0.1, "burstRiseDb": 9, "burstMinDb": -40, "burstMinSec": 0.3, "burstMergeSec": 1, "silenceDb": -55, "silenceMinSec": 2.5, "holdSec": 20 }, "check": { "firstBeatBySec": 30, "overlapSec": 1, "endSlackSec": 0.5 }, "why": { "hints": "provisional, set by eye on a few videos (2026-12-13): a burst is a 100 ms level this many dB over the rolling median of the surrounding window; hints point a reader at moments, they are never beats", "sheetMinutes": "about one overview sheet per this many minutes; half its tiles are evenly spaced, half sit just after the biggest changes" } },
+  "refs": {
+    "proven": { "pull": [30, 40], "keep": [20, 24], "minAgeDays": 14, "maxAgeDays": 1095, "recentDays": 365, "recentShare": 0.5, "perChannel": 2, "baselineVideos": 30, "baselineMin": 10, "baselineSkipDays": 28, "baselineFloor": 1000, "rankCap": 100, "minMultiple": 3 },
+    "trending": { "minAgeHours": 6, "maxAgeDays": 7, "minViews": 100000, "ratio": 3, "ratioMinViews": 20000, "velocityFloorHours": 6, "perChannel": 3, "rows": 10, "maxDurationSec": 7200, "feedBaselineMinAgeDays": 7, "feedBaselineMin": 5, "perQuery": 15 },
+    "concept": { "keepScores": [2, 3], "extraRounds": 2 },
+    "controls": { "perChannel": 3 },
+    "report": { "consensus": 0.6, "minGroup": 8, "bootstrapDraws": 2000, "seed": 7 },
+    "coding": { "agreementGate": 0.667, "calibrate": [40, 60], "spotCheck": 3, "batch": 5 },
+    "picture": { "tileChangeDiff": 0.12 },
+    "deep": { "n": 5, "min": 3, "windowSec": 30, "warm": 0.03, "cool": -0.03 },
+    "transcript": { "vadModel": "~/Library/Caches/yt/whisper/ggml-silero-v5.1.2.bin", "whisperModel": "~/Library/Caches/yt/whisper/ggml-large-v3-turbo.bin" },
+    "apify": { "actor": null },
+    "aiNames": ["AI", "ChatGPT", "GPT", "Gemini", "Grok", "Copilot", "LLM", "Astra", "Codex", "Opus"],
+    "why": {
+      "aiNames": "title_ai_named is true when a title holds one of these as a whole word (any case); add a name when a new model or tool shows up in titles",
+      "proven": "provisional, from the hand-run study (2026-12): pull 30 to 40 candidates and keep 20 to 24 after the concept check; at least 14 days old so views have settled, at most 3 years; half from the last year; 2 per channel so one channel cannot set the bar; the multiple is views over the channel's median of its last 30 videos (10 at least, newest 28 days skipped, median floored at 1000)",
+      "minMultiple": "owner kept it after the hand-run Snake study, relayed by the snake-game session 2026-12-17",
+      "trending": "provisional until 2 or 3 live runs: a video 6 hours to 7 days old with 100000 views, or 3 times its feed baseline from 20000 views; at most 3 per channel and 10 rows; velocity is views per hour, with the age floored at 6 hours",
+      "concept": "the finder scores each candidate 0 to 3 against the idea; 2 and 3 are kept; two extra query rounds when too few survive",
+      "controls": "3 ordinary videos nearest the channel median per proven channel: enough for a pair, cheap (metadata and thumbnail only)",
+      "report": "a trait is called common when at least 60% of a group has it and the group has 8 or more videos; ranges carry a bootstrap interval (2000 draws, seed 7, so a rerun gives the same numbers)",
+      "coding": "a coded field is trusted when two coders agree at kappa 0.667 or more on 40 to 60 pooled videos; the coder works in batches of 5; 3 proven videos get a second coder as a spot check",
+      "picture": "mean absolute grey difference (0..1) of 32x18 tiles; provisional, set on the first study",
+      "transcript": "vadModel is the Silero voice-activity model whisper-cli needs for its --vad run (the last step of the transcript ladder); it is not installed by default, and without it that step reports 'no VAD model for whisper'. whisperModel is the multilingual model the same step uses",
+      "apify": "off until an actor is chosen; a run spends the free monthly credit",
+      "deep": "wave 2 runs yt rea on the 5 videos the owner picks; fewer than 3 is too few for a pattern. The grade is read per beat, or per windowSec seconds when no beats are checked; a picture is warm when mean red minus mean blue is over +0.03, cool under -0.03, else neutral (provisional, set on the first study)"
+    }
+  },
   "hook": {
     "provisional": true,
     "source": "310 outlier videos, 301 channels, 25 searches, 2026-11-07; comments from 15 videos; replay peaks from 25 videos. One rater. Replace with the channel's own data.",

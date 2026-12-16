@@ -10,7 +10,7 @@ import { FOUNDATION_ROOT, rtPaths, userSettingsPath } from '../core/lib/foundati
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { channelChecks, envSecretCheck } from './lib/channel-checks.mjs'
 import { checkStrayOut } from '../core/lib/output-guard.mjs'
-import { checkChannelRulesImport, checkChannelVoiceImport, checkAccessibility, checkBannedWord, checkBinaries, checkPython, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkResolveScript, checkHookProbe, checkShellYt, checkFfmpegFeatures, checkDtd, checkObs, checkObsKeychain, checkObsReach, checkScreenRecording, SCREEN_RECORDING_PROBE, checkNoRecall, checkWhisperModel, checkRife, checkAnalytics, scoutState, checkDraftVoice, checkDraftSpeech, checkSfxLibrary, checkMusicLibrary, checkHyperframes, checkMotionLibrary, checkHfTelemetry, checkGitignore, appendGitignore, checkListener, checkMicPermission, checkGuideVoice, checkShapeVoice, checkMotionTrack, checkBugQueue, checkCapture, checkFlow, checkPace, checkPreviewFresh, checkVideoRules, checkShotRequirements } from './lib/checks.mjs'
+import { checkChannelRulesImport, checkChannelVoiceImport, checkAccessibility, checkBannedWord, checkBinaries, checkPython, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkResolveScript, checkHookProbe, checkShellYt, checkFfmpegFeatures, checkDtd, checkObs, checkObsKeychain, checkObsReach, checkScreenRecording, SCREEN_RECORDING_PROBE, checkNoRecall, checkWhisperModel, checkRife, checkAnalytics, scoutState, checkDraftVoice, checkDraftSpeech, checkSfxLibrary, checkMusicLibrary, checkHyperframes, checkMotionLibrary, checkHfTelemetry, checkGitignore, appendGitignore, checkListener, checkMicPermission, checkGuideVoice, checkShapeVoice, checkMotionTrack, checkBugQueue, checkCapture, checkFlow, checkPace, checkPreviewFresh, checkVideoRules, checkShotRequirements, checkParakeet, checkYtdlp, checkRefsKeys, checkFaceHelper } from './lib/checks.mjs'
 import { previewStateOf } from '../roughcut/lib/preview-fresh.mjs'
 import { mapMessage, mapStatus } from '../shotreq/lib/map.mjs'
 import { loadVideoRules } from '../rules/lib/video-rules.mjs'
@@ -30,9 +30,23 @@ import { expandHome } from '../core/lib/project.mjs'
 import { listenBinary, listenState, micStatus } from '../voice/lib/listener.mjs'
 import { spawnSync } from 'node:child_process'
 import { openSummary, queueDir } from '../bug/lib/queue.mjs'
+import { faceBinary } from '../refs/lib/image.mjs'
 
 function which(bin) {
   try { return execFileSync('/usr/bin/which', [bin], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || null } catch { return null }
+}
+
+function ytdlpVersion() {
+  try { return execFileSync('yt-dlp', ['--version'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 20000 }).trim() } catch { return null }
+}
+
+function ytdlpPath() {
+  try { return realpathSync(which('yt-dlp')) } catch { return null }
+}
+
+const parakeetModel = () => {
+  const hub = join(homedir(), '.cache', 'huggingface', 'hub')
+  try { return readdirSync(hub).some(d => d.startsWith('models--mlx-community--parakeet')) } catch { return false }
 }
 
 function pythonVersion() {
@@ -53,7 +67,7 @@ function obsVersion() {
 
 // looks the entry up without -w, so the password itself is never read
 function keychainHas({ service, account }) {
-  try { execFileSync('security', ['find-generic-password', '-s', service, '-a', account], { stdio: 'ignore' }); return true } catch { return false }
+  try { execFileSync('security', ['find-generic-password', '-s', service, ...(account ? ['-a', account] : [])], { stdio: 'ignore' }); return true } catch { return false }
 }
 
 // gitignored files (scraped research in hook/outliers/) are not searched: see lib/outward.mjs
@@ -138,6 +152,10 @@ const checks = [
   checkNode(process.versions.node),
   ...checkBinaries(config.doctor.binaries, which),
   checkPython(pythonVersion()),
+  checkParakeet((cmd, args) => spawnSync(cmd, args, { stdio: 'ignore', timeout: 20000 }).status, parakeetModel),
+  checkYtdlp(ytdlpVersion, ytdlpPath),
+  ...checkRefsKeys(keychainHas),
+  checkFaceHelper(() => faceBinary()),
   checkPluginEnv(process.env, rt.pluginDirsEnv, FOUNDATION_ROOT, readUserSettings()),
   ...checkGenerated(FOUNDATION_ROOT, rt.manifestDirName, existsSync),
   checkHookProbe(probeHook),

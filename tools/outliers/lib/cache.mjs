@@ -2,6 +2,7 @@
 // interrupted run never leaves half a cache file that a later run would read.
 import fs from 'node:fs'
 import path from 'node:path'
+import crypto from 'node:crypto'
 
 const DAY = 24 * 3600 * 1000
 
@@ -27,4 +28,10 @@ export function cached(file, maxAgeDays, fn, { since = 0 } = {}) {
   const v = fn()
   if (v !== null) writeJsonAtomic(file, v)
   return v
+}
+
+/** Where a channel's video listing is cached. Shared by the scout and yt refs, so one listing serves both. */
+export function channelCacheFile(cacheDir, channelUrl, limit) {
+  const key = crypto.createHash('sha256').update(channelUrl + (limit ?? 'all')).digest('hex').slice(0, 12)
+  return path.join(cacheDir, `channel-${key}.json`)
 }

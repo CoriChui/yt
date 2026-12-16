@@ -3,6 +3,7 @@
 // sentences. Pure: callers pass in the table, the pitch and the outlier rows.
 import { findBannedWord, findEmDashes } from '../../core/lib/text-rules.mjs'
 import { openingProblems } from '../../core/lib/speech.mjs'
+import { loadRubric } from '../../refs/lib/records.mjs'
 
 export const FAMILIES = ['mystery', 'result-show', 'how-to', 'warning', 'personal-stake']
 const LEVELS = ['lead', 'maybe', 'title only', 'unproven']
@@ -77,10 +78,17 @@ export function pitchRefs(pitch) {
   return { evidenceRefs, outlierIds }
 }
 
+// refs:<field> must be a line of the reference report; refs:<videoId>#<field> a video in it and a rubric field.
+function refsFactOk(rest, refsLines, refsVideos) {
+  const h = rest.indexOf('#')
+  if (h < 0) return refsLines.has(`refs:${rest}`)
+  return refsVideos.has(rest.slice(0, h)) && loadRubric().fields.some(f => f.id === rest.slice(h + 1))
+}
+
 // Each problem names the candidate, the fact and the ref. After recording (check
 // mode) a planned fact must have become a moment; evidence and outlier facts are
 // records that already exist, so they only have to still point at something real.
-export function factProblems(candidate, { evidenceRefs, outlierIds, momentIds, mode }) {
+export function factProblems(candidate, { evidenceRefs, outlierIds, momentIds, mode, refsLines = new Set(), refsVideos = new Set() }) {
   const out = []
   for (const f of candidate.facts ?? []) {
     const ref = String(f.ref ?? '')
@@ -94,7 +102,8 @@ export function factProblems(candidate, { evidenceRefs, outlierIds, momentIds, m
     else if (kind === 'moment') {
       if (!momentIds) why = 'is a moment id, but there is no moments/moments.json yet'
       else if (!momentIds.has(rest)) why = 'is not in moments/moments.json'
-    } else why = 'has an unknown kind (use evidence:, o:, planned: or moment:)'
+    } else if (kind === 'refs') { if (!refsFactOk(rest, refsLines, refsVideos)) why = 'is not in refs/report.json (run yt refs report)' }
+    else why = 'has an unknown kind (use evidence:, o:, planned:, moment: or refs:)'
     if (why) out.push(`${candidate.id}: fact "${f.text}" points at ${ref}, which ${why}`)
   }
   return out
@@ -113,10 +122,12 @@ function textProblems(c) {
 const order = r => (r.verdict === 'context' ? LEVELS.length : LEVELS.indexOf(r.verdict))
 
 // doc: hook/candidates.json. Returns ranked rows, skipped families and problems.
-export function scoreCandidates(doc, { table, outliers = [], tags = [], pitch = null, momentIds = null, mode = 'score', speech = null }) {
-  const refs = pitchRefs(pitch)
+// refs: { refsLines, refsVideos, setRows } from readRefsReport; set rows count in the family stats only, never as o: ids.
+export function scoreCandidates(doc, { table, outliers = [], tags = [], pitch = null, momentIds = null, mode = 'score', speech = null, refs: report = {} }) {
+  const refs = { ...pitchRefs(pitch), refsLines: report.refsLines ?? new Set(), refsVideos: report.refsVideos ?? new Set() }
   for (const o of outliers) if (o?.id) refs.outlierIds.add(o.id)
-  const local = localAngleStats(outliers, tags)
+  const have = new Set(outliers.map(o => o?.id))
+  const local = localAngleStats([...outliers, ...(report.setRows ?? []).filter(r => !have.has(r.id))], tags)
   const problems = []
   const warnings = []
   const rows = []

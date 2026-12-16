@@ -133,6 +133,8 @@ function normalize(config, foundation) {
   if (c.packaging) delete c.packaging.short
   // the capture switch is a new section on purpose (docs/how-to/capture-a-build.md); build is what videos did by hand
   delete c.capture
+  // the yt refs study settings are a new section on purpose (tools/refs, config/defaults.json refs)
+  delete c.refs
   // the upload guard lets yt youtube upload-private through to its own ask (owner 2026-11-30)
   if (c.guard?.denyCommands) c.guard.denyCommands = c.guard.denyCommands.map((p) => p.replace('\\bupload\\b(?!-private\\b)', '\\bupload\\b'))
   // agents may only dry-run yt instagram post (docs/how-to/post-to-instagram.md)
@@ -200,7 +202,7 @@ test('the only keys the branch adds to the default channel config are channel an
     }
   }
   walk(old, now, '')
-  const allowed = ['archive', 'audio.music.draftSpeech', 'capture', 'channel', 'flow', 'packaging.short', 'preview.voice.engine', 'preview.voice.guideVoice', 'qa.chapterAhead', 'qa.cutNames', 'qa.overlay.typeBandShare', 'qa.overlay.typeBlurShare', 'qa.overlay.typeContrast', 'qa.flash', 'qa.loopBack', 'qa.slowHold', 'qa.repeatFrames', 'qa.sameMoment', 'resolve.prune.afterImport', 'rife', 'resolve.renderQueue', 'resolve.why.renderQueue', 'speech.scripted', 'speech.why.scripted', 'channel.keychain.instagram', 'shorts.kit.captionSlot', 'audio.masterGainDb', 'voice.clone.chain', 'voice.clone.pronunciation', 'voice.clone.why.chain', 'voice.clone.why.pronunciation', 'voice.free', 'voice.mode', 'youtube']
+  const allowed = ['archive', 'audio.music.draftSpeech', 'capture', 'channel', 'flow', 'packaging.short', 'preview.voice.engine', 'preview.voice.guideVoice', 'qa.chapterAhead', 'qa.cutNames', 'qa.overlay.typeBandShare', 'qa.overlay.typeBlurShare', 'qa.overlay.typeContrast', 'qa.flash', 'qa.loopBack', 'qa.slowHold', 'qa.repeatFrames', 'qa.sameMoment', 'resolve.prune.afterImport', 'rife', 'resolve.renderQueue', 'resolve.why.renderQueue', 'speech.scripted', 'speech.why.scripted', 'channel.keychain.instagram', 'shorts.kit.captionSlot', 'audio.masterGainDb', 'voice.clone.chain', 'voice.clone.pronunciation', 'voice.clone.why.chain', 'voice.clone.why.pronunciation', 'voice.free', 'voice.mode', 'youtube', 'refs']
   assert.deepEqual(added.filter((k) => !allowed.includes(k)), [])
   assert.deepEqual(Object.keys(now.youtube).sort(), ['projectQuota', 'why'])
 })

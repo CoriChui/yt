@@ -1,0 +1,11 @@
+channelsFile: x
+# a comment
+sweepQueries:
+  # games
+  - i made a game in
+  - "quoted one"   # trailing
+  - 'single: quoted'
+
+  - i built my own
+other:
+  - not me

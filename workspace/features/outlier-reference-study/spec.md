@@ -8,7 +8,7 @@ needed." Then: "I want to get data once, and build upon it", "top 5 still matter
 ask to deep rea some of the videos", "we need a way to catch transcripts consistently", "let's go free now",
 "go with your picks" (2026-12-17).
 
-Research behind the numbers here: `~/.claude/reports/2026-12-16-outlier-reference-study-research.md` (14 agents,
+Research behind the numbers here: the runtime's reports folder (reports/2026-12-16-outlier-reference-study-research.md) (14 agents,
 claims verified or marked unverified). Transcript test: 2026-12-17, 3 Snake outliers, below.
 
 ## Why
