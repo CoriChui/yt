@@ -3,7 +3,7 @@
 // yt voice bank [--part N | --situation <name>] | sheet [cut.json] | lint [voice-draft.json] | spoken [voice-draft.json] | pick [voice-draft.json] [--port N] | talk | pass | swap
 // The steps before a recording: the phrase bank, the sheet (the writer's in lines mode, a talking sheet in free mode), the
 // warnings about a draft and the page the owner picks on (pick.mjs). None of them touches cut.json. See docs/how-to/draft-the-voice.md.
-import { keptOffStyle, offStyleVersions, restyleCommand, ruleIn } from './lib/style-gate.mjs'
+import { keptCutLines, keptOffStyle, offStyleVersions, restyleCommand, ruleIn } from './lib/style-gate.mjs'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
@@ -11,6 +11,7 @@ import { localDate } from '../core/lib/local-date.mjs'
 import { FOUNDATION_ROOT } from '../core/lib/foundation.mjs'
 import { isFree } from '../core/lib/free-voice.mjs'
 import { expandHome, loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
+import { ownerLines } from '../roughcut/lib/voice-source.mjs'
 import { termsOf } from '../core/lib/speech.mjs'
 import { validate } from '../core/lib/validate.mjs'
 import { fmtTimeline } from '../roughcut/lib/timeline.mjs'
@@ -198,6 +199,7 @@ export function runLint(args) {
   const off = offStyleVersions(draft, ruleIn(p.root, p.config))
   const kept = keptOffStyle(draft, ruleIn(p.root, p.config))
   for (const k of kept) console.log(`kept by the owner: ${at.get(k.label) ?? ''} "${k.label}" ${k.version} is off style, kept (${k.date}: "${k.words}")`.replace(/: {2}/, ': '))
+  for (const k of keptCutLines(draft, ruleIn(p.root, p.config))) console.log(`kept by the owner: ${at.get(k.label) ?? ''} "${k.label}" the cut's own line is off style, kept (${k.date}: "${k.words}")`.replace(/: {2}/, ': '))
   for (const x of off) console.log(`error: ${at.get(x.label) ?? ''} "${x.label}" ${x.id} is ${x.why}; fix: ${restyleCommand([x.label])}`.replace(/error:  /, 'error: '))
   if (off.length) {
     console.log(`${off.length} error${off.length === 1 ? '' : 's'}: version${off.length === 1 ? '' : 's'} not in the style "${ruleIn(p.root, p.config).style}"; fix them all with ${restyleCommand([...new Set(off.map((x) => x.label))])}`)
@@ -326,9 +328,12 @@ export async function runKeep(args) {
   const beats = list ? list.split(',').map((x) => x.trim()).filter(Boolean) : null
   const skip = new Set((flag('--except') ?? '').split(',').map((x) => x.trim()).filter(Boolean))
   const labels = beats ?? draft.beats.map((d) => d.label).filter((l) => !skip.has(l))
-  const done = keepPicks(draft, rule, { beats: labels, words, date: localDate() })
+  const cutFile = join(p.root, 'cut.json')
+  const cut = list && existsSync(cutFile) ? readJson(cutFile, 'cut.json').beats?.map((b) => ({ label: String(b?.label ?? ''), voice: b?.voice, covered: b?.covered })) : null
+  const done = keepPicks(draft, rule, { beats: labels, words, date: localDate(), cut, owner: ownerLines(p.root, p.config) })
   writeFileSync(file, `${JSON.stringify(draft, null, 2)}\n`)
-  console.log(`kept ${done.length} off-style pick${done.length === 1 ? '' : 's'}: ${words}`)
+  const lines = done.filter((x) => !x.version).length
+  console.log(`kept ${done.length} off-style pick${done.length === 1 ? '' : 's'}${lines ? ` (${lines} the cut's own line, no draft version)` : ''}: ${words}`)
 }
 
 export async function runVerdict(args) {
