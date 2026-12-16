@@ -18,9 +18,10 @@ test('frameOverruns counts frames past the file the way the FCPXML does', () => 
   assert.deepEqual(frameOverruns(cutOf('/a.mp4', 2.2), probes).over.map((o) => o.frames), [4]);
 });
 
-test('padShortClips fails at once for more than 2 frames, and pads 1 or 2 with one note', () => {
+test('padShortClips leaves more than 2 frames to overruns(), and pads 1 or 2 with one note', () => {
   const probes = { A: { durationSec: 2.1333 } };
-  assert.throws(() => padShortClips(cutOf('/a.mp4', 2.2), probes, { dir: '/x', probe: () => ({}) }), /more than 2 frames.*beat 1 "x": 4 frames/s);
+  const far = padShortClips(cutOf('/a.mp4', 2.2), probes, { dir: '/x', probe: () => ({}), pad: () => assert.fail('must not pad') });
+  assert.deepEqual(far.notes, []);
   const calls = [];
   const r = padShortClips(cutOf('/a.mp4', 2.1667), probes, { dir: '/x', probe: () => ({ durationSec: 2.1667 }), pad: (f, o) => { calls.push(o); return '/x/a-pad.mp4'; } });
   assert.equal(calls[0].want, 130);
