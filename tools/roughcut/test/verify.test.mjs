@@ -51,3 +51,19 @@ test('judge: ok inside the clip, moved with a suggested in, missing, unchecked',
   // a text that shows up before the clip but is still on screen during it is fine
   assert.equal(judge({ inSec: 12, durSec: 3, verify: ['my guess'] }, samples).status, 'ok');
 });
+
+import { beatKey } from '../verify.mjs';
+
+test('beatKey: same beat same key, any input that changes the verdict changes it', () => {
+  const stat = { size: 10, mtimeMs: 5 };
+  const base = { src: 'A', inSec: 1, durSec: 2, verify: ['x'] };
+  const k = (b = {}, o = {}) => beatKey({ ...base, ...b }, { stat, voiced: false, stepSec: 1, searchSec: 20, languages: [], ...o });
+  assert.equal(k(), k());
+  assert.notEqual(k(), k({ inSec: 2 }));
+  assert.notEqual(k(), k({ durSec: 3 }));
+  assert.notEqual(k(), k({ verify: ['y'] }));
+  assert.notEqual(k(), k({}, { voiced: true }));
+  assert.notEqual(k(), k({}, { stat: { size: 11, mtimeMs: 5 } }));
+  assert.notEqual(k(), k({}, { stat: { size: 10, mtimeMs: 6 } }));
+  assert.equal(k({ label: 'renamed', scene: 's' }), k());
+});
