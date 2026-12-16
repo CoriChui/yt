@@ -76,3 +76,18 @@ test('recordedState keeps the old path of an unchanged beat and takes the new on
   const rec = recordedState(prev, next, sel)
   assert.deepEqual(rec.beats.map((b) => b.file), ['old/a', 'new/b2'])
 })
+
+test('contentId sees a one-byte change anywhere in a file, and ignores the folder', async () => {
+  const fs = await import('node:fs'); const os = await import('node:os'); const path = await import('node:path')
+  const { contentId } = await import('../lib/resolve-patch.mjs')
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'cid-'))
+  const big = Buffer.alloc(20 * 1024 * 1024, 7)
+  fs.writeFileSync(path.join(d, 'a.mp4'), big)
+  fs.mkdirSync(path.join(d, 'x'))
+  fs.writeFileSync(path.join(d, 'x', 'a.mp4'), big)
+  const id = contentId(path.join(d, 'a.mp4'))
+  assert.equal(contentId(path.join(d, 'x', 'a.mp4')), id)
+  big[13 * 1024 * 1024 + 5] = 8
+  fs.writeFileSync(path.join(d, 'x', 'a.mp4'), big)
+  assert.notEqual(contentId(path.join(d, 'x', 'a.mp4')), id)
+})

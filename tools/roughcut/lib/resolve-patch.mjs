@@ -11,26 +11,33 @@ import fs from 'node:fs'
 const sha = (v) => crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex').slice(0, 16)
 
 /**
- * A content id for a media file: its size and a hash of the head, middle and tail (4 MB each), so a copy of the same file in
- * another build-stamped folder (clips-MMDD-HHMM) has the same id and a real change does not. A name that is not a file
- * on disk is its own id.
+ * A content id for a media file: its size and a hash of its bytes, so a copy of the same file in another build-stamped
+ * folder (clips-MMDD-HHMM) has the same id and a real change does not. A file up to 64 MB is hashed whole. A bigger one is
+ * hashed at 32 evenly spaced 1 MB windows plus its head and tail, which keeps a build fast; a wrong match would put a stale
+ * picture in the timeline, so the whole-file hash is the default and sampling only the large-file shortcut. A name that is
+ * not a file on disk is its own id.
  */
 export function contentId(file) {
   let st
   try { st = fs.statSync(file) } catch { return String(file) }
   if (!st.isFile()) return String(file)
-  const CH = 4 * 1024 * 1024
   const h = crypto.createHash('sha256').update(String(st.size))
   const fd = fs.openSync(file, 'r')
+  const read = (pos, len) => { const buf = Buffer.alloc(Math.min(len, st.size - pos)); const n = fs.readSync(fd, buf, 0, buf.length, pos); h.update(buf.subarray(0, n)) }
   try {
-    for (const pos of new Set([0, Math.max(0, Math.floor(st.size / 2) - CH / 2), Math.max(0, st.size - CH)])) {
-      const buf = Buffer.alloc(Math.min(CH, st.size - pos))
-      fs.readSync(fd, buf, 0, buf.length, pos)
-      h.update(buf)
+    const WHOLE = 64 * 1024 * 1024
+    if (st.size <= WHOLE) {
+      for (let pos = 0; pos < st.size; pos += 8 * 1024 * 1024) read(pos, 8 * 1024 * 1024)
+    } else {
+      const W = 1024 * 1024
+      const spots = new Set([0, st.size - 4 * W])
+      for (let i = 0; i < 32; i++) spots.add(Math.floor(((st.size - W) * i) / 31))
+      for (const pos of [...spots].sort((x, y) => x - y)) read(pos, i4(pos, st.size, W))
     }
   } finally { fs.closeSync(fd) }
   return `${st.size}-${h.digest('hex').slice(0, 16)}`
 }
+const i4 = (pos, size, w) => (pos === size - 4 * w ? 4 * w : w)
 
 /**
  * The state of a built timeline. beats: [{ file, inSec, durFrames }] in order (file: the media the beat's clip plays);
