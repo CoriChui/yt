@@ -13,6 +13,7 @@
 // yt voice when <beat> "phrase" | yt voice when --at <time>
 //   Beat + phrase to timeline time, and a timeline time to the beat and word said there, for frame checks.
 // See docs/how-to/edit-voice-lines.md.
+import { warnIfHeld } from '../core/lib/writer-lock.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -189,6 +190,7 @@ async function render(argv, deps = {}) {
   if (opt.write && good.length) {
     const cutFile = path.join(ctx.root, 'cut.json')
     for (const r of good) c.raw.beats[r.beat - 1].voice = r.text
+    warnIfHeld(cutFile)
     fs.writeFileSync(cutFile, `${JSON.stringify(c.raw, null, 2)}\n`)
     console.log(`cut.json: voice text of beat ${good.map((r) => r.beat).join(', ')} updated`)
   } else if (good.length) console.log('cut.json not changed; run again with --write to put the new text in')

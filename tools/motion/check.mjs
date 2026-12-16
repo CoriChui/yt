@@ -18,6 +18,7 @@ import { profileFile } from './lib/cache.mjs'
 import { openList } from './render.mjs'
 import { shownTexts } from '../core/lib/reading.mjs'
 import { DEFAULT_QA } from '../roughcut/lib/qa-config.mjs'
+import { markProblems } from './lib/marks.mjs'
 import { checkCameraMoves } from '../roughcut/lib/qa-camera-moves.mjs'
 import { checkMarksFootage } from '../roughcut/lib/qa-marks-footage.mjs'
 import { checkLossMarks } from '../roughcut/lib/qa-loss-marks.mjs'
@@ -62,6 +63,8 @@ export async function main(args) {
     bad++
     console.log(`  ${f.rule}: ${f.evidence}`)
   }
+  // marks are opt-in: each says why, and a ring is for a building (warnings, not failures)
+  for (const shot of picked) for (const f of markProblems(shot)) console.log(`  warn ${f.rule}: ${f.evidence}`)
   try {
     for (const shot of list.shots) {
       if (only && !only.includes(shot.name)) continue

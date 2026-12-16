@@ -22,3 +22,5 @@ The lock is a folder next to the file, `.motion.json.lock`, made with an atomic 
 ## What it does not cover
 
 An editor or an agent that writes `motion.json` with a plain file write, outside yt, is not stopped by it. Only writers that take the lock respect it. `yt init` (a new folder) and the stage-sheet look tool (a throwaway folder) do not need it.
+
+For `cut.json` as well, and the front door `yt lock`, see `docs/how-to/lock-the-writers.md`.
