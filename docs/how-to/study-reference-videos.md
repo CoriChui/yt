@@ -6,7 +6,7 @@
 yt refs find [--query "<q>"]... [--lane] [--format long|shorts] [--refresh]
 yt refs fetch [--refresh]
 yt refs code [--calibrate]
-yt refs deep [--n 5] [--ids a,b] [--collect] [--ask]
+yt refs deep [--n 5] [--ids a,b] [--wait] [--collect] [--ask]
 yt refs report
 yt refs status
 ```
@@ -94,8 +94,11 @@ The coder answers fixed options (format, hook angle family, the stake time, the 
 Wave 1 downloads no video file. Wave 2 downloads a 480p copy (an estimate: tens of MB for a 20 minute video) and runs `yt rea` on it, to get shot lengths, beats, a colour read per beat and sound changes. It feeds the brief, script, cut and sound steps.
 
 - `yt refs deep --ask` prints the one-line ask with the top references by multiple.
-- `yt refs deep` starts the read in the background, in a heavy slot. The default is the top 5. `--n` changes the count, `--ids a,b,c` picks the videos. Fewer than 3 is refused: that is no pattern.
-- `yt refs deep --collect` writes `deep.json` for each read video. Run it when the log says the read ended. The log is in `<output base>/_study/_refs/`.
+- `yt refs deep --wait` runs the read in the foreground and exits when it ends. An agent starts it as a background command, so it hears when the read is done. The default is the top 5. `--n` changes the count, `--ids a,b,c` picks the videos. Fewer than 3 is refused: that is no pattern.
+- Without `--wait`, `yt refs deep` starts the read detached and prints its pid and log. Nothing tells you when it ends; you have to watch the log.
+- The read holds a heavy slot. When a second slot is free it builds two videos at a time, and it looks again each time a video ends. The machine allows two heavy jobs across all sessions, so it never takes more. Each video's package is the same either way.
+- When the read ends (on stdout with `--wait`, and in the log in `<output base>/_study/_refs/`), it prints one line per video still to read: `start a reader with <package>/reader-brief.md, then run yt rea check <package>`. Start one reader per video, all at once. There is no reader agent type: use a general agent on sonnet. See [reverse-engineer-a-video.md](reverse-engineer-a-video.md) for what the reader does.
+- `yt refs deep --collect` writes `deep.json` for each read video. Run it once the readers' checks pass. A video with no checked beats still gets `deep.json`, graded per 30 s window, and `--collect` lists it again with its reader brief.
 - A recording stops the batch before the next video. Run it again after.
 
 Deep numbers show as ranges with n, never one median, at 3 to 5 videos. A recent yt-dlp may need a JavaScript runtime to download; `yt doctor` warns when the yt-dlp version is old.
