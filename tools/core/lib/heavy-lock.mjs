@@ -27,6 +27,8 @@ export function maxSlots(env = process.env) {
 }
 
 const inSlot = new Set()
+// the slot folders this process holds, so a second slot taken on purpose (tryExtraHeavySlot) is never one it has already
+const heldSlots = new Set()
 const readOwner = (dir) => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'owner.json'), 'utf8')) } catch { return null } }
 
 /**
@@ -44,10 +46,12 @@ export function acquireHeavySlot(what, { dir, env = process.env, wait = sleepMs,
   for (;;) {
     for (let i = 0; i < n; i++) {
       const said = { what, who: '' }
-      const release = tryTake(path.join(base, `slot-${i}`), { env, alive, orphanMs, log, said, heldEnv: 'YT_HEAVY_LOCK_HELD' })
+      const lock = path.join(base, `slot-${i}`)
+      const release = tryTake(lock, { env, alive, orphanMs, log, said, heldEnv: 'YT_HEAVY_LOCK_HELD' })
       if (release) {
         inSlot.add(base)
-        return () => { inSlot.delete(base); release() }
+        heldSlots.add(lock)
+        return () => { inSlot.delete(base); heldSlots.delete(lock); release() }
       }
     }
     if (last === null || waited - last >= SAY_EVERY_MS) {
@@ -62,6 +66,28 @@ export function acquireHeavySlot(what, { dir, env = process.env, wait = sleepMs,
     wait(pollMs)
     waited += pollMs
   }
+}
+
+/**
+ * A second slot for a process that already holds one and wants to run two jobs side by side (yt refs deep builds two
+ * videos at once). Never waits: returns release() when a slot this process does not hold is free, else null. Under
+ * YT_HEAVY_LOCK_HELD=1 the caller can't know how many slots its parent holds, so it gets none.
+ */
+export function tryExtraHeavySlot(what, { dir, env = process.env, alive = pidAlive, log = (m) => process.stderr.write(`${m}\n`), orphanMs = ORPHAN_MS } = {}) {
+  if (env.YT_HEAVY_LOCK_HELD === '1') return null
+  const base = path.resolve(dir ?? heavyDir(env))
+  fs.mkdirSync(base, { recursive: true })
+  const n = maxSlots(env)
+  for (let i = 0; i < n; i++) {
+    const lock = path.join(base, `slot-${i}`)
+    if (heldSlots.has(lock)) continue
+    const release = tryTake(lock, { env, alive, orphanMs, log, said: { what, who: '' }, heldEnv: 'YT_HEAVY_LOCK_HELD' })
+    if (release) {
+      heldSlots.add(lock)
+      return () => { heldSlots.delete(lock); release() }
+    }
+  }
+  return null
 }
 
 /** Runs `fn` (sync) in a heavy slot and returns what it returns; the slot is let go when it ends, also on a throw. */

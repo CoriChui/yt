@@ -207,6 +207,8 @@
         "experiment",
         "tutorial",
         "reaction",
+        "commentary",
+        "explainer",
         "unclear"
       ]
     },

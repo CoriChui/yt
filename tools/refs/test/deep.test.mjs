@@ -4,7 +4,10 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { deepAsk, deepCollect, deepRun, deepStart, gradeRanges, pickDeepIds, soundChanges, warmthLabel, windows } from '../lib/deep.mjs'
+import { EventEmitter } from 'node:events'
+import { PassThrough } from 'node:stream'
+
+import { deepAsk, deepCollect, deepRun, deepRunOne, deepStart, deepWait, gradeRanges, pickDeepIds, readerLines, soundChanges, spawnOne, warmthLabel, windows } from '../lib/deep.mjs'
 import { parseDeep } from '../refs.mjs'
 import { libraryDir, refsConfig, sharedDir } from '../lib/paths.mjs'
 import { readRecord, writeRecord } from '../lib/records.mjs'
@@ -102,49 +105,211 @@ test('start spawns detached with the log as stdio and unrefs', (t) => {
   assert.match(path.basename(r.log), /^deep-2026-12-17T10-20-30Z\.log$/)
   assert.ok(fs.existsSync(r.log))
   assert.ok(r.lines.some((l) => l.includes(r.log)) && r.lines.some((l) => l.includes('4242')))
+  assert.ok(r.lines.some((l) => l.includes('yt refs deep --wait')))
 })
 
-test('--run builds once per id and skips one that already has rea/', (t) => {
+// one slot always, a second when `extra` says so; records what was taken and let go
+function slots({ extra = () => true } = {}) {
+  const s = { taken: [], released: [], asks: 0 }
+  s.withSlot = {
+    acquire: (what) => { s.taken.push(what); return () => s.released.push(what) },
+    tryExtra: (what) => { s.asks++; if (!extra(s.asks)) return null; s.taken.push(what); return () => s.released.push(what) },
+  }
+  return s
+}
+
+// a build that waits until the test lets it end, and tracks how many run at once
+function gatedBuilds(base) {
+  const g = { started: [], peak: 0, live: 0, gates: new Map() }
+  g.runOne = (id) => new Promise((resolve) => {
+    g.started.push(id)
+    g.peak = Math.max(g.peak, ++g.live)
+    g.gates.set(id, (ok = true) => { g.live--; if (ok) reaPackage(base, id); resolve(ok) })
+  })
+  g.end = async (id, ok) => { g.gates.get(id)(ok); await new Promise((r) => setImmediate(r)) }
+  return g
+}
+const tick = () => new Promise((r) => setImmediate(r))
+
+test('--run builds once per id, skips one that already has rea/, one slot when no second is free', async (t) => {
   const base = tmp(t)
   const config = configOf(base)
   reaPackage(base, idOf(1))
   const built = []
-  const slots = []
-  const r = deepRun({ ids: [idOf(0), idOf(1), idOf(2)], config, root: null, deps: {
-    isRecording: () => false, log: () => {},
-    withHeavy: (what, fn) => { slots.push(what); return fn() },
-    build: (src, o) => { built.push({ src, base: o.base }) },
+  const s = slots({ extra: () => false })
+  const r = await deepRun({ ids: [idOf(0), idOf(1), idOf(2)], config, root: null, deps: {
+    isRecording: () => false, log: () => {}, withSlot: s.withSlot, sleep: () => new Promise(() => {}),
+    runOne: async (id) => { built.push(id); return true },
   } })
-  assert.deepEqual(slots, ['yt refs deep'])
-  assert.deepEqual(built.map((b) => b.src), [`https://www.youtube.com/watch?v=${idOf(0)}`, `https://www.youtube.com/watch?v=${idOf(2)}`])
-  assert.equal(built[0].base, path.join(base, '_study'))
+  assert.deepEqual(s.taken, ['yt refs deep'])
+  assert.deepEqual(s.released, ['yt refs deep'])
+  assert.deepEqual(built, [idOf(0), idOf(2)])
   assert.deepEqual(r.skipped, [idOf(1)])
   assert.deepEqual(r.built, [idOf(0), idOf(2)])
+  assert.equal(r.pairs, false)
 })
 
-test('--run stops with a log line when a recording starts', (t) => {
+test('--run builds two at a time when a second slot is free, never three, and lets it go when the queue is empty', async (t) => {
+  const base = tmp(t)
+  const g = gatedBuilds(base)
+  const s = slots()
+  const lines = []
+  const ids = [0, 1, 2, 3].map(idOf)
+  const done = deepRun({ ids, config: configOf(base), root: null, deps: { isRecording: () => false, log: (m) => lines.push(m), withSlot: s.withSlot, runOne: g.runOne, sleep: () => new Promise(() => {}) } })
+  await tick()
+  assert.deepEqual(g.started, [idOf(0), idOf(1)])
+  await g.end(idOf(1))
+  assert.deepEqual(g.started, [idOf(0), idOf(1), idOf(2)])
+  await g.end(idOf(0))
+  assert.deepEqual(g.started, ids)
+  await g.end(idOf(3))
+  // queue empty, one running: the second slot is given back before the last video ends
+  assert.deepEqual(s.released, ['yt refs deep, a second video'])
+  await g.end(idOf(2), false)
+  const r = await done
+  assert.equal(g.peak, 2)
+  assert.equal(r.pairs, true)
+  assert.deepEqual(r.built, [idOf(0), idOf(1), idOf(3)])
+  assert.deepEqual(r.failed, [idOf(2)])
+  assert.deepEqual(s.released, ['yt refs deep, a second video', 'yt refs deep'])
+  assert.ok(lines.includes('a second heavy slot is free: two videos at a time'))
+  // per video the same lines as one at a time
+  for (const id of [idOf(0), idOf(1), idOf(3)]) assert.ok(lines.includes(`${id}: yt rea build`) && lines.includes(`${id}: done`))
+  assert.ok(!lines.includes(`${idOf(2)}: done`))
+})
+
+test('--run looks for a second slot again while one video builds, and takes it when it frees', async (t) => {
+  const base = tmp(t)
+  const g = gatedBuilds(base)
+  const s = slots({ extra: (n) => n >= 2 })
+  let wake
+  const sleep = () => new Promise((r) => { wake = r })
+  const done = deepRun({ ids: [0, 1, 2].map(idOf), config: configOf(base), root: null, deps: { isRecording: () => false, log: () => {}, withSlot: s.withSlot, runOne: g.runOne, sleep } })
+  await tick()
+  assert.deepEqual(g.started, [idOf(0)])
+  assert.equal(s.asks, 1)
+  wake()
+  await tick()
+  assert.equal(s.asks, 2)
+  assert.deepEqual(g.started, [idOf(0), idOf(1)])
+  for (const id of [0, 1, 2].map(idOf)) { if (!g.gates.has(id)) await tick(); await g.end(id) }
+  const r = await done
+  assert.equal(r.built.length, 3)
+  assert.equal(g.peak, 2)
+})
+
+test('--run stops with a log line when a recording starts', async (t) => {
   const config = configOf(tmp(t))
   const lines = []
   let checks = 0
   const built = []
-  const r = deepRun({ ids: [idOf(0), idOf(1), idOf(2)], config, root: null, deps: {
-    isRecording: () => ++checks > 1, log: (m) => lines.push(m), withHeavy: (w, fn) => fn(), build: (src) => { built.push(src) },
+  const r = await deepRun({ ids: [idOf(0), idOf(1), idOf(2)], config, root: null, deps: {
+    isRecording: () => ++checks > 1, log: (m) => lines.push(m), withSlot: slots({ extra: () => false }).withSlot, sleep: () => new Promise(() => {}),
+    runOne: async (id) => { built.push(id); return true },
   } })
   assert.equal(built.length, 1)
   assert.equal(r.stopped, true)
   assert.ok(lines.some((l) => /recording started; stopping before/.test(l)))
 })
 
-test('--run goes on after a failed build and reports it', (t) => {
+test('--run goes on after a failed build and reports it', async (t) => {
   const config = configOf(tmp(t))
-  const lines = []
-  const r = deepRun({ ids: [idOf(0), idOf(1)], config, root: null, deps: {
-    isRecording: () => false, log: (m) => lines.push(m), withHeavy: (w, fn) => fn(),
-    build: (src) => { if (src.endsWith(idOf(0))) throw new Error('yt-dlp said no') },
+  const r = await deepRun({ ids: [idOf(0), idOf(1)], config, root: null, deps: {
+    isRecording: () => false, log: () => {}, withSlot: slots().withSlot,
+    runOne: async (id) => id !== idOf(0),
   } })
   assert.deepEqual(r.failed, [idOf(0)])
   assert.deepEqual(r.built, [idOf(1)])
-  assert.ok(lines.some((l) => /yt-dlp said no/.test(l)))
+})
+
+test('the end of a read names a reader brief per built video, then the collect step', async (t) => {
+  const base = tmp(t)
+  const config = configOf(base)
+  reaPackage(base, idOf(9), { beats: [{ role: 'hook', start: 0, end: 5 }] }) // read and checked before: no line
+  const lines = []
+  await deepRun({ ids: [idOf(0), idOf(1), idOf(9)], config, root: null, deps: {
+    isRecording: () => false, log: (m) => lines.push(m), withSlot: slots().withSlot,
+    runOne: async (id) => { reaPackage(base, id); return true },
+  } })
+  const end = lines.slice(lines.findIndex((l) => l.startsWith('deep read ended')))
+  const rea = (id) => path.join(base, '_study', id, 'rea')
+  assert.deepEqual(end, [
+    'deep read ended: 2 built, 1 skipped, 0 failed',
+    '2 to read: start one reader agent (general, sonnet) per video, all at once:',
+    `  start a reader with ${path.join(rea(idOf(0)), 'reader-brief.md')}, then run yt rea check ${rea(idOf(0))}`,
+    `  start a reader with ${path.join(rea(idOf(1)), 'reader-brief.md')}, then run yt rea check ${rea(idOf(1))}`,
+    'then run yt refs deep --collect',
+  ])
+  assert.deepEqual(readerLines([], config), [])
+})
+
+test('--run-one builds one id with prefixed lines; a throw is a failed line, not a crash', () => {
+  const config = configOf('/nowhere')
+  const lines = []
+  assert.equal(deepRunOne({ id: idOf(0), config, deps: { isRecording: () => false, log: (m) => lines.push(m), build: (src, o) => { o.log('sheets'); assert.equal(o.base, path.join('/nowhere', '_study')) } } }), true)
+  assert.equal(deepRunOne({ id: idOf(1), config, deps: { isRecording: () => false, log: (m) => lines.push(m), build: () => { throw new Error('yt-dlp said no') } } }), false)
+  assert.deepEqual(lines, [`${idOf(0)}: sheets`, `${idOf(1)}: failed: yt-dlp said no`])
+  assert.throws(() => deepRunOne({ id: 'bad', config }), /not a video id/)
+})
+
+function fakeChild() {
+  const c = new EventEmitter()
+  c.stdout = new PassThrough()
+  c.stderr = new PassThrough()
+  return c
+}
+
+test('spawnOne runs the child with the slot marked held and passes on whole lines', async () => {
+  const lines = []
+  let call
+  const child = fakeChild()
+  const p = spawnOne(idOf(0), { root: '/r', log: (m) => lines.push(m), spawn: (cmd, args, opts) => { call = { args, opts }; return child } })
+  assert.deepEqual(call.args.slice(1), ['deep', '--run-one', idOf(0)])
+  assert.equal(call.opts.env.YT_HEAVY_LOCK_HELD, '1')
+  assert.equal(call.opts.cwd, '/r')
+  child.stdout.write(`${idOf(0)}: she`)
+  child.stdout.write(`ets\n${idOf(0)}: hints\n`)
+  child.stdout.end()
+  child.stderr.end()
+  await tick()
+  child.emit('close', 0, null)
+  assert.equal(await p, true)
+  assert.deepEqual(lines, [`${idOf(0)}: sheets`, `${idOf(0)}: hints`])
+})
+
+test('spawnOne: a child that dies without its own failed line gets one; one with it gets no second', async () => {
+  const lines = []
+  const a = fakeChild()
+  const pa = spawnOne(idOf(0), { log: (m) => lines.push(m), spawn: () => a })
+  a.emit('close', null, 'SIGKILL')
+  assert.equal(await pa, false)
+  const b = fakeChild()
+  const pb = spawnOne(idOf(1), { log: (m) => lines.push(m), spawn: () => b })
+  b.stdout.write(`${idOf(1)}: failed: no network\n`)
+  await tick()
+  b.emit('close', 1, null)
+  assert.equal(await pb, false)
+  assert.deepEqual(lines, [`${idOf(0)}: failed: the build process ended with SIGKILL`, `${idOf(1)}: failed: no network`])
+})
+
+test('--wait reads in the foreground: every line on stdout and in the log, ending with the readers and collect', async (t) => {
+  const f = studyFolder(t)
+  const said = []
+  const r = await deepWait({ ...f, flags: { n: 3 }, deps: {
+    isRecording: () => false, now: Date.parse('2026-12-17T10:20:30Z'), out: (m) => said.push(m), withSlot: slots().withSlot,
+    runOne: async (id) => { reaPackage(f.base, id); return true },
+  } })
+  assert.deepEqual(r.built, [idOf(5), idOf(4), idOf(3)])
+  assert.match(path.basename(r.log), /^deep-2026-12-17T10-20-30Z\.log$/)
+  assert.equal(fs.readFileSync(r.log, 'utf8'), `${said.join('\n')}\n`)
+  assert.match(said[0], /^Deep read of 3 references, in the foreground/)
+  assert.equal(said.at(-1), 'then run yt refs deep --collect')
+  assert.equal(said.filter((l) => l.startsWith('  start a reader with ')).length, 3)
+})
+
+test('--wait refuses while recording, before anything runs', async (t) => {
+  const f = studyFolder(t)
+  await assert.rejects(deepWait({ ...f, deps: { isRecording: () => true, runOne: () => assert.fail('ran') } }), /recording/)
 })
 
 test('--collect without beats: shot stats, 30 s windows, sound changes, music null', async (t) => {
@@ -154,6 +319,8 @@ test('--collect without beats: shot stats, 30 s windows, sound changes, music nu
   assert.deepEqual(r.written, [idOf(2)])
   assert.deepEqual(r.skipped, [idOf(1), idOf(0)])
   assert.ok(r.lines.some((l) => /yt rea check is still due/.test(l)))
+  const rea = path.join(f.base, '_study', idOf(2), 'rea')
+  assert.ok(r.lines.includes(`  start a reader with ${path.join(rea, 'reader-brief.md')}, then run yt rea check ${rea}`))
   const d = readRecord(path.join(libraryDir(f.config, idOf(2)), 'deep.json'))
   assert.equal(d.schema_version, 1)
   assert.equal(typeof d.rubric_version, 'number')
@@ -220,8 +387,10 @@ test('the report reads the plain values of deep.json', async () => {
 })
 
 test('parseDeep reads its flags and refuses unknown ones', () => {
-  assert.deepEqual(parseDeep(['--n', '4', '--ids', 'a,b', '--collect']), { n: 4, ids: ['a', 'b'], out: null, run: null, collect: true, ask: false })
+  assert.deepEqual(parseDeep(['--n', '4', '--ids', 'a,b', '--collect']), { n: 4, ids: ['a', 'b'], out: null, run: null, runOne: null, wait: false, collect: true, ask: false })
   assert.deepEqual(parseDeep(['--run', 'a,b']).run, ['a', 'b'])
+  assert.equal(parseDeep(['--run-one', 'a']).runOne, 'a')
+  assert.equal(parseDeep(['--wait']).wait, true)
   assert.equal(parseDeep(['--ask']).ask, true)
   assert.throws(() => parseDeep(['--n', 'x']), /whole number/)
   assert.throws(() => parseDeep(['--bogus']), /unknown flag/)

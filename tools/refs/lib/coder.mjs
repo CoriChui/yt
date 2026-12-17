@@ -30,7 +30,10 @@ const modelFields = (rubric) => rubric.fields.filter((f) => f.source === 'model'
 
 /** The angle families: config.hook.families keys, else the foundation defaults. */
 export function hookFamilies(config) {
-  const fam = config?.hook?.families ?? JSON.parse(fs.readFileSync(DEFAULTS, 'utf8')).hook.families
+  // A channel may set families to {} while none are researched (ai-commentary): fall back to the defaults then too,
+  // or the coder gets no options and every answer is refused.
+  const own = config?.hook?.families
+  const fam = own && Object.keys(own).length ? own : JSON.parse(fs.readFileSync(DEFAULTS, 'utf8')).hook.families
   return Object.keys(fam)
 }
 
