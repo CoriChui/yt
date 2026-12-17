@@ -5,7 +5,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import { runtimeName } from '../../core/lib/foundation.mjs'
-import { checkAnswer, codeRun, shuffledOptions, sheetTiles, tileTime } from '../lib/coder.mjs'
+import { checkAnswer, codeRun, hookFamilies, shuffledOptions, sheetTiles, tileTime } from '../lib/coder.mjs'
 import { libraryDir, sharedDir, studyKey } from '../lib/paths.mjs'
 import { loadRubric, readRecord, writeRecord } from '../lib/records.mjs'
 
@@ -383,4 +383,11 @@ test('calibrate: two partial runs add up, nothing earlier is overwritten, briefs
   assert.equal(cal.fields.format.n, 6)
   assert.equal(Object.keys(cal.pairs).length, 6)
   assert.deepEqual(cal.pairs[pool[0]].ending, { a: 'loss', b: 'loss' })
+})
+
+test('hook families: an empty channel list falls back to the defaults, a full one is kept', () => {
+  const defaults = hookFamilies(null)
+  assert.ok(defaults.length > 0)
+  assert.deepEqual(hookFamilies({ hook: { families: {} } }), defaults)
+  assert.deepEqual(hookFamilies({ hook: { families: { mine: {} } } }), ['mine'])
 })
