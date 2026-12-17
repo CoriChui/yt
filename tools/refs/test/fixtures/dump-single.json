@@ -1,0 +1,133 @@
+{
+  "id": "aaaaaaaaaaa",
+  "title": "Fixture video",
+  "channel": "Fixture Channel",
+  "channel_id": "UCfixture00000000000001",
+  "channel_follower_count": 57300,
+  "timestamp": 1708538325,
+  "upload_date": "20240221",
+  "duration": 200,
+  "view_count": 123456,
+  "like_count": 4567,
+  "comment_count": 89,
+  "tags": [
+    "fixture",
+    "test"
+  ],
+  "description": "A short made-up description.",
+  "language": "en",
+  "live_status": "not_live",
+  "chapters": [
+    {
+      "start_time": 0.0,
+      "end_time": 60.0,
+      "title": "Start"
+    },
+    {
+      "start_time": 60.0,
+      "end_time": 200.0,
+      "title": "End"
+    }
+  ],
+  "heatmap": [
+    {
+      "start_time": 0.0,
+      "end_time": 10.0,
+      "value": 1.0
+    },
+    {
+      "start_time": 10.0,
+      "end_time": 20.0,
+      "value": 0.8
+    }
+  ],
+  "automatic_captions": {
+    "en": [
+      {
+        "ext": "vtt",
+        "url": "https://example.invalid/cap"
+      }
+    ]
+  },
+  "subtitles": {},
+  "thumbnails": [
+    {
+      "url": "https://i.ytimg.com/vi/aaaaaaaaaaa/maxresdefault.jpg",
+      "id": "0"
+    }
+  ],
+  "requested_formats": [],
+  "requested_downloads": [],
+  "formats": [
+    {
+      "format_id": "18",
+      "ext": "mp4",
+      "width": 640,
+      "height": 360,
+      "url": "https://example.invalid/v"
+    },
+    {
+      "format_id": "sb2",
+      "format_note": "storyboard",
+      "ext": "mhtml",
+      "protocol": "mhtml",
+      "width": 80,
+      "height": 45,
+      "rows": 10,
+      "columns": 10,
+      "fps": 0.1,
+      "fragments": [
+        {
+          "url": "https://i.ytimg.com/sb/aaaaaaaaaaa/storyboard3_L2/M0.jpg?sqp=x&sigh=y",
+          "duration": 400.0
+        }
+      ]
+    },
+    {
+      "format_id": "sb1",
+      "format_note": "storyboard",
+      "ext": "mhtml",
+      "protocol": "mhtml",
+      "width": 160,
+      "height": 90,
+      "rows": 5,
+      "columns": 5,
+      "fps": 0.1,
+      "fragments": [
+        {
+          "url": "https://i.ytimg.com/sb/aaaaaaaaaaa/storyboard3_L1/M0.jpg?sqp=x&sigh=y",
+          "duration": 125.0
+        },
+        {
+          "url": "https://i.ytimg.com/sb/aaaaaaaaaaa/storyboard3_L1/M1.jpg?sqp=x&sigh=y",
+          "duration": 75.0
+        }
+      ]
+    },
+    {
+      "format_id": "sb0",
+      "format_note": "storyboard",
+      "ext": "mhtml",
+      "protocol": "mhtml",
+      "width": 320,
+      "height": 180,
+      "rows": 3,
+      "columns": 3,
+      "fps": 0.1,
+      "fragments": [
+        {
+          "url": "https://i.ytimg.com/sb/aaaaaaaaaaa/storyboard3_L0/M0.jpg?sqp=x&sigh=y",
+          "duration": 89.15625
+        },
+        {
+          "url": "https://i.ytimg.com/sb/aaaaaaaaaaa/storyboard3_L0/M1.jpg?sqp=x&sigh=y",
+          "duration": 89.15625
+        },
+        {
+          "url": "https://i.ytimg.com/sb/aaaaaaaaaaa/storyboard3_L0/M2.jpg?sqp=x&sigh=y",
+          "duration": 21.6875
+        }
+      ]
+    }
+  ]
+}

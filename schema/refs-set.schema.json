@@ -1,0 +1,141 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "refs/set.json",
+  "description": "The picked videos of one yt refs study: ids, channel ids and numbers only.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "made_at",
+    "format",
+    "proven",
+    "trending",
+    "controls"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "hand_made": {
+      "type": "boolean"
+    },
+    "made_at": {
+      "type": "string"
+    },
+    "format": {
+      "enum": [
+        "long",
+        "shorts"
+      ]
+    },
+    "proven": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "channel_id",
+          "multiple",
+          "age_days",
+          "concept"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{11}$"
+          },
+          "channel_id": {
+            "type": "string"
+          },
+          "multiple": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "age_days": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "concept": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          }
+        }
+      }
+    },
+    "trending": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "channel_id",
+          "velocity",
+          "ratio",
+          "age_hours"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{11}$"
+          },
+          "channel_id": {
+            "type": "string"
+          },
+          "velocity": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "ratio": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "age_hours": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "controls": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "channel_id",
+          "of"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{11}$"
+          },
+          "channel_id": {
+            "type": "string"
+          },
+          "of": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{11}$"
+          }
+        }
+      }
+    },
+    "short": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "null, or \"<n> kept of <target>\" when fewer survived than wanted"
+    }
+  }
+}

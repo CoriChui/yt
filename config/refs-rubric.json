@@ -1,0 +1,439 @@
+{
+  "version": 2,
+  "fields": [
+    {
+      "id": "views",
+      "group": "reach",
+      "source": "tool",
+      "type": "number",
+      "v": 1,
+      "how": "measured by the tool, no model"
+    },
+    {
+      "id": "multiple",
+      "group": "reach",
+      "source": "tool",
+      "type": "number",
+      "v": 1,
+      "how": "measured by the tool, no model"
+    },
+    {
+      "id": "age_days",
+      "group": "reach",
+      "source": "tool",
+      "type": "number",
+      "v": 1,
+      "how": "measured by the tool, no model"
+    },
+    {
+      "id": "likes_per_view",
+      "group": "reach",
+      "source": "tool",
+      "type": "number",
+      "v": 1,
+      "how": "measured by the tool, no model"
+    },
+    {
+      "id": "comments_per_view",
+      "group": "reach",
+      "source": "tool",
+      "type": "number",
+      "v": 1,
+      "how": "measured by the tool, no model"
+    },
+    {
+      "id": "followers",
+      "group": "reach",
+      "source": "tool",
+      "type": "number",
+      "v": 1,
+      "how": "measured by the tool, no model"
+    },
+    {
+      "id": "length_sec",
+      "group": "packaging",
+      "source": "tool",
+      "type": "number",
+      "v": 1,
+      "how": "measured by the tool, no model"
+    },
+    {
+      "id": "title_chars",
+      "group": "packaging",
+      "source": "tool",
+      "type": "number",
+      "v": 1,
+      "how": "measured by the tool, no model"
+    },
+    {
+      "id": "title_number",
+      "group": "packaging",
+      "source": "tool",
+      "type": "bool",
+      "v": 1,
+      "how": "measured by the tool, no model"
+    },
+    {
+      "id": "title_time_frame",
+      "group": "packaging",
+      "source": "tool",
+      "type": "bool",
+      "v": 1,
+      "how": "measured by the tool, no model"
+    },
+    {
+      "id": "title_ai_named",
+      "group": "packaging",
+      "source": "tool",
+      "type": "bool",
+      "v": 1,
+      "how": "measured by the tool, no model"
+    },
+    {
+      "id": "title_first_person",
+      "group": "packaging",
+      "source": "tool",
+      "type": "bool",
+      "v": 1,
+      "how": "measured by the tool, no model"
+    },
+    {
+      "id": "thumb_words",
+      "group": "packaging",
+      "source": "tool",
+      "type": "number",
+      "v": 1,
+      "how": "measured by the tool, no model"
+    },
+    {
+      "id": "thumb_face",
+      "group": "packaging",
+      "source": "tool",
+      "type": "bool",
+      "v": 1,
+      "how": "measured by the tool, no model"
+    },
+    {
+      "id": "thumb_colours",
+      "group": "packaging",
+      "source": "tool",
+      "type": "number",
+      "v": 1,
+      "how": "measured by the tool, no model"
+    },
+    {
+      "id": "thumb_contrast",
+      "group": "packaging",
+      "source": "tool",
+      "type": "number",
+      "v": 1,
+      "how": "measured by the tool, no model"
+    },
+    {
+      "id": "pace_wpm",
+      "group": "pace",
+      "source": "tool",
+      "type": "number",
+      "v": 1,
+      "how": "measured by the tool, no model"
+    },
+    {
+      "id": "pace_connectives_contrast",
+      "group": "pace",
+      "source": "tool",
+      "type": "number",
+      "v": 1,
+      "how": "measured by the tool, no model"
+    },
+    {
+      "id": "pace_connectives_and",
+      "group": "pace",
+      "source": "tool",
+      "type": "number",
+      "v": 1,
+      "how": "measured by the tool, no model"
+    },
+    {
+      "id": "chapters",
+      "group": "structure",
+      "source": "tool",
+      "type": "number",
+      "v": 1,
+      "how": "measured by the tool, no model"
+    },
+    {
+      "id": "heatmap_peaks",
+      "group": "structure",
+      "source": "tool",
+      "type": "number",
+      "v": 1,
+      "how": "measured by the tool, no model"
+    },
+    {
+      "id": "heatmap_open_max",
+      "group": "structure",
+      "source": "tool",
+      "type": "bool",
+      "v": 1,
+      "how": "measured by the tool, no model"
+    },
+    {
+      "id": "picture_change_share",
+      "group": "picture",
+      "source": "tool",
+      "type": "number",
+      "v": 1,
+      "how": "measured by the tool, no model"
+    },
+    {
+      "id": "picture_colours",
+      "group": "picture",
+      "source": "tool",
+      "type": "number",
+      "v": 1,
+      "how": "measured by the tool, no model"
+    },
+    {
+      "id": "format",
+      "group": "story",
+      "source": "model",
+      "type": "oneof",
+      "v": 1,
+      "question": "What kind of video is it?",
+      "options": [
+        "race",
+        "challenge",
+        "build",
+        "experiment",
+        "tutorial",
+        "reaction",
+        "unclear"
+      ]
+    },
+    {
+      "id": "hook_family",
+      "group": "hook",
+      "source": "model",
+      "type": "oneof",
+      "v": 1,
+      "question": "Which angle family is the opening built on?",
+      "options": "hook.families"
+    },
+    {
+      "id": "hook_stake_sec",
+      "group": "hook",
+      "source": "model",
+      "type": "number",
+      "v": 1,
+      "question": "At what second does the viewer first learn what is at stake? null when it never says."
+    },
+    {
+      "id": "hook_first20",
+      "group": "hook",
+      "source": "model",
+      "type": "oneof",
+      "v": 1,
+      "question": "What does the picture show in the first 20 seconds?",
+      "options": [
+        "screen",
+        "face",
+        "gameplay",
+        "graphics",
+        "mixed",
+        "unclear"
+      ]
+    },
+    {
+      "id": "story_attempts",
+      "group": "story",
+      "source": "model",
+      "type": "number",
+      "v": 1,
+      "question": "How many separate attempts at the goal does the video show?"
+    },
+    {
+      "id": "story_turn",
+      "group": "story",
+      "source": "model",
+      "type": "oneof",
+      "v": 1,
+      "question": "What turns the story in the middle?",
+      "options": [
+        "none",
+        "setback",
+        "reveal",
+        "rule-change",
+        "rival",
+        "unclear"
+      ]
+    },
+    {
+      "id": "peak_kinds",
+      "group": "story",
+      "source": "model",
+      "type": "list",
+      "v": 1,
+      "question": "Name the three biggest peaks of the video, in order, by kind.",
+      "options": [
+        "reveal",
+        "fail",
+        "twist",
+        "labelled-difference",
+        "joke",
+        "other",
+        "unclear"
+      ]
+    },
+    {
+      "id": "ending",
+      "group": "story",
+      "source": "model",
+      "type": "oneof",
+      "v": 1,
+      "question": "How does the video end?",
+      "options": [
+        "win",
+        "loss",
+        "cliffhanger",
+        "verdict",
+        "open",
+        "unclear"
+      ]
+    },
+    {
+      "id": "packaging_fit",
+      "group": "packaging",
+      "source": "model",
+      "type": "oneof",
+      "v": 1,
+      "question": "Does the video deliver what the title and thumbnail promise?",
+      "options": [
+        "yes",
+        "partly",
+        "no",
+        "unclear"
+      ]
+    },
+    {
+      "id": "style_face",
+      "group": "style",
+      "source": "model",
+      "type": "oneof",
+      "v": 1,
+      "question": "Does the maker's face show on screen?",
+      "options": [
+        "yes",
+        "no",
+        "unclear"
+      ]
+    },
+    {
+      "id": "style_narration",
+      "group": "style",
+      "source": "model",
+      "type": "oneof",
+      "v": 1,
+      "question": "How is the story told in words?",
+      "options": [
+        "voiceover",
+        "on-camera",
+        "captions-only",
+        "none",
+        "unclear"
+      ]
+    },
+    {
+      "id": "style_edit",
+      "group": "style",
+      "source": "model",
+      "type": "oneof",
+      "v": 1,
+      "question": "How is it edited?",
+      "options": [
+        "meme-heavy",
+        "clean",
+        "raw",
+        "unclear"
+      ]
+    },
+    {
+      "id": "style_music_under_talk",
+      "group": "style",
+      "source": "deep",
+      "type": "oneof",
+      "v": 2,
+      "how": "a transcript cannot show music; read from the sound of a deep video",
+      "question": "Is there music under the talking?",
+      "options": [
+        "yes",
+        "no",
+        "unclear"
+      ]
+    },
+    {
+      "id": "picture_main",
+      "group": "picture",
+      "source": "model",
+      "type": "oneof",
+      "v": 1,
+      "question": "What is on screen most of the time?",
+      "options": [
+        "screen",
+        "face",
+        "gameplay",
+        "graphics",
+        "mixed",
+        "unclear"
+      ],
+      "how": "the classifier is left to the coder"
+    },
+    {
+      "id": "shot_median_sec",
+      "group": "pace",
+      "source": "deep",
+      "type": "number",
+      "v": 1,
+      "how": "read from the yt rea package of a deep video"
+    },
+    {
+      "id": "shot_p25_sec",
+      "group": "pace",
+      "source": "deep",
+      "type": "number",
+      "v": 1,
+      "how": "read from the yt rea package of a deep video"
+    },
+    {
+      "id": "shot_p75_sec",
+      "group": "pace",
+      "source": "deep",
+      "type": "number",
+      "v": 1,
+      "how": "read from the yt rea package of a deep video"
+    },
+    {
+      "id": "grade",
+      "group": "look",
+      "source": "deep",
+      "type": "text",
+      "v": 1,
+      "how": "read from the yt rea package of a deep video"
+    },
+    {
+      "id": "sound_changes",
+      "group": "sound",
+      "source": "deep",
+      "type": "number",
+      "v": 1,
+      "how": "read from the yt rea package of a deep video"
+    },
+    {
+      "id": "beats",
+      "group": "structure",
+      "source": "deep",
+      "type": "list",
+      "v": 1,
+      "how": "read from the yt rea package of a deep video"
+    }
+  ]
+}

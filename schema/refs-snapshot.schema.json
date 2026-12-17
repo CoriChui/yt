@@ -1,0 +1,266 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "_study/<id>/refs/snapshot.json",
+  "description": "One video's slim yt-dlp record. Lives in the library, outside git.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "rubric_version",
+    "fetched_at",
+    "lane",
+    "id",
+    "title",
+    "channel",
+    "channel_id",
+    "followers",
+    "published_at",
+    "duration",
+    "view_count",
+    "like_count",
+    "comment_count",
+    "tags",
+    "description",
+    "chapters",
+    "heatmap",
+    "heatmap_reason",
+    "live_status",
+    "storyboard",
+    "thumb",
+    "refetch_after",
+    "refetched_at"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "hand_made": {
+      "type": "boolean"
+    },
+    "rubric_version": {
+      "type": "integer"
+    },
+    "fetched_at": {
+      "type": "string"
+    },
+    "lane": {
+      "enum": [
+        "proven",
+        "trending",
+        "control"
+      ]
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{11}$"
+    },
+    "title": {
+      "type": "string"
+    },
+    "channel": {
+      "type": "string"
+    },
+    "channel_id": {
+      "type": "string"
+    },
+    "followers": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "published_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "duration": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "view_count": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "like_count": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "comment_count": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "description": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "chapters": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "title"
+        ],
+        "properties": {
+          "start": {
+            "type": "number"
+          },
+          "end": {
+            "type": "number"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "heatmap": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "value"
+        ],
+        "properties": {
+          "start": {
+            "type": "number"
+          },
+          "end": {
+            "type": "number"
+          },
+          "value": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "heatmap_reason": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "why there is no heatmap, e.g. \"not in the page\""
+    },
+    "live_status": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "storyboard": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "level",
+        "width",
+        "height",
+        "rows",
+        "cols",
+        "tile_sec",
+        "fragments"
+      ],
+      "properties": {
+        "level": {
+          "type": "string",
+          "pattern": "^sb[0-9]+$"
+        },
+        "width": {
+          "type": "integer"
+        },
+        "height": {
+          "type": "integer"
+        },
+        "rows": {
+          "type": "integer"
+        },
+        "cols": {
+          "type": "integer"
+        },
+        "tile_sec": {
+          "type": "number"
+        },
+        "fragments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "url",
+              "duration"
+            ],
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "duration": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      }
+    },
+    "thumb": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "file",
+        "size"
+      ],
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "size": {
+          "type": "string",
+          "description": "the YouTube thumbnail name that was saved: maxresdefault, sddefault or mqdefault"
+        }
+      }
+    },
+    "refetch_after": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "refetched_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "language": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "yt-dlp's language code, e.g. \"en\"; null when YouTube gives none"
+    }
+  }
+}

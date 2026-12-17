@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path'
 import { findPitch } from '../../init/lib/pitch.mjs'
 import { configSource } from '../../init/lib/source.mjs'
 import { pitchRefs } from './score.mjs'
+import { readRecord } from '../../refs/lib/records.mjs'
 
 export function readJson(file, what) {
   if (!existsSync(file)) return { missing: true }
@@ -50,9 +51,30 @@ function readRows(file, what, fix) {
 export const readOutliers = root => readRows(join(root, 'hook', 'outliers', 'outliers.json'), 'the outlier results', 'run yt outliers search again to rewrite it')
 export const readTags = root => readRows(join(root, 'hook', 'outlier-tags.json'), 'the outlier tags', 'the agent writes it from outliers.json (see /yt:hook)')
 
+// The reference study's facts, from <root>/refs/report.json (or the set's proven rows before a report exists). A missing
+// file is normal: the sets are empty and a refs: fact fails with the fix. setRows feed the family stats only.
+export function readRefsReport(root) {
+  const dir = join(root, 'refs')
+  let report = null
+  let set = null
+  try {
+    report = readRecord(join(dir, 'report.json'), { kind: 'the reference report' })
+    if (!report) set = readRecord(join(dir, 'set.json'), { kind: 'the reference set' })
+  } catch (e) {
+    throw new Error(`${join(dir, 'report.json')}: the reference report is not readable (${e.message})`)
+  }
+  const refsLines = new Set((report?.lines ?? []).map(l => l?.ref).filter(r => typeof r === 'string'))
+  const refsVideos = new Set(Array.isArray(report?.videos) ? report.videos : [])
+  const setRows = report
+    ? Object.entries(report.multiples ?? {}).map(([id, score]) => ({ id, score }))
+    : (set?.proven ?? []).filter(p => p?.id && Number.isFinite(p.multiple)).map(p => ({ id: p.id, score: p.multiple }))
+  return { refsLines, refsVideos, setRows }
+}
+
 // What factProblems checks a ref against: the pitch's evidence, the outlier ids, and the moment ids (null before moments exist).
 export function factRefs({ root, config, fixture = null, momentsRequired = false }) {
   const refs = pitchRefs(readPitch(config, fixture))
   for (const o of readOutliers(root)) if (o?.id) refs.outlierIds.add(o.id)
-  return { ...refs, momentIds: readMomentIds(root, { required: momentsRequired }) }
+  const { refsLines, refsVideos } = readRefsReport(root)
+  return { ...refs, refsLines, refsVideos, momentIds: readMomentIds(root, { required: momentsRequired }) }
 }

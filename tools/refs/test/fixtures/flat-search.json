@@ -1,0 +1,8 @@
+{
+  "_type": "playlist",
+  "entries": [
+    { "id": "vidAAAAAAA1", "title": "Fresh 3h", "channel": "A", "channel_id": "UCaaaaaaaaaaaaaaaaaaaaaa", "view_count": 400000, "duration": 600 },
+    { "id": "vidBBBBBBB2", "title": "Small channel breakout", "channel": "B", "channel_id": "UCbbbbbbbbbbbbbbbbbbbbbb", "view_count": 25000, "duration": 700 },
+    { "id": "vidLIVELIVE", "title": "Live now", "channel": "A", "channel_id": "UCaaaaaaaaaaaaaaaaaaaaaa", "view_count": 900000, "duration": null, "live_status": "is_live" }
+  ]
+}

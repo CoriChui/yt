@@ -595,3 +595,45 @@ export function checkShotRequirements(status, message) {
   const stale = status.stale.length ? `; ${status.stale.length} map entries are for lines that are gone` : ''
   return ok('shot requirements', `${status.lines.length} lines mapped, ${status.judged.length} judged by the critic${stale}`)
 }
+
+// ---- yt refs: every one warns, none fails, so a missing helper never blocks the doctor
+
+const PARAKEET_FIX = 'uv tool install parakeet-mlx   (the model downloads on first use)'
+const YTDLP_MIN = '2026.12.12'
+
+// run(cmd, args) gives the exit status or null. hasModel() says the Hugging Face cache holds a parakeet model folder.
+export function checkParakeet(run, hasModel = () => true) {
+  let status = null
+  try { status = run('parakeet-mlx', ['--help']) } catch { status = null }
+  if (status !== 0) return warn('parakeet-mlx', 'not installed; yt refs falls back to a slower transcript source', PARAKEET_FIX)
+  if (!hasModel()) return warn('parakeet-mlx', 'installed, but no parakeet model in the Hugging Face cache (~/.cache/huggingface/hub)', 'run parakeet-mlx once on any audio file to download the model')
+  return ok('parakeet-mlx', 'installed, model in the cache')
+}
+
+// version(): the output of yt-dlp --version, or null. resolved(): the realpath of the yt-dlp on PATH, or null.
+export function checkYtdlp(version, resolved) {
+  const v = (typeof version === 'function' ? version() : version)?.trim()
+  const at = typeof resolved === 'function' ? resolved() : resolved
+  if (!v) return warn('yt-dlp version', 'yt-dlp not found', 'brew install yt-dlp')
+  const [a, b] = [v, YTDLP_MIN].map((x) => x.split('.').map(Number))
+  const i = a.findIndex((n, k) => n !== b[k])
+  const older = i !== -1 && a[i] < (b[i] ?? 0)
+  if (!older) return ok('yt-dlp version', `${v}${at ? ` (${at})` : ''}`)
+  const fix = at && /\/Cellar\//.test(at) ? 'brew upgrade yt-dlp' : at && /\/(pipx|uv)\//.test(at) ? 'uv tool upgrade yt-dlp   (or pipx upgrade yt-dlp)' : 'yt-dlp -U'
+  return warn('yt-dlp version', `${v} is older than ${YTDLP_MIN}; downloads break when YouTube changes`, fix)
+}
+
+// has({service}) looks the entry up without reading it. Presence only: no value is read, printed or logged.
+export function checkRefsKeys(has) {
+  const keys = [['supadata-api-key', 'transcripts (Supadata)'], ['apify-api-token', 'the Apify fallback']]
+  return keys.map(([service, what]) => has({ service, account: undefined })
+    ? ok(service, 'in the Keychain')
+    : warn(service, `no Keychain entry; yt refs works without it, only ${what} is off`, `security add-generic-password -s ${service} -a "$USER" -w   (it asks for the value)`))
+}
+
+// compile(): builds the face helper; it throws when swiftc is missing or the source does not compile.
+export function checkFaceHelper(compile) {
+  try { return ok('face helper', compile()) } catch (e) {
+    return warn('face helper', `does not compile: ${String(e.message).split('\n')[0]}`, 'xcode-select --install   (yt refs skips the face count until it builds)')
+  }
+}

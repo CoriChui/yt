@@ -1,0 +1,78 @@
+{
+  "channel": "Fixture Channel",
+  "followers": 5000,
+  "entries": [
+    {
+      "id": "vid00000000",
+      "title": "Video 0",
+      "view_count": 12000,
+      "duration": 600
+    },
+    {
+      "id": "vid00000001",
+      "title": "Video 1",
+      "view_count": 11500,
+      "duration": 600
+    },
+    {
+      "id": "vid00000002",
+      "title": "Video 2",
+      "view_count": 11000,
+      "duration": 600
+    },
+    {
+      "id": "vid00000003",
+      "title": "Video 3",
+      "view_count": 10500,
+      "duration": 600
+    },
+    {
+      "id": "vid00000004",
+      "title": "Video 4",
+      "view_count": 10000,
+      "duration": 600
+    },
+    {
+      "id": "vid00000005",
+      "title": "Video 5",
+      "view_count": 9500,
+      "duration": 600
+    },
+    {
+      "id": "vid00000006",
+      "title": "Video 6",
+      "view_count": 9000,
+      "duration": 600
+    },
+    {
+      "id": "vid00000007",
+      "title": "Video 7",
+      "view_count": 8500,
+      "duration": 600
+    },
+    {
+      "id": "vid00000008",
+      "title": "Video 8",
+      "view_count": 8000,
+      "duration": 600
+    },
+    {
+      "id": "vid00000009",
+      "title": "Video 9",
+      "view_count": 7500,
+      "duration": 600
+    },
+    {
+      "id": "vid00000010",
+      "title": "Video 10",
+      "view_count": 7000,
+      "duration": 600
+    },
+    {
+      "id": "vid00000011",
+      "title": "Video 11",
+      "view_count": 6500,
+      "duration": 600
+    }
+  ]
+}
