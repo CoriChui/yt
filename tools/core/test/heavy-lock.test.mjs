@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { acquireHeavySlot, withHeavy, heavyDir, maxSlots } from '../lib/heavy-lock.mjs'
+import { acquireHeavySlot, withHeavy, heavyDir, maxSlots, tryExtraHeavySlot } from '../lib/heavy-lock.mjs'
 import { acquireRenderLock } from '../lib/render-lock.mjs'
 
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-heavy-')))
@@ -106,4 +106,29 @@ test('a nested job shares the outer slot even when slot-0 is free', () => {
     fs.rmSync(path.join(dir, 'slot-0'), { recursive: true })
     withHeavy('inner', () => assert.deepEqual(fs.readdirSync(dir), ['slot-1']), { dir, env: ONE, alive: () => true })
   }, { dir, env: ONE, alive: () => true })
+})
+
+test('a second slot on purpose: taken when one is free, never the one already held, null when all are taken', () => {
+  const dir = tmp()
+  const first = acquireHeavySlot('deep', { dir, ...quiet })
+  const second = tryExtraHeavySlot('deep, second video', { dir, ...quiet })
+  assert.ok(second)
+  assert.deepEqual(fs.readdirSync(dir).sort(), ['slot-0', 'slot-1'])
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'slot-1', 'owner.json'), 'utf8')).what, 'deep, second video')
+  // both slots are this process's now: no third
+  assert.equal(tryExtraHeavySlot('third', { dir, ...quiet }), null)
+  second()
+  assert.deepEqual(fs.readdirSync(dir), ['slot-0'])
+  first()
+  assert.deepEqual(fs.readdirSync(dir), [])
+})
+
+test('no second slot when another process holds it, or under YT_HEAVY_LOCK_HELD=1', () => {
+  const dir = tmp()
+  slot(dir, 1, { pid: 222, since: 'b', what: 'a render' })
+  const first = acquireHeavySlot('deep', { dir, ...quiet, alive: () => true })
+  assert.equal(tryExtraHeavySlot('second', { dir, ...quiet, alive: () => true }), null)
+  first()
+  assert.equal(tryExtraHeavySlot('second', { dir, env: { ...ONE, YT_HEAVY_LOCK_HELD: '1' }, log: () => {} }), null)
+  assert.deepEqual(fs.readdirSync(dir), ['slot-1'])
 })
