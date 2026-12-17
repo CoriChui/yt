@@ -4,7 +4,9 @@
 // recorded silence (2026-11-07). With AudioServiceOutOfProcess off the main process plays it, and the
 // window capture records it, so no separate app-audio source is needed.
 
-export function chromeArgs({ url, profile, width = 1280, height = 800 }) {
+// Optional: debugPort adds --remote-debugging-port (an agent can drive the owned window; the clean
+// profile keeps it away from the owner's browser), x and y place the window.
+export function chromeArgs({ url, profile, width = 1280, height = 800, x = 80, y = 80, debugPort }) {
   return [
     `--app=${url}`,
     `--user-data-dir=${profile}`,
@@ -14,6 +16,7 @@ export function chromeArgs({ url, profile, width = 1280, height = 800 }) {
     '--disable-sync',
     '--disable-notifications', // no "allow notifications" prompt from the fresh profile
     `--window-size=${width},${height}`,
-    '--window-position=80,80',
+    `--window-position=${x},${y}`,
+    ...(debugPort ? [`--remote-debugging-port=${debugPort}`] : []),
   ];
 }

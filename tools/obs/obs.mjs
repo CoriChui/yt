@@ -14,7 +14,7 @@ import { writeFileSync } from 'node:fs'
 
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { ObsError, obsRequests, repointWindow, resolveScene, windowRegex } from './lib/obs.mjs'
-import { applySetup, describe, planSetup, readObsState } from './lib/setup.mjs'
+import { applySetup, describe, displayUuid, needsDisplayUuid, planSetup, readObsState } from './lib/setup.mjs'
 import { busyFor } from './lib/busy.mjs'
 import { listWindows, pickByPid, selfWindow } from './lib/pidwindow.mjs'
 import { dropTarget, saveTarget } from './lib/target.mjs'
@@ -86,7 +86,9 @@ try {
     await obs([['SetCurrentProgramScene', { sceneName: name }]])
     console.log(`scene: ${name}`)
   } else if (step === 'setup') {
-    const plan = planSetup(await readObsState(obs, config), config)
+    const state = await readObsState(obs, config)
+    let plan = planSetup(state, config)
+    if (needsDisplayUuid(plan, config)) plan = planSetup(state, config, { displayUuid: displayUuid() })
     if (!plan.length) console.log('setup: OBS has every scene and input recording.scenes needs')
     else {
       for (const a of plan) console.log(`${rest[0] === '--apply' ? 'doing' : 'would'}: ${describe(a)}`)

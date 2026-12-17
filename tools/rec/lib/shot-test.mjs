@@ -38,6 +38,24 @@ export function judgeShot(m, expect, th) {
   return { ok, lines };
 }
 
+const TERMINAL_APPS = ['ghostty', 'terminal', 'iterm', 'kitty', 'alacritty', 'wezterm', 'warp', 'hyper'];
+
+/**
+ * A window capture of a terminal app keeps recording a covered window only while the app draws. Chrome
+ * does; Ghostty does not (its capture froze while hidden, 2026-12-17). So a window scene aimed at a
+ * terminal gets a warning: the terminal on camera comes from the asciinema cast (yt cast video), and
+ * this test measured only whatever was in the window. Returns a warning line or null.
+ */
+export function terminalWarning(cfg, config) {
+  if (cfg.kind !== 'window') return null;
+  const app = String(config.recording?.terminalApp ?? '').split('/').pop().replace(/\.app$/i, '').toLowerCase();
+  const names = [...new Set([...TERMINAL_APPS, ...(app ? [app] : [])])];
+  const hay = `${cfg.window ?? ''} ${cfg.input ?? ''}`.toLowerCase();
+  const hit = names.find((n) => hay.includes(n)) ?? (String(cfg.window ?? '').includes('{session}') ? app || 'terminal' : null);
+  if (!hit) return null;
+  return `warn  "${cfg.name}" captures a terminal app (${hit}): it stops drawing while another window covers it, so its capture freezes. This test only measured what was in the window. Take the terminal from the asciinema cast (yt cast video), not from OBS.`;
+}
+
 const run = (cmd, args) => spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 
 /** Measures a recording with ffprobe and ffmpeg. */
@@ -110,11 +128,12 @@ export async function runShotTest(ctx, sceneName, { seconds = 10 } = {}) {
   }
   if (!(await ctx.fileReady(outputPath))) return { ok: false, lines: [`rec test: OBS did not finish writing ${outputPath}`] };
   const t = ctx.config.recording?.test ?? {};
+  const warn = terminalWarning(cfg, ctx.config);
   const verdict = judgeShot(ctx.measure(outputPath), { tracks: cfg.tracks ?? [] }, { minDistinctPerSec: t.minDistinctPerSec ?? 5, silentDb: t.silentDb ?? -60 });
   mkdirSync(ctx.state, { recursive: true });
   appendFileSync(join(ctx.state, 'rec-tests.jsonl'), JSON.stringify({ at: ctx.now().toISOString(), scene: cfg.name, ok: verdict.ok, lines: verdict.lines.filter((l) => l.startsWith('FAIL')).map((l) => l.replace(/^FAIL\s+/, '')), file: outputPath }) + '\n');
   return {
     ok: verdict.ok,
-    lines: [`rec test: ${cfg.name}, ${seconds} s, kept at ${outputPath}`, ...verdict.lines, verdict.ok ? `rec test: ${cfg.name} passed` : `rec test: ${cfg.name} FAILED. Fix it and run yt rec test ${shellArg(cfg.name)} again.`],
+    lines: [`rec test: ${cfg.name}, ${seconds} s, kept at ${outputPath}`, ...verdict.lines, ...(warn ? [warn] : []), verdict.ok ? `rec test: ${cfg.name} passed` : `rec test: ${cfg.name} FAILED. Fix it and run yt rec test ${shellArg(cfg.name)} again.`],
   };
 }

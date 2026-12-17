@@ -24,7 +24,7 @@ test('yt rec is a registered tool', () => {
 test('yt rec without a known step prints usage and exits 2', () => {
   const r = run(video(), 'bogus')
   assert.equal(r.status, 2)
-  assert.match(r.stderr, /usage: yt rec start \[--force\] \| stop \[--force\] \| status \| check \| preflight \[--allow-floating <n>\] \[--ignore-floating <prefix>\]/)
+  assert.match(r.stderr, /usage: yt rec start \[--force\] \[--wait-window\] \| stop \[--force\] \| status \| check \| preflight \[--wait-window\] \[--allow-floating <n>\] \[--ignore-floating <prefix>\]/)
 })
 
 test('yt rec status with OBS out of reach says why and exits 1', () => {

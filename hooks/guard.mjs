@@ -143,6 +143,14 @@ try {
     emit(scoped)
     process.exit(0)
   }
+  // OBS work in any folder waits for the yt:record skill (hooks/lib/obs-skill.mjs)
+  if (event === 'pre-bash') {
+    const obs = (await import('./lib/obs-skill.mjs')).obsSkillDecision(input)
+    if (obs) {
+      emit(obs)
+      process.exit(0)
+    }
+  }
   const cwd = input.cwd ?? process.cwd()
   const file = input.tool_input?.file_path
   const ctx = buildContext({ cwd, env: process.env })

@@ -172,6 +172,21 @@ export async function checkCapture(d, gapMs = 3000) {
 }
 
 /**
+ * checkCapture for a shot whose window opens later (yt rec start|preflight --wait-window): a missing
+ * window is not an error but the state "no window yet". The recording starts with a stalled capture, and
+ * the watchdog repoints it by itself once the window exists.
+ */
+export async function checkCaptureWaiting(d, gapMs = 3000) {
+  try {
+    return await checkCapture(d, gapMs);
+  } catch (e) {
+    const m = e instanceof ObsError ? e.message.match(/^no window matching .* for "(.+)"$/) : null;
+    if (!m) throw e;
+    return { scene: m[1], state: 'no window yet' };
+  }
+}
+
+/**
  * Runs the watchdog until a step says done. An error in a step is logged (a repeated one once) and the
  * loop goes on: a dead watchdog would make the guards think nothing records. Three errors in a row
  * drop one marker so the edit can find the stretch.

@@ -88,3 +88,11 @@ test('preflight: the candidates check sits after the wall check and before the a
   assert.ok(at > names.indexOf('the wall holds (tested since its settings changed)'))
   assert.equal(names[at + 1], 'Mac kept awake (caffeinate)')
 })
+
+test('preflight: a window that opens later is a warning, not a failure', async () => {
+  const r = await runPreflight({ ...good(), checkCapture: async () => ({ scene: 'App', state: 'no window yet' }) })
+  const c = r.find(x => x.name === 'capture live (not stalled)')
+  assert.equal(c.ok, true)
+  assert.equal(c.warn, true)
+  assert.match(c.detail, /window not open yet/)
+})

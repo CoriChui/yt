@@ -126,3 +126,11 @@ test('status keeps the recording state when the watchdog died but OBS still reco
   assert.match(r.lines.join('\n'), /the watchdog died while OBS records: run yt rec start to bring it back/)
   assert.equal(existsSync(join(c.state, 'recording.json')), true)
 })
+
+test('start with a window that is not open yet warns and records', async () => {
+  const { obs } = fakeObs()
+  const c = ctx({ obs, checkCapture: async () => ({ scene: 'App window', state: 'no window yet' }) })
+  const r = await start(c, { force: true })
+  assert.equal(r.ok, true)
+  assert.match(r.lines.join('\n'), /WARNING the window for "App window" does not exist yet/)
+})

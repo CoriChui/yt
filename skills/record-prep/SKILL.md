@@ -8,6 +8,8 @@ argument-hint: "[what will be recorded today]"
 
 Today: $ARGUMENTS
 
+Load `yt:record` first (Skill tool), before any OBS step here: it holds the OBS recipes (display id, SetInputSettings, the frame check), and the guard refuses OBS commands (`yt obs setup|window|scene`, `yt rec ...`, websocket requests) until it is loaded (`hooks/lib/obs-skill.mjs`).
+
 Run this in a video folder (one with `video.json`). Scenes, panes and apps come from `recording`, `apps` and `obs` in its config. Nothing here records yet.
 
 0. **References.** Skip this when `refs/set.json` does not exist. When it does, run `yt refs status`. If fewer than 3 references have a deep read, run `yt refs deep --ask` and put its one line to the owner, once. Deep reads refuse while OBS records, so this is the time to ask. On a yes, run `yt refs deep --wait` (or add `--ids a,b,c` when the owner swaps some) as a background command, and go on with the steps below. It holds a heavy slot and builds two videos at a time when a second is free. When it ends it prints one reader brief per video: start one reader agent (general, sonnet) per brief, all at once, each told to read its brief and then run the `yt rea check` the line names. When their checks pass, run `yt refs deep --collect`; it lists any video still to read. On a no or no answer, go on, and ask again at the next record-prep. This is never a stop. See `$(yt root)/docs/how-to/study-reference-videos.md`.

@@ -1,12 +1,14 @@
 #!/usr/bin/env node
-// yt rec start [--force]   check the scene's audio and its shot test, start recording, the watchdog
+// yt rec start [--force] [--wait-window]   check the scene's audio and its shot test, start recording, the watchdog
 //                          and caffeinate (no sleep while recording); writes <out>/state/recording.json
 // yt rec stop              stop recording, the watchdog and caffeinate; removes recording.json
 // yt rec status            recording or not, timecode, speed, scene, watchdog, last log lines
 // yt rec check             one capture check of the live scene (repoints a stalled window), then its
 //                          capture rate in distinct pictures a second; exit 1 when choppy
-// yt rec preflight [--allow-floating <n>] [--ignore-floating <prefix>]
+// yt rec preflight [--wait-window] [--allow-floating <n>] [--ignore-floating <prefix>]
 //                          everything that must be true before an on-camera step; exit 1 on any FAIL
+//                          --wait-window (start, preflight): the scene's window opens later; a missing window
+//                          is a warning and the capture stays stalled until the watchdog finds it
 // yt rec test <scene> [--seconds <n>]
 //                          the picture and sound test before a new kind of shot: records n seconds
 //                          (default 10), measures the file, keeps it, logs the result for rec start
@@ -33,7 +35,7 @@ import { preflightOptions } from './lib/session.mjs'
 import { appendLog, clearRecording, pidAlive, statePaths } from './lib/state.mjs'
 import { readOurPid } from './lib/pids.mjs'
 import { fileSettled, measureClip, runShotTest } from './lib/shot-test.mjs'
-import { checkCapture, createWatchdog, runWatch } from './lib/watchdog.mjs'
+import { checkCapture, checkCaptureWaiting, createWatchdog, runWatch } from './lib/watchdog.mjs'
 import { settingsHash, wallCheck, wallSettingsFiles } from '../wall/lib/wall.mjs'
 import { resolve as resolvePath } from 'node:path'
 import { classifyRate } from './lib/watch.mjs'
@@ -42,7 +44,7 @@ import { exitIfOff } from '../capture/lib/settings.mjs'
 // a final video records nothing: the off line before any argument or OBS call
 exitIfOff()
 
-const USAGE = 'usage: yt rec start [--force] | stop [--force] | status | check | preflight [--allow-floating <n>] [--ignore-floating <prefix>] | test <scene> [--seconds <n>] [--force]'
+const USAGE = 'usage: yt rec start [--force] [--wait-window] | stop [--force] | status | check | preflight [--wait-window] [--allow-floating <n>] [--ignore-floating <prefix>] | test <scene> [--seconds <n>] [--force]'
 const [step, ...rest] = process.argv.slice(2)
 const STEPS = ['start', 'stop', 'status', 'check', 'preflight', 'test', 'watch']
 let floatOpts = {}
@@ -54,6 +56,8 @@ const usage = (msg = USAGE) => {
 if (!STEPS.includes(step)) usage()
 const force = rest.includes('--force') && ['start', 'stop', 'test'].includes(step)
 if (force) rest.splice(rest.indexOf('--force'), 1)
+const waitWindow = ['start', 'preflight'].includes(step) && rest.includes('--wait-window')
+if (waitWindow) rest.splice(rest.indexOf('--wait-window'), 1)
 if (step === 'test') {
   const [scene, ...more] = rest
   if (!scene || scene.startsWith('--') || !(more.length === 0 || (more.length === 2 && more[0] === '--seconds'))) usage('usage: yt rec test <scene> [--seconds <n>] [--force]')
@@ -96,7 +100,7 @@ const world = { config, obs, now: () => Date.now(), log, marker, sleep, obsRunni
 const ctx = {
   config,
   obs,
-  checkCapture: (gapMs) => checkCapture(world, gapMs),
+  checkCapture: (gapMs) => (waitWindow ? checkCaptureWaiting : checkCapture)(world, gapMs),
   obsRunning: () => obsProcessRunning(),
   protect: (file) => protect(file),
   state: paths.dir,
@@ -147,7 +151,7 @@ async function preflight() {
     now: () => Date.now(),
     sleep,
     watchPid: ctx.watchPid,
-    checkCapture: () => checkCapture(world, 2000),
+    checkCapture: () => (waitWindow ? checkCaptureWaiting : checkCapture)(world, 2000),
     audio: async () => {
       const [prog] = await obs([['GetCurrentProgramScene']])
       return audioProblems(obs, sceneConfig(config, prog.currentProgramSceneName ?? prog.sceneName))

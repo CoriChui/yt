@@ -36,3 +36,15 @@ test('yt app open names the apps it knows', () => {
   assert.equal(r.status, 1)
   assert.match(r.stderr, /no app "nope" in apps \(have: demo\)/)
 })
+
+test('optional debug port, position and browser for an app', () => {
+  const a = chromeArgs({ url: 'http://x', profile: '/p', debugPort: 9333, x: 10, y: 20 })
+  assert.ok(a.includes('--remote-debugging-port=9333'))
+  assert.ok(a.includes('--window-position=10,20'))
+  assert.ok(chromeArgs({ url: 'http://x', profile: '/p' }).includes('--window-position=80,80'))
+  const base = { slug: 's', title: 'S', pitch: { id: 'p' } }
+  const ok = { url: 'http://x', scene: 'App', debugPort: 9333, x: 0, y: 40, browser: '/Applications/Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing' }
+  assert.deepEqual(validate('video', { ...base, apps: { demo: ok } }), [])
+  assert.notDeepEqual(validate('video', { ...base, apps: { demo: { ...ok, debugPort: 80 } } }), [])
+  assert.notDeepEqual(validate('video', { ...base, apps: { demo: { ...ok, browser: '' } } }), [])
+})
