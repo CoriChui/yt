@@ -69,6 +69,7 @@ export async function start(ctx, { force = false } = {}) {
   if (ctx.checkCapture) {
     const live = await ctx.checkCapture(2000);
     if (live.state === 'stalled, recreated') lines.push(`rec: ${live.scene} capture was stalled, repointed it`);
+    if (live.state === 'no window yet') lines.push(`rec: WARNING the window for "${live.scene}" does not exist yet (--wait-window): recording with a stalled capture. The watchdog repoints it when the window opens; check it with yt rec check.`);
   }
   const problems = await startProblems(ctx, scene);
   let st = await status_(obs);

@@ -27,7 +27,8 @@ const app = config.apps?.[name];
 if (!app) fail(`no app "${name}" in apps (have: ${Object.keys(config.apps ?? {}).join(', ') || 'none'})`);
 const scene = sceneConfig(config, app.scene);
 if (scene?.kind !== 'window') fail(`apps.${name}.scene "${app.scene}" must be a window scene in recording.scenes`);
-if (!existsSync(config.browser.path)) fail(`no browser at ${config.browser.path} (set browser.path)`);
+const browserPath = app.browser ?? config.browser.path;
+if (!existsSync(browserPath)) fail(`no browser at ${browserPath} (set ${app.browser ? `apps.${name}.browser` : 'browser.path'})`);
 
 const obs = (requests) => obsRequests(requests, { config });
 const re = windowRegex(scene, config);
@@ -36,7 +37,7 @@ try {
   const before = (await windows()).map((i) => i.itemValue);
   const profile = join(statePaths(config, root).dir, 'profiles', name);
   mkdirSync(profile, { recursive: true });
-  spawn(config.browser.path, chromeArgs({ url: app.url, profile, width: app.width, height: app.height }), { stdio: 'ignore', detached: true }).unref();
+  spawn(browserPath, chromeArgs({ url: app.url, profile, width: app.width, height: app.height, x: app.x, y: app.y, debugPort: app.debugPort }), { stdio: 'ignore', detached: true }).unref();
   let id = null;
   for (let i = 0; i < 30 && id === null; i++) {
     await new Promise((r) => setTimeout(r, 500));

@@ -22,7 +22,7 @@ test('nothing in OBS yet: every scene and input is planned', () => {
   ])
   assert.deepEqual(plan[1].inputKind, 'screen_capture')
   assert.deepEqual(plan[1].inputSettings, { type: 1, show_cursor: false })
-  assert.deepEqual(plan[5].inputSettings, { type: 0 })
+  assert.deepEqual(plan[5].inputSettings, { type: 0, show_cursor: false })
 })
 
 test('a scene that exists without its input gets only the input', () => {
@@ -72,4 +72,32 @@ test('scene names match without case, as resolveScene does, so setup never makes
   const state = await readObsState(obs, config)
   assert.deepEqual(asked, ['terminal'])
   assert.deepEqual(state.items, { terminal: ['Terminal window'] })
+})
+
+test('a display input gets the main display uuid and no cursor', () => {
+  const uuid = '11111111-2222-3333-4444-555555555555'
+  const plan = planSetup({ scenes: [], inputs: [], items: {} }, config, { displayUuid: uuid })
+  const input = plan.find(a => a.action === 'create-input' && a.inputName === 'Display')
+  assert.deepEqual(input.inputSettings, { type: 0, show_cursor: false, display_uuid: uuid })
+  assert.equal(input.note, undefined)
+  const win = plan.find(a => a.inputName === 'Terminal window')
+  assert.equal(win.inputSettings.display_uuid, undefined)
+})
+
+test('without a display uuid the plan says the capture would record black', () => {
+  const plan = planSetup({ scenes: [], inputs: [], items: {} }, config)
+  const input = plan.find(a => a.inputName === 'Display')
+  assert.match(input.note, /record black/)
+  assert.equal(input.inputSettings.display_uuid, undefined)
+})
+
+test('displayUuid reads the swift script output, and is null when it fails', async () => {
+  const { displayUuid, needsDisplayUuid } = await import('../lib/setup.mjs')
+  const uuid = '11111111-2222-3333-4444-555555555555'
+  assert.equal(displayUuid(() => ({ status: 0, stdout: `${uuid}\n` })), uuid)
+  assert.equal(displayUuid(() => ({ status: 1, stdout: '' })), null)
+  assert.equal(displayUuid(() => ({ status: 0, stdout: 'garbage' })), null)
+  const plan = planSetup({ scenes: [], inputs: [], items: {} }, config)
+  assert.equal(needsDisplayUuid(plan, config), true)
+  assert.equal(needsDisplayUuid(plan.filter(a => a.inputName !== 'Display'), config), false)
 })

@@ -1,6 +1,6 @@
 ---
 name: record
-description: Use in a yt video folder when the owner says to record something, says a shot needs a recording, or asks whether it is recording. The agent gets the shot itself and asks the owner nothing.
+description: Use in a yt video folder when the owner says to record something, says a shot needs a recording, or asks whether it is recording, and before any OBS work at all (scenes, captures, tests, websocket calls), record-prep included; the guard refuses OBS commands until it is loaded. The agent gets the shot itself and asks the owner nothing.
 ---
 
 # Record
@@ -23,7 +23,8 @@ Drive it headless on its own stepped clock (scripted input, or a saved log repla
 
 1. OBS not running: `open -a OBS`, then wait until `yt rec status` answers.
 2. Stop heavy jobs first (renders, encodes). The recording doesn't wait for them.
-3. Capture the main display. A window capture often shows black because its window is gone.
+3. Capture by window when the shot must not depend on what is in front (owner, 2026-12-17: "it shouldn't matter even if they in background"). A macOS window capture keeps recording a covered window, but only if the app keeps drawing while covered: Chrome does, Ghostty does not (its capture freezes). A terminal comes from its asciinema cast (`yt cast video`), never from an OBS capture of a hidden terminal. Check a hidden window with two `GetSourceScreenshot` frames a second apart: identical means frozen. A second window that must record at the same time gets a Source Record filter on its source. A window capture shows black when its window is gone: repoint with `yt obs window <scene>`.
+   Capture the main display only when every window on it may be seen (it records whatever is in front, private windows included):
    - Display id: `swift <this skill>/scripts/display-uuid.swift`. Never list `display_uuid` over the websocket: it crashed OBS 33.
    - Set the scene's capture input with `SetInputSettings {type: 0, display_uuid, show_cursor: false}` and crop 0 (`obsRequests` in `tools/obs/lib/obs.mjs`, requests as `[type, data]` pairs).
    - Check before starting: `GetSceneItemList` gives a source width above 0, and a `GetSourceScreenshot` of the scene shows the screen. Look at it.

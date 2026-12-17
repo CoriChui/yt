@@ -107,3 +107,12 @@ test('checkCapture says why a scene is not watched and what to do', async () => 
   assert.match(other.why, /OBS shows the scene "Terminal", which is not in recording\.scenes/)
   assert.match(other.why, /switch OBS to "yt Terminal" \(recording\.liveScene\) and run yt rec check again, or add "Terminal" to recording\.scenes/)
 })
+
+test('checkCaptureWaiting: a missing window is the state "no window yet", other errors still throw', async () => {
+  const { checkCaptureWaiting } = await import('../lib/watchdog.mjs')
+  const { ObsError } = await import('../../obs/lib/obs.mjs')
+  const missing = async () => { throw new ObsError('no window matching /Chrome/ for "App window"') }
+  assert.deepEqual(await checkCaptureWaiting({ obs: missing }), { scene: 'App window', state: 'no window yet' })
+  const other = async () => { throw new ObsError('OBS closed the connection') }
+  await assert.rejects(() => checkCaptureWaiting({ obs: other }), /closed the connection/)
+})

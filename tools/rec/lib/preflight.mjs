@@ -25,7 +25,8 @@ export async function runPreflight(d, opts = {}) {
   const watch = d.watchPid();
   check('watchdog running', watch, watch ? '' : 'run: yt rec start');
   const live = await d.checkCapture();
-  check('capture live (not stalled)', live.state !== 'stalled, recreated', `${live.scene}: ${live.state}`);
+  if (live.state === 'no window yet') check('capture live (not stalled)', true, `${live.scene}: window not open yet (--wait-window), open it before the shot`, true);
+  else check('capture live (not stalled)', live.state !== 'stalled, recreated', `${live.scene}: ${live.state}`);
   const audio = await d.audio();
   check('OBS audio for the live scene', audio.length === 0, audio.join('; '));
 

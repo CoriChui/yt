@@ -80,3 +80,12 @@ test('runShotTest records the scene, keeps the file and logs the result for rec 
   assert.match(busy.lines.join('\n'), /OBS is recording: stop it first/)
   await assert.rejects(runShotTest(ctx, 'Nope', { seconds: 10 }), /no scene "Nope" in recording\.scenes/)
 })
+
+test('a window scene aimed at a terminal app gets a warning that names the cast', async () => {
+  const { terminalWarning } = await import('../lib/shot-test.mjs')
+  const config = { recording: { terminalApp: '/Applications/Ghostty.app' } }
+  assert.match(terminalWarning({ name: 'T', kind: 'window', input: 'T window', window: 'Ghostty.*{session}' }, config), /terminal app \(ghostty\).*yt cast video/)
+  assert.match(terminalWarning({ name: 'T', kind: 'window', input: 'x', window: '{session}' }, config), /yt cast video/)
+  assert.equal(terminalWarning({ name: 'A', kind: 'window', input: 'App window', window: 'Google Chrome' }, config), null)
+  assert.equal(terminalWarning({ name: 'S', kind: 'display', input: 'Ghostty display' }, config), null)
+})
