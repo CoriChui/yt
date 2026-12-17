@@ -2,8 +2,10 @@
 //
 //   deepAsk      the one-line ask ("Deep-read 5 of the references now? ...")
 //   deepStart    refuses while OBS records or under the minimum, then starts itself detached (--run) with a log
-//   deepRun      the detached child: one heavy slot for the whole batch, yt rea build per id, recording checked before each
-//   deepCollect  deep.json per id: shot stats, beats when checked, grade, sound changes
+//   deepWait     --wait: the same checks, then deepRun in the foreground, every line on stdout and in the log
+//   deepRun      the read: one heavy slot for the batch (two videos at once when a second is free), one child per id
+//                (--run-one, deepRunOne: yt rea build), recording checked before each; ends with the reader briefs
+//   deepCollect  deep.json per id: shot stats, beats when checked, grade, sound changes; lists the videos still to read
 //
 // Everything that spawns, takes a slot or reads the machine goes through deps, so a test never needs either. deep.json
 // goes in the library (<output base>/_study/<id>/refs/), never in a video folder.
@@ -13,7 +15,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { isRecording as realIsRecording } from '../../../hooks/lib/context.mjs'
-import { withHeavy as realWithHeavy } from '../../core/lib/heavy-lock.mjs'
+import { acquireHeavySlot, tryExtraHeavySlot } from '../../core/lib/heavy-lock.mjs'
 import { build as realBuild, reaConfig } from '../../rea/lib/rea.mjs'
 import { realTools } from './image.mjs'
 import { libraryDir, libraryRoot, refsConfig, sharedDir, studyDir } from './paths.mjs'
@@ -63,21 +65,32 @@ export function pickDeepIds(set, cfg, { n, ids } = {}) {
 }
 
 const stamp = (ms) => new Date(ms).toISOString().replace(/[:.]/g, '-').replace(/-\d{3}Z$/, 'Z')
+const logName = (config, now) => {
+  const dir = sharedDir(config)
+  fs.mkdirSync(dir, { recursive: true })
+  return path.join(dir, `deep-${stamp(now ?? Date.now())}.log`)
+}
+// the heavy limit is two jobs across every session: two videos at once at most, the second only in a free slot
+const PARALLEL = 2
+const POLL_MS = 30000
+
+/** The checks both modes make before anything starts: not while OBS records, a set, ids to read. Returns the ids. */
+function prepare({ root, out, config, flags = {}, deps = {} }) {
+  const cfg = refsConfig(config)
+  const rec = deps.isRecording ?? realIsRecording
+  if (rec(config, root)) throw new Error('yt refs deep: OBS is recording; deep reads wait until it stops (study and rea refuse while recording)')
+  const set = readRecord(path.join(studyDir({ root, out }), 'set.json'), { kind: 'set' })
+  if (!set) throw new Error('yt refs deep: no set.json; run yt refs find until it picks the set')
+  return pickDeepIds(set, cfg, { n: flags.n, ids: flags.ids })
+}
 
 /**
  * Checks, then starts `yt refs deep --run <ids>` detached with stdout and stderr in sharedDir/deep-<time>.log.
  * deps: { isRecording, spawn(cmd, args, opts) -> { pid, unref() }, now }. Returns { lines, ids, log, pid }.
  */
 export function deepStart({ root, out, config, flags = {}, deps = {} }) {
-  const cfg = refsConfig(config)
-  const rec = deps.isRecording ?? realIsRecording
-  if (rec(config, root)) throw new Error('yt refs deep: OBS is recording; deep reads wait until it stops (study and rea refuse while recording)')
-  const set = readRecord(path.join(studyDir({ root, out }), 'set.json'), { kind: 'set' })
-  if (!set) throw new Error('yt refs deep: no set.json; run yt refs find until it picks the set')
-  const ids = pickDeepIds(set, cfg, { n: flags.n, ids: flags.ids })
-  const dir = sharedDir(config)
-  fs.mkdirSync(dir, { recursive: true })
-  const log = path.join(dir, `deep-${stamp(deps.now ?? Date.now())}.log`)
+  const ids = prepare({ root, out, config, flags, deps })
+  const log = logName(config, deps.now)
   const fd = fs.openSync(log, 'a')
   let child
   try {
@@ -86,46 +99,187 @@ export function deepStart({ root, out, config, flags = {}, deps = {} }) {
   } finally {
     fs.closeSync(fd)
   }
-  return { ids, log, pid: child.pid, lines: [`Deep read of ${ids.length} references started in the background (pid ${child.pid}).`, `Log: ${log}`, 'When it ends, run yt refs deep --collect.'] }
+  return {
+    ids, log, pid: child.pid,
+    lines: [
+      `Deep read of ${ids.length} references started in the background (pid ${child.pid}).`,
+      `Log: ${log}`,
+      'When it ends, the log names a reader brief per video; then run yt refs deep --collect.',
+      'To be told when it ends, run yt refs deep --wait instead: it reads in the foreground and exits at the end.',
+    ],
+  }
 }
 
 /**
- * The detached child. One heavy slot for the whole batch; yt rea build per id; an id with rea/ already is skipped; recording
- * is checked before each id and stops the batch. deps: { build, withHeavy, isRecording, log }.
- * Returns { built, skipped, failed, stopped }.
+ * --wait: the same checks, then the deep read in this process, every line on stdout and in sharedDir/deep-<time>.log, so
+ * a caller that backgrounds the command hears when it ends. deps: deepRun's, plus { isRecording, now, out(line) }.
+ * Returns deepRun's result with { ids, log }.
  */
-export function deepRun({ ids, root, config, deps = {} }) {
+export async function deepWait({ root, out, config, flags = {}, deps = {} }) {
+  const ids = prepare({ root, out, config, flags, deps })
+  const file = logName(config, deps.now)
+  const say = deps.out ?? ((m) => console.log(m))
+  const log = (m) => {
+    say(m)
+    fs.appendFileSync(file, `${m}\n`)
+  }
+  log(`Deep read of ${ids.length} references, in the foreground (pid ${process.pid}). Log: ${file}`)
+  const r = await deepRun({ ids, root, config, deps: { ...deps, log } })
+  return { ...r, ids, log: file }
+}
+
+/**
+ * The reader lines for the end of a read: per video with a rea package and no checked beats, where its brief is and the
+ * check to run after, then the collect step. No reader agent type exists in the foundation: a general agent on sonnet.
+ */
+export function readerLines(ids, config) {
+  const base = libraryRoot(config)
+  const todo = ids.filter((id) => fs.existsSync(path.join(base, id, 'rea', 'rea.json')) && !checkedBeats(path.join(base, id, 'rea')))
+  if (!todo.length) return ids.length ? ['then run yt refs deep --collect'] : []
+  return [
+    `${todo.length} to read: start one reader agent (general, sonnet) per video, all at once:`,
+    ...todo.map((id) => `  ${readerLine(path.join(base, id, 'rea'))}`),
+    'then run yt refs deep --collect',
+  ]
+}
+const readerLine = (rea) => `start a reader with ${path.join(rea, 'reader-brief.md')}, then run yt rea check ${rea}`
+
+/**
+ * One video in a child process: `yt refs deep --run-one <id>` with the slot marked held, its lines passed on whole (two
+ * children write at once). Resolves true when it built. A child that dies without its own "failed" line gets one here.
+ */
+export function spawnOne(id, { root, log, spawn = nodeSpawn }) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [REFS_MJS, 'deep', '--run-one', id], { stdio: ['ignore', 'pipe', 'pipe'], cwd: root ?? process.cwd(), env: { ...process.env, YT_HEAVY_LOCK_HELD: '1' } })
+    let said = false
+    const lines = (stream) => {
+      let rest = ''
+      stream.setEncoding('utf8')
+      stream.on('data', (chunk) => {
+        const parts = (rest + chunk).split('\n')
+        rest = parts.pop()
+        for (const l of parts) {
+          if (l.startsWith(`${id}: failed:`)) said = true
+          log(l)
+        }
+      })
+      stream.on('end', () => { if (rest) log(rest) })
+    }
+    lines(child.stdout)
+    lines(child.stderr)
+    child.on('error', (e) => {
+      log(`${id}: failed: ${e.message}`)
+      said = true
+    })
+    child.on('close', (code, signal) => {
+      if (code !== 0 && !said) log(`${id}: failed: the build process ended with ${signal ?? `code ${code}`}`)
+      resolve(code === 0)
+    })
+  })
+}
+
+/** The child of --run-one: yt rea build for one id, its lines prefixed with the id. deps: { build, isRecording, log }. */
+export function deepRunOne({ id, root, config, deps = {} }) {
   const build = deps.build ?? realBuild
-  const heavy = deps.withHeavy ?? realWithHeavy
   const rec = deps.isRecording ?? realIsRecording
   const log = deps.log ?? ((m) => console.log(m))
+  if (!ID.test(id)) throw new Error(`yt refs deep: "${id}" is not a video id`)
+  try {
+    build(`https://www.youtube.com/watch?v=${id}`, { base: libraryRoot(config), config, recording: () => rec(config, root), log: (m) => log(`${id}: ${m}`) })
+    return true
+  } catch (e) {
+    log(`${id}: failed: ${e.message}`)
+    return false
+  }
+}
+
+/**
+ * The read itself (the detached child, or this process under --wait). One heavy slot for the batch; a second one, taken
+ * only when free, lets two videos build at once (asked again each time a video ends and every 30 s). Each video is its own
+ * child process (spawnOne). An id with rea/ already is skipped; recording is checked before each id and stops the batch.
+ * deps: { runOne(id, log) -> Promise<bool>, withSlot: { acquire(what) -> release, tryExtra(what) -> release|null },
+ * isRecording, log, sleep(ms) -> Promise }. Returns { built, skipped, failed, stopped, pairs } (pairs: whether two ran at once).
+ */
+export async function deepRun({ ids, root, config, deps = {} }) {
+  const rec = deps.isRecording ?? realIsRecording
+  const log = deps.log ?? ((m) => console.log(m))
+  const runOne = deps.runOne ?? ((id, l) => spawnOne(id, { root, log: l }))
+  const acquire = deps.withSlot?.acquire ?? ((what) => acquireHeavySlot(what))
+  const tryExtra = deps.withSlot?.tryExtra ?? ((what) => tryExtraHeavySlot(what))
+  const sleep = deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms).unref()))
   const base = libraryRoot(config)
-  const out = { built: [], skipped: [], failed: [], stopped: false }
+  const out = { built: [], skipped: [], failed: [], stopped: false, pairs: false }
   for (const id of ids) if (!ID.test(id)) throw new Error(`yt refs deep: "${id}" is not a video id`)
-  heavy('yt refs deep', () => {
-    for (const id of ids) {
+  const queue = [...ids]
+  // the next id to build: skips the ones read before, stops the batch when a recording started
+  const next = () => {
+    while (queue.length) {
+      const id = queue[0]
       if (rec(config, root)) {
         log(`recording started; stopping before ${id}. Run yt refs deep again after the recording.`)
         out.stopped = true
-        return
+        queue.length = 0
+        return null
       }
+      queue.shift()
       if (fs.existsSync(path.join(base, id, 'rea', 'rea.json'))) {
         log(`${id}: rea package already there; skipped`)
         out.skipped.push(id)
         continue
       }
-      log(`${id}: yt rea build`)
-      try {
-        build(`https://www.youtube.com/watch?v=${id}`, { base, config, recording: () => rec(config, root), log: (m) => log(`${id}: ${m}`) })
-        out.built.push(id)
-        log(`${id}: done`)
-      } catch (e) {
-        out.failed.push(id)
-        log(`${id}: failed: ${e.message}`)
-      }
+      return id
     }
-  })
+    return null
+  }
+  const release = acquire('yt refs deep')
+  let extra = null
+  try {
+    const running = new Set()
+    const start = (id) => {
+      log(`${id}: yt rea build`)
+      const job = Promise.resolve()
+        .then(() => runOne(id, log))
+        .catch((e) => { log(`${id}: failed: ${e.message}`); return false })
+        .then((ok) => {
+          if (ok) {
+            out.built.push(id)
+            log(`${id}: done`)
+          } else out.failed.push(id)
+          running.delete(job)
+        })
+      running.add(job)
+    }
+    for (;;) {
+      while (queue.length && running.size < PARALLEL) {
+        if (running.size && !extra) {
+          extra = tryExtra('yt refs deep, a second video')
+          if (!extra) break
+          log('a second heavy slot is free: two videos at a time')
+          out.pairs = true
+        }
+        const id = next()
+        if (!id) break
+        start(id)
+      }
+      if (extra && !queue.length && running.size < PARALLEL) {
+        extra()
+        extra = null
+      }
+      if (!running.size) break
+      // a video ending frees room; with one running and more to go, look for a free second slot now and then
+      const waits = [...running]
+      if (queue.length && !extra) waits.push(sleep(deps.pollMs ?? POLL_MS))
+      await Promise.race(waits)
+    }
+  } finally {
+    extra?.()
+    release()
+  }
+  const order = (list) => ids.filter((id) => list.includes(id))
+  out.built = order(out.built)
+  out.failed = order(out.failed)
   log(`deep read ended: ${out.built.length} built, ${out.skipped.length} skipped, ${out.failed.length} failed${out.stopped ? ', stopped by a recording' : ''}`)
+  for (const l of readerLines([...out.built, ...out.skipped].filter((id, i, a) => a.indexOf(id) === i), config)) log(l)
   return out
 }
 
@@ -249,7 +403,7 @@ export async function deepCollect({ root, out, config, flags = {}, deps = {} }) 
   const lines = []
   const written = []
   const skipped = []
-  let unchecked = 0
+  const unread = []
   for (const id of ids) {
     const dir = path.join(base, id)
     const reaDir = path.join(dir, 'rea')
@@ -266,9 +420,13 @@ export async function deepCollect({ root, out, config, flags = {}, deps = {} }) 
       why: { style_music_under_talk: MUSIC_WHY },
     })
     written.push(id)
-    if (!fields.beats) unchecked++
+    if (!fields.beats) unread.push(reaDir)
   }
   lines.push(`deep.json written for ${written.length} of ${ids.length} references${skipped.length ? `; no rea package yet for ${skipped.length} (run yt refs deep first)` : ''}`)
-  if (unchecked) lines.push(`${unchecked} have no checked beats: the grade is per ${refsConfig(config).deep.windowSec} s window; yt rea check is still due for them`)
+  if (unread.length) {
+    lines.push(`${unread.length} have no checked beats: the grade is per ${refsConfig(config).deep.windowSec} s window; yt rea check is still due for them. Still to read, one reader agent (general, sonnet) each, all at once:`)
+    for (const rea of unread) lines.push(`  ${readerLine(rea)}`)
+    lines.push('then run yt refs deep --collect again')
+  }
   return { lines, written, skipped }
 }

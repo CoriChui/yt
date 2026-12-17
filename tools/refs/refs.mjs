@@ -2,7 +2,7 @@
 // yt refs find [--query "<q>"]... [--lane] [--format long|shorts] [--out <dir>] [--refresh]
 // yt refs fetch [--out <dir>] [--refresh]
 // yt refs code [--calibrate] [--out <dir>]
-// yt refs deep [--n 5] [--ids a,b] [--out <dir>] [--collect] [--ask]
+// yt refs deep [--n 5] [--ids a,b] [--out <dir>] [--wait] [--collect] [--ask]
 // yt refs report [--out <dir>]
 // yt refs status [--out <dir>]
 //
@@ -11,8 +11,9 @@
 // yt refs find     collect candidates, write the concept brief, then (run again) check scores and pick the sets
 // yt refs fetch    wave 1 for every picked video the library lacks
 // yt refs code     write coder briefs; run again to check and store answers
-// yt refs deep     wave 2: yt rea on the chosen videos, in the background, heavy slot; --collect writes deep.json per video;
-//                  --ask prints the one-line ask only
+// yt refs deep     wave 2: yt rea on the chosen videos, in the background, heavy slot (two videos at once when a second
+//                  slot is free); --wait reads in the foreground and exits at the end; both end with a reader brief per
+//                  video; --collect writes deep.json per video and lists the ones still to read; --ask prints the ask only
 // yt refs report   bars, ranges, groups; writes refs/report.md and refs/report.json
 // yt refs status   what is fetched, coded, deep; stale rubric versions; which lane
 //
@@ -26,7 +27,7 @@ import { pathToFileURL } from 'node:url'
 import { findProjectRoot, loadConfigOrExit } from '../core/lib/project.mjs'
 import { helpText } from '../yt/lib/dispatch.mjs'
 import { codeRun } from './lib/coder.mjs'
-import { deepAsk, deepCollect, deepRun, deepStart } from './lib/deep.mjs'
+import { deepAsk, deepCollect, deepRun, deepRunOne, deepStart, deepWait } from './lib/deep.mjs'
 import { fetchAll } from './lib/fetch.mjs'
 import { findRun } from './lib/finder.mjs'
 import { IMAGE_FIELDS, imageMeasures } from './lib/image.mjs'
@@ -87,9 +88,9 @@ export function parseCode(argv) {
   return args
 }
 
-/** Flags of deep: --n, --ids a,b, --out, --run a,b (internal: the detached child), --collect, --ask. */
+/** Flags of deep: --n, --ids a,b, --out, --wait, --collect, --ask; internal: --run a,b (the detached child), --run-one id. */
 export function parseDeep(argv) {
-  const args = { n: null, ids: null, out: null, run: null, collect: false, ask: false }
+  const args = { n: null, ids: null, out: null, run: null, runOne: null, wait: false, collect: false, ask: false }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     const value = () => {
@@ -102,6 +103,8 @@ export function parseDeep(argv) {
       args.n = n
     } else if (a === '--ids') args.ids = value().split(',').filter(Boolean)
     else if (a === '--run') args.run = value().split(',').filter(Boolean)
+    else if (a === '--run-one') args.runOne = value()
+    else if (a === '--wait') args.wait = true
     else if (a === '--out') args.out = value()
     else if (a === '--collect') args.collect = true
     else if (a === '--ask') args.ask = true
@@ -189,8 +192,17 @@ export async function main(args) {
     const flags = parseDeep(args.slice(1))
     const root = findProjectRoot(process.cwd()) ?? null
     const { config } = loadConfigOrExit(root, 'yt refs')
+    if (flags.runOne) {
+      if (!deepRunOne({ id: flags.runOne, root, config })) process.exitCode = 1
+      return
+    }
     if (flags.run) {
-      const r = deepRun({ ids: flags.run, root, config })
+      const r = await deepRun({ ids: flags.run, root, config })
+      if (r.failed.length) process.exitCode = 1
+      return
+    }
+    if (flags.wait) {
+      const r = await deepWait({ root, out: flags.out, config, flags })
       if (r.failed.length) process.exitCode = 1
       return
     }
