@@ -16,3 +16,6 @@ __pycache__/
 # Transcripts of other creators videos: local study copies, never committed
 workspace/features/learning-material/transcripts/
 channels/*/channel.env
+
+# internal specs and plans stay local
+workspace/
